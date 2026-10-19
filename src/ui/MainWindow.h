@@ -30,6 +30,7 @@
 #include "ShortcutHelp.h"             // KeyHelp
 #include "StabilizerCache.h"          // StabilizerCache
 #include "FrameViewCache.h"           // FrameViewCache
+#include "MediaImporter.h"           // MediaImporter::Relinks
 #include "ReframeExportController.h" // ReframeExportController::ClipJob
 #include "RenderJobs.h"               // renderjobs::FieldSources
 #include "../core/ClipItem.h"         // ColorGrade (the copied grade)
@@ -580,6 +581,9 @@ private:
     void moveMediaToTrash(const QStringList &paths);
     void deleteMediaPermanently(const QStringList &paths);
     void removeMediaFromDisk(const QStringList &paths, bool toTrash);
+    // Pool/timeline relinks from Locate file… and from media copied into
+    // the project folder (MediaImporter::relinksReady).
+    void applyRelinks(const MediaImporter::Relinks &relinks);
     // Files that went missing or came back since the last look (a drive
     // unplugged or plugged in again, a file moved away or back): the Media
     // tab, the timeline, playback, the overlays and the sound follow, and the
