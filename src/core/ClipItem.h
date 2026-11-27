@@ -197,8 +197,11 @@ struct ClipItem {
     // Stretches the clip's span on the timeline (timelineDurationMs = trimmed /
     // speed); trims, reframe keys, stabilization and sync all stay in source
     // time. Audio is time-stretched to match, pitch unchanged (ClipAudioReader).
+    // Up to 16x, a fast-forward through a long ride: every source frame is
+    // still decoded, so playback past about 8x (5.6K, RTX 4070 SUPER) shows what
+    // the decoder keeps up with, and the export takes as long as at 1x.
     static constexpr double kMinSpeed = 0.1;
-    static constexpr double kMaxSpeed = 4.0;
+    static constexpr double kMaxSpeed = 16.0;
     double speed = 1.0;
 
     // How the source's two lens pictures are joined (Stitching panel): what

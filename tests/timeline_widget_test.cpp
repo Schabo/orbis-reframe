@@ -1514,6 +1514,47 @@ void testTransitions()
     CHECK(!dropTransition(&one, QPoint(Fixture::x(1000), mainY())));
 }
 
+// The main clip's Speed menu: slow motion up to 2x, and fast forward at 4x,
+// 8x and 16x, with the clip's own speed checked.
+void testSpeedMenu()
+{
+    const auto speedsOffered = [](Fixture &f, qint64 atMs, double *checked = nullptr) {
+        QList<double> speeds;
+        QTimer::singleShot(0, [&] { // in the menu's own event loop
+            auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+            if (!menu)
+                return;
+            if (auto *speed = menu->findChild<QMenu *>(QStringLiteral("clipSpeedMenu")))
+                for (QAction *a : speed->actions()) {
+                    speeds << a->data().toDouble();
+                    if (checked && a->isChecked())
+                        *checked = a->data().toDouble();
+                }
+            QTest::keyClick(menu, Qt::Key_Escape);
+        });
+        const QPoint at(Fixture::x(atMs), mainY());
+        QContextMenuEvent e(QContextMenuEvent::Mouse, at, f.w.mapToGlobal(at));
+        QApplication::sendEvent(&f.w, &e);
+        return speeds;
+    };
+    const QList<double> all{0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 4.0, 8.0, 16.0};
+    Fixture f;
+    CHECK(speedsOffered(f, 14000) == all);
+
+    // Clip "b" at 8x (10..11.25 s): the same speeds, 8x checked.
+    Fixture g;
+    TimelineWidget::Clip a, b;
+    a.id = 1;
+    a.trimOutMs = a.sourceDurationMs = 10000;
+    b.id = 2;
+    b.trimOutMs = b.sourceDurationMs = 10000;
+    b.speed = 8.0;
+    g.w.setClips({a, b});
+    double checked = 0.0;
+    CHECK(speedsOffered(g, 10500, &checked) == all);
+    CHECK(checked == 8.0);
+}
+
 // The main clip's menu: Duplicate asks for a copy of the clip clicked.
 void testDuplicateMenu()
 {
@@ -1713,6 +1754,7 @@ int main(int argc, char **argv)
     testDragAutoScroll();
     testFoldSound();
     testGestureAcrossModelChange();
+    testSpeedMenu();
     testTrimShortClip();
     if (g_failures == 0)
         std::printf("timeline_widget_test: all checks passed\n");

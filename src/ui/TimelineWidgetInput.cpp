@@ -908,11 +908,13 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
         split->setEnabled(splitSrc > r.clip.trimInMs + kMinTrimMs
                           && splitSrc < r.clip.trimOutMs - kMinTrimMs);
 
-        // Playback speed. Slow motion is the main use: 4K 120 fps at 0.25x
-        // shows every source frame at a 30 fps output.
+        // Playback speed. Slow motion: 4K 120 fps at 0.25x shows every
+        // source frame at a 30 fps output. Fast forward up to 16x, for the
+        // long stretches of a ride.
         QMenu *speedMenu = menu.addMenu(tr("Speed"));
+        speedMenu->setObjectName(QStringLiteral("clipSpeedMenu"));
         QList<QAction *> speedActions;
-        for (double sp : {0.25, 0.5, 0.75, 1.0, 1.5, 2.0}) {
+        for (double sp : {0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 4.0, 8.0, 16.0}) {
             QAction *a = speedMenu->addAction(sp == 1.0 ? tr("1× (normal)")
                                                         : QStringLiteral("%1×").arg(sp));
             a->setCheckable(true);

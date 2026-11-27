@@ -87,6 +87,14 @@ void testClipSpeed()
     // Speed-up, clamping, junk.
     tl.setClipSpeed(b, 2.0);
     CHECK(tl.clipById(b)->timelineDurationMs() == 3000);
+    tl.setClipSpeed(b, 4.0);
+    CHECK(tl.clipById(b)->timelineDurationMs() == 1500);
+    tl.setClipSpeed(b, 8.0);
+    CHECK(tl.clipById(b)->speed == 8.0);
+    CHECK(tl.clipById(b)->timelineDurationMs() == 750);
+    tl.setClipSpeed(b, 16.0); // the fastest the Speed menu offers
+    CHECK(tl.clipById(b)->speed == 16.0);
+    CHECK(tl.clipById(b)->timelineDurationMs() == 375);
     tl.setClipSpeed(b, 100.0);
     CHECK(tl.clipById(b)->speed == ClipItem::kMaxSpeed);
     tl.setClipSpeed(b, 0.0);

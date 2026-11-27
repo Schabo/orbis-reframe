@@ -1007,6 +1007,13 @@ if(Qt6Test_FOUND)
         add_executable(layer_lease_test tests/layer_lease_test.cpp)
         target_link_libraries(layer_lease_test PRIVATE orbis_app)
         add_test(NAME layer_lease_test COMMAND layer_lease_test)
+
+        # A clip at 16x exports every 16th frame of its 1x export. Needs a
+        # hardware encoder (77, skipped, without).
+        add_executable(speed_export_test tests/speed_export_test.cpp)
+        target_link_libraries(speed_export_test PRIVATE orbis_app test_media PkgConfig::FFMPEG)
+        add_test(NAME speed_export_test COMMAND speed_export_test)
+        set_tests_properties(speed_export_test PROPERTIES SKIP_RETURN_CODE 77)
     endif()
 
     # The left sidebar and its Media tab (the media pool), found by

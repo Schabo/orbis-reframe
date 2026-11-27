@@ -198,8 +198,21 @@ different reframe keyframes.
 ### Speed: slow motion and fast forward
 
 Right-click a clip and choose a speed under **Speed**: 0.25×, 0.5×, 0.75×,
-1× (normal), 1.5× or 2×. The clip gets longer or shorter on the timeline to
-match. Its sound is sped up or slowed down without changing its pitch.
+1× (normal), 1.5× or 2×, or fast forward at 4×, 8× or 16×. The clip gets
+longer or shorter on the timeline to match. Its sound is sped up or slowed down without changing
+its pitch; at 8× and faster it's mostly noise, so you may want to mute it.
+
+Fast forward still decodes every frame the camera recorded. Playback keeps
+up to about 8× with 5.6K footage on a fast graphics card; faster, it plays
+as fast as the card decodes, with pauses. The export is right at any
+speed, but takes about as long as exporting the clip at 1×. From a memory
+card, fast forward is also limited by how fast the card reads: copy the
+footage to the computer first.
+
+The stabilizer smooths over seconds of the recording, whatever the speed,
+so a slow sway of a few seconds plays back as a quick wobble at 16×. For a
+fast-forwarded clip, raise its [stabilization **Strength**](stabilization.md#lean-follow)
+to smooth over a longer stretch.
 
 Slow motion looks smoothest with footage shot at a high frame rate: a clip
 recorded at 120 fps, played at 0.25×, shows every frame it recorded in a
