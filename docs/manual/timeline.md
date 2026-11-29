@@ -204,7 +204,9 @@ its pitch; at 8× and faster it's mostly noise, so you may want to mute it.
 
 Fast forward still decodes every frame the camera recorded. Playback keeps
 up to about 8× with 5.6K footage on a fast graphics card; faster, it plays
-as fast as the card decodes, with pauses. The export is right at any
+as fast as the card decodes (about 11× at 16×), the playhead and the sound
+pausing briefly to let the picture catch up, so the next clip starts at
+its own speed. The export is right at any
 speed, but takes about as long as exporting the clip at 1×. From a memory
 card, fast forward is also limited by how fast the card reads: copy the
 footage to the computer first.

@@ -61,7 +61,9 @@ class IStitchSource;
 //   * the GUI-facing side (this QObject, on its own worker QThread -- see
 //     MainWindow) runs a fixed-cadence present QTimer that only *presents*:
 //     wall clock in timeline time, pop the newest frame that isn't in the
-//     future, drop the rest.
+//     future, drop the rest. When the decoder can't keep up (a fast-forward
+//     clip) the clock waits for it rather than leave the picture behind
+//     (kMaxBehindMs).
 //
 // setTimeline() replaces the whole segment list and may be called repeatedly
 // (a trim edit, a project (re)load). It re-clamps the playhead and re-seeks.
@@ -494,6 +496,7 @@ private:
     bool m_buffering = false;
     bool m_reachedEnd = false;
     bool m_prerolling = false; // frozen after a stall until kResumeFrames are queued
+    bool m_waitingForDecoder = false; // frozen while the picture is behind: kMaxBehindMs
     bool m_clockHeld = false;  // last clockHeldChanged value
     // ORBIS_FRAME_STATS: while playing, a per-second summary of what the
     // presenter showed and skipped, and what the decoder took per frame.

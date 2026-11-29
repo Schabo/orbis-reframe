@@ -182,6 +182,7 @@ void PlaybackController::applyTimeline(const QList<Segment> &segments, qint64 po
             m_scrubEndTimer->stop();
         m_resumeAfterScrub = false;
         m_prerolling = false;
+        m_waitingForDecoder = false;
         const bool wasPlaying = m_playing;
         {
             std::lock_guard<std::mutex> lk(m_mx);
@@ -268,6 +269,7 @@ void PlaybackController::play()
     m_clockBaseMs = m_positionMs;
     m_clock.restart();
     m_prerolling = true; // start on a cushion of frames -- see kResumeFrames
+    m_waitingForDecoder = false;
     {
         std::lock_guard<std::mutex> lk(m_mx);
         m_playing = true;
@@ -350,6 +352,7 @@ void PlaybackController::seekShown(qint64 timelineMs)
     // not just until the first one is read (m_hardStall): resuming on a
     // single frame ran the queue dry again at once.
     m_prerolling = true;
+    m_waitingForDecoder = false;
     if (m_settleTimer)
         m_settleTimer->stop();
     {
@@ -399,6 +402,7 @@ void PlaybackController::scrubShown(qint64 timelineMs)
     m_clock.restart();
     m_reachedEnd = false;
     m_prerolling = true;
+    m_waitingForDecoder = false;
     Handy h;
     {
         std::lock_guard<std::mutex> lk(m_mx);
@@ -596,8 +600,10 @@ void PlaybackController::tick()
     // are queued, so playback resumes smoothly.
     if (playing) {
         const bool stalled = (hardStall || seekPending) && queued == 0;
-        if (stalled)
+        if (stalled) {
             m_prerolling = true;
+            m_waitingForDecoder = false; // the preroll's cushion covers it
+        }
         if (m_prerolling) {
             if (stalled || (queued < resumeFrames && !decoderEof)) {
                 if (render::framestats::Enabled()) {
@@ -623,12 +629,17 @@ void PlaybackController::tick()
                 m_clock.restart();
             }
         }
-        setClockHeld(false);
+        setClockHeld(m_waitingForDecoder);
     }
 
     qint64 clockMs = m_positionMs;
     const qint64 clockAtNs = steadyNs();
-    if (playing) {
+    if (playing && m_waitingForDecoder) {
+        // Frozen where it is, re-anchored each tick so it resumes from here;
+        // the frames up to it still show, catching the picture up.
+        m_clockBaseMs = m_positionMs;
+        m_clock.restart();
+    } else if (playing) {
         clockMs = std::clamp<qint64>(m_clockBaseMs + clockElapsedMs(), 0, m_totalMs);
     }
 
@@ -641,6 +652,7 @@ void PlaybackController::tick()
     bool haveChosen = false;
     bool chosenIsCurrent = false;
     bool queueEmpty = true;
+    bool shownCurrent = false;
     bool eof = false;
     {
         std::lock_guard<std::mutex> lk(m_mx);
@@ -688,6 +700,7 @@ void PlaybackController::tick()
             }
         }
         queueEmpty = m_queue.empty();
+        shownCurrent = m_shownGen == m_seekGen;
         // Paused at a frame too busy to blur, nothing more comes until play:
         // not a wait to show "Buffering…" for.
         eof = m_decoderEof || (m_blurParked && !playing);
@@ -749,6 +762,14 @@ void PlaybackController::tick()
                 m_viewport->SetFrame(chosen.width, chosen.height, std::move(chosen.rgba),
                                      haveStab ? stab : nullptr, std::move(outlines), view);
         }
+    }
+
+    // Every frame decoded so far shown and the picture still kMaxBehindMs
+    // behind the clock: wait for the decoder. Go on once a frame ahead of
+    // the clock is queued.
+    if (playing) {
+        const bool nothingAhead = queueEmpty && !eof && shownCurrent;
+        m_waitingForDecoder = nothingAhead && (m_waitingForDecoder || clockMs - m_shownMs > kMaxBehindMs);
     }
 
     presentInsets(clockMs, playing);

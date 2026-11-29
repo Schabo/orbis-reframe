@@ -1008,6 +1008,11 @@ if(Qt6Test_FOUND)
         target_link_libraries(layer_lease_test PRIVATE orbis_app)
         add_test(NAME layer_lease_test COMMAND layer_lease_test)
 
+        # A clip faster than the decoder: the clock waits for the picture.
+        add_executable(playback_pace_test tests/playback_pace_test.cpp)
+        target_link_libraries(playback_pace_test PRIVATE orbis_app)
+        add_test(NAME playback_pace_test COMMAND playback_pace_test)
+
         # A clip at 16x exports every 16th frame of its 1x export. Needs a
         # hardware encoder (77, skipped, without).
         add_executable(speed_export_test tests/speed_export_test.cpp)

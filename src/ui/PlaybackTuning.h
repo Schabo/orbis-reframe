@@ -44,6 +44,13 @@ constexpr int kPresentIntervalMs = 16;
 // run dry again tick after tick -- a stuttering picture, and choppy audio --
 // for about a second after every seek.
 constexpr size_t kResumeFrames = 8;
+// The picture this far (timeline) behind the clock, with no newer frame
+// decoded: the decoder can't keep up (a fast-forward clip, a slow card), so
+// the clock -- and the sound with it -- waits until a frame ahead of it is
+// queued. Without the wait the clock ran on, the picture fell further behind
+// for as long as the clip lasted, and the next clip raced through its first
+// seconds to catch up, as if it had the speed of the clip before.
+constexpr qint64 kMaxBehindMs = 200;
 
 // Lens frames are ring slots on the GPU, not RAM: queue at most this many,
 // which with what the viewport holds stays inside the source's ring
