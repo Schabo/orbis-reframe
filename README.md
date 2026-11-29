@@ -93,7 +93,7 @@ stabilized from the camera's gyro and accelerometer. Other modes and the
 MAX2 open untested, with a notice. A take the camera split into chapters
 opens as one clip; with a chapter missing, the clip leaves a gap where it
 was, or starts at the first chapter that's there, and Media information
-names the missing file. Its GPS isn't read yet, and its photos don't open.
+shows the gap or names the missing first chapter. Its GPS isn't read yet, and its photos don't open.
 
 **Have another 360 camera?** Support for other Insta360, DJI and GoPro
 cameras is planned, and needs real footage to build on:

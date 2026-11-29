@@ -1598,7 +1598,8 @@ void testGoproChapters(const std::filesystem::path& first)
 // two leaves a gap where the camera's clock puts the next; without the
 // first, the take starts at the earliest that's there and names the first;
 // a last chapter as long as the camera writes one names the next.
-void testGoproMissingChapters(const std::filesystem::path& first, const std::filesystem::path& dir)
+void testGoproMissingChapters(const std::filesystem::path& first, const std::filesystem::path& other,
+                              const std::filesystem::path& dir)
 {
     namespace fs = std::filesystem;
     const auto chapter = [&](int c) {
@@ -1673,6 +1674,27 @@ void testGoproMissingChapters(const std::filesystem::path& first, const std::fil
         CHECK(clip && clip->parts.size() == 2 && std::llabs(clip->durationMs - 965120) <= 1);
         CHECK(clip && clip->missingFirst.empty() && clip->mayContinueIn == "GS032266.360");
         CHECK(camera::ClipFileOf((sub / "GS022266.360").string()) == gs01);
+    }
+
+    // The take broken after chapter 1 (in chapter 2's place a file that
+    // starts before chapter 1 ends: another take's first, its clock at 0):
+    // chapter 3 belongs to the chapter that takes it in, chapter 2, not to
+    // the earliest chapter there, and isn't a clip of its own as well.
+    if (!other.empty()) {
+        const fs::path sub = dir / "gopro_broken_after_1";
+        fs::create_directories(sub);
+        fs::create_symlink(chapter(1), sub / "GS012266.360");
+        fs::create_symlink(fs::absolute(other), sub / "GS022266.360");
+        fs::create_symlink(chapter(3), sub / "GS032266.360");
+        const std::string gs01 = (sub / "GS012266.360").string();
+        const std::string gs02 = (sub / "GS022266.360").string();
+        const std::string gs03 = (sub / "GS032266.360").string();
+        const auto clip1 = camera::ReadClipMetadata(gs01);
+        const auto clip2 = camera::ReadClipMetadata(gs02);
+        CHECK(clip1 && clip1->parts.size() == 1);
+        CHECK(clip2 && clip2->parts.size() == 2 && clip2->parts[1].path == gs03);
+        CHECK(camera::ClipFileOf(gs02) == gs02);
+        CHECK(camera::ClipFileOf(gs03) == gs02);
     }
 }
 
@@ -1877,7 +1899,7 @@ int main(int argc, char** argv)
             }
         if (!take.empty()) {
             testGoproChapters(take);
-            testGoproMissingChapters(take, dir);
+            testGoproMissingChapters(take, gopro, dir);
         }
         else
             std::printf("  (GoPro MAX three-chapter take not here: skipped)\n");

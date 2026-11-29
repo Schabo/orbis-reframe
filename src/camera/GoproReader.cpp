@@ -907,10 +907,11 @@ std::optional<std::string> GoproReader::clipFileFor(const std::string& path) con
         const std::string own = sibling(p, ".360");
         return own.empty() ? (p.parent_path() / (p.stem().string() + ".360")).string() : own;
     }
-    // A later chapter belongs to the earliest chapter of its take beside
-    // it, when that one takes it in (findChapters, past any chapter that's
-    // missing), so each chapter is in exactly one clip; else it is a clip of
-    // its own.
+    // A later chapter belongs to the earliest chapter of its take beside it
+    // that takes it in (findChapters, past any chapter that's missing), so
+    // each chapter is in exactly one clip; else it is a clip of its own. An
+    // earlier chapter that doesn't take it in (the take ended before it)
+    // isn't the end of the search: a chapter after that one may.
     if (const auto ch = chapterOf(p); ch && ch->chapter > 1) {
         std::error_code ec;
         for (int c = 1; c < ch->chapter; ++c) {
@@ -921,7 +922,6 @@ std::optional<std::string> GoproReader::clipFileFor(const std::string& path) con
                 for (const Part& part : clip->parts)
                     if (fs::equivalent(part.path, p, ec))
                         return first.string();
-            break;
         }
     }
     return std::nullopt;

@@ -118,11 +118,13 @@ struct ClipMetadata {
     // gap in `parts` where it belongs (a part's startUs past the end of the
     // one before), placed by the camera's clock. `missingFirst`: the file
     // the recording starts in (its name), when this file continues it and
-    // that one isn't beside it -- the file names it, so it's certain; the
-    // clip then starts here. `mayContinueIn`: the file name the recording
-    // would go on in, when the last part is as long as the camera writes a
-    // file (InsvModel::fileLimitSec) and nothing continues it -- a guess,
-    // the files don't say they go on. Both "" otherwise.
+    // that one isn't beside it -- certain, since the file or the camera's
+    // naming says which file that is (an Insta360 file's field 26, the
+    // GoPro MAX's chapter 1); the clip then starts here. `mayContinueIn`: the file name
+    // the recording would go on in, when the last part is as long as the
+    // camera writes a file (the reader's model or mode row:
+    // InsvModel::fileLimitSec, GoproMode::chapterSec) and nothing continues
+    // it -- a guess, the files don't say they go on. Both "" otherwise.
     std::string missingFirst;
     std::string mayContinueIn;
     // A series of photos played as a video, a photo a frame (Part::still):

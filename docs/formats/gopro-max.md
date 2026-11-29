@@ -244,7 +244,10 @@ edges through the scene; it is not used.
   and the clip is still 1317.720 s, the IMU empty in the gap; without
   `GS01`, the clip is `GS02` + `GS03`, 835.160 s, naming `GS012266.360`,
   and `GS03` belongs to it; without `GS03`, 965.120 s, which may go on in
-  `GS032266.360`.
+  `GS032266.360`. With the take broken after `GS01` (another take's first
+  chapter in `GS02`'s place, its clock starting before `GS01` ends), `GS01`
+  is a clip alone and `GS03` belongs to `GS02`'s clip, not to `GS01` or to
+  one of its own.
 
 ## 6. Global settings
 
