@@ -34,8 +34,8 @@ full path, or what a value means.
 ## Recording
 
 Only for a recording the camera split over several files (the X5 starts a
-new file every 29 min 59 s; see [The timeline](timeline.md#adding-clips)),
-which is one clip.
+new file every 29 min 59 s, the GoPro MAX a new chapter every 8 min 2.56 s
+at 5.6K; see [The timeline](timeline.md#adding-clips)), which is one clip.
 
 | Row | What it shows |
 |---|---|

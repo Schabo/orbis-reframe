@@ -1417,6 +1417,7 @@ void testGoproModes()
     const camera::GoproMode& max2 = camera::FindGoproMode("GoPro Max2", 4096, 1344, &known);
     CHECK(!known && std::string(max2.name).empty() && max2.layout.centre == 0);
     CHECK(std::string(max2.imuAxes) == "-y,x,z" && max2.pictureLagSec == 0.010);
+    CHECK(max.chapterSec == 482.56 && max2.chapterSec == 0.0);
     camera::FindGoproMode("GoPro Max", 2944, 960, &known);
     CHECK(!known);
     CHECK(camera::GoproModelMeasured("GoPro MAX") && !camera::GoproModelMeasured("GoPro Max2"));
@@ -1550,6 +1551,9 @@ void testGoproChapters(const std::filesystem::path& first)
     CHECK(std::llabs(clip->parts[1].startUs - 482560000) < 1000);
     CHECK(std::llabs(clip->durationMs - 1317720) <= 1);
     CHECK(clip->parts[2].lenses.size() == 2 && clip->parts[2].lenses[1].stream == 1);
+    // The whole take is here, and its last chapter is short: nothing before
+    // it, nothing after.
+    CHECK(clip->missingFirst.empty() && clip->mayContinueIn.empty());
 
     // Any chapter names the take's first file; a chapter's proxy its own
     // chapter (a clip claims only its own file's proxy).
@@ -1587,6 +1591,89 @@ void testGoproChapters(const std::filesystem::path& first)
     const stitch::Frame b = src.ReadFrame();
     CHECK(a.timestamp_ms == 482520 && b.timestamp_ms == 482560);
     CHECK(!a.rgba.empty() && !b.rgba.empty());
+}
+
+// The three-chapter take with one chapter missing, each case in a folder
+// of its own holding the other two (symlinked). A missing chapter between
+// two leaves a gap where the camera's clock puts the next; without the
+// first, the take starts at the earliest that's there and names the first;
+// a last chapter as long as the camera writes one names the next.
+void testGoproMissingChapters(const std::filesystem::path& first, const std::filesystem::path& dir)
+{
+    namespace fs = std::filesystem;
+    const auto chapter = [&](int c) {
+        return fs::absolute(first.parent_path() / ("GS0" + std::to_string(c) + "2266.360"));
+    };
+    const auto without = [&](int missing) {
+        const fs::path sub = dir / ("gopro_without_" + std::to_string(missing));
+        fs::create_directories(sub);
+        for (int c = 1; c <= 3; ++c)
+            if (c != missing)
+                fs::create_symlink(chapter(c), sub / chapter(c).filename());
+        return sub;
+    };
+    constexpr int64_t kChapterUs = 482560000; // 12064 frames at 25 fps
+
+    // Chapter 2 missing: chapter 3 placed two chapters on, a gap between.
+    {
+        const fs::path sub = without(2);
+        const std::string gs01 = (sub / "GS012266.360").string();
+        const std::string gs03 = (sub / "GS032266.360").string();
+        const auto clip = camera::ReadClipMetadata(gs01);
+        CHECK(clip && clip->parts.size() == 2);
+        if (clip && clip->parts.size() == 2) {
+            CHECK(clip->parts[1].path == gs03);
+            CHECK(std::llabs(clip->parts[1].startUs - 2 * kChapterUs) < 1000);
+            CHECK(std::llabs(clip->durationMs - 1317720) <= 1);
+            CHECK(clip->missingFirst.empty() && clip->mayContinueIn.empty());
+            std::printf("  GoPro MAX take without chapter 2: chapter 3 at %.3f s, %.3f s in all\n",
+                        clip->parts[1].startUs * 1e-6, clip->durationMs / 1000.0);
+        }
+        CHECK(camera::ClipFileOf(gs03) == gs01);
+        // The motion leaves the gap empty, in order.
+        const auto imu = camera::ReadClipImu(gs01);
+        CHECK(imu && !imu->samples.empty());
+        if (imu && !imu->samples.empty()) {
+            bool ordered = true, gapEmpty = true;
+            for (size_t i = 1; i < imu->samples.size(); ++i)
+                ordered = ordered && imu->samples[i].timestamp > imu->samples[i - 1].timestamp;
+            const double t0 = imu->samples.front().timestamp * 1e-6;
+            for (const auto& smp : imu->samples) {
+                const double t = smp.timestamp * 1e-6 - t0;
+                gapEmpty = gapEmpty && !(t > kChapterUs * 1e-6 + 1.0 && t < 2 * kChapterUs * 1e-6 - 1.0);
+            }
+            CHECK(ordered && gapEmpty);
+        }
+    }
+
+    // Chapter 1 missing: the take starts at chapter 2, which names chapter
+    // 1; chapter 3 belongs to chapter 2's clip, not a clip of its own.
+    {
+        const fs::path sub = without(1);
+        const std::string gs02 = (sub / "GS022266.360").string();
+        const std::string gs03 = (sub / "GS032266.360").string();
+        const auto clip = camera::ReadClipMetadata(gs02);
+        CHECK(clip && clip->parts.size() == 2 && clip->missingFirst == "GS012266.360" &&
+              clip->mayContinueIn.empty());
+        if (clip && clip->parts.size() == 2) {
+            CHECK(clip->parts[0].startUs == 0);
+            CHECK(std::llabs(clip->parts[1].startUs - kChapterUs) < 1000);
+            CHECK(std::llabs(clip->durationMs - (1317720 - 482560)) <= 1);
+        }
+        CHECK(camera::ClipFileOf(gs02) == gs02);
+        CHECK(camera::ClipFileOf(gs03) == gs02);
+    }
+
+    // Chapter 3 missing: two full chapters, and the take may go on in the
+    // third.
+    {
+        const fs::path sub = without(3);
+        const std::string gs01 = (sub / "GS012266.360").string();
+        const auto clip = camera::ReadClipMetadata(gs01);
+        CHECK(clip && clip->parts.size() == 2 && std::llabs(clip->durationMs - 965120) <= 1);
+        CHECK(clip && clip->missingFirst.empty() && clip->mayContinueIn == "GS032266.360");
+        CHECK(camera::ClipFileOf((sub / "GS022266.360").string()) == gs01);
+    }
 }
 
 void testGoproMax(const std::filesystem::path& clip360, const std::filesystem::path& dir)
@@ -1713,6 +1800,9 @@ void testGoproMax(const std::filesystem::path& clip360, const std::filesystem::p
     CHECK(camera::ClipFileOf(sib.replace_extension(".THM").string()) ==
           sib.replace_extension(".THM").string());
     CHECK(camera::ClipFileOf(clip360.string()) == clip360.string());
+    // A take in one short chapter: nothing before it, nothing after.
+    const auto one = camera::ReadClipMetadata(clip360.string());
+    CHECK(one && one->missingFirst.empty() && one->mayContinueIn.empty());
 
     // A plain video the reader doesn't know stays not-a-clip: the maker
     // note alone must not claim a Hero's single-stream file.
@@ -1785,8 +1875,10 @@ int main(int argc, char** argv)
                 take = it->path();
                 break;
             }
-        if (!take.empty())
+        if (!take.empty()) {
             testGoproChapters(take);
+            testGoproMissingChapters(take, dir);
+        }
         else
             std::printf("  (GoPro MAX three-chapter take not here: skipped)\n");
     }

@@ -83,7 +83,10 @@ settings don't apply. Its clips are
 [stabilized](stabilization.md#on-the-gopro-max) from the camera's gyro and
 accelerometer. A take the camera split into several files (`GS01…`,
 `GS02…`) opens as one clip, from any of them; keep them together in one
-folder. The camera's preview file (`.LRV`) isn't used for playback. Other
+folder. If a file of the take is missing, a file between two others leaves
+a gap where it was (black and silent), and without the first file the clip
+starts at the first one that's there; [Media
+information](media-information.md) names the file that isn't there. The camera's preview file (`.LRV`) isn't used for playback. Other
 GoPro 360 cameras and modes, such as the MAX2, open like the untested
 Insta360 models below: with the MAX's 5.6K values, and a notice saying so.
 

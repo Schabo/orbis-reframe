@@ -23,6 +23,9 @@ struct GoproMode {
     orbiscore::EacLayout layout; // ClipMetadata::cubeLayout
     const char* imuAxes;         // orbiscore::ImuTrack::axisMap
     double pictureLagSec;        // the picture's motion after the frame times
+    // How long the camera writes a chapter before it goes on in the next
+    // (ClipMetadata::mayContinueIn); 0 when not measured.
+    double chapterSec;
 };
 
 // The row for `model` (any case) at `width` x `height`; one with the MAX's

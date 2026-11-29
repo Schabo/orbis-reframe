@@ -218,15 +218,33 @@ edges through the scene; it is not used.
   482.56 + 352.60 s) the first `CameraOrientation` `STMP` of each chapter is
   the one before's plus that one's video length, to the microsecond (a gap
   of 0.0000 s, twice).
-- The reader opens a take from any of its chapters as one clip of parts
-  (`findChapters`): the next chapters by name, each checked to be the same
-  camera (serial) with the same streams, and placed by that `STMP`; one that
-  starts later leaves a gap on the frame grid, one that starts earlier ends
-  the clip there. A later chapter's `.360` names the first
-  (`clipFileFor`), and the motion is each chapter's own track joined
-  (`JoinImuTracks`). ✅ `camera_test` on `GS012266`: 1317.720 s, the IMU over
-  1317.799 s, strictly ordered; the picture reads on across the first
-  chapter's end (482 520 → 482 560 ms).
+- ✅ A full chapter at 5.6K is 482.56 s, 12064 frames at 25 fps: both full
+  chapters of `GS012266` (4 008 822 602 and 4 008 589 075 bytes), and the
+  five before `GS062269` by its clock (above). The two sizes differ while
+  the frames don't, so the camera ends a chapter by its length, not at an
+  exact byte count. ⚠️ Seen on one camera in one mode; the reader's 5.6K row
+  holds it (`GoproMode::chapterSec`).
+- The reader opens a take from its earliest chapter beside it as one clip
+  of parts (`findChapters`): the later chapters by name, each checked to be
+  the same camera (serial) with the same streams, and placed by that
+  `STMP`. A chapter number that isn't there doesn't end the take: the next
+  one that is starts where the clock puts it, on the frame grid, leaving a
+  gap; one that starts earlier than the one before ends ends the clip
+  there. A later chapter's `.360` names the earliest chapter beside it that
+  takes it in (`clipFileFor`), so each chapter is in one clip. When the
+  take's first chapter isn't beside it, the clip starts at the earliest
+  that is and names the first (`missingFirst`, `GS01` and the take's
+  number); when the last chapter is a full one, the clip names the next
+  (`mayContinueIn`), a guess, since nothing in the file says the take goes
+  on. The motion is each chapter's own track joined (`JoinImuTracks`).
+  ✅ `camera_test` on `GS012266`: 1317.720 s, the IMU over 1317.799 s,
+  strictly ordered; the picture reads on across the first chapter's end
+  (482 520 → 482 560 ms). With one chapter missing (the others symlinked
+  into a folder of their own): without `GS02`, `GS03` starts at 965.120 s
+  and the clip is still 1317.720 s, the IMU empty in the gap; without
+  `GS01`, the clip is `GS02` + `GS03`, 835.160 s, naming `GS012266.360`,
+  and `GS03` belongs to it; without `GS03`, 965.120 s, which may go on in
+  `GS032266.360`.
 
 ## 6. Global settings
 

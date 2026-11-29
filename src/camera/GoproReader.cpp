@@ -41,13 +41,14 @@ constexpr double kG = 9.80665;
 const GoproMode kModes[] = {
     // The MAX's 5.6K: the layout measured against FFmpeg's stitch and
     // stated by the file's PMOD; the axes and the lag measured from the
-    // picture's own frame-to-frame turn on two clips (*Gyro axes*).
-    {"GoPro Max", 4096, 1344, "5.6K", {1344, 1376, 64}, "-y,x,z", 0.010},
+    // picture's own frame-to-frame turn on two clips (*Gyro axes*); the
+    // chapter length every full chapter seen has (*Chapters*).
+    {"GoPro Max", 4096, 1344, "5.6K", {1344, 1376, 64}, "-y,x,z", 0.010, 482.56},
 };
 
 // A model or mode not in the table: the MAX's IMU axes and picture lag, no
 // layout of its own (the file's, else the size's relations, see read()).
-const GoproMode kUnmeasured = {"", 0, 0, "", {}, "-y,x,z", 0.010};
+const GoproMode kUnmeasured = {"", 0, 0, "", {}, "-y,x,z", 0.010, 0.0};
 
 std::string lower(std::string s) {
     std::transform(s.begin(), s.end(), s.begin(),
@@ -258,29 +259,40 @@ std::string serialOf(const std::string& path) {
     return mark == std::string::npos ? std::string() : printableBefore(head, mark);
 }
 
-// The chapters after `out`'s own file, as `out.parts` after it: the next
+// The chapters after `out`'s own file, as `out.parts` after it: the later
 // chapter numbers of the same take beside it, from the same camera, with the
 // same streams, each placed by the camera's clock (the sensor track's first
 // STMP). Measured on a three-chapter take: each chapter starts exactly where
-// the one before ends (482.5600 s on, its video 482.5600 s long). The first
-// that doesn't follow on ends the clip there; one that starts later (the
-// camera's clock says so) leaves a gap, on the frame grid.
-void findChapters(ClipMetadata& out, const orbiscore::InsvStreamInfo& s0) {
+// the one before ends (482.5600 s on, its video 482.5600 s long). A chapter
+// number that isn't there doesn't end the take: the next one that is starts
+// where the clock puts it, on the frame grid, leaving a gap. One that doesn't
+// follow on (another camera, other streams, starting before the one before
+// ends) ends the clip there. Then the two ends of the take: the first
+// chapter's name when this file is a later one and the first isn't beside it
+// (`missingFirst`, the clip starts here), and the next chapter's name when
+// the last is as long as the camera writes one (`mayContinueIn`).
+void findChapters(ClipMetadata& out, const orbiscore::InsvStreamInfo& s0, const GoproMode& mode) {
     const fs::path self(out.path);
     const auto ch = chapterOf(self);
     if (!ch)
         return;
+    std::error_code ec;
+    if (ch->chapter > 1) {
+        const fs::path first = chapterPath(self, 1, ch->take);
+        if (!fs::exists(first, ec))
+            out.missingFirst = first.filename().string();
+    }
     int64_t prevStmp = 0;
     {
         GpmdFile f;
         if (!f.open(out.path) || !f.firstStmp(prevStmp))
             return; // no clock to place the next chapter by
     }
-    std::error_code ec;
+    int lastChapter = ch->chapter;
     for (int c = ch->chapter + 1; c <= 99; ++c) {
         const fs::path next = chapterPath(self, c, ch->take);
         if (!fs::exists(next, ec))
-            break;
+            continue; // missing, or past the take's end: a later one is placed by its clock
         const std::string np = next.string();
         if (serialOf(np) != out.serial) {
             std::fprintf(stderr, "[camera] %s is named like the next chapter of %s but isn't "
@@ -330,7 +342,14 @@ void findChapters(ClipMetadata& out, const orbiscore::InsvStreamInfo& s0) {
         }
         out.parts.push_back(std::move(part));
         prevStmp = stmp;
+        lastChapter = c;
     }
+    // The last chapter as long as the camera writes one: the take may go on
+    // in the next chapter's file, which isn't here (or isn't this take's).
+    if (const Part& last = out.parts.back();
+        mode.chapterSec > 0.0 && lastChapter < 99 &&
+        static_cast<double>(last.durationUs) * 1e-6 >= mode.chapterSec - 1.0)
+        out.mayContinueIn = chapterPath(self, lastChapter + 1, ch->take).filename().string();
     if (out.parts.size() > 1) {
         const Part& last = out.parts.back();
         out.durationMs = (last.startUs + last.durationUs) / 1000;
@@ -659,8 +678,9 @@ CameraReader::Result GoproReader::read(const std::vector<orbiscore::InsvStreamIn
         part.lenses.push_back(l.source);
     out.parts = {std::move(part)};
     // A take the camera split into chapters: the chapters after this one,
-    // placed by the camera's clock.
-    findChapters(out, streams[0]);
+    // placed by the camera's clock, and whether the take begins or may go
+    // on in a file that isn't here.
+    findChapters(out, streams[0], mode);
 
     // The motion: the gyro's rate, measured from the first two sensor
     // samples rather than assumed.
@@ -887,20 +907,22 @@ std::optional<std::string> GoproReader::clipFileFor(const std::string& path) con
         const std::string own = sibling(p, ".360");
         return own.empty() ? (p.parent_path() / (p.stem().string() + ".360")).string() : own;
     }
-    const fs::path clip = p;
-    // A later chapter belongs to its take's first, when every chapter
-    // between them is there (the first file opens the take, findChapters).
-    if (const auto ch = chapterOf(clip); ch && ch->chapter > 1) {
+    // A later chapter belongs to the earliest chapter of its take beside
+    // it, when that one takes it in (findChapters, past any chapter that's
+    // missing), so each chapter is in exactly one clip; else it is a clip of
+    // its own.
+    if (const auto ch = chapterOf(p); ch && ch->chapter > 1) {
         std::error_code ec;
-        fs::path first = clip;
-        for (int c = ch->chapter - 1; c >= 1; --c) {
-            const fs::path before = chapterPath(clip, c, ch->take);
-            if (!fs::exists(before, ec))
-                break;
-            first = before;
+        for (int c = 1; c < ch->chapter; ++c) {
+            const fs::path first = chapterPath(p, c, ch->take);
+            if (!fs::exists(first, ec))
+                continue;
+            if (const auto clip = ReadClipMetadata(first.string()))
+                for (const Part& part : clip->parts)
+                    if (fs::equivalent(part.path, p, ec))
+                        return first.string();
+            break;
         }
-        if (first != clip && chapterOf(first)->chapter == 1)
-            return first.string();
     }
     return std::nullopt;
 }
