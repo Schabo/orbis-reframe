@@ -30,7 +30,10 @@ public:
     virtual Result read(const std::vector<orbiscore::InsvStreamInfo>& streams, ClipMetadata& out,
                         std::string& err) const = 0;
 
-    virtual std::optional<orbiscore::ImuTrack> readImu(const ClipMetadata& clip) const = 0;
+    // The clip's motion; `progress` follows a read long enough to show
+    // (ReadClipImu).
+    virtual std::optional<orbiscore::ImuTrack> readImu(const ClipMetadata& clip,
+                                                       const ReadProgress& progress) const = 0;
     // The GPS track lined up with the video; nullopt when the clip has none
     // or the file doesn't say how it lines up.
     virtual std::optional<orbiscore::GpsTrack> readGps(const ClipMetadata& clip) const = 0;

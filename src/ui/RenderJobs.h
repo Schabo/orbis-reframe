@@ -5,6 +5,7 @@
 #include <QString>
 #include <QStringList>
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -38,14 +39,21 @@ std::vector<orbiscore::MixClip> mixClips(const Timeline &timeline);
 // title's clock reads. Looked up on the GUI thread (the files' media
 // information), only for the main track's clips.
 using RecordedTimes = QHash<QString, QDateTime>;
+// Where a stabilized clip's IMU track comes from, by its file: the window's
+// background reads (TelemetryCache::trackWait). Empty: each job reads the
+// file itself, on the thread that renders it.
+using Tracks = std::function<ReframeExportController::TrackWait(const QString &path)>;
+
 // What titles' fields and gauges read from the main track's files, by path:
 // when each was recorded, and its GPS and motion telemetry
 // (camera::ReadClipTelemetry). Each is gathered only when a title has a
-// field, or there's a gauge, that reads it.
+// field, or there's a gauge, that reads it. And `tracks`, for a crossfade's
+// 360 layer's stabilizer.
 struct FieldSources {
     RecordedTimes recorded;
     title::Clock::Telemetries gps;
     title::Clock::Motions motion;
+    Tracks tracks;
 };
 
 // The overlay clips (hidden tracks and missing files left out), bottom-most
@@ -112,10 +120,11 @@ std::vector<TransitionLayer> transitionLayers(const Timeline &timeline);
 
 // One main-track clip as the export renders it: trim, speed, grade, the
 // privacy blur, its stitch settings and the seam fine-tune measured under
-// them, a stabilizer built from its IMU track (when its stabilization is on;
-// reads the trailer), and its reframe path.
+// them, its stabilizer (when its stabilization is on: left to the thread
+// that renders, with its track from `tracks`, ClipJob::buildStab), and its
+// reframe path.
 ReframeExportController::ClipJob clipJob(const ClipItem &c, const Timeline &timeline,
-                                         const PrivacyBlur &privacy);
+                                         const PrivacyBlur &privacy, const Tracks &tracks = {});
 
 // A source file an export needs that is missing, and where the timeline
 // uses it: "clip 2", "inset on “Overlay 1”", "sound on “Camera mic”".

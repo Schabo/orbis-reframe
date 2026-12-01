@@ -4,6 +4,8 @@
 #include <QPointer>
 
 #include <atomic>
+#include <functional>
+#include <memory>
 
 #include "SubjectTrackJob.h"       // subjecttrack::Request, Result
 #include "../core/ReframeTrack.h" // ReframePose
@@ -34,6 +36,12 @@ public:
         int pane = 0;        // the split clip's pane whose camera it writes
         ReframePose look;    // the view the box was drawn in
         float aspect = 1.0f; // that view's aspect (the active pane's)
+        // When req.stab is null: builds it, on the run's thread, before
+        // tracking (ReframeExportController::ClipJob::buildStab -- it waits
+        // for the clip's motion data); `progress` returning false stops it.
+        std::function<std::shared_ptr<const orbiscore::GyroStabilizer>(
+            const std::function<bool(double)> &progress)>
+            buildStab;
     };
 
     SubjectTrackController(EquirectViewportWindow *viewport, QWidget *stopButton,

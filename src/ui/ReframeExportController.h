@@ -7,6 +7,7 @@
 
 #include <orbis-core/audio/AudioMixer.h>     // orbiscore::MixClip (Request::mix)
 #include <InsetCompositor.h> // exportpipe::InsetClipJob (Request::insets)
+#include <orbis-core/metadata/Imu.h>       // orbiscore::ImuTrack (ClipJob::stabTrack)
 #include <orbis-core/stab/GyroStabilizer.h> // orbiscore::GyroStabilizer (ClipJob::stab)
 #include <IStitchSource.h>  // stitch::CaptureTiming
 #include <orbis-core/stitch/LensColour.h>     // orbiscore::LensColour (ClipJob::lensColour)
@@ -67,11 +68,20 @@ public:
     // (MainWindow) and export.
     static stitch::CaptureTiming
     captureTimingFor(std::shared_ptr<const orbiscore::GyroStabilizer> stab);
-    // A stabilizer for clip file `path` under `config`, with the source's
-    // sync fine-tune `syncMs`: built from its IMU track (reads the file).
-    // Null when it has none.
+    // A stabilizer from a clip's IMU track `imu` under `config`, with the
+    // source's sync fine-tune `syncMs`. Null when it can't be built.
     static std::shared_ptr<const orbiscore::GyroStabilizer>
-    buildStabilizer(const QString &path, const orbiscore::StabConfig &config, double syncMs);
+    buildStabilizer(const orbiscore::ImuTrack &imu, const orbiscore::StabConfig &config,
+                    double syncMs);
+
+    // How far waiting for a track has come, 0..1; returning false stops the
+    // wait (camera::ReadProgress).
+    using WaitProgress = std::function<bool(double fraction)>;
+    // A clip file's IMU track, waited for on the calling thread: the
+    // window's background read (TelemetryCache::trackWait), or the file read
+    // there and then. Null when it has none, or `progress` stopped the wait.
+    using TrackWait =
+        std::function<std::shared_ptr<const orbiscore::ImuTrack>(const WaitProgress &progress)>;
 
     // One timeline clip's contribution to the export.
     struct ClipJob {
@@ -95,6 +105,17 @@ public:
         // the stick shake correction) and applied after the pose in the sphere
         // frame, like the viewport does. Null => no stabilization.
         std::shared_ptr<const orbiscore::GyroStabilizer> stab;
+        // The stabilizer still to be built, when `stab` is null: from the
+        // track `stabTrack` waits for, under `stabConfig` and the source's
+        // sync fine-tune `stabSyncMs`. Reading a long take on a memory card
+        // takes seconds, so it's built by the thread that renders
+        // (buildStab()), never the GUI thread. Empty => `stab` as it is.
+        TrackWait stabTrack;
+        orbiscore::StabConfig stabConfig;
+        double stabSyncMs = 0.0;
+        // Build `stab` from `stabTrack`, if it's still to be built; `progress`
+        // follows the wait for the track. False when it stopped the wait.
+        bool buildStab(const WaitProgress &progress = {});
         // The Colour panel grade (its LUT and four adjustments), static for
         // the whole clip (no colour keyframing). Default => neutral.
         color::Grade colorGrade;

@@ -1,10 +1,13 @@
 #include "EditToolbar.h"
 #include "Theme.h"
 
+#include <algorithm>
+
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
+#include <QProgressBar>
 #include <QSize>
 #include <QSizePolicy>
 #include <QTimer>
@@ -85,6 +88,27 @@ EditToolbar::EditToolbar(QWidget *parent)
     m_noticeClear->setInterval(6000);
     connect(m_noticeClear, &QTimer::timeout, m_noticeLabel, &QLabel::clear);
 
+    m_progressLabel = new QLabel(this);
+    m_progressLabel->setObjectName(QStringLiteral("editProgressText"));
+    m_progressLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_progressLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    m_progressBar = new QProgressBar(this);
+    m_progressBar->setObjectName(QStringLiteral("editProgress"));
+    m_progressBar->setRange(0, 1000);
+    m_progressBar->setTextVisible(false);
+    m_progressBar->setFixedWidth(120);
+    m_progressBar->setMaximumHeight(8);
+    m_progressLabel->hide();
+    m_progressBar->hide();
+    m_progressReveal = new QTimer(this);
+    m_progressReveal->setSingleShot(true);
+    m_progressReveal->setInterval(400);
+    connect(m_progressReveal, &QTimer::timeout, this, [this] {
+        m_noticeLabel->hide();
+        m_progressLabel->show();
+        m_progressBar->show();
+    });
+
     // Three columns: the two sides share what's left equally, so the tools
     // stay in the middle of the window whatever the notice says.
     auto *tools = new QHBoxLayout;
@@ -101,6 +125,9 @@ EditToolbar::EditToolbar(QWidget *parent)
     right->setSpacing(2);
     right->addSpacing(12);
     right->addWidget(m_noticeLabel, 1);
+    right->addWidget(m_progressLabel, 1);
+    right->addSpacing(6);
+    right->addWidget(m_progressBar);
     right->addSpacing(12);
     right->addWidget(m_zoomOutButton);
     right->addWidget(m_zoomFitButton);
@@ -141,4 +168,21 @@ void EditToolbar::showNotice(const QString &text, bool sticky)
         m_noticeClear->stop();
     else
         m_noticeClear->start();
+}
+
+void EditToolbar::showProgress(const QString &text, double fraction)
+{
+    m_progressLabel->setText(text);
+    m_progressLabel->setToolTip(text);
+    m_progressBar->setValue(static_cast<int>(std::clamp(fraction, 0.0, 1.0) * 1000.0));
+    if (!m_progressBar->isVisible() && !m_progressReveal->isActive())
+        m_progressReveal->start();
+}
+
+void EditToolbar::hideProgress()
+{
+    m_progressReveal->stop();
+    m_progressLabel->hide();
+    m_progressBar->hide();
+    m_noticeLabel->show();
 }

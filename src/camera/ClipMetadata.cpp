@@ -227,21 +227,46 @@ std::vector<orbiscore::AudioPart> ClipAudioParts(const std::string& path) {
     return parts;
 }
 
-std::optional<orbiscore::ImuTrack> ReadClipImu(const std::string& path) {
+std::optional<orbiscore::ImuTrack> ReadClipImu(const std::string& path,
+                                               const ReadProgress& progress) {
     const Cached c = lookup(path, nullptr, nullptr);
     if (!c.clip || !c.clip->hasMotion)
         return std::nullopt;
-    return c.reader->readImu(*c.clip);
+    return c.reader->readImu(*c.clip, progress);
 }
 
-ClipTelemetry ReadClipTelemetry(const std::string& path) {
+ClipTelemetry ReadClipTelemetry(const std::string& path, const ReadProgress& progress,
+                                const ImuRead& imuRead) {
     ClipTelemetry out;
     const Cached c = lookup(path, nullptr, nullptr);
-    if (!c.clip)
+    if (!c.clip) {
+        if (imuRead)
+            imuRead(nullptr);
         return out;
-    if (c.clip->hasMotion)
-        if (const auto imu = c.reader->readImu(*c.clip))
-            out.motion = orbiscore::BuildMotion(*imu);
+    }
+    if (c.clip->hasMotion) {
+        bool stopped = false;
+        const ReadProgress follow = [&](double f) {
+            stopped = progress && !progress(f);
+            return !stopped;
+        };
+        if (auto imu = c.reader->readImu(*c.clip, progress ? follow : ReadProgress()))
+            out.imu = std::make_shared<const orbiscore::ImuTrack>(std::move(*imu));
+        if (stopped) {
+            if (imuRead)
+                imuRead(nullptr);
+            return {};
+        }
+    }
+    // The track to whoever stabilizes the clip now; the motion worked out
+    // from it after (as long again), unless the read was stopped meanwhile.
+    if (imuRead)
+        imuRead(out.imu);
+    if (out.imu) {
+        if (progress && !progress(1.0))
+            return {};
+        out.motion = orbiscore::BuildMotion(*out.imu);
+    }
     if (c.clip->gpsFixes == 0)
         return out;
     out.gps = c.reader->readGps(*c.clip);

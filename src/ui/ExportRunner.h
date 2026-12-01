@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 #include <QObject>
 #include <QString>
 
@@ -23,7 +25,8 @@ class ExportRunner : public QObject {
 public:
     // `window`: the parent of the progress dialog and the messages.
     explicit ExportRunner(QWidget *window);
-    // Waits for a screenshot being saved (a frame: a second or two at most).
+    // Waits for a screenshot being saved (a frame: a second or two at most;
+    // one still waiting for its clip's motion data stops waiting).
     ~ExportRunner() override;
 
     bool exporting() const { return m_exporting; }
@@ -59,4 +62,5 @@ private:
     QWidget *m_window;
     bool m_exporting = false;
     QThread *m_stillThread = nullptr;
+    std::atomic<bool> m_stillStop{false};
 };

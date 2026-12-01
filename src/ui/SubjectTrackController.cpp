@@ -167,8 +167,9 @@ bool SubjectTrackController::start(const Run &run)
             }, Qt::QueuedConnection);
     };
 
-    const subjecttrack::Request req = run.req;
-    m_thread = QThread::create([this, req, onFrame] {
+    m_thread = QThread::create([this, req = run.req, buildStab = run.buildStab, onFrame]() mutable {
+        if (!req.stab && buildStab)
+            req.stab = buildStab([this](double) { return !m_stop; });
         const subjecttrack::Result r = subjecttrack::run(req, m_stop, onFrame);
         QMetaObject::invokeMethod(this, [this, r] {
             m_thread->wait(); // its function has just returned

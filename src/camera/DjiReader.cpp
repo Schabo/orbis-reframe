@@ -639,7 +639,8 @@ CameraReader::Result DjiReader::read(const std::vector<orbiscore::InsvStreamInfo
     return Result::Read;
 }
 
-std::optional<orbiscore::ImuTrack> DjiReader::readImu(const ClipMetadata& clip) const {
+std::optional<orbiscore::ImuTrack> DjiReader::readImu(const ClipMetadata& clip,
+                                                  const ReadProgress&) const {
     std::string err;
     const auto first = firstSample(clip.path, err);
     if (!first) {

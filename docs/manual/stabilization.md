@@ -19,6 +19,19 @@ Stabilization is set in the **Stabilization** section (settings sidebar,
 playback, screenshots and the export alike. Nothing is re-rendered:
 changing it shows at once.
 
+The first time a clip is stabilized, its motion data is read from the
+file. That's quick for most clips, but a long GoPro take in several files
+on a memory card can take several seconds: a bar at the right of the edit
+toolbar shows **Reading motion data from …** for the clip on screen
+meanwhile, and the window keeps working. The picture is steadied as soon
+as the read is done; the motion gauges' values follow a little later. The
+clip on screen is read before any other, and the same read serves the
+motion gauges. Changing the mode or its settings
+afterwards doesn't read the file again. An export or a screenshot started
+before the read is done waits for it ("Reading motion data, clip 1 of 3…"
+in the export's progress), and cancelling the export stops waiting at
+once.
+
 > **Demo video:** [plate blur and stabilization on a motorcycle ride](https://youtu.be/BER8GgtOpjQ)
 > (YouTube, 3:41). Recorded in October 2026, so the window may look a little
 > different in your version.

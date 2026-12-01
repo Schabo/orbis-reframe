@@ -260,6 +260,15 @@ orientation instead (the X5's timelapse), that orientation alone; either
 way video time maps to the track's time by the reader's timing, frame by
 frame where the file gives each frame's own time.
 
+The app reads each file's track once, off the GUI thread, in
+`ui/TelemetryCache` (`camera::ReadClipTelemetry`), with the motion the
+overlays read worked out from it after the track is handed over: a long
+GoPro take in chapters on a memory card takes seconds, and working out the
+motion about as long again. `StabilizerCache` builds when the track is in;
+the export, a screenshot, a crossfade's layer and the subject tracker wait
+for it on their own threads (`ClipJob::buildStab`). A track is kept only
+once a stabilizer has asked for it.
+
 Every path takes the de-rotation (and the stitch's capture-time correction,
 and the sync fine-tune's measurement) at the frame's exact time from the
 stream -- `timestamp_us` on the decoded frame, `orbiscore::FramePts::us` from the

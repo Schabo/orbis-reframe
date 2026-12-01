@@ -42,15 +42,30 @@ ReframeExportController::captureTimingFor(std::shared_ptr<const orbiscore::GyroS
 }
 
 std::shared_ptr<const orbiscore::GyroStabilizer>
-ReframeExportController::buildStabilizer(const QString &path, const orbiscore::StabConfig &config,
-                                         double syncMs)
+ReframeExportController::buildStabilizer(const orbiscore::ImuTrack &imu,
+                                         const orbiscore::StabConfig &config, double syncMs)
 {
-    const auto imu = camera::ReadClipImu(path.toStdString());
-    if (!imu)
-        return nullptr;
     auto stab = std::make_shared<orbiscore::GyroStabilizer>();
-    stab->build(*imu, config, syncMs / 1000.0);
+    stab->build(imu, config, syncMs / 1000.0);
     return stab->ready() ? stab : nullptr;
+}
+
+bool ReframeExportController::ClipJob::buildStab(const WaitProgress &progress)
+{
+    if (stab || !stabTrack)
+        return true;
+    bool stopped = false;
+    const WaitProgress follow = [&](double f) {
+        stopped = progress && !progress(f);
+        return !stopped;
+    };
+    const auto imu = stabTrack(follow);
+    if (stopped)
+        return false;
+    stabTrack = nullptr;
+    if (imu)
+        stab = buildStabilizer(*imu, stabConfig, stabSyncMs);
+    return true;
 }
 
 uint32_t ReframeExportController::fillRgba(const pane::Split &split)
@@ -343,9 +358,33 @@ void ReframeExportController::run(const Request &req)
     std::vector<float> pcm;
     std::vector<uint8_t> black; // a flat clip's frames, NV12 (BT.709 limited range)
     for (int i = 0; i < n && !cancelled; ++i) {
-        const ClipJob &c = req.clips[i];
         const double base = framesBefore * 100.0 / totalFrames;
         const double span = frames[i] * 100.0 / totalFrames;
+        // A stabilizer still to be built (ClipJob::stabTrack) is built now:
+        // waiting for its track is this clip's first progress, the bar held
+        // where the clip starts and the label saying how far the read is.
+        // Cancelling stops the wait at once.
+        ClipJob c = req.clips[i];
+        if (c.stabTrack) {
+            const QString readLabel =
+                tr("Reading motion data, clip %1 of %2…").arg(i + 1).arg(n);
+            emitPct(base, readLabel);
+            long shown = -1;
+            const bool built = c.buildStab([&](double f) {
+                if (m_cancel.load(std::memory_order_relaxed))
+                    return false;
+                const long pct = std::lround(f * 100.0);
+                if (pct != shown) {
+                    shown = pct;
+                    emitPct(base, tr("%1 %2 %").arg(readLabel).arg(pct));
+                }
+                return true;
+            });
+            if (!built) {
+                cancelled = true;
+                break;
+            }
+        }
         const QString label = tr("Rendering clip %1 of %2…").arg(i + 1).arg(n);
         // Per-clip failures name the clip so a mid-export error is traceable
         // back to the timeline.

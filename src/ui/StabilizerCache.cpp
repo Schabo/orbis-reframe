@@ -17,6 +17,15 @@ double orZero(double syncMs) { return std::isnan(syncMs) ? 0.0 : syncMs; }
 
 StabilizerCache::StabilizerCache() : m_shared(std::make_shared<Shared>()) {}
 
+void StabilizerCache::setTracks(TrackFn tracks) { m_tracks = std::move(tracks); }
+
+void StabilizerCache::forget(const QStringList &paths)
+{
+    m_built.erase(std::remove_if(m_built.begin(), m_built.end(),
+                                 [&](const Built &b) { return paths.contains(b.path); }),
+                  m_built.end());
+}
+
 PlaybackController::StabProvider StabilizerCache::provider() const
 {
     return [shared = m_shared](int clipId, qint64 sourceUs, float m[9]) {
@@ -56,19 +65,21 @@ bool StabilizerCache::ensure(const ClipItem &c, double syncMs)
                     m_built.begin() + (b - m_built.data()) + 1, m_built.end());
         return false;
     }
+    std::shared_ptr<const orbiscore::ImuTrack> imu;
+    if (m_tracks) {
+        bool reading = false;
+        imu = m_tracks(c.sourcePath, reading);
+        if (reading)
+            return false; // built when it's in
+    } else if (auto read = camera::ReadClipImu(c.sourcePath.toStdString())) {
+        imu = std::make_shared<const orbiscore::ImuTrack>(std::move(*read));
+    }
     Built built;
     built.path = c.sourcePath;
     built.config = c.stabilization;
     built.syncMs = orZero(syncMs);
-    // An .insv's IMU read is a seek to the trailer + ~12 MB, not the whole
-    // file -- fast enough for a clip switch / settings change on the GUI
-    // thread.
-    if (const auto imu = camera::ReadClipImu(c.sourcePath.toStdString())) {
-        auto stab = std::make_shared<orbiscore::GyroStabilizer>();
-        stab->build(*imu, c.stabilization, built.syncMs / 1000.0);
-        if (stab->ready())
-            built.stab = std::move(stab);
-    }
+    if (imu)
+        built.stab = ReframeExportController::buildStabilizer(*imu, c.stabilization, built.syncMs);
     if (m_built.size() >= kSize)
         m_built.erase(m_built.begin());
     m_built.push_back(std::move(built));

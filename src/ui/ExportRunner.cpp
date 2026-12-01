@@ -12,8 +12,10 @@ ExportRunner::ExportRunner(QWidget *window) : QObject(window), m_window(window) 
 
 ExportRunner::~ExportRunner()
 {
-    if (m_stillThread)
+    if (m_stillThread) {
+        m_stillStop = true; // a wait for the clip's motion data ends at once
         m_stillThread->wait();
+    }
 }
 
 void ExportRunner::startExport(const ReframeExportController::Request &req)
@@ -88,10 +90,15 @@ void ExportRunner::startStill(Still still)
     if (m_stillThread)
         return;
     still.job.colorGrade.effects.setFrame(fx::frameAt(still.timelineMs, still.fps));
-    m_stillThread = QThread::create([this, s = std::move(still)] {
+    m_stillStop = false;
+    m_stillThread = QThread::create([this, s = std::move(still)]() mutable {
         QString err;
-        QImage img = ReframeExportController::renderStill(s.job, s.sourceMs, s.pose, s.width,
-                                                          s.height, err);
+        // Its stabilizer, when left to be built here (ClipJob::buildStab):
+        // the clip's motion data may still be being read.
+        QImage img;
+        if (s.job.buildStab([this](double) { return !m_stillStop; }))
+            img = ReframeExportController::renderStill(s.job, s.sourceMs, s.pose, s.width,
+                                                       s.height, err);
         if (!img.isNull() && !s.insets.empty()) {
             exportpipe::InsetCompositor comp(s.insets, s.width, s.height, s.fps);
             std::string e;

@@ -27,12 +27,10 @@ public:
         // The stitch's equirect width (2:1); 0 = the preview's automatic
         // size. Only the CPU fallback reprojects from it.
         int stitchWidth = 0;
-        // When job.stab is null: build the stabilizer on open() (reads the
-        // clip's trailer -- not on the GUI thread) under this setting, the
-        // clip's frame rate and its sync fine-tune. Off = none.
-        orbiscore::StabConfig buildStab;
+        // The clip's frame rate. Its stabilizer, when job.stab is null, is
+        // built on open() (ClipJob::buildStab: waits for the clip's motion
+        // data, so not on the GUI thread).
         double fps = 0.0;
-        double syncMs = 0.0;
     };
 
     explicit ClipViewSource(Spec spec);
@@ -40,8 +38,8 @@ public:
 
     // prepare() + openOwn().
     bool open(std::string &err) override;
-    // What the view needs besides a source: the stabilizer (reads the
-    // clip's trailer, so not on the GUI thread) and the frame rate.
+    // What the view needs besides a source: the stabilizer (waits for the
+    // clip's motion data, so not on the GUI thread) and the frame rate.
     void prepare();
     // Open its own stitch of the clip, with the clip's settings on it; with
     // `cpuDecode` decoded on the CPU (NativeStitchSource::SetCpuDecode).

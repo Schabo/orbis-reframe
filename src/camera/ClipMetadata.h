@@ -12,6 +12,7 @@
 #include <orbis-core/Ycbcr.h>       // orbiscore::YcbcrCoding
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -266,9 +267,17 @@ std::string ClipFileOf(const std::string& path, std::string* err = nullptr);
 // (a music file) or is one file. Safe from any thread.
 std::vector<orbiscore::AudioPart> ClipAudioParts(const std::string& path);
 
+// How far a long read has come, 0..1, called on the reading thread. A
+// reader that can't tell calls it once, at 1, or not at all. Returning false
+// asks the read to stop: it then gives nothing, as if the clip had none (a
+// reader too quick to bother may finish anyway).
+using ReadProgress = std::function<bool(double fraction)>;
+
 // The clip's IMU, lined up with its video. Not cached: a long clip's track is
-// tens of MB. nullopt when the clip has none (or can't be read).
-std::optional<orbiscore::ImuTrack> ReadClipImu(const std::string& path);
+// tens of MB. nullopt when the clip has none (or can't be read). A take in
+// chapters on a memory card can take seconds: `progress` follows it.
+std::optional<orbiscore::ImuTrack> ReadClipImu(const std::string& path,
+                                               const ReadProgress& progress = {});
 
 // What the overlays read from a clip besides the picture, lined up with its
 // video: the GPS track, and the vehicle's lean and G-forces from the IMU
@@ -276,12 +285,22 @@ std::optional<orbiscore::ImuTrack> ReadClipImu(const std::string& path);
 // (GpsTrack::clockStamped) is matched against that motion
 // (orbiscore::AlignGpsByAcceleration). Not cached, like the IMU: read when an
 // overlay needs it, seconds for a long clip, so off the GUI thread. Each part
-// is empty when the clip has none (or can't be read).
+// is empty when the clip has none (or can't be read). `imu` is the track the
+// motion was worked out from (ReadClipImu), for whoever stabilizes the clip:
+// one read of the file serves both. `progress` follows the IMU's read, as
+// ReadClipImu's; stopped, the result is empty. `imuRead`, if given, gets the
+// track as soon as it's read (null when the clip has none), before the
+// motion is worked out from it -- that takes as long again as the read --
+// so a stabilizer needn't wait for it; it's asked once more, at 1, before
+// the motion is worked out, and stops it there too.
 struct ClipTelemetry {
     std::optional<orbiscore::GpsTrack> gps;
     orbiscore::MotionTrack motion;
+    std::shared_ptr<const orbiscore::ImuTrack> imu;
 };
-ClipTelemetry ReadClipTelemetry(const std::string& path);
+using ImuRead = std::function<void(const std::shared_ptr<const orbiscore::ImuTrack>& imu)>;
+ClipTelemetry ReadClipTelemetry(const std::string& path, const ReadProgress& progress = {},
+                                const ImuRead& imuRead = {});
 
 // The camera's own preview picture, nullopt when the file has none.
 std::optional<Thumbnail> ReadClipThumbnail(const std::string& path);

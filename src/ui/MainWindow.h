@@ -449,6 +449,15 @@ private:
     // none (the overlays update when they arrive), unless `wait` -- for an
     // export or a screenshot.
     renderjobs::FieldSources fieldSources(bool wait = false);
+    // Where the export's, a screenshot's and the tracker's stabilizers get
+    // their clips' IMU tracks: m_telemetry's reads, waited for on their own
+    // threads.
+    renderjobs::Tracks tracks() const;
+    // The 360 file on screen: the one previewed from the Media tab, else
+    // the clip under the playhead's (empty for a flat clip, or none).
+    QString shownFilePath() const;
+    // The edit toolbar's bar while shownFilePath()'s motion data is read.
+    void updateReadProgress();
     // Why title `c`'s fields (gauge `c`) show nothing somewhere (the main-track clips
     // under it whose files don't say when they were recorded, or that have
     // no GPS there or only for part of it), or "".
@@ -688,7 +697,7 @@ private:
     // The Stitching panel's lens calibration choices for the clip it shows
     // (none = the camera file's), in its list's order.
     std::vector<std::optional<stitch::LensCalibration>> m_calibrationChoices;
-    TelemetryCache *m_telemetry = nullptr; // each 360 file's GPS and motion (fieldSources)
+    TelemetryCache *m_telemetry = nullptr; // each 360 file's IMU, GPS and motion, read once
     // The Media tab's thumbnails on disk; shared with the panel's worker
     // threads, which may outlive this window's members.
     std::shared_ptr<ThumbnailCache> m_thumbnailCache;

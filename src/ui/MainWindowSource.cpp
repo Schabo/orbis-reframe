@@ -138,6 +138,7 @@ void MainWindow::leaveSource()
     m_sourceMarks.clear();
     m_sourceClip.reset();
     publishStabilizer();
+    updateReadProgress();
     QMetaObject::invokeMethod(m_controller, &PlaybackController::showTimeline);
     m_audioPlayer->showTimeline();
     // The view the timeline was left with; its frames bring their own

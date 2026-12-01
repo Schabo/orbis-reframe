@@ -27,7 +27,7 @@
 #include "../core/MediaPool.h"
 #include "../core/ProjectFolder.h"
 #include "../core/Timeline.h"
-#include <ClipMetadata.h> // camera::ClipAudioParts
+#include <ClipMetadata.h> // camera::ClipAudioParts, ReadClipImu
 
 namespace renderjobs {
 
@@ -100,10 +100,27 @@ void setViews(ReframeExportController::ClipJob &job, const ClipItem &c)
     };
 }
 
+// Clip `c`'s stabilizer, left to the thread that renders it
+// (ClipJob::buildStab): its track from `tracks`, else read there.
+void setStab(ReframeExportController::ClipJob &job, const ClipItem &c, const Tracks &tracks)
+{
+    if (tracks)
+        job.stabTrack = tracks(c.sourcePath);
+    else
+        job.stabTrack = [path = c.sourcePath.toStdString()](
+                            const ReframeExportController::WaitProgress &progress)
+            -> std::shared_ptr<const orbiscore::ImuTrack> {
+            auto imu = camera::ReadClipImu(path, progress);
+            return imu ? std::make_shared<const orbiscore::ImuTrack>(std::move(*imu)) : nullptr;
+        };
+    job.stabConfig = c.stabilization;
+    job.stabSyncMs = std::isnan(c.syncAdjustMs) ? 0.0 : c.syncAdjustMs;
+}
+
 // A 360 clip's view as a layer's pictures (ClipViewSource): what the export
 // renders it with, its stabilizer built when the source opens.
 ClipViewSource::Spec viewSpec(const ClipItem &c, const Timeline &timeline,
-                              const PrivacyBlur &privacy)
+                              const PrivacyBlur &privacy, const Tracks &tracks)
 {
     ClipViewSource::Spec spec;
     ReframeExportController::ClipJob &job = spec.job;
@@ -118,9 +135,9 @@ ClipViewSource::Spec viewSpec(const ClipItem &c, const Timeline &timeline,
     timeline.sourceSeamCorrection(c.sourcePath, job.seamCorrection);
     timeline.sourceLensColour(c.sourcePath, job.lensColour);
     setViews(job, c);
-    spec.buildStab = c.stabilization;
+    if (c.stabilization.mode != orbiscore::StabMode::Off)
+        setStab(job, c, tracks);
     spec.fps = c.fps;
-    spec.syncMs = std::isnan(c.syncAdjustMs) ? 0.0 : c.syncAdjustMs;
     return spec;
 }
 
@@ -456,13 +473,13 @@ std::vector<InsetFeed::Clip> insetFeed(const Timeline &timeline, int outW, int o
             f.aspect = double(outW) / outH;
             f.look = inset::fitted(f.aspect, outW, outH, false);
             if (lender)
-                f.picture = [spec = viewSpec(c, timeline, privacy), lender, clipId = c.id,
+                f.picture = [spec = viewSpec(c, timeline, privacy, sources.tracks), lender, clipId = c.id,
                              startMs = l.trimInMs, endMs = l.trimOutMs, leadIn = l.leadIn] {
                     return std::make_unique<LentClipView>(spec, lender, clipId, startMs, endMs,
                                                           leadIn);
                 };
             else
-                f.picture = [spec = viewSpec(c, timeline, privacy)] {
+                f.picture = [spec = viewSpec(c, timeline, privacy, sources.tracks)] {
                     return std::make_unique<ClipViewSource>(spec);
                 };
             f.pictureKey = viewKey(c, timeline);
@@ -618,7 +635,7 @@ std::vector<exportpipe::InsetClipJob> insetJobs(const Timeline &timeline, int ou
 }
 
 ReframeExportController::ClipJob clipJob(const ClipItem &c, const Timeline &timeline,
-                                         const PrivacyBlur &privacy)
+                                         const PrivacyBlur &privacy, const Tracks &tracks)
 {
     // Stabilization (Lean follow / Horizon Lock / Custom) is a per-frame
     // sphere-frame matrix next to the reframe pose, applied after it like the
@@ -640,8 +657,7 @@ ReframeExportController::ClipJob clipJob(const ClipItem &c, const Timeline &time
     timeline.sourceSeamCorrection(c.sourcePath, job.seamCorrection);
     timeline.sourceLensColour(c.sourcePath, job.lensColour);
     if (nativeStab)
-        job.stab = ReframeExportController::buildStabilizer(
-            c.sourcePath, c.stabilization, std::isnan(c.syncAdjustMs) ? 0.0 : c.syncAdjustMs);
+        setStab(job, c, tracks);
     setViews(job, c); // no keyframes -> a static forward view
     return job;
 }

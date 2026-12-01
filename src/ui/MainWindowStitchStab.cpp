@@ -24,6 +24,7 @@
 #endif
 #include "EditToolbar.h"
 #include "ClipFactsCache.h"
+#include "TelemetryCache.h"
 #include "PlaybackController.h"
 #include "PlayerBar.h"
 #include "ProxyOfferBar.h"
@@ -292,6 +293,9 @@ void MainWindow::ensureStabilizers()
     // (Built before its first frame: showSource calls this first.)
     if (previewing() && m_sourceClip)
         ensure(*m_sourceClip);
+    // The clip on screen's motion data before any other file's.
+    m_telemetry->readFirst(shownFilePath());
+    updateReadProgress();
     publishStabilizer();
     if (currentBuilt) {
         applyStabilization(m_lastPositionMs); // the frame on screen, if paused

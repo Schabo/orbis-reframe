@@ -1000,7 +1000,10 @@ if(Qt6Test_FOUND)
         # jobs, suggested file names).
         add_executable(render_jobs_test tests/render_jobs_test.cpp)
         target_link_libraries(render_jobs_test PRIVATE orbis_app)
-        add_test(NAME render_jobs_test COMMAND render_jobs_test)
+        # The GoPro MAX sample clips, where they're there, for the motion
+        # data read once for the stabilizers on real clips.
+        add_test(NAME render_jobs_test COMMAND render_jobs_test
+                 ${CMAKE_CURRENT_SOURCE_DIR}/sample_footage)
 
         # A crossfade's layer borrowing playback's source of its clip and
         # handing it back (on a blank source: no GPU).

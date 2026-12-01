@@ -47,7 +47,8 @@ class GoproReader : public CameraReader {
 public:
     Result read(const std::vector<orbiscore::InsvStreamInfo>& streams, ClipMetadata& out,
                 std::string& err) const override;
-    std::optional<orbiscore::ImuTrack> readImu(const ClipMetadata& clip) const override;
+    std::optional<orbiscore::ImuTrack> readImu(const ClipMetadata& clip,
+                                               const ReadProgress& progress) const override;
     std::optional<orbiscore::GpsTrack> readGps(const ClipMetadata& clip) const override;
     std::optional<Thumbnail> readThumbnail(const std::string& path) const override;
     std::optional<std::string> clipFileFor(const std::string& path) const override;

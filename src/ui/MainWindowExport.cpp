@@ -147,7 +147,7 @@ void MainWindow::exportFlatVideo()
 
 ReframeExportController::ClipJob MainWindow::exportJobFor(const ClipItem &c) const
 {
-    return renderjobs::clipJob(c, *m_timeline, m_privacy);
+    return renderjobs::clipJob(c, *m_timeline, m_privacy, tracks());
 }
 
 bool MainWindow::checkSourcesPresent(const QStringList &missing)

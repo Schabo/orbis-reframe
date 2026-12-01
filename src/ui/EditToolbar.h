@@ -4,6 +4,7 @@
 
 class QAbstractButton;
 class QLabel;
+class QProgressBar;
 class QTimer;
 
 // The edit toolbar above the timeline: the tools that act on clips at the
@@ -30,6 +31,11 @@ public slots:
     // A short status line beside the buttons ("Saved …"), cleared after a
     // few seconds; `sticky` keeps it until the next notice.
     void showNotice(const QString &text, bool sticky = false);
+    // A slow read in the background ("Reading motion data…"): a bar with
+    // `text` before it, `fraction` 0..1. It shows only once the read has
+    // taken a moment, so a quick one doesn't flash. hideProgress() ends it.
+    void showProgress(const QString &text, double fraction);
+    void hideProgress();
 
 signals:
     // "Set in/out point at the playhead": no payload -- MainWindow uses the
@@ -61,4 +67,7 @@ private:
     QAbstractButton *m_zoomInButton = nullptr;
     QLabel *m_noticeLabel = nullptr;
     QTimer *m_noticeClear = nullptr;
+    QLabel *m_progressLabel = nullptr;
+    QProgressBar *m_progressBar = nullptr;
+    QTimer *m_progressReveal = nullptr;
 };

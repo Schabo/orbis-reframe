@@ -34,6 +34,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <numbers>
 #include <cstdio>
 #include <filesystem>
@@ -922,7 +923,8 @@ void testTelemetryCache()
 {
     std::atomic<int> reads{0};
     std::mutex gate; // held: a read waits for it
-    const auto read = [&](const std::string &path) {
+    const auto read = [&](const std::string &path, const camera::ReadProgress &,
+                          const camera::ImuRead &) {
         ++reads;
         std::lock_guard<std::mutex> wait(gate);
         camera::ClipTelemetry t;
@@ -969,12 +971,280 @@ void testTelemetryCache()
     cache.forget({"/c/ride.insv"});
     gate.lock();
     CHECK(!cache.readings("/c/ride.insv").gps);
+    for (int i = 0; i < 200 && reads < 3; ++i) // under way (one waiting is called off)
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
     cache.forget({"/c/ride.insv"});
     CHECK(!cache.pending("/c/ride.insv"));
     gate.unlock();
     const TelemetryCache::Readings again = cache.await("/c/ride.insv");
     CHECK(again.gps && again.gps != waited.gps && reads == 4);
     CHECK(announcements() == QStringList{"/c/ride.insv"});
+}
+
+// The IMU track comes from the same read as the GPS and motion: one read per
+// file for the stabilizers and the gauges alike, the track handed over as
+// soon as it's read, before the motion is worked out from it. The clip on
+// screen is read before the files waiting; a thread waiting for a track can
+// stop waiting at once; a track is kept only once a stabilizer asked for it,
+// and then those of the last kTracks files used, an older one's read again
+// when asked for (its motion kept meanwhile); a file forgotten before its
+// turn isn't read; and a read running when the cache goes is stopped.
+void testTelemetryCacheTracks()
+{
+    std::atomic<int> reads{0};
+    std::mutex gate;   // held: a read waits for it before its track is in
+    std::mutex fusing; // held: ... and before its motion is
+    std::mutex orderMx;
+    QStringList order;
+    const auto read = [&](const std::string &path, const camera::ReadProgress &progress,
+                          const camera::ImuRead &imuRead) {
+        ++reads;
+        {
+            std::lock_guard<std::mutex> lk(orderMx);
+            order << QString::fromStdString(path);
+        }
+        if (progress)
+            progress(0.5);
+        camera::ClipTelemetry t;
+        {
+            std::lock_guard<std::mutex> wait(gate);
+            orbiscore::ImuTrack imu;
+            imu.samples.resize(10);
+            imu.axisMap = path; // tells the tracks apart
+            t.imu = std::make_shared<const orbiscore::ImuTrack>(std::move(imu));
+        }
+        imuRead(t.imu);
+        std::lock_guard<std::mutex> wait(fusing);
+        t.motion = rampMotion(2);
+        return t;
+    };
+    const auto pump = [] {
+        for (int i = 0; i < 20; ++i) {
+            QCoreApplication::processEvents();
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        }
+    };
+    {
+        TelemetryCache cache(read);
+        QStringList tracksIn, filesIn;
+        QObject::connect(&cache, &TelemetryCache::trackReady,
+                         [&](const QString &p) { tracksIn << p; });
+        QObject::connect(&cache, &TelemetryCache::ready, [&](const QString &p) { filesIn << p; });
+
+        // One read: the track as soon as it's in, the motion after.
+        gate.lock();
+        fusing.lock();
+        CHECK(!cache.track("/c/a.360") && cache.trackPending("/c/a.360"));
+        CHECK(!cache.readings("/c/a.360").motion);
+        gate.unlock();
+        for (int i = 0; i < 200 && cache.trackPending("/c/a.360"); ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        const auto early = cache.track("/c/a.360");
+        CHECK(early && early->axisMap == "/c/a.360");
+        CHECK(cache.pending("/c/a.360") && !cache.readings("/c/a.360").motion);
+        CHECK(cache.progressOf("/c/a.360") == 1.0);
+        pump();
+        CHECK(tracksIn == QStringList{"/c/a.360"} && filesIn.isEmpty());
+        // Two more waiting; c on screen goes first.
+        gate.lock();
+        cache.readings("/c/b.360");
+        cache.track("/c/c.360");
+        cache.readFirst("/c/c.360");
+        fusing.unlock();
+        gate.unlock();
+        const TelemetryCache::Readings a = cache.await("/c/a.360");
+        cache.await("/c/c.360"); // (waiting for b would put it first)
+        cache.await("/c/b.360");
+        CHECK(a.imu == early && a.motion);
+        CHECK(cache.track("/c/a.360") == a.imu);
+        CHECK(order == (QStringList{"/c/a.360", "/c/c.360", "/c/b.360"}));
+        CHECK(reads == 3);
+        pump();
+        CHECK(filesIn.size() == 3 && tracksIn.size() == 3);
+
+        // b's track was never asked for: not kept, its GPS and motion are.
+        CHECK(!cache.readings("/c/b.360").imu && cache.readings("/c/b.360").motion);
+        CHECK(!cache.track("/c/b.360")); // read again, now asked for
+        cache.await("/c/b.360");
+        CHECK(cache.track("/c/b.360") && reads == 4);
+
+        // A wait on another thread: it follows the read, and stops at once
+        // when asked; the read goes on. Waited for again, it comes back
+        // with the track while the motion is still worked out.
+        gate.lock();
+        fusing.lock();
+        const TelemetryCache::TrackWait wait = cache.trackWait("/c/d.360");
+        std::atomic<int> calls{0};
+        std::shared_ptr<const orbiscore::ImuTrack> waited =
+            std::make_shared<const orbiscore::ImuTrack>();
+        std::thread waiter([&] {
+            waited = wait([&](double) { return ++calls < 3; });
+        });
+        waiter.join(); // it would hang here if the stop weren't heard
+        CHECK(!waited && calls == 3 && cache.pending("/c/d.360"));
+        gate.unlock();
+        std::thread again([&] { waited = wait({}); });
+        again.join(); // it would hang here if it waited for the motion
+        CHECK(waited && waited->axisMap == "/c/d.360" && reads == 5);
+        CHECK(cache.pending("/c/d.360"));
+        fusing.unlock();
+        cache.await("/c/d.360");
+
+        // Five files' tracks asked for: the least recently used one's is
+        // dropped -- c's (a's and b's were asked for since).
+        cache.track("/c/a.360");
+        cache.track("/c/b.360");
+        cache.track("/c/d.360");
+        cache.track("/c/e.360");
+        cache.await("/c/e.360");
+        pump();
+        CHECK(cache.track("/c/e.360") && cache.track("/c/a.360") && reads == 6);
+        CHECK(!cache.track("/c/c.360"));          // dropped: read again
+        CHECK(cache.readings("/c/c.360").motion); // its motion kept meanwhile
+        cache.await("/c/c.360");
+        CHECK(cache.track("/c/c.360") && reads == 7);
+        CHECK(cache.track("/c/a.360") && cache.track("/c/e.360") && reads == 7);
+
+        // Forgotten before its turn: not read, and whoever waited gets
+        // nothing.
+        gate.lock();
+        cache.readings("/c/f.360"); // being read
+        cache.readings("/c/g.360"); // waiting its turn
+        for (int i = 0; i < 200 && reads < 8; ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        cache.forget({"/c/g.360"});
+        CHECK(!cache.pending("/c/g.360"));
+        gate.unlock();
+        cache.await("/c/f.360");
+        pump();
+        CHECK(reads == 8 && !order.contains("/c/g.360"));
+    }
+
+    // The cache going stops a running read: the reader is asked to.
+    std::atomic<bool> stopped{false};
+    const auto slow = [&](const std::string &, const camera::ReadProgress &progress,
+                          const camera::ImuRead &) {
+        for (int i = 0; i < 1000; ++i) {
+            if (!progress(i / 1000.0)) {
+                stopped = true;
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        return camera::ClipTelemetry{};
+    };
+    const auto t0 = std::chrono::steady_clock::now();
+    {
+        TelemetryCache cache(slow);
+        cache.readings("/c/long.360");
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+    CHECK(stopped);
+    CHECK(std::chrono::steady_clock::now() - t0 < std::chrono::seconds(2));
+}
+
+// On real GoPro MAX clips (the sample footage, where it's there): the track
+// the cache reads, waited for on another thread as the export does, is the
+// file's own (ReadClipImu), and a stabilizer built from it turns every frame
+// exactly as one built from that. A wait asked to stop ends within its 50 ms
+// poll while the file is still being read, and the cache going stops the
+// reader itself.
+void testTracksOnRealClips(const std::filesystem::path &root)
+{
+    const std::filesystem::path dir = root / "gopro-max";
+    std::vector<std::string> clips;
+    for (const auto &p : {dir / "GS012267.360", dir / "2266" / "GS012266.360"})
+        if (std::filesystem::exists(p))
+            clips.push_back(p.string());
+    if (clips.empty()) {
+        std::printf("tracks on real clips: no GoPro MAX samples, skipped\n");
+        return;
+    }
+    orbiscore::StabConfig config;
+    config.mode = orbiscore::StabMode::HorizonLock;
+    for (const std::string &path : clips) {
+        const auto direct = camera::ReadClipImu(path);
+        CHECK(direct && !direct->samples.empty());
+        if (!direct)
+            continue;
+        std::shared_ptr<const orbiscore::ImuTrack> cached;
+        int calls = 0;
+        long long trackMs = 0, allMs = 0;
+        {
+            TelemetryCache cache;
+            const QString file = QString::fromStdString(path);
+            const TelemetryCache::TrackWait wait = cache.trackWait(file);
+            const auto t0 = std::chrono::steady_clock::now();
+            std::thread([&] { cached = wait([&](double) { return ++calls > 0; }); }).join();
+            const auto t1 = std::chrono::steady_clock::now();
+            // The track comes back before the motion is worked out from it.
+            const bool motionLater = cache.pending(file);
+            const TelemetryCache::Readings all = cache.await(file);
+            const auto t2 = std::chrono::steady_clock::now();
+            trackMs = std::chrono::duration_cast<std::chrono::milliseconds>(t1 - t0).count();
+            allMs = std::chrono::duration_cast<std::chrono::milliseconds>(t2 - t0).count();
+            CHECK(motionLater && all.motion && all.imu == cached);
+        }
+        std::printf("tracks on real clips: %s: the track in %lld ms, the motion %lld ms after\n",
+                    std::filesystem::path(path).filename().c_str(), trackMs, allMs - trackMs);
+        CHECK(cached && cached->samples.size() == direct->samples.size());
+        if (!cached || cached->samples.size() != direct->samples.size())
+            continue;
+        CHECK(std::memcmp(cached->samples.data(), direct->samples.data(),
+                          direct->samples.size() * sizeof(orbiscore::ImuSample)) == 0);
+        CHECK(cached->offsetSec == direct->offsetSec && cached->axisMap == direct->axisMap);
+        const auto a = ReframeExportController::buildStabilizer(*cached, config, 0.0);
+        const auto b = ReframeExportController::buildStabilizer(*direct, config, 0.0);
+        CHECK(a && b);
+        int same = 0, looked = 0;
+        const double end = direct->samples.size() > 1
+                               ? (direct->samples.back().timestamp -
+                                  direct->samples.front().timestamp) * 1e-6
+                               : 0.0;
+        for (double t = 0.0; a && b && t < end; t += end / 200.0, ++looked) {
+            float ma[3][3], mb[3][3];
+            a->correctionMatrix(t, ma);
+            b->correctionMatrix(t, mb);
+            same += std::memcmp(ma, mb, sizeof ma) == 0;
+        }
+        std::printf("tracks on real clips: %s: %zu samples, the same; %d of %d matrices "
+                    "identical; %d progress calls\n",
+                    std::filesystem::path(path).filename().c_str(), direct->samples.size(), same,
+                    looked, calls);
+        CHECK(looked > 0 && same == looked);
+    }
+
+    // The longest one: a wait stopped part-way, then the cache gone mid-read.
+    const QString longest = QString::fromStdString(clips.back());
+    TelemetryCache::TrackWait wait;
+    std::chrono::steady_clock::time_point asked, back;
+    auto cache = std::make_unique<TelemetryCache>();
+    wait = cache->trackWait(longest);
+    std::thread([&] {
+        const auto t0 = std::chrono::steady_clock::now();
+        wait([&](double) {
+            if (std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(200))
+                return true;
+            asked = std::chrono::steady_clock::now();
+            return false;
+        });
+        back = std::chrono::steady_clock::now();
+    }).join();
+    // Still reading the track: the cache going stops it. (Past it, the
+    // motion is worked out before the stop is heard.)
+    const bool stillReading = cache->trackPending(longest);
+    const auto t1 = std::chrono::steady_clock::now();
+    cache.reset();
+    const auto gone = std::chrono::steady_clock::now() - t1;
+    const auto ms = [](auto d) {
+        return std::chrono::duration_cast<std::chrono::milliseconds>(d).count();
+    };
+    std::printf("tracks on real clips: a stopped wait came back in %lld ms; the cache went "
+                "%s in %lld ms\n",
+                static_cast<long long>(ms(back - asked)),
+                stillReading ? "mid-read" : "after its read", static_cast<long long>(ms(gone)));
+    CHECK(back - asked < std::chrono::milliseconds(100));
+    CHECK(!stillReading || gone < std::chrono::milliseconds(1000));
 }
 
 // Playback and the export show the same speed at the same moment, across
@@ -2207,6 +2477,9 @@ int main(int argc, char **argv)
     testGpsFeedVsExport();
     testMotionClock();
     testTelemetryCache();
+    testTelemetryCacheTracks();
+    if (argc > 1)
+        testTracksOnRealClips(argv[1]);
     testGaugeReadings();
     testOverlayTextRepeats();
     testMotionFields();

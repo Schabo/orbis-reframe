@@ -559,6 +559,40 @@ void MainWindow::setupPlayback()
     m_controller->setViewport(m_viewport);
     m_controller->setSourceFactory(m_clipBackend.makeSource);
     m_controller->setStabilizationProvider(m_stabilizers.provider());
+    // A file's motion data is read in the background (TelemetryCache: a
+    // GoPro take in chapters on a card takes seconds), once for the
+    // stabilizers and the gauges alike: the stabilizers are built as soon as
+    // its IMU track is in (the motion for the gauges is worked out after),
+    // and a bar shows while the clip on screen's is read.
+    m_stabilizers.setTracks([this](const QString &path, bool &reading) {
+        auto imu = m_telemetry->track(path);
+        reading = !imu && m_telemetry->trackPending(path);
+        return imu;
+    });
+    connect(m_telemetry, &TelemetryCache::progress, this, [this](const QString &path) {
+        if (path == shownFilePath())
+            updateReadProgress();
+    });
+    connect(m_telemetry, &TelemetryCache::trackReady, this, [this](const QString &path) {
+        updateReadProgress();
+        bool stabilized = previewing() && m_sourceClip && m_sourceClip->sourcePath == path &&
+                          StabilizerCache::captureTimingOn(*m_sourceClip);
+        for (int i = 0; i < m_timeline->count() && !stabilized; ++i) {
+            const ClipItem &c = m_timeline->clipAt(i);
+            stabilized = c.sourcePath == path && StabilizerCache::captureTimingOn(c);
+        }
+        if (!stabilized)
+            return;
+        ensureStabilizers();
+        // The capture-time correction is baked into stitched frames: a
+        // paused frame stitched before the track was in is stitched again.
+        // (Playing, the next frames carry it.)
+        const ClipItem *c = m_timeline->clipById(m_clipId);
+        if (!m_playing && !previewing() && c && c->sourcePath == path &&
+            StabilizerCache::captureTimingOn(*c))
+            QMetaObject::invokeMethod(m_controller, "seek", Qt::QueuedConnection,
+                                      Q_ARG(qint64, m_lastTimelineMs));
+    });
     m_controller->setViewProvider(m_frameViews.provider());
     // The copy of every clip's reframe path and grade that presented frames
     // take their view from: refreshed with any change to them or the clips.
@@ -865,10 +899,14 @@ void MainWindow::connectOverlaysAndAudio()
     });
     // A file's GPS and motion read in the background: the overlays reading
     // them, and the selected one's note on where there's none.
+    // A file's GPS and motion in: the titles and gauges that read them, if
+    // any do (a read for a stabilizer alone changes nothing here).
     connect(m_telemetry, &TelemetryCache::ready, this, [this](const QString &path) {
+        if (!renderjobs::anyTitleTelemetry(*m_timeline))
+            return;
         bool used = false;
         for (int i = 0; i < m_timeline->count() && !used; ++i)
-            used = m_timeline->clipAt(i).sourcePath == path;
+            used = !m_timeline->clipAt(i).flat && m_timeline->clipAt(i).sourcePath == path;
         if (!used)
             return;
         pushInsetsToController();
@@ -2152,9 +2190,34 @@ void MainWindow::pushInsetsToController()
                                                   m_controller->layerLender())); // thread-safe
 }
 
+renderjobs::Tracks MainWindow::tracks() const
+{
+    return [telemetry = m_telemetry](const QString &path) { return telemetry->trackWait(path); };
+}
+
+QString MainWindow::shownFilePath() const
+{
+    if (previewing())
+        return m_sourcePath;
+    const ClipItem *c = m_timeline->clipById(m_clipId);
+    return c && !c->flat ? c->sourcePath : QString();
+}
+
+void MainWindow::updateReadProgress()
+{
+    const QString path = shownFilePath();
+    if (path.isEmpty() || !m_telemetry->trackPending(path)) {
+        m_editToolbar->hideProgress();
+        return;
+    }
+    m_editToolbar->showProgress(tr("Reading motion data from %1…").arg(QFileInfo(path).fileName()),
+                                m_telemetry->progressOf(path));
+}
+
 renderjobs::FieldSources MainWindow::fieldSources(bool wait)
 {
     renderjobs::FieldSources out;
+    out.tracks = tracks();
     const bool clock = renderjobs::anyTitleClock(*m_timeline);
     const bool gps = renderjobs::anyTitleTelemetry(*m_timeline);
     if (!clock && !gps)
@@ -3793,6 +3856,7 @@ void MainWindow::recheckMissingMedia()
     m_waveforms->forget(fresh);
     m_clipFacts->forget(fresh);
     m_telemetry->forget(fresh);
+    m_stabilizers.forget(fresh);
     m_measurements->forgetFailures(fresh);
     for (const QString &path : fresh)
         m_audioTrackCounts.remove(path); // a video copied over may have sound now
@@ -3800,6 +3864,8 @@ void MainWindow::recheckMissingMedia()
         m_mediaInfo.remove(path); // a split recording's parts on the disk may differ now
     if (mainTrack)
         syncTimeline(); // the ⚠ marks; a clip that's back plays again
+    if (!fresh.isEmpty())
+        ensureStabilizers(); // the new files' tracks, read again
     onTracksChanged(); // the track rows, overlays and sound skip missing clips
     refreshClipPanels();
     if (!fresh.isEmpty())

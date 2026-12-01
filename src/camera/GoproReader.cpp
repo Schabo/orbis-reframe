@@ -169,7 +169,11 @@ struct GpmdFile {
     // Every sample of the sensor track: its presentation time in
     // microseconds and its bytes, in order. The other streams are discarded
     // unread. False, with `err`, when the track can't be read to its end.
-    bool samples(std::vector<std::pair<int64_t, Bytes>>& out, std::string& err) {
+    // `progress` (0..1, by the samples' time through the file) follows it:
+    // the samples are spread over the whole file, a seek each. When it asks
+    // to stop, false with `stopped` set and `err` empty.
+    bool samples(std::vector<std::pair<int64_t, Bytes>>& out, std::string& err,
+                 const camera::ReadProgress& progress = {}, bool* stopped = nullptr) {
         out.clear();
         if (gpmd < 0)
             return true;
@@ -182,11 +186,22 @@ struct GpmdFile {
             return false;
         }
         const AVRational us{1, AV_TIME_BASE};
+        const int64_t fileUs = fmt->duration > 0 ? fmt->duration : 0;
         int rc = 0;
         while ((rc = av_read_frame(fmt, pkt)) >= 0) {
-            if (pkt->stream_index == gpmd && pkt->size > 0 && pkt->pts != AV_NOPTS_VALUE)
+            if (pkt->stream_index == gpmd && pkt->size > 0 && pkt->pts != AV_NOPTS_VALUE) {
                 out.emplace_back(av_rescale_q(pkt->pts, fmt->streams[gpmd]->time_base, us),
                                  Bytes(pkt->data, pkt->data + pkt->size));
+                if (progress && fileUs > 0 &&
+                    !progress(std::clamp(static_cast<double>(out.back().first) / fileUs, 0.0,
+                                         1.0))) {
+                    av_packet_unref(pkt);
+                    av_packet_free(&pkt);
+                    if (stopped)
+                        *stopped = true;
+                    return false;
+                }
+            }
             av_packet_unref(pkt);
         }
         av_packet_free(&pkt);
@@ -709,8 +724,11 @@ CameraReader::Result GoproReader::read(const std::vector<orbiscore::InsvStreamIn
 // One file's motion: its gyro rows with the nearest accelerometer row, in
 // camera body axes, on the file's own clock (frameTimes from its packets),
 // mapped and timed by `mode`, the clip's row (its IMU axes and lag).
+// `stopped` is set when `progress` asked the read to stop.
 static std::optional<orbiscore::ImuTrack> imuOfFile(const std::string& path,
-                                                    const GoproMode& mode) {
+                                                    const GoproMode& mode,
+                                                    const camera::ReadProgress& progress,
+                                                    bool& stopped) {
     GpmdFile file;
     std::string err;
     if (!file.open(path)) {
@@ -718,7 +736,9 @@ static std::optional<orbiscore::ImuTrack> imuOfFile(const std::string& path,
         return std::nullopt;
     }
     std::vector<std::pair<int64_t, Bytes>> packets;
-    if (!file.samples(packets, err) || packets.size() < 2) {
+    if (!file.samples(packets, err, progress, &stopped) || packets.size() < 2) {
+        if (stopped)
+            return std::nullopt;
         logUnread(path, "motion", err.empty() ? "its sensor track has fewer than two samples"
                                                    : err);
         return std::nullopt;
@@ -840,17 +860,31 @@ static std::optional<orbiscore::ImuTrack> imuOfFile(const std::string& path,
     return track;
 }
 
-std::optional<orbiscore::ImuTrack> GoproReader::readImu(const ClipMetadata& clip) const {
+std::optional<orbiscore::ImuTrack> GoproReader::readImu(const ClipMetadata& clip,
+                                                      const ReadProgress& progress) const {
     const GoproMode& mode = FindGoproMode(clip.model, clip.lensWidth, clip.lensHeight);
+    bool stopped = false;
     if (clip.parts.size() <= 1)
-        return imuOfFile(clip.path, mode);
+        return imuOfFile(clip.path, mode, progress, stopped);
     // A take in chapters: each chapter's track by its own file, then one.
     // The chapters run on one camera clock (measured: each starts exactly
     // where the one before ends), and each keeps its own frame times.
     std::vector<orbiscore::ImuTrackPart> tracks;
     for (size_t k = 0; k < clip.parts.size(); ++k) {
         const Part& part = clip.parts[k];
-        auto track = imuOfFile(part.path, mode);
+        // Each chapter's share of the whole read is its share of the take.
+        camera::ReadProgress partProgress;
+        if (progress && clip.durationMs > 0) {
+            const double total = static_cast<double>(clip.durationMs) * 1000.0;
+            const double from = static_cast<double>(part.startUs) / total;
+            const double span = static_cast<double>(part.durationUs) / total;
+            partProgress = [&progress, from, span](double f) {
+                return progress(std::clamp(from + f * span, 0.0, 1.0));
+            };
+        }
+        auto track = imuOfFile(part.path, mode, partProgress, stopped);
+        if (stopped)
+            return std::nullopt;
         if (!track) {
             std::fprintf(stderr, "[camera] no motion data in %s, chapter %zu of %s\n",
                          part.path.c_str(), k + 1, clip.path.c_str());

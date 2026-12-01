@@ -89,12 +89,15 @@ void MainWindow::startSubjectTracking(const QRectF &box)
     req.seed = track::seedFromViewBox(box.x(), box.y(), box.width(), box.height(), shown.yaw,
                                       shown.pitch, shown.roll, lens.fovY, lens.distortion,
                                       aspect, lens.panini, lens.fisheye);
-    const ReframeExportController::ClipJob job = exportJobFor(*c); // the stab, as exported
+    ReframeExportController::ClipJob job = exportJobFor(*c); // the stab, as exported
     req.clipPath = c->sourcePath.toStdString();
     req.fromMs = from;
     req.toMs = to;
     req.fps = c->fps;
-    req.stab = job.stab;
+    run.buildStab = [job](const std::function<bool(double)> &progress) mutable {
+        job.buildStab(progress); // on the run's thread: the motion data may still be read
+        return job.stab;
+    };
     req.seamCorrection = job.seamCorrection;
     req.lensColour = job.lensColour;
     req.blur = job.blur;

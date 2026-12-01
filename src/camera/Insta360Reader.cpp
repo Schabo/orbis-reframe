@@ -791,7 +791,8 @@ CameraReader::Result Insta360Reader::read(const std::vector<orbiscore::InsvStrea
     return Result::Read;
 }
 
-std::optional<orbiscore::ImuTrack> Insta360Reader::readImu(const ClipMetadata& clip) const {
+std::optional<orbiscore::ImuTrack> Insta360Reader::readImu(const ClipMetadata& clip,
+                                                  const ReadProgress&) const {
     const orbiscore::InsvModel& model = orbiscore::FindInsvModel(clip.model);
     if (clip.photoCount > 0) {
         if (!clip.hasMotion)

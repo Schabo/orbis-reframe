@@ -25,10 +25,7 @@ bool ClipViewSource::open(std::string &err)
 
 void ClipViewSource::prepare()
 {
-    const ReframeExportController::ClipJob &job = m_spec.job;
-    if (!job.stab && m_spec.buildStab.mode != orbiscore::StabMode::Off)
-        m_spec.job.stab = ReframeExportController::buildStabilizer(job.clipPath, m_spec.buildStab,
-                                                                   m_spec.syncMs);
+    m_spec.job.buildStab();
     if (m_spec.fps > 0.0)
         m_fps = m_spec.fps;
 }
