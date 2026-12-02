@@ -545,6 +545,12 @@ private:
     // Paused at a frame the source refused for its blur (noteBlurRefused):
     // the decoder reads on at the next play or seek.
     bool m_blurParked = false;
+    // The newest frame the source refused for its blur, while playing: its
+    // seek generation and timeline time. Never queued, but the decoder is
+    // past it -- the picture staying on the frame before isn't the decoder
+    // falling behind (kMaxBehindMs).
+    uint64_t m_refusedGen = 0;
+    qint64 m_refusedMs = 0;
     std::chrono::steady_clock::time_point m_readRetryAt;
     bool m_gpuRoomPending = false; // makeGpuRoom: the decoder makes room
     bool m_gpuRoomEvenShown = false; // ... the active source's too, if paused

@@ -1149,11 +1149,14 @@ void PlaybackController::decoderLoop()
         if (refused) {
             noteBlurRefused(cur.seg.clipId);
             if (frame.timestamp_ms < cur.seg.outMs) {
+                std::lock_guard<std::mutex> lk(m_mx);
                 // Paused, the frames after it aren't the playhead's: none
                 // until play or a seek.
                 if (!playing) {
-                    std::lock_guard<std::mutex> lk(m_mx);
                     m_blurParked = true;
+                } else if (m_seekGen == gen) {
+                    m_refusedGen = gen;
+                    m_refusedMs = cur.startMs + cur.seg.localAtSourceMs(frame.timestamp_ms);
                 }
                 continue;
             }

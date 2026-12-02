@@ -2,13 +2,16 @@
 // (a 16x fast forward) makes the clock wait for the picture, so the picture
 // never falls far behind it and the next clip starts at its own speed rather
 // than racing to catch up. On a BlankClipSource that takes 4 ms a frame
-// (250 frames/s, where 16x of 25 fps needs 400), no GPU.
+// (250 frames/s, where 16x of 25 fps needs 400), no GPU. And a run of frames
+// the source refuses for its blur doesn't make the clock wait: the decoder
+// is past them, only the picture stays.
 
 #include "BlankClipSource.h"
 #include "PlaybackController.h"
 #include "PlaybackTuning.h"
 
 #include <QCoreApplication>
+#include <QEventLoop>
 #include <QTimer>
 
 #include <algorithm>
@@ -62,11 +65,85 @@ qint64 timelineOf(qint64 sourceMs)
     return sourceMs < kFastOutMs ? sourceMs / 16 : kFastOutMs / 16 + (sourceMs - kFastOutMs);
 }
 
-} // namespace
+// Refuses the frames of [kRefusedFromMs, kRefusedToMs) for their blur, as a
+// stitch with more privacy regions than it takes does; 30 ms a frame, a
+// little faster than the clip plays.
+constexpr qint64 kRefusedFromMs = 2000;
+constexpr qint64 kRefusedToMs = 5000;
 
-int main(int argc, char **argv)
+class RefusingSource : public BlankClipSource {
+public:
+    RefusingSource() : BlankClipSource(kFps, kDurationMs, false) {}
+    stitch::Frame ReadFrame() override
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(30));
+        stitch::Frame f = BlankClipSource::ReadFrame();
+        m_refused = f.timestamp_ms >= kRefusedFromMs && f.timestamp_ms < kRefusedToMs;
+        if (m_refused)
+            f.rgba.clear(); // no picture, its time kept
+        return f;
+    }
+    const std::string &GetLastError() const override { return m_refused ? m_why : m_none; }
+    ReadFailure GetLastFailure() const override
+    {
+        return m_refused ? ReadFailure::TooManyBlurRegions : ReadFailure::None;
+    }
+
+private:
+    bool m_refused = false;
+    const std::string m_why = "too many privacy regions";
+    const std::string m_none;
+};
+
+void testRefusedRun()
 {
-    QCoreApplication app(argc, argv);
+    PlaybackController controller;
+    controller.setSourceFactory([] { return std::make_unique<RefusingSource>(); });
+    PlaybackController::Segment seg;
+    seg.sourcePath = QStringLiteral("refusing.360");
+    seg.inMs = 0;
+    seg.outMs = 6000;
+    seg.clipId = 1;
+    seg.fps = kFps;
+    seg.sourceDurationMs = kDurationMs;
+
+    // The clock's place at each hold: none inside the refused run, nor long
+    // after it (the decoder never falls behind here).
+    qint64 at = 0;
+    std::vector<qint64> holds;
+    bool ended = false;
+    QObject::connect(&controller, &PlaybackController::positionChanged,
+                     [&](qint64 ms, qint64) { at = ms; });
+    QObject::connect(&controller, &PlaybackController::clockHeldChanged, [&](bool h) {
+        if (h)
+            holds.push_back(at);
+    });
+    QObject::connect(&controller, &PlaybackController::playingChanged, [&](bool playing) {
+        if (!playing)
+            ended = true;
+    });
+
+    QEventLoop loop;
+    controller.setTimeline({seg});
+    QTimer::singleShot(500, &controller, [&] { controller.play(); });
+    QTimer::singleShot(15000, &loop, [&] { loop.quit(); }); // a hang fails below
+    QTimer poll;
+    QObject::connect(&poll, &QTimer::timeout, [&] {
+        if (ended)
+            loop.quit();
+    });
+    poll.start(50);
+    loop.exec();
+    CHECK(ended);
+    size_t late = 0;
+    for (qint64 ms : holds)
+        late += ms > 0 ? 1 : 0; // the first is the start's preroll
+    std::printf("playback_pace_test: refused run: %zu hold(s) after the start\n", late);
+    CHECK(late == 0);
+}
+
+void testFastThenSlow()
+{
     PlaybackController controller;
     controller.setSourceFactory([] { return std::make_unique<SlowSource>(); });
 
@@ -97,16 +174,17 @@ int main(int argc, char **argv)
             ended = true;
     });
 
+    QEventLoop loop;
     controller.setTimeline({fast, slow});
     QTimer::singleShot(500, &controller, [&] { controller.play(); });
-    QTimer::singleShot(20000, &app, [&] { app.quit(); }); // a hang fails below
+    QTimer::singleShot(20000, &loop, [&] { loop.quit(); }); // a hang fails below
     QTimer poll;
     QObject::connect(&poll, &QTimer::timeout, [&] {
         if (ended)
-            app.quit();
+            loop.quit();
     });
     poll.start(50);
-    app.exec();
+    loop.exec();
     CHECK(ended);
 
     // How far the clock ever ran ahead of the newest frame read by then. It
@@ -132,7 +210,15 @@ int main(int argc, char **argv)
     CHECK(!reads.empty() && !clock.empty());
     CHECK(held); // it did wait
     CHECK(worst <= playbacktuning::kMaxBehindMs + 100);
+}
 
+} // namespace
+
+int main(int argc, char **argv)
+{
+    QCoreApplication app(argc, argv);
+    testFastThenSlow();
+    testRefusedRun();
     if (g_failures) {
         std::fprintf(stderr, "%d check(s) failed\n", g_failures);
         return 1;

@@ -653,6 +653,7 @@ void PlaybackController::tick()
     bool chosenIsCurrent = false;
     bool queueEmpty = true;
     bool shownCurrent = false;
+    qint64 refusedMs = -1; // the newest frame refused for its blur, -1 = none since the seek
     bool eof = false;
     {
         std::lock_guard<std::mutex> lk(m_mx);
@@ -701,6 +702,8 @@ void PlaybackController::tick()
         }
         queueEmpty = m_queue.empty();
         shownCurrent = m_shownGen == m_seekGen;
+        if (m_refusedGen == m_seekGen)
+            refusedMs = m_refusedMs;
         // Paused at a frame too busy to blur, nothing more comes until play:
         // not a wait to show "Buffering…" for.
         eof = m_decoderEof || (m_blurParked && !playing);
@@ -764,12 +767,15 @@ void PlaybackController::tick()
         }
     }
 
-    // Every frame decoded so far shown and the picture still kMaxBehindMs
-    // behind the clock: wait for the decoder. Go on once a frame ahead of
-    // the clock is queued.
+    // Every frame decoded so far shown and the decoder still kMaxBehindMs
+    // behind the clock: wait for it. Go on once it has read a frame ahead of
+    // the clock. A frame refused for its blur counts as read: the picture
+    // stays on the one before, but the decoder isn't behind.
     if (playing) {
         const bool nothingAhead = queueEmpty && !eof && shownCurrent;
-        m_waitingForDecoder = nothingAhead && (m_waitingForDecoder || clockMs - m_shownMs > kMaxBehindMs);
+        const qint64 readMs = std::max(m_shownMs, refusedMs);
+        m_waitingForDecoder = nothingAhead && (m_waitingForDecoder ? readMs <= clockMs
+                                                                    : clockMs - readMs > kMaxBehindMs);
     }
 
     presentInsets(clockMs, playing);
