@@ -1010,6 +1010,14 @@ if(Qt6Test_FOUND)
         add_test(NAME render_jobs_test COMMAND render_jobs_test
                  ${CMAKE_CURRENT_SOURCE_DIR}/sample_footage)
 
+        # The export's window (a part of the timeline) against the whole
+        # export: the same frames and sound. Needs a hardware encoder (77,
+        # skipped, without).
+        add_executable(export_range_test tests/export_range_test.cpp)
+        target_link_libraries(export_range_test PRIVATE orbis_app test_media PkgConfig::FFMPEG)
+        add_test(NAME export_range_test COMMAND export_range_test)
+        set_tests_properties(export_range_test PROPERTIES SKIP_RETURN_CODE 77)
+
         # A crossfade's layer borrowing playback's source of its clip and
         # handing it back (on a blank source: no GPU).
         add_executable(layer_lease_test tests/layer_lease_test.cpp)

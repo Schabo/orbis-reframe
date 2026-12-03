@@ -161,6 +161,12 @@ public:
         // The overlay tracks' clips, bottom-most first: composited into every
         // output frame at its timeline time.
         std::vector<exportpipe::InsetClipJob> insets;
+        // The part of the timeline exported, ms on it: [fromMs, toMs), on
+        // the output's frame grid; toMs <= 0 = to the end. The clips, mix and
+        // insets stay the whole timeline's -- the window is cut from them, so
+        // a part comes out frame for frame as in the whole export.
+        qint64 fromMs = 0;
+        qint64 toMs = 0;
     };
 
     // One still frame of `clip` at `sourceMs` (the first source frame at or

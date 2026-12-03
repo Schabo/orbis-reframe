@@ -16,6 +16,7 @@
 #include <QFileInfo>
 
 #include <algorithm>
+#include <limits>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -264,8 +265,26 @@ void ReframeExportController::run(const Request &req)
         clipStartMs[i] = startMs;
         firstFrame[i] = frameAtOrAfter(startMs);
         frames[i] = std::max<int64_t>(0, frameAtOrAfter(endMs) - firstFrame[i]);
-        totalFrames += frames[i];
         startMs = endMs;
+    }
+    // The window (Request::fromMs / toMs) on the timeline's frames: output
+    // frame k is timeline frame k0 + k. Each clip writes its frames
+    // [skip, limit) of the ones it fills; one outside the window none.
+    const int64_t k0 = req.fromMs > 0 ? frameAtOrAfter(req.fromMs) : 0;
+    const int64_t kEnd =
+        req.toMs > 0 ? frameAtOrAfter(req.toMs) : std::numeric_limits<int64_t>::max();
+    std::vector<int64_t> skip(n), limit(n);
+    for (int i = 0; i < n; ++i) {
+        skip[i] = std::clamp<int64_t>(k0 - firstFrame[i], 0, frames[i]);
+        limit[i] = std::clamp<int64_t>(kEnd - firstFrame[i], skip[i], frames[i]);
+        totalFrames += limit[i] - skip[i];
+    }
+    if (req.fromMs > 0 || req.toMs > 0) {
+        if (totalFrames <= 0) {
+            emit finished(false, tr("Nothing of the timeline is in the part to export."),
+                          req.outPath);
+            return;
+        }
     }
     if (totalFrames <= 0)
         totalFrames = 1;
@@ -336,10 +355,11 @@ void ReframeExportController::run(const Request &req)
     auto insets = std::make_shared<exportpipe::InsetCompositor>(req.insets, req.outWidth,
                                                                 req.outHeight, req.fps);
     if (!insets->empty())
-        writer->setFrameHook([insets, fps = req.fps](int64_t k, uint8_t *y, int ys, uint8_t *uv,
-                                                     int uvs, bool p010, std::string &e) {
-            return insets->composite(exportpipe::TimelineTime::ofFrame(k, fps), y, ys, uv, uvs, e,
-                                     p010);
+        writer->setFrameHook([insets, fps = req.fps, k0](int64_t k, uint8_t *y, int ys,
+                                                         uint8_t *uv, int uvs, bool p010,
+                                                         std::string &e) {
+            return insets->composite(exportpipe::TimelineTime::ofFrame(k0 + k, fps), y, ys, uv,
+                                     uvs, e, p010);
         });
     // Said in the "Export complete" message: a 10-bit export that is 8-bit
     // after all, or has 360 clips that only got 8 bits (no fused GPU pass).
@@ -357,9 +377,22 @@ void ReframeExportController::run(const Request &req)
     int64_t framesBefore = 0;
     std::vector<float> pcm;
     std::vector<uint8_t> black; // a flat clip's frames, NV12 (BT.709 limited range)
+    // The audio mix's timeline sample at the window's start.
+    const int64_t audioFrom = std::llround(k0 * kAudioRate / req.fps);
+    // The progress counts the clips rendered (those the window takes
+    // something of); an error names the clip by its place on the timeline.
+    const auto inWindow = [&](int i) { return frames[i] == 0 || limit[i] > skip[i]; };
+    int rendered = 0;
+    for (int i = 0; i < n; ++i)
+        rendered += inWindow(i);
+    int ordinal = 0;
     for (int i = 0; i < n && !cancelled; ++i) {
+        if (!inWindow(i))
+            continue; // outside the window
+        ++ordinal;
+        const int64_t count = limit[i] - skip[i];
         const double base = framesBefore * 100.0 / totalFrames;
-        const double span = frames[i] * 100.0 / totalFrames;
+        const double span = count * 100.0 / totalFrames;
         // A stabilizer still to be built (ClipJob::stabTrack) is built now:
         // waiting for its track is this clip's first progress, the bar held
         // where the clip starts and the label saying how far the read is.
@@ -367,7 +400,7 @@ void ReframeExportController::run(const Request &req)
         ClipJob c = req.clips[i];
         if (c.stabTrack) {
             const QString readLabel =
-                tr("Reading motion data, clip %1 of %2…").arg(i + 1).arg(n);
+                tr("Reading motion data, clip %1 of %2…").arg(ordinal).arg(rendered);
             emitPct(base, readLabel);
             long shown = -1;
             const bool built = c.buildStab([&](double f) {
@@ -385,7 +418,7 @@ void ReframeExportController::run(const Request &req)
                 break;
             }
         }
-        const QString label = tr("Rendering clip %1 of %2…").arg(i + 1).arg(n);
+        const QString label = tr("Rendering clip %1 of %2…").arg(ordinal).arg(rendered);
         // Per-clip failures name the clip so a mid-export error is traceable
         // back to the timeline.
         auto failClip = [&](const QString &e) {
@@ -399,12 +432,14 @@ void ReframeExportController::run(const Request &req)
             if (!withAudio)
                 return true;
             // Audio up to the end of output frame `outFrames` on the timeline.
-            const int64_t target = std::llround(outFrames * kAudioRate / req.fps);
+            const int64_t target =
+                std::llround((k0 + outFrames) * kAudioRate / req.fps) - audioFrom;
             const int64_t need = target - writer->audioFramesWritten();
             if (need <= 0)
                 return true;
             pcm.assign(static_cast<size_t>(need) * kAudioChannels, 0.0f);
-            mixer.mixInto(pcm.data(), writer->audioFramesWritten(), need); // the audio tracks
+            mixer.mixInto(pcm.data(), audioFrom + writer->audioFramesWritten(),
+                          need); // the audio tracks
             orbiscore::AudioMixer::limit(pcm.data(), need * kAudioChannels);
             return writer->addAudio(pcm.data(), need, err);
         };
@@ -415,7 +450,7 @@ void ReframeExportController::run(const Request &req)
             black.resize(size_t(req.outWidth) * req.outHeight * 3 / 2);
             std::fill(black.begin(), black.begin() + size_t(req.outWidth) * req.outHeight, 16);
             std::fill(black.begin() + size_t(req.outWidth) * req.outHeight, black.end(), 128);
-            for (int64_t k = 0; k < frames[i]; ++k) {
+            for (int64_t k = skip[i]; k < limit[i]; ++k) {
                 if (m_cancel.load(std::memory_order_relaxed)) {
                     cancelled = true;
                     break;
@@ -426,9 +461,9 @@ void ReframeExportController::run(const Request &req)
                     failClip(QString::fromStdString(err));
                     return;
                 }
-                emitPct(base + span * static_cast<double>(k + 1) / frames[i], label);
+                emitPct(base + span * static_cast<double>(k + 1 - skip[i]) / count, label);
             }
-            framesBefore += frames[i];
+            framesBefore += count;
             continue;
         }
 
@@ -466,10 +501,27 @@ void ReframeExportController::run(const Request &req)
         sc.seamColourBlend = c.seamColourBlend;
         sc.seamFlow = c.seamFlow;
 
+        // Where reading starts: the in-point, or in a window that starts
+        // inside the clip, half a source frame before its first frame's
+        // source time (the seek lands at or after it; frames before that
+        // frame's are dropped, as any the output doesn't take).
+        const bool part = skip[i] > 0 || limit[i] < frames[i];
+        const qint64 readFromMs =
+            skip[i] > 0 ? std::max<qint64>(c.trimInMs,
+                                          qint64(std::floor(targetSrcUs(skip[i]) / 1000.0 - srcHalfMs)))
+                        : c.trimInMs;
+        const qint64 readToMs =
+            limit[i] < frames[i]
+                ? std::min<qint64>(c.trimOutMs,
+                                   qint64(std::ceil(targetSrcUs(limit[i] - 1) / 1000.0 + srcHalfMs)))
+                : c.trimOutMs;
+
         // The clip's seam as playback has it: its analysis, made here for the
         // frames that haven't been analysed yet.
-        const QString seamLabel = tr("Analysing the seam, clip %1 of %2…").arg(i + 1).arg(n);
-        if (!analyseSeam(c, c.trimInMs, c.trimOutMs, &m_cancel,
+        const QString seamLabel =
+            tr("Analysing the seam, clip %1 of %2…").arg(ordinal).arg(rendered);
+        if (!analyseSeam(c, part ? readFromMs : c.trimInMs, part ? readToMs : c.trimOutMs,
+                         &m_cancel,
                          [&](double) { emitPct(base, seamLabel); })) {
             cancelled = true;
             break;
@@ -479,7 +531,7 @@ void ReframeExportController::run(const Request &req)
         // room after that the clip decodes on the processor, and says so.
         core::waitForGpuRoom(3000, &m_cancel);
         auto src = std::make_unique<stitch::NativeStitchSource>();
-        if (!src->Open(c.clipPath.toStdString(), sc) || !src->SeekTo(c.trimInMs)) {
+        if (!src->Open(c.clipPath.toStdString(), sc) || !src->SeekTo(readFromMs)) {
             failClip(QString::fromStdString(src->GetLastError()));
             return;
         }
@@ -523,7 +575,7 @@ void ReframeExportController::run(const Request &req)
             }
         };
 
-        int64_t written = 0;
+        int64_t written = skip[i]; // of the clip's frames, those before the window included
         // The grade with the film grain's frame: the timeline frame the
         // next picture is written at first. A picture repeated (a slower
         // source, slow motion) keeps its grain.
@@ -537,7 +589,7 @@ void ReframeExportController::run(const Request &req)
         auto repeatsFor = [&](int64_t ptsUs) {
             const double untilUs = double(ptsUs) + srcHalfMs * 1000.0;
             int64_t n = 0;
-            while (written + n < frames[i] && targetSrcUs(written + n) < untilUs)
+            while (written + n < limit[i] && targetSrcUs(written + n) < untilUs)
                 ++n;
             return n;
         };
@@ -584,7 +636,7 @@ void ReframeExportController::run(const Request &req)
             written += reps;
             return true;
         };
-        while (written < frames[i]) {
+        while (written < limit[i]) {
             if (m_cancel.load(std::memory_order_relaxed)) {
                 cancelled = true;
                 break;
@@ -601,7 +653,7 @@ void ReframeExportController::run(const Request &req)
                     }
                     break;
                 }
-                if (ff.timestamp_ms + srcHalfMs < c.trimInMs)
+                if (ff.timestamp_ms + srcHalfMs < readFromMs)
                     continue; // straggler ahead of the in-point
                 checkDepth(ff.p010);
                 lastFlat = std::move(ff);
@@ -618,7 +670,7 @@ void ReframeExportController::run(const Request &req)
                 }
                 // NativeStitchSource::SeekTo already lands at-or-after trimInMs;
                 // drop any straggler still ahead of the in-point just in case.
-                if (eq.timestamp_ms + srcHalfMs < c.trimInMs)
+                if (eq.timestamp_ms + srcHalfMs < readFromMs)
                     continue;
                 lastEq = std::move(eq);
                 lastPtsUs = lastEq.timestamp_us;
@@ -626,8 +678,8 @@ void ReframeExportController::run(const Request &req)
             }
             if (!putLast(repeatsFor(lastPtsUs)))
                 return;
-            if (frames[i] > 0)
-                emitPct(base + span * static_cast<double>(written) / frames[i], label);
+            if (count > 0)
+                emitPct(base + span * static_cast<double>(written - skip[i]) / count, label);
         }
         // The file ended before the clip's span on the timeline did. Every
         // later picture, overlay and sound is placed by the frames written,
@@ -636,15 +688,17 @@ void ReframeExportController::run(const Request &req)
         // time (up to the next source frame, plus an output frame for the
         // ms-rounded trim): a cadence the conform's nearest-frame rule rounds
         // a frame short at the end (a 29.97 fps file into 30 fps).
-        if (!cancelled && written < frames[i]) {
+        // With a window, its end in the clip: a window ending inside the
+        // clip stops the reading there, which isn't the file ending.
+        if (!cancelled && written < limit[i]) {
             const double srcFrameUs = 1e6 / (probe.fps > 0 ? probe.fps : req.fps);
             const double holdUntilUs = lastPtsUs + srcFrameUs + outFrameMs * c.speed * 1000.0;
-            const int64_t missing = frames[i] - written;
-            if (lastPtsUs < 0 || targetSrcUs(frames[i] - 1) >= holdUntilUs) {
+            const int64_t missing = limit[i] - written;
+            if (lastPtsUs < 0 || targetSrcUs(limit[i] - 1) >= holdUntilUs) {
                 failClip(tr("the file ended %1 frames before the clip's end on the timeline "
                             "(%2 of %3 frames). Was it replaced by a shorter file? Trim the "
                             "clip's end to where the file ends.")
-                             .arg(missing)
+                             .arg(frames[i] - written)
                              .arg(written)
                              .arg(frames[i]));
                 return;
@@ -663,7 +717,7 @@ void ReframeExportController::run(const Request &req)
                                             QString::fromStdString(fb.codec));
         if (fb.stitch || (fb.decode && fb.codec.empty()))
             cpuClips << QFileInfo(c.clipPath).fileName();
-        framesBefore += frames[i];
+        framesBefore += count;
     }
 
     if (cancelled) {
