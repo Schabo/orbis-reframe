@@ -108,6 +108,18 @@ class QTimer;
 //   labelled with a hollow diamond (and says why in its tooltip) -- it
 //   exports a static forward view. The lane stops short of the clip's ends,
 //   which stay trim handles.
+//   Export range: a stretch of the timeline picked to export, drawn
+//   tinted over the rows with a handle at each end in the ruler. In range
+//   select mode (setRangeSelectMode; Select on the edit toolbar) a
+//   drag anywhere but the headers sweeps it out (snapping to the playhead
+//   and cuts), a click on a main-track clip takes that clip's span; either
+//   ends the mode -> rangeSelectModeChanged(false). Its handles drag its
+//   ends at any time. While an end moves the viewport shows it
+//   (scrubRequested, then seekRequested on release). Changes ->
+//   exportRangeChanged. View state: it stays at its times on the timeline
+//   when the clips change (as the playhead does), cut back when the timeline
+//   gets shorter, gone when nothing of it is left; MainWindow drops it when
+//   another project opens.
 //   Zoom: Ctrl+wheel (around the pointer) or zoomIn / zoomOut / zoomToFit;
 //   the wheel or the scrollbar under the tracks pans.
 //   Height: whatever the window gives it; rows that don't fit scroll up and
@@ -296,6 +308,19 @@ public:
     // keysDeleteRequested for the selection, if there is one; clears it.
     void deleteSelectedKeys();
 
+    // The export range, timeline ms [from, to); none when to <= from.
+    bool hasExportRange() const { return m_rangeToMs > m_rangeFromMs; }
+    qint64 exportRangeFromMs() const { return m_rangeFromMs; }
+    qint64 exportRangeToMs() const { return m_rangeToMs; }
+    // Set (clamped to the timeline) or cleared; emits exportRangeChanged
+    // when it changes.
+    void setExportRange(qint64 fromMs, qint64 toMs);
+    void clearExportRange() { setExportRange(0, 0); }
+    bool rangeSelectMode() const { return m_rangeSelect; }
+    void setRangeSelectMode(bool on); // emits rangeSelectModeChanged when it changes
+    // The least span an export range can have.
+    static constexpr qint64 kMinRangeMs = 100;
+
 public slots:
     void zoomIn();   // around the playhead if it's in view, else the centre
     void zoomOut();
@@ -303,6 +328,8 @@ public slots:
 
 signals:
     void seekRequested(qint64 timelineMs);  // exact: a press, a drag's release
+    void exportRangeChanged(qint64 fromMs, qint64 toMs); // 0, 0 = none
+    void rangeSelectModeChanged(bool on);
     // Remove the reframe keys at these source times from clip `clipId` (the
     // keys selected in its lane, as shown: its active pane's).
     void keysDeleteRequested(int clipId, const QVector<qint64> &sourceMs);
@@ -513,7 +540,9 @@ private:
     int dropIndexForX(int x) const;         // gap index in [0, count]
     // `ms` snapped to the nearest playhead / cut / audio edge within a few px
     // (excluding the clip being dragged).
-    qint64 snapMs(qint64 ms, int excludeClipId) const;
+    // `playheadMs` >= 0: snap to that instead of the playhead (a drag that
+    // moves the playhead itself snaps to where it was at the press).
+    qint64 snapMs(qint64 ms, int excludeClipId, qint64 playheadMs = -1) const;
     int mainTop() const;
     int rowsHeight() const;   // every row, unscrolled
     int scrollBarTop() const; // the bottom of the rows' view
@@ -555,7 +584,7 @@ private:
 
     enum class Drag {
         None, Seek, TrimIn, TrimOut, Reorder, KeySelect, AudioMove, AudioTrimIn, AudioTrimOut,
-        TrackMove
+        TrackMove, RangeNew, RangeIn, RangeOut
     };
     Drag m_drag = Drag::None;
     // A gesture on a main-track clip: the clip, and its row in m_rows. The
@@ -603,6 +632,27 @@ private:
     bool m_dropMain = false;  // the video files go on the main track (pointer over it, or no clips yet)
     int m_dropIndex = 0;      // the main-track position they'd go in at
     qint64 m_dropMs = 0;
+
+    // The export range (timeline ms; none when to <= from) and its select
+    // mode. A RangeNew drag sweeps from m_rangeAnchorMs.
+    qint64 m_rangeFromMs = 0;
+    qint64 m_rangeToMs = 0;
+    bool m_rangeSelect = false;
+    qint64 m_rangeAnchorMs = 0;
+    int m_rangeGrabDx = 0; // a handle drag: its end's x less the pointer's
+    qint64 m_rangePressPlayheadMs = 0; // a range drag: the playhead at the press
+    // The timeline ms a range drag shows in the viewport: the end it moves
+    // (the end's last frame for the range's end, which it doesn't include).
+    qint64 rangePreviewMs(Drag drag, qint64 pointerMs) const;
+    // The export range's handle at its start (`end` false) or end, in the
+    // ruler; null without a range.
+    QRect rangeHandle(bool end) const;
+    // Which of the range's ends a press at `pos` grabs: 1 its start, 2 its
+    // end, 0 neither (its handles, or in select mode its edge lines).
+    int rangeEdgeAt(QPoint pos) const;
+    // The range as a drag of kind `drag` (RangeNew / In / Out) at timeline
+    // `ms` makes it, snapped to the playhead and cuts.
+    void rangeDragTo(Drag drag, qint64 ms);
 
     // In-place rename of a track.
     QLineEdit *m_renameEdit = nullptr;

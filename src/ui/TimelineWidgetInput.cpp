@@ -198,7 +198,24 @@ void TimelineWidget::mousePressEvent(QMouseEvent *e)
     m_reorderTarget = -1;
     m_drag = Drag::None;
 
+    // The export range's ends: their handles, or in select mode their lines.
+    if (const int edge = rangeEdgeAt(e->pos())) {
+        m_drag = edge == 1 ? Drag::RangeIn : Drag::RangeOut;
+        // Held where it was grabbed: the end doesn't jump to the pointer.
+        m_rangeGrabDx = xForTimelineMs(edge == 1 ? m_rangeFromMs : m_rangeToMs) - e->pos().x();
+        m_rangePressPlayheadMs = m_playheadMs;
+        return;
+    }
     const Hit h = hitTest(e->pos());
+    // Select mode: a sweep over the rows makes a new range (a click on a
+    // clip takes its span, on release); the ruler still seeks, so the
+    // playhead can be put where the range should snap to.
+    if (m_rangeSelect && h.kind != Hit::Header && h.kind != Hit::None && h.kind != Hit::Ruler) {
+        m_drag = Drag::RangeNew;
+        m_rangePressPlayheadMs = m_playheadMs;
+        m_rangeAnchorMs = std::min(snapMs(m_pressMs, -1), m_totalMs);
+        return;
+    }
     // Picking anything else drops a selection of keys; the ruler (seeking)
     // and the headers keep it, and a press in a clip's key lane decides
     // below.
@@ -325,6 +342,14 @@ void TimelineWidget::mouseMoveEvent(QMouseEvent *e)
             m_hoverKey = k;
             update();
         }
+        if (rangeEdgeAt(e->pos())) {
+            setCursor(Qt::SizeHorCursor);
+            return;
+        }
+        if (m_rangeSelect) {
+            setCursor(h.kind == Hit::Header ? Qt::ArrowCursor : Qt::CrossCursor);
+            return;
+        }
         if (k.index >= 0) {
             setCursor(Qt::PointingHandCursor);
             return;
@@ -424,6 +449,18 @@ void TimelineWidget::autoScrollTick()
 void TimelineWidget::dragTo(QPoint pos)
 {
     switch (m_drag) {
+    case Drag::RangeNew:
+        if (m_dragMoved) { // a click takes a clip's span instead
+            rangeDragTo(m_drag, timelineMsAt(pos.x()));
+            if (hasExportRange()) // the moving end, in the viewport
+                emit scrubRequested(rangePreviewMs(m_drag, timelineMsAt(pos.x())));
+        }
+        break;
+    case Drag::RangeIn:
+    case Drag::RangeOut: // any move: a handle is for the fine adjustment
+        rangeDragTo(m_drag, timelineMsAt(pos.x() + m_rangeGrabDx));
+        emit scrubRequested(rangePreviewMs(m_drag, 0));
+        break;
     case Drag::Seek:
         if (m_dragMoved) // a click's jitter isn't a drag
             emit scrubRequested(std::min(timelineMsAt(pos.x()), m_totalMs));
@@ -633,6 +670,29 @@ void TimelineWidget::mouseReleaseEvent(QMouseEvent *e)
     m_autoScroll->stop();
 
     switch (drag) {
+    case Drag::RangeNew: {
+        bool picked = false;
+        if (m_dragMoved) {
+            rangeDragTo(drag, timelineMsAt(e->pos().x()));
+            picked = hasExportRange();
+            if (picked) // the exact frame the sweep ended on
+                emit seekRequested(rangePreviewMs(drag, timelineMsAt(e->pos().x())));
+        } else if (const Hit h = hitTest(e->pos()); h.kind == Hit::MainClip) {
+            const Row &r = m_rows[h.row];
+            setExportRange(r.startMs, r.startMs + r.durMs);
+            picked = hasExportRange();
+        }
+        if (picked)
+            setRangeSelectMode(false); // the handles adjust it from here
+        break;
+    }
+    case Drag::RangeIn:
+    case Drag::RangeOut:
+        if (e->pos() != m_pressPos) {
+            rangeDragTo(drag, timelineMsAt(e->pos().x() + m_rangeGrabDx));
+            emit seekRequested(rangePreviewMs(drag, 0));
+        }
+        break;
     case Drag::Seek:
         // A drag may have shown keyframes; land on the exact frame. A click
         // already sought on press.
@@ -830,6 +890,20 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
     const Hit h = hitTest(e->pos());
     QMenu menu(this);
     const qint64 atMs = timelineMsAt(e->pos().x());
+
+    // Select mode: a right click calls it off.
+    if (m_rangeSelect) {
+        setRangeSelectMode(false);
+        return;
+    }
+    // An export range's handle: clear the range.
+    if (rangeEdgeAt(e->pos())) {
+        QAction *clear = menu.addAction(tr("Clear export range"));
+        clear->setObjectName(QStringLiteral("exportRangeClearAction"));
+        if (menu.exec(e->globalPos()) == clear)
+            clearExportRange();
+        return;
+    }
 
     if (h.kind == Hit::Transition) {
         const int leftClipId = m_transitions[h.row].leftClipId;

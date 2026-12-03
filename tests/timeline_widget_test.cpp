@@ -5,7 +5,7 @@
 // when the widget is shorter than them, also while a drag is held at
 // their edge; folding a video's sound tracks; keyframe diamonds that
 // highlight and seek; selecting keys in a clip's key lane and deleting them;
-// gestures held while the model changes under them.
+// gestures held while the model changes under them; the export range.
 // Exit code is the failure count.
 // ORBIS_TIMELINE_SHOT=<path> saves a picture of the widget at the end.
 
@@ -1725,6 +1725,111 @@ void testTrimShortClip()
     }
 }
 
+// The export range: swept out in select mode (which then ends), a clip's
+// span on a click, its handles in the ruler moving its ends (held where
+// grabbed, snapping to a cut), and clamped / dropped when the timeline
+// shortens. Outside select mode a drag on a clip is the clip's.
+void testExportRange()
+{
+    Fixture f;
+    QSignalSpy changed(&f.w, &TimelineWidget::exportRangeChanged);
+    QSignalSpy mode(&f.w, &TimelineWidget::rangeSelectModeChanged);
+    QSignalSpy selected(&f.w, &TimelineWidget::clipSelected);
+    QSignalSpy moved(&f.w, &TimelineWidget::clipMoved);
+    QSignalSpy seek(&f.w, &TimelineWidget::seekRequested);
+    CHECK(!f.w.hasExportRange());
+
+    // Swept over the main track, 3..8 s.
+    f.w.setRangeSelectMode(true);
+    CHECK(mode.count() == 1 && mode.last().at(0).toBool());
+    drag(&f.w, QPoint(Fixture::x(3000), mainY()), QPoint(Fixture::x(8000), mainY()));
+    CHECK(f.w.hasExportRange());
+    CHECK(std::abs(f.w.exportRangeFromMs() - 3000) <= 20);
+    CHECK(std::abs(f.w.exportRangeToMs() - 8000) <= 20);
+    CHECK(!f.w.rangeSelectMode() && mode.count() == 2); // picked: the mode ends
+    CHECK(selected.isEmpty() && moved.isEmpty());       // not a click / move on the clip
+    CHECK(!changed.isEmpty() && changed.last().at(1).toLongLong() == f.w.exportRangeToMs());
+    // The viewport showed the moving end, and lands on its last frame.
+    QSignalSpy scrub(&f.w, &TimelineWidget::scrubRequested);
+    CHECK(seek.count() == 1 && seek.last().at(0).toLongLong() == f.w.exportRangeToMs() - 1);
+    seek.clear();
+
+    // The start's handle (a tab right of its line in the ruler), grabbed 4
+    // px in and moved 1 s on: the start moves 1 s.
+    const qint64 from = f.w.exportRangeFromMs();
+    drag(&f.w, QPoint(Fixture::x(from) + 4, kRulerH / 2),
+         QPoint(Fixture::x(from + 1000) + 4, kRulerH / 2));
+    CHECK(std::abs(f.w.exportRangeFromMs() - (from + 1000)) <= 20);
+    // Shown in the viewport as it moves, and on release.
+    CHECK(!scrub.isEmpty() && scrub.last().at(0).toLongLong() == f.w.exportRangeFromMs());
+    CHECK(seek.count() == 1 && seek.last().at(0).toLongLong() == f.w.exportRangeFromMs());
+    seek.clear();
+    // The end's handle (left of its line), dragged to just short of the cut
+    // at 10 s: it snaps onto it.
+    const qint64 to = f.w.exportRangeToMs();
+    drag(&f.w, QPoint(Fixture::x(to) - 4, kRulerH / 2), QPoint(Fixture::x(9960) - 4, kRulerH / 2));
+    CHECK(f.w.exportRangeToMs() == 10000);
+    CHECK(seek.last().at(0).toLongLong() == 9999); // the end's last frame
+    seek.clear();
+    // The playhead following the end (as MainWindow does with the scrubs):
+    // moved in 2 px steps, the end doesn't stick to it -- it snaps to where
+    // the playhead was at the press, not to the one the drag moves.
+    {
+        const auto follow = QObject::connect(&f.w, &TimelineWidget::scrubRequested, &f.w,
+                                             [&](qint64 ms) { f.w.setPlayhead(ms); });
+        const qint64 start = f.w.exportRangeFromMs();
+        const int x0 = Fixture::x(start) + 4;
+        QTest::mousePress(&f.w, Qt::LeftButton, Qt::NoModifier, QPoint(x0, kRulerH / 2));
+        for (int i = 1; i <= 50; ++i)
+            QTest::mouseMove(&f.w, QPoint(x0 + 2 * i, kRulerH / 2));
+        QTest::mouseRelease(&f.w, Qt::LeftButton, Qt::NoModifier, QPoint(x0 + 100, kRulerH / 2));
+        QObject::disconnect(follow);
+        CHECK(std::abs(f.w.exportRangeFromMs() - (start + 2000)) <= 20);
+        f.w.setPlayhead(7000);
+        seek.clear();
+    }
+    // ... and can't cross the start.
+    drag(&f.w, QPoint(Fixture::x(10000) - 4, kRulerH / 2), QPoint(Fixture::x(1000), kRulerH / 2));
+    CHECK(f.w.exportRangeToMs() - f.w.exportRangeFromMs() == TimelineWidget::kMinRangeMs);
+
+    // Not in select mode: a drag on the clip body is the clip's (a reorder).
+    drag(&f.w, QPoint(Fixture::x(13000), mainY()), QPoint(Fixture::x(2000), mainY()));
+    CHECK(moved.count() == 1);
+    seek.clear();
+
+    // Select mode, a click on clip b: its span. The ruler still seeks.
+    f.w.setRangeSelectMode(true);
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier, QPoint(Fixture::x(16000), kRulerH / 2));
+    CHECK(seek.count() == 1 && f.w.rangeSelectMode());
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier, QPoint(Fixture::x(15000), mainY()));
+    CHECK(f.w.exportRangeFromMs() == 10000 && f.w.exportRangeToMs() == 20000);
+    CHECK(!f.w.rangeSelectMode());
+    // A click on an empty stretch of a track picks nothing; the mode stays on.
+    f.w.setRangeSelectMode(true);
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier, QPoint(Fixture::x(4000), trackY(1)));
+    CHECK(f.w.exportRangeFromMs() == 10000 && f.w.exportRangeToMs() == 20000);
+    CHECK(f.w.rangeSelectMode());
+    f.w.setRangeSelectMode(false);
+
+    // Clamped to the timeline; dropped when nothing of it is left.
+    f.w.setExportRange(5000, 30000);
+    CHECK(f.w.exportRangeFromMs() == 5000 && f.w.exportRangeToMs() == 20000);
+    f.w.setExportRange(12000, 20000);
+    TimelineWidget::Clip a;
+    a.id = 1;
+    a.label = "a";
+    a.trimOutMs = a.sourceDurationMs = 10000;
+    f.w.setClips({a});
+    CHECK(!f.w.hasExportRange());
+    CHECK(changed.last().at(0).toLongLong() == 0 && changed.last().at(1).toLongLong() == 0);
+    if (const char *shot = std::getenv("ORBIS_TIMELINE_RANGE_SHOT")) {
+        f.w.setExportRange(2000, 7500);
+        f.w.grab().save(QString::fromLocal8Bit(shot));
+        f.w.setRangeSelectMode(true);
+        f.w.grab().save(QString::fromLocal8Bit(shot).replace(".png", "-select.png"));
+    }
+}
+
 int main(int argc, char **argv)
 {
     qputenv("QT_QPA_PLATFORM", "offscreen");
@@ -1756,6 +1861,7 @@ int main(int argc, char **argv)
     testGestureAcrossModelChange();
     testSpeedMenu();
     testTrimShortClip();
+    testExportRange();
     if (g_failures == 0)
         std::printf("timeline_widget_test: all checks passed\n");
     else

@@ -73,6 +73,16 @@ void testButtons()
     checkClick(bar, "reframeDeleteKeyButton", &EditToolbar::deleteKeyRequested);
     checkClick(bar, "reframeDeleteAllButton", &EditToolbar::clearReframeRequested);
 
+    // Select: a toggle that asks the timeline; the timeline's mode, pushed
+    // back in, sets it without asking again.
+    QSignalSpy selecting(&bar, &EditToolbar::rangeSelectRequested);
+    if (auto *sel = find<QToolButton>(&bar, "rangeSelectButton")) {
+        QTest::mouseClick(sel, Qt::LeftButton);
+        CHECK(sel->isChecked() && selecting.count() == 1 && selecting.last().at(0).toBool());
+        bar.setRangeSelecting(false); // a part was picked
+        CHECK(!sel->isChecked() && selecting.count() == 1);
+    }
+
     // Arm: a toggle, by click or by the A key's slot.
     QSignalSpy armed(&bar, &EditToolbar::reframeArmedChanged);
     if (auto *arm = find<QToolButton>(&bar, "reframeArmButton")) {
@@ -83,11 +93,11 @@ void testButtons()
     }
 }
 
-// The middle of the trim-in .. delete-all buttons, in the bar.
+// The middle of the trim-in .. Select buttons (the centred group), in the bar.
 int toolsCentre(EditToolbar &bar)
 {
     auto *first = find<QToolButton>(&bar, "trimInButton");
-    auto *last = find<QToolButton>(&bar, "reframeDeleteAllButton");
+    auto *last = find<QToolButton>(&bar, "rangeSelectButton");
     if (!first || !last)
         return -1;
     return (first->geometry().left() + last->geometry().right()) / 2;

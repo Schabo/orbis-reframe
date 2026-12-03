@@ -10,6 +10,10 @@
 #include <QSettings>
 #include <QSize>
 #include <QSpinBox>
+#include <QTimeEdit>
+#include <QToolButton>
+
+#include <algorithm>
 
 namespace {
 
@@ -27,46 +31,65 @@ constexpr qint64 kAudioKbps = 192;
 
 } // namespace
 
-ExportOptionsDialog::ExportOptionsDialog(int clipCount, qint64 rangeMs, int keyCount, double fps,
-                                         const QStringList &keylessClips,
+ExportOptionsDialog::ExportOptionsDialog(const Scope &scope, double fps,
                                          const OutputSettings &output, QWidget *parent)
-    : QDialog(parent), m_fps(fps), m_rangeMs(rangeMs)
+    : QDialog(parent), m_scopeNow(scope), m_fps(fps)
 {
     setWindowTitle(tr("Export Flat Video"));
     setModal(true);
 
     auto *form = new QFormLayout(this);
+    m_form = form;
 
-    const qint64 secs = rangeMs / 1000;
-    const QString clips =
-        clipCount > 1 ? tr("%n clips · ", nullptr, clipCount) : QString();
-    auto *summary = new QLabel(
-        tr("%1%2:%3 of footage · %4 · %5 fps")
-            .arg(clips)
-            .arg(secs / 60, 2, 10, QLatin1Char('0'))
-            .arg(secs % 60, 2, 10, QLatin1Char('0'))
-            .arg(keyCount == 0   ? tr("no keyframes — static forward view")
-                 : keyCount == 1 ? tr("1 reframe keyframe")
-                                 : tr("%1 reframe keyframes").arg(keyCount))
-            .arg(QString::number(fps, 'g', 5)),
-        this);
-    form->addRow(tr("Exporting:"), summary);
+    // What's exported: the whole timeline, or the part selected on it (its
+    // toolbar's Select); × goes back to the whole timeline.
+    m_scopeLabel = new QLabel(this);
+    m_scopeLabel->setObjectName(QStringLiteral("exportScope"));
+    m_whole = new QToolButton(this);
+    m_whole->setObjectName(QStringLiteral("exportWhole"));
+    m_whole->setText(QStringLiteral("×"));
+    m_whole->setAutoRaise(true);
+    m_whole->setToolTip(tr("Export the whole timeline"));
+    connect(m_whole, &QToolButton::clicked, this, &ExportOptionsDialog::wholeTimelineRequested);
+    auto *scopeRow = new QHBoxLayout;
+    scopeRow->addWidget(m_scopeLabel, 1);
+    scopeRow->addWidget(m_whole);
+    form->addRow(tr("Export:"), scopeRow);
 
-    // Some clips keyed, some not: name the ones that will look straight
-    // forward (with none keyed, the summary already says so).
-    if (keyCount > 0 && !keylessClips.isEmpty()) {
-        constexpr int kMaxListed = 6;
-        QStringList listed = keylessClips.mid(0, kMaxListed);
-        if (keylessClips.size() > kMaxListed)
-            listed << tr("and %n more", nullptr, int(keylessClips.size() - kMaxListed));
-        auto *warn = new QLabel(
-            tr("⚠ These clips have no reframe keyframes and export a static forward view:") +
-                QStringLiteral("<br>") + listed.join(QStringLiteral("<br>")),
-            this);
-        warn->setTextFormat(Qt::RichText);
-        warn->setWordWrap(true);
-        form->addRow(tr("Not reframed:"), warn);
-    }
+    // Where the part starts and ends, to type in; the timeline's part
+    // follows once a field is left (or Enter), not at every keystroke, so
+    // the part and the picture don't jump while a time is half typed.
+    m_from = new QTimeEdit(this);
+    m_from->setObjectName(QStringLiteral("exportFrom"));
+    m_to = new QTimeEdit(this);
+    m_to->setObjectName(QStringLiteral("exportTo"));
+    auto *timesRow = new QHBoxLayout;
+    timesRow->addWidget(m_from);
+    timesRow->addWidget(new QLabel(tr("to"), this));
+    timesRow->addWidget(m_to);
+    timesRow->addStretch(1);
+    form->addRow(tr("From:"), timesRow);
+    const auto edited = [this] {
+        const qint64 from = m_from->time().msecsSinceStartOfDay();
+        const qint64 to = m_to->time().msecsSinceStartOfDay();
+        const Scope &sc = m_scopeNow;
+        const qint64 wasFrom = sc.whole ? 0 : sc.fromMs;
+        const qint64 wasTo = sc.whole ? sc.totalMs : sc.toMs;
+        if (from != wasFrom || to != wasTo)
+            emit rangeEdited(from, to);
+    };
+    connect(m_from, &QTimeEdit::editingFinished, this, edited);
+    connect(m_to, &QTimeEdit::editingFinished, this, edited);
+
+    m_summary = new QLabel(this);
+    form->addRow(tr("Exporting:"), m_summary);
+
+    // Some clips keyed, some not: the ones that will look straight forward
+    // are named (with none keyed, the summary already says so).
+    m_keyless = new QLabel(this);
+    m_keyless->setTextFormat(Qt::RichText);
+    m_keyless->setWordWrap(true);
+    form->addRow(tr("Not reframed:"), m_keyless);
 
     // The project aspect's presets, plus the project size itself if it isn't
     // one (a hand-edited .orp); the project size is preselected.
@@ -135,7 +158,7 @@ ExportOptionsDialog::ExportOptionsDialog(int clipCount, qint64 rangeMs, int keyC
         if (quality() == OutputSettings::Quality::Custom)
             m_customMbps->setValue(s.value(kCustomMbpsKey, 40).toInt());
     }
-    updateRate();
+    showScope();
     connect(m_resolution, &QComboBox::currentIndexChanged, this, &ExportOptionsDialog::updateRate);
     connect(m_codec, &QComboBox::currentIndexChanged, this, &ExportOptionsDialog::updateRate);
     connect(m_quality, &QComboBox::currentIndexChanged, this, &ExportOptionsDialog::updateRate);
@@ -146,6 +169,57 @@ ExportOptionsDialog::ExportOptionsDialog(int clipCount, qint64 rangeMs, int keyC
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     form->addRow(buttons);
+}
+
+void ExportOptionsDialog::setScope(const Scope &scope)
+{
+    m_scopeNow = scope;
+    showScope();
+}
+
+void ExportOptionsDialog::showScope()
+{
+    const Scope &sc = m_scopeNow;
+    m_scopeLabel->setText(sc.label);
+    m_whole->setVisible(!sc.whole);
+    {
+        // Hours only for a timeline that long.
+        const QString format = sc.totalMs >= 3600000 ? QStringLiteral("H:mm:ss.zzz")
+                                                     : QStringLiteral("mm:ss.zzz");
+        const QTime end = QTime::fromMSecsSinceStartOfDay(int(std::min<qint64>(sc.totalMs, 86399999)));
+        for (QTimeEdit *e : {m_from, m_to}) {
+            const QSignalBlocker block(e);
+            e->setDisplayFormat(format);
+            e->setTimeRange(QTime(0, 0), end);
+        }
+        const QSignalBlocker b1(m_from), b2(m_to);
+        m_from->setTime(QTime::fromMSecsSinceStartOfDay(int(sc.whole ? 0 : sc.fromMs)));
+        m_to->setTime(QTime::fromMSecsSinceStartOfDay(int(sc.whole ? sc.totalMs : sc.toMs)));
+    }
+    m_rangeMs = sc.rangeMs;
+    const qint64 secs = sc.rangeMs / 1000;
+    const QString clips =
+        sc.clipCount > 1 ? tr("%n clips · ", nullptr, sc.clipCount) : QString();
+    m_summary->setText(tr("%1%2:%3 of footage · %4 · %5 fps")
+                           .arg(clips)
+                           .arg(secs / 60, 2, 10, QLatin1Char('0'))
+                           .arg(secs % 60, 2, 10, QLatin1Char('0'))
+                           .arg(sc.keyCount == 0   ? tr("no keyframes — static forward view")
+                                : sc.keyCount == 1 ? tr("1 reframe keyframe")
+                                                   : tr("%1 reframe keyframes").arg(sc.keyCount))
+                           .arg(QString::number(m_fps, 'g', 5)));
+    const bool someKeyless = sc.keyCount > 0 && !sc.keylessClips.isEmpty();
+    if (someKeyless) {
+        constexpr int kMaxListed = 6;
+        QStringList listed = sc.keylessClips.mid(0, kMaxListed);
+        if (sc.keylessClips.size() > kMaxListed)
+            listed << tr("and %n more", nullptr, int(sc.keylessClips.size() - kMaxListed));
+        m_keyless->setText(
+            tr("⚠ These clips have no reframe keyframes and export a static forward view:") +
+            QStringLiteral("<br>") + listed.join(QStringLiteral("<br>")));
+    }
+    m_form->setRowVisible(m_keyless, someKeyless);
+    updateRate();
 }
 
 int ExportOptionsDialog::outWidth() const

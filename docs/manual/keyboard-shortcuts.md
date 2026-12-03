@@ -30,7 +30,7 @@ shortcuts.
 | `Delete` or `Backspace` | Delete the keyframes selected in a clip's keyframe lane. Otherwise: delete the selected clip or transition; with nothing selected, the reframe keyframe at the playhead. |
 | `M` | Add a highlight mark at the playhead, on the clip under it (in a file previewed from the **Media** tab, on the file). |
 | `Shift+M` | Delete the highlight mark at the playhead; one set while recording is hidden. |
-| `Esc` | Clear the selection. While drawing a box for Track subject or Blur a plate: cancel it. In full screen: leave full screen. While a Media tab file previews: back to the timeline. |
+| `Esc` | Clear the selection. While picking a part to export (**Select** on the toolbar above the timeline): stop picking. While drawing a box for Track subject or Blur a plate: cancel it. In full screen: leave full screen. While a Media tab file previews: back to the timeline. |
 | `Ctrl+Z` | Undo. |
 | `Ctrl+Shift+Z` | Redo. |
 

@@ -32,6 +32,7 @@
 #include "FrameViewCache.h"           // FrameViewCache
 #include "ReframeExportController.h" // ReframeExportController::ClipJob
 #include "RenderJobs.h"               // renderjobs::FieldSources
+#include "ExportOptionsDialog.h"      // ExportOptionsDialog::Scope
 #include "../core/ClipItem.h"         // ColorGrade (the copied grade)
 #include "../core/InsetGeometry.h"    // inset::Look (overlays)
 #include "../core/ProjectFolder.h"    // projectfolder::LutUse
@@ -200,10 +201,22 @@ private:
     void setupMediaCheck();
     void connectFullScreen();
 
-    // File -> "Export flat video…": checks (NVENC, the privacy blur), the
-    // options dialog and where to save, then m_exports renders the whole
-    // timeline to one flat .mp4.
+    // File -> "Export flat video…": checks (NVENC, the sources), the
+    // options dialog (what's exported: the part selected on the timeline,
+    // else the whole timeline), the privacy checks and where to save, then
+    // m_exports renders it to one flat .mp4.
     void exportFlatVideo();
+    // What a part of the timeline holds: [fromMs, toMs) (toMs <= fromMs: the
+    // whole timeline, fromMs = toMs = 0), the clips it takes something of
+    // (first..last; -1 for none), and the dialog's summary of it.
+    struct ExportPart {
+        qint64 fromMs = 0, toMs = 0;
+        int first = -1, last = -1;
+        ExportOptionsDialog::Scope scope;
+    };
+    static ExportPart exportPart(const Timeline &tl, qint64 fromMs, qint64 toMs);
+    ExportPart currentExportPart() const; // the export range's, else the whole's
+    double exportFps() const;
     // One timeline clip as the export renders it (renderjobs::clipJob).
     ReframeExportController::ClipJob exportJobFor(const ClipItem &c) const;
     // Player bar camera button / Ctrl+Shift+P: render the frame at the
@@ -611,6 +624,10 @@ private:
     void setEditorActive(bool active);
     // No clip: the panels' no-clip state, the controller idle.
     void bindEmptyTimeline();
+    // Another project (opened, new, closed): the part selected to export on
+    // the timeline, and selecting one, are dropped -- they were the old
+    // project's.
+    void forgetExportPart();
     // Plate scans and waveforms in the project folder's cache/ (the user
     // cache for an untitled or loose project) of `projectFile`; on every
     // file path change, and before a project loads.

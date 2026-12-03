@@ -239,14 +239,15 @@ recorded (see [The timeline](timeline.md)).
 
 ## Exporting the video
 
-**File ▸ Export flat video…** (`Ctrl+E`) turns the whole timeline into a
-normal, flat MP4 video that plays anywhere.
+**File ▸ Export flat video…** (`Ctrl+E`) turns the timeline (all of it, or
+a part you pick on it) into a normal, flat MP4 video that plays anywhere.
 
 <img src="images/export-dialog.jpg" width="489" alt="The Export Flat Video dialog">
 
 1. Choose **File ▸ Export flat video…**.
-2. The dialog sums up what will be exported: how many clips, how long, how
-   many reframe keyframes, and the frame rate.
+2. The dialog sums up what will be exported: the whole timeline or the part
+   picked on it (see [What goes into the export](#what-goes-into-the-export)),
+   how many clips, how long, how many reframe keyframes, and the frame rate.
 3. Pick the **Resolution**: the project's size is selected; the others have
    the same aspect ratio.
 4. Pick the **Codec**:
@@ -297,8 +298,41 @@ levels, fades and noise reduction. Muted tracks and clips stay silent, and
 hidden overlay tracks are left out.
 
 The export runs from the start of the first clip on the video track to the
-end of the last one. There's no way to export only part of the timeline
-yet: to export a part, save the project under another name and trim it.
+end of the last one, unless you pick a part of the timeline to export first.
+To pick one:
+
+1. Click **Select** (the brackets) on the toolbar above the timeline. The
+   timeline's tracks get a coloured frame with a banner saying what to do.
+2. Drag over the timeline's tracks from where the part should start to
+   where it should end, or click a clip on the video track to take all of
+   it. The ends snap to the playhead and the cuts; the ruler still moves the
+   playhead, so you can put it where an end should go first. `Esc`, a
+   right-click or **Select** again stops selecting without picking anything.
+3. The part shows tinted over the timeline, with a handle at each end in
+   the ruler. Drag a handle to move that end; hold `Shift` while dragging to
+   stop it snapping. While an end moves, the picture shows the frame it's
+   on: for the start, the first frame exported; for the end, the last.
+
+**Export** at the top of the export dialog then says what will be exported:
+**Whole timeline**, or **Part of the timeline** and how long it is. **From**
+and **to** under it are where it starts and ends; type a time into either
+and press `Enter` (or move to the next field) to set the part exactly, and
+the picture shows that frame. The **Exporting** summary and the file size
+follow. The **×** beside the part goes back to the whole timeline, as does
+right-clicking a handle on the timeline and choosing **Clear export
+range**.
+
+The part stays on the timeline after the export, ready for the next one,
+until you clear it or open another project. It's a stretch of the
+timeline's time, like the playhead's position: editing clips before it
+(deleting, trimming or moving one) doesn't move it along, so it then
+covers whatever comes to lie there. When the timeline gets shorter than the
+part, the part is cut back to the end, and dropped when nothing of it is
+left.
+
+The part comes out exactly as it does in the whole export: its frames,
+the sound and the audio tracks under it, the overlays over it, and any
+transition inside it or reaching into it.
 
 The quality levels' bitrates depend on the resolution, frame rate and
 codec. **Standard** is 40 Mbit/s for 1080p at 30 fps in H.264, about

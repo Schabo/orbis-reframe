@@ -435,8 +435,31 @@ void TimelineWidget::paintEvent(QPaintEvent *)
         p.drawLine(x, mainTop(), x, mainTop() + kMainH);
     }
 
-    // Playhead, over the ruler too.
+    // The export range: tinted over the rows and the ruler, a line at each
+    // end, and the ends' handles in the ruler (a tab hanging inward, with
+    // a grip).
     p.setClipRect(QRect(cLeft, 0, usableW + kMarginX, rowsBottom));
+    if (hasExportRange()) {
+        const int x0 = xForTimelineMs(m_rangeFromMs), x1 = xForTimelineMs(m_rangeToMs);
+        QColor band = tc.accent;
+        band.setAlpha(40);
+        p.fillRect(QRect(x0, kRulerH, x1 - x0, rowsBottom - kRulerH), band);
+        band.setAlpha(80);
+        p.fillRect(QRect(x0, 0, x1 - x0, kRulerH), band);
+        p.setPen(QPen(tc.accent, 2));
+        p.drawLine(x0, 0, x0, rowsBottom);
+        p.drawLine(x1, 0, x1, rowsBottom);
+        for (const bool end : {false, true}) {
+            const QRect hr = rangeHandle(end);
+            p.fillRect(hr, tc.accent);
+            p.setPen(tc.textOnAccent);
+            const int gx = hr.center().x();
+            p.drawLine(gx - 1, 3, gx - 1, kRulerH - 4);
+            p.drawLine(gx + 1, 3, gx + 1, kRulerH - 4);
+        }
+    }
+
+    // Playhead, over the ruler too.
     const int px = xForTimelineMs(m_playheadMs);
     p.setPen(QPen(tc.playhead, 1));
     p.drawLine(px, 0, px, rowsBottom);
@@ -538,4 +561,25 @@ void TimelineWidget::paintEvent(QPaintEvent *)
     }
     p.setClipping(false);
     p.fillRect(QRect(0, 0, kHeaderW + kMarginX, kRulerH), tc.panel);
+
+    // Range select mode: the tracks framed in the accent, and what to do
+    // there in a banner along their top.
+    if (m_rangeSelect) {
+        const QRect area(cLeft, kRulerH, usableW, rowsBottom - kRulerH);
+        p.setPen(QPen(tc.accent, 2));
+        p.setBrush(Qt::NoBrush);
+        p.drawRect(area.adjusted(1, 1, -1, -1));
+        const QString hint = tr("Drag over the tracks to pick what to export, or click a clip  ·  "
+                                "Esc cancels");
+        const QFontMetrics bfm(font());
+        const int bw = std::min(usableW - 8, bfm.horizontalAdvance(hint) + 20);
+        const QRect banner(cLeft + (usableW - bw) / 2, kRulerH + 4, bw, bfm.height() + 6);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(Qt::NoPen);
+        p.setBrush(tc.accent);
+        p.drawRoundedRect(QRectF(banner), 4, 4);
+        p.setRenderHint(QPainter::Antialiasing, false);
+        p.setPen(tc.textOnAccent);
+        p.drawText(banner, Qt::AlignCenter, bfm.elidedText(hint, Qt::ElideRight, bw - 10));
+    }
 }

@@ -9,6 +9,7 @@
 #include <QMetaObject>
 #include <QPushButton>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -20,6 +21,7 @@
 #include "ReframeExportController.h"
 #include "RenderJobs.h"
 #include "SystemCheck.h"
+#include "TimelineWidget.h"
 #include "panels/AudioPanel.h" // noiseModeName
 #include "panels/ReframePanel.h"
 #include "../core/ClipItem.h"
@@ -55,36 +57,6 @@ void MainWindow::exportFlatVideo()
                                             m_project->mediaPool())))
         return;
 
-    // One output frame rate for the whole timeline: the project's (Project
-    // Settings), or clip 0's when it's "match first clip". Each clip is
-    // conformed to it -- frames dropped or repeated by source time, at the
-    // clip's speed (ReframeExportController).
-    const double fps = m_project->output().effectiveFps(m_timeline->clipAt(0).fps);
-
-    // A clip with the privacy blur on is only exported once all of it that
-    // shows has been scanned for plates: its trimmed range, and the footage
-    // past it that a transition plays.
-    for (int i = 0; i < nclips; ++i) {
-        const ClipItem &c = m_timeline->clipAt(i);
-        qint64 from = c.trimInMs, to = c.trimOutMs;
-        m_timeline->shownSourceRange(c.id, from, to);
-        if (const QString why = m_privacy.blocker(c, from, to); !why.isEmpty()) {
-            QMessageBox::warning(this, tr("Export flat video"), why);
-            return;
-        }
-    }
-    {
-        QStringList stale;
-        for (int i = 0; i < nclips; ++i) {
-            const ClipItem &c = m_timeline->clipAt(i);
-            qint64 from = c.trimInMs, to = c.trimOutMs;
-            m_timeline->shownSourceRange(c.id, from, to);
-            if (const QString w = m_privacy.staleness(c, from, to, true); !w.isEmpty())
-                stale << w;
-        }
-        if (!confirmStalePrivacy(tr("Export flat video"), stale))
-            return;
-    }
     // A voice mode that can't run here: the clip's sound goes out with its
     // background noise. Said first; the user may want it anyway.
     if (const auto voiced = renderjobs::voiceModeClips(*m_timeline); !voiced.empty()) {
@@ -115,33 +87,103 @@ void MainWindow::exportFlatVideo()
         }
     }
 
-    qint64 totalRangeMs = 0;
-    int totalKeys = 0;
-    QStringList keyless; // "2 · name (at 00:12)", in timeline order
-    for (int i = 0; i < nclips; ++i) {
-        const ClipItem &c = m_timeline->clipAt(i);
-        if (c.reframe.isEmpty()) {
-            const qint64 s = totalRangeMs / 1000;
-            keyless << tr("%1 · %2 (at %3:%4)")
-                           .arg(i + 1)
-                           .arg(QFileInfo(c.sourcePath).fileName().toHtmlEscaped())
-                           .arg(s / 60, 2, 10, QLatin1Char('0'))
-                           .arg(s % 60, 2, 10, QLatin1Char('0'));
-        }
-        totalRangeMs += c.timelineDurationMs();
-        totalKeys += c.reframe.count();
-    }
-    if (totalRangeMs < 100) {
+    if (exportPart(*m_timeline, 0, 0).scope.rangeMs < 100) {
         QMessageBox::warning(this, tr("Export flat video"),
                              tr("The timeline is too short to export."));
         return;
     }
 
-    ExportOptionsDialog opts(nclips, totalRangeMs, totalKeys, fps, keyless, m_project->output(),
-                             this);
-    if (opts.exec() != QDialog::Accepted)
+    // What to export is the part selected on the timeline (none: the whole
+    // timeline), picked there before; the dialog shows it, and its × and
+    // From / To change it while it's open.
+    ExportOptionsDialog opts(currentExportPart().scope, exportFps(), m_project->output(), this);
+    connect(&opts, &ExportOptionsDialog::wholeTimelineRequested, m_timelineWidget,
+            &TimelineWidget::clearExportRange);
+    // From / To typed in: the part on the timeline, and the end changed
+    // shown in the viewport (the end's last frame for To). The whole span
+    // is the whole timeline; a part shorter than the least is ignored (the
+    // fields go back to the part as it is).
+    connect(&opts, &ExportOptionsDialog::rangeEdited, this, [this, &opts](qint64 from, qint64 to) {
+        if (to - from < TimelineWidget::kMinRangeMs) {
+            opts.setScope(currentExportPart().scope);
+            return;
+        }
+        const ExportPart was = currentExportPart();
+        if (from <= 0 && to >= was.scope.totalMs)
+            m_timelineWidget->clearExportRange();
+        else
+            m_timelineWidget->setExportRange(from, to);
+        const qint64 wasFrom = was.scope.whole ? 0 : was.fromMs;
+        emit m_timelineWidget->seekRequested(from != wasFrom ? from : std::max(from, to - 1));
+    });
+    const QMetaObject::Connection follow =
+        connect(m_timelineWidget, &TimelineWidget::exportRangeChanged, &opts,
+                [this, &opts] { opts.setScope(currentExportPart().scope); });
+    const int answer = opts.exec();
+    disconnect(follow);
+    if (answer != QDialog::Accepted)
         return;
     opts.rememberQuality();
+
+    const ExportPart part = currentExportPart();
+    if (part.first < 0)
+        return;
+    const double fps = exportFps();
+
+    // A clip with the privacy blur on is only exported once all of it that
+    // shows has been scanned for plates: its trimmed range, and the footage
+    // past it that a transition plays. Asked: the clips the part takes
+    // something of, and a clip beside it only for the footage a transition
+    // reaching into the part plays of it (past its trim).
+    struct Shown {
+        const ClipItem *clip;
+        qint64 fromMs, toMs;
+    };
+    QVector<Shown> shown;
+    for (int i = part.first; i <= part.last; ++i) {
+        const ClipItem &c = m_timeline->clipAt(i);
+        qint64 from = c.trimInMs, to = c.trimOutMs;
+        m_timeline->shownSourceRange(c.id, from, to);
+        shown.push_back({&c, from, to});
+    }
+    if (!part.scope.whole) {
+        // The transition at a cut, if it plays footage past the trims and
+        // reaches into [fromMs, toMs).
+        const auto reaching = [&](int leftIndex) -> const Transition * {
+            const Transition *t = m_timeline->transitionAfter(m_timeline->clipAt(leftIndex).id);
+            if (!t || !t->usesHandles())
+                return nullptr;
+            const Timeline::TransitionSpan sp = m_timeline->transitionSpan(*t);
+            return sp.plays() && sp.endMs() > part.fromMs && sp.startMs() < part.toMs ? t
+                                                                                      : nullptr;
+        };
+        if (part.first > 0 && reaching(part.first - 1)) {
+            const ClipItem &c = m_timeline->clipAt(part.first - 1);
+            qint64 from = c.trimInMs, to = c.trimOutMs;
+            m_timeline->shownSourceRange(c.id, from, to);
+            shown.push_back({&c, c.trimOutMs, to}); // its tail, past the out-point
+        }
+        if (part.last + 1 < nclips && reaching(part.last)) {
+            const ClipItem &c = m_timeline->clipAt(part.last + 1);
+            qint64 from = c.trimInMs, to = c.trimOutMs;
+            m_timeline->shownSourceRange(c.id, from, to);
+            shown.push_back({&c, from, c.trimInMs}); // its head, before the in-point
+        }
+    }
+    for (const Shown &sh : shown)
+        if (const QString why = m_privacy.blocker(*sh.clip, sh.fromMs, sh.toMs); !why.isEmpty()) {
+            QMessageBox::warning(this, tr("Export flat video"), why);
+            return;
+        }
+    {
+        QStringList stale;
+        for (const Shown &sh : shown)
+            if (const QString w = m_privacy.staleness(*sh.clip, sh.fromMs, sh.toMs, true);
+                !w.isEmpty())
+                stale << w;
+        if (!confirmStalePrivacy(tr("Export flat video"), stale))
+            return;
+    }
 
     const QString path = askOutputPath(tr("Export flat video"),
                                        renderjobs::suggestedExportPath(m_project->filePath()),
@@ -157,6 +199,8 @@ void MainWindow::exportFlatVideo()
     req.h265 = opts.h265();
     req.tenBit = opts.tenBit();
     req.bitrateKbps = opts.bitrateKbps();
+    req.fromMs = part.fromMs;
+    req.toMs = part.toMs;
 
     // Per clip: the reframe track and the built stabilizer; the export samples
     // both per decoded frame at its own source time.
@@ -175,6 +219,76 @@ void MainWindow::exportFlatVideo()
     makeGpuRoomForJob();
 
     m_exports->startExport(req);
+}
+
+double MainWindow::exportFps() const
+{
+    // One output frame rate for the whole timeline: the project's (Project
+    // Settings), or clip 0's when it's "match first clip". Each clip is
+    // conformed to it -- frames dropped or repeated by source time, at the
+    // clip's speed (ReframeExportController).
+    return m_project->output().effectiveFps(m_timeline->clipAt(0).fps);
+}
+
+MainWindow::ExportPart MainWindow::currentExportPart() const
+{
+    return m_timelineWidget->hasExportRange()
+               ? exportPart(*m_timeline, m_timelineWidget->exportRangeFromMs(),
+                            m_timelineWidget->exportRangeToMs())
+               : exportPart(*m_timeline, 0, 0);
+}
+
+MainWindow::ExportPart MainWindow::exportPart(const Timeline &tl, qint64 fromMs, qint64 toMs)
+{
+    // The clips the part takes something of, and what they hold.
+    ExportPart part;
+    const bool whole = toMs <= fromMs;
+    part.fromMs = whole ? 0 : fromMs;
+    part.toMs = whole ? 0 : toMs;
+    ExportOptionsDialog::Scope &sc = part.scope;
+    sc.whole = whole;
+    qint64 atMs = 0;
+    for (int i = 0; i < tl.count(); ++i) {
+        const ClipItem &c = tl.clipAt(i);
+        const qint64 endMs = atMs + c.timelineDurationMs();
+        if (whole || (endMs > fromMs && atMs < toMs)) {
+            if (part.first < 0)
+                part.first = i;
+            part.last = i;
+            ++sc.clipCount;
+            sc.keyCount += c.reframe.count();
+            if (c.reframe.isEmpty()) {
+                const qint64 s = atMs / 1000;
+                sc.keylessClips << tr("%1 · %2 (at %3:%4)")
+                                       .arg(i + 1)
+                                       .arg(QFileInfo(c.sourcePath).fileName().toHtmlEscaped())
+                                       .arg(s / 60, 2, 10, QLatin1Char('0'))
+                                       .arg(s % 60, 2, 10, QLatin1Char('0'));
+            }
+        }
+        atMs = endMs;
+    }
+    sc.totalMs = atMs;
+    sc.fromMs = part.fromMs;
+    sc.toMs = part.toMs;
+    if (whole) {
+        sc.rangeMs = atMs;
+        sc.label = tr("Whole timeline");
+    } else {
+        sc.rangeMs = toMs - fromMs;
+        // mm:ss (h:mm:ss from an hour), as the timeline's ruler.
+        const qint64 secs = (sc.rangeMs + 500) / 1000;
+        const QString len =
+            secs >= 3600 ? QStringLiteral("%1:%2:%3")
+                               .arg(secs / 3600)
+                               .arg(secs / 60 % 60, 2, 10, QLatin1Char('0'))
+                               .arg(secs % 60, 2, 10, QLatin1Char('0'))
+                         : QStringLiteral("%1:%2")
+                               .arg(secs / 60, 2, 10, QLatin1Char('0'))
+                               .arg(secs % 60, 2, 10, QLatin1Char('0'));
+        sc.label = tr("Part of the timeline, %1").arg(len);
+    }
+    return part;
 }
 
 ReframeExportController::ClipJob MainWindow::exportJobFor(const ClipItem &c) const

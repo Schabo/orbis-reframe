@@ -94,6 +94,8 @@ void MainWindow::openClip(const QString &clipPath)
 
 void MainWindow::bindEmptyTimeline()
 {
+    // The part picked to export was the old project's.
+    forgetExportPart();
     m_clipId = 0;
     m_clipPath.clear();
     m_fps = 0.0;
@@ -152,6 +154,7 @@ void MainWindow::openProject(const QString &projectPath)
     }
     m_files->noteOpened();
     showEditor();
+    forgetExportPart(); // the part picked to export was the old project's
     if (m_timeline->count() == 0) {
         bindEmptyTimeline();
         return;
@@ -176,6 +179,12 @@ void MainWindow::openProject(const QString &projectPath)
             tr("Source files are not where the project expects them:"), missing,
             renderjobs::missingMediaAdvice(*m_timeline, renderjobs::MissingFor::Timeline));
     syncTimeline(); // opens paused on the first frame
+}
+
+void MainWindow::forgetExportPart()
+{
+    m_timelineWidget->setRangeSelectMode(false);
+    m_timelineWidget->clearExportRange();
 }
 
 void MainWindow::openProjectFile()

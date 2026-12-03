@@ -1044,6 +1044,12 @@ if(Qt6Test_FOUND)
         target_include_directories(export_end_test PRIVATE lib/orbis-core/tests)
         add_test(NAME export_end_test COMMAND export_end_test)
         set_tests_properties(export_end_test PROPERTIES SKIP_RETURN_CODE 77)
+
+        # The export dialog's Export row: the part or the whole timeline,
+        # its × and From / To.
+        add_executable(export_options_dialog_test tests/export_options_dialog_test.cpp)
+        target_link_libraries(export_options_dialog_test PRIVATE orbis_app Qt6::Test)
+        add_test(NAME export_options_dialog_test COMMAND export_options_dialog_test)
     endif()
 
     # The left sidebar and its Media tab (the media pool), found by

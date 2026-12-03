@@ -1,5 +1,7 @@
 #include "TimelineWidget.h"
 
+#include <QGuiApplication>
+
 #include "Theme.h"
 #include "TimelineWidgetLayout.h"
 
@@ -227,7 +229,83 @@ void TimelineWidget::setClips(const QVector<Clip> &clips)
     }
     followDrag(nullptr); // before rebuildLayout: m_rows still has the old clips
     rebuildLayout();
+    // The export range: what's left of it on a shorter timeline.
+    if (hasExportRange())
+        setExportRange(m_rangeFromMs, m_rangeToMs);
     update();
+}
+
+void TimelineWidget::setExportRange(qint64 fromMs, qint64 toMs)
+{
+    fromMs = std::clamp<qint64>(fromMs, 0, m_totalMs);
+    toMs = std::clamp<qint64>(toMs, 0, m_totalMs);
+    if (toMs - fromMs < kMinRangeMs)
+        fromMs = toMs = 0;
+    if (fromMs == m_rangeFromMs && toMs == m_rangeToMs)
+        return;
+    m_rangeFromMs = fromMs;
+    m_rangeToMs = toMs;
+    update();
+    emit exportRangeChanged(fromMs, toMs);
+}
+
+void TimelineWidget::setRangeSelectMode(bool on)
+{
+    if (on == m_rangeSelect)
+        return;
+    if (!on && m_drag == Drag::RangeNew)
+        endDrag();
+    m_rangeSelect = on;
+    setCursor(on ? Qt::CrossCursor : Qt::ArrowCursor);
+    update();
+    emit rangeSelectModeChanged(on);
+}
+
+QRect TimelineWidget::rangeHandle(bool end) const
+{
+    if (!hasExportRange())
+        return {};
+    // A tab hanging inward from the end's line, the ruler's height.
+    constexpr int w = 9;
+    const int x = xForTimelineMs(end ? m_rangeToMs : m_rangeFromMs);
+    return end ? QRect(x - w, 0, w + 1, kRulerH) : QRect(x, 0, w + 1, kRulerH);
+}
+
+int TimelineWidget::rangeEdgeAt(QPoint pos) const
+{
+    if (!hasExportRange() || pos.x() < contentLeft())
+        return 0;
+    // Forgiven a few px; the nearer end when both are that close.
+    const QRect in = rangeHandle(false).adjusted(-3, 0, 3, 3);
+    const QRect out = rangeHandle(true).adjusted(-3, 0, 3, 3);
+    const int dIn = std::abs(pos.x() - xForTimelineMs(m_rangeFromMs));
+    const int dOut = std::abs(pos.x() - xForTimelineMs(m_rangeToMs));
+    const bool onIn = in.contains(pos) || (m_rangeSelect && dIn <= kEdgeGrabPx);
+    const bool onOut = out.contains(pos) || (m_rangeSelect && dOut <= kEdgeGrabPx);
+    if (onIn && onOut)
+        return dIn <= dOut ? 1 : 2;
+    return onIn ? 1 : onOut ? 2 : 0;
+}
+
+void TimelineWidget::rangeDragTo(Drag drag, qint64 ms)
+{
+    // Shift held: no snapping, for an end just short of a cut.
+    if (!(QGuiApplication::keyboardModifiers() & Qt::ShiftModifier))
+        ms = snapMs(ms, -1, m_rangePressPlayheadMs);
+    ms = std::min(ms, m_totalMs);
+    switch (drag) {
+    case Drag::RangeNew:
+        setExportRange(std::min(ms, m_rangeAnchorMs), std::max(ms, m_rangeAnchorMs));
+        break;
+    case Drag::RangeIn:
+        setExportRange(std::min(ms, m_rangeToMs - kMinRangeMs), m_rangeToMs);
+        break;
+    case Drag::RangeOut:
+        setExportRange(m_rangeFromMs, std::max(ms, m_rangeFromMs + kMinRangeMs));
+        break;
+    default:
+        break;
+    }
 }
 
 void TimelineWidget::setTransitions(const QVector<TransitionView> &transitions)
@@ -779,7 +857,17 @@ int TimelineWidget::dropIndexForX(int x) const
     return gap;
 }
 
-qint64 TimelineWidget::snapMs(qint64 ms, int excludeClipId) const
+qint64 TimelineWidget::rangePreviewMs(Drag drag, qint64 pointerMs) const
+{
+    const qint64 last = std::max(m_rangeFromMs, m_rangeToMs - 1);
+    if (drag == Drag::RangeIn)
+        return m_rangeFromMs;
+    if (drag == Drag::RangeOut)
+        return last;
+    return pointerMs < m_rangeAnchorMs ? m_rangeFromMs : last; // a sweep: its moving end
+}
+
+qint64 TimelineWidget::snapMs(qint64 ms, int excludeClipId, qint64 playheadMs) const
 {
     const int x = xForTimelineMs(ms);
     qint64 best = ms;
@@ -792,7 +880,7 @@ qint64 TimelineWidget::snapMs(qint64 ms, int excludeClipId) const
         }
     };
     consider(0);
-    consider(m_playheadMs);
+    consider(playheadMs >= 0 ? playheadMs : m_playheadMs);
     for (const Row &r : m_rows)
         consider(r.startMs + r.durMs);
     for (const TrackView &t : m_tracks)

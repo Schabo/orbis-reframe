@@ -8,6 +8,7 @@
 #include <QIcon>
 #include <QLabel>
 #include <QProgressBar>
+#include <QSignalBlocker>
 #include <QSize>
 #include <QSizePolicy>
 #include <QTimer>
@@ -65,6 +66,15 @@ EditToolbar::EditToolbar(QWidget *parent)
     connect(m_clearReframeButton, &QToolButton::clicked, this,
             &EditToolbar::clearReframeRequested);
 
+    m_rangeSelectButton = makeButton(
+        "rangeSelectButton", QStringLiteral("brackets"),
+        tr("Select a part of the timeline to export: drag over the tracks, or click a clip. "
+           "Its handles in the ruler adjust the ends (Shift: no snapping); Esc stops "
+           "selecting."));
+    m_rangeSelectButton->setCheckable(true);
+    connect(m_rangeSelectButton, &QToolButton::toggled, this,
+            &EditToolbar::rangeSelectRequested);
+
     m_zoomOutButton = makeButton("zoomOutButton", QStringLiteral("zoom-out"),
                                  tr("Zoom out  ( Ctrl+- ): show more of the timeline"));
     m_zoomFitButton = makeButton("zoomFitButton", QStringLiteral("move-horizontal"),
@@ -121,6 +131,8 @@ EditToolbar::EditToolbar(QWidget *parent)
     tools->addWidget(m_armReframeButton);
     tools->addWidget(m_deleteKeyButton);
     tools->addWidget(m_clearReframeButton);
+    tools->addSpacing(14);
+    tools->addWidget(m_rangeSelectButton);
     auto *right = new QHBoxLayout;
     right->setSpacing(2);
     right->addSpacing(12);
@@ -158,6 +170,12 @@ void EditToolbar::setHasReframeKeys(bool hasKeys)
 {
     m_deleteKeyButton->setEnabled(hasKeys);
     m_clearReframeButton->setEnabled(hasKeys);
+}
+
+void EditToolbar::setRangeSelecting(bool on)
+{
+    const QSignalBlocker block(m_rangeSelectButton);
+    m_rangeSelectButton->setChecked(on);
 }
 
 void EditToolbar::showNotice(const QString &text, bool sticky)

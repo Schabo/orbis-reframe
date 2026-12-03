@@ -1134,6 +1134,12 @@ void MainWindow::connectReframe()
         else
             setTrackSelecting(false);
     });
+    // Select on the toolbar: the timeline picks the part to export; its mode
+    // ends by itself once one is picked (or Esc), and the button follows.
+    connect(m_editToolbar, &EditToolbar::rangeSelectRequested, m_timelineWidget,
+            &TimelineWidget::setRangeSelectMode);
+    connect(m_timelineWidget, &TimelineWidget::rangeSelectModeChanged, m_editToolbar,
+            &EditToolbar::setRangeSelecting);
     connect(m_editToolbar, &EditToolbar::zoomOutRequested, m_timelineWidget,
             &TimelineWidget::zoomOut);
     connect(m_editToolbar, &EditToolbar::zoomToFitRequested, m_timelineWidget,
@@ -2947,9 +2953,14 @@ void MainWindow::setupKeyboardShortcuts()
            {QKeySequence(Qt::Key_Delete), QKeySequence(Qt::Key_Backspace)},
            [this] { deleteAtPlayhead(); });
     addKey(edit,
-           tr("Clear the selection (or cancel drawing a Track subject / Blur a plate box, "
+           tr("Clear the selection (or stop picking an export range, cancel drawing a Track "
+              "subject / Blur a plate box, "
               "leave full screen, or go back to the timeline from a Media tab file)"),
            {QKeySequence(Qt::Key_Escape)}, [this] {
+               if (m_timelineWidget->rangeSelectMode()) { // picking an export range
+                   m_timelineWidget->setRangeSelectMode(false);
+                   return;
+               }
                if (m_trackSelecting) {
                    setTrackSelecting(false);
                    return;
