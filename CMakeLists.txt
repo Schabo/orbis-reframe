@@ -1037,8 +1037,9 @@ if(Qt6Test_FOUND)
         set_tests_properties(speed_export_test PROPERTIES SKIP_RETURN_CODE 77)
 
         # A 360 clip whose file ends early: its last picture held over a
-        # frame of rounding, the export failed past that. Needs a hardware
-        # encoder (77, skipped, without).
+        # frame of rounding, the export failed past that -- also for a part
+        # of the timeline, which a part ending before the file does doesn't
+        # set off. Needs a hardware encoder (77, skipped, without).
         add_executable(export_end_test tests/export_end_test.cpp)
         target_link_libraries(export_end_test PRIVATE orbis_app test_media PkgConfig::FFMPEG)
         target_include_directories(export_end_test PRIVATE lib/orbis-core/tests)

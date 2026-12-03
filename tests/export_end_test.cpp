@@ -111,9 +111,9 @@ struct Result {
 };
 
 // The take alone on the timeline, `timelineMs` long (its file's length or
-// more), exported at `fps`, `width` x 160.
+// more), exported at `fps`, `width` x 160: all of it, or [fromMs, toMs).
 Result exportTake(const std::string &take, qint64 timelineMs, double fps, int width,
-                  const QString &out)
+                  const QString &out, qint64 fromMs = 0, qint64 toMs = 0)
 {
     Timeline tl;
     tl.insertClip(0, QString::fromStdString(take), timelineMs, kFps, 128, 64);
@@ -127,6 +127,8 @@ Result exportTake(const std::string &take, qint64 timelineMs, double fps, int wi
     req.bitrateKbps = 4000;
     req.clips.push_back(renderjobs::clipJob(tl.clipAt(0), tl, privacy));
     req.outPath = out;
+    req.fromMs = fromMs;
+    req.toMs = toMs;
     ReframeExportController ctl;
     Result r;
     QObject::connect(&ctl, &ReframeExportController::finished,
@@ -197,6 +199,25 @@ int main(int argc, char **argv)
         CHECK(shorter.message.contains(QStringLiteral("ended")) &&
               shorter.message.contains(QStringLiteral("of %1 frames")
                                            .arg(planned(probe.duration_ms + 1000, 60.0))));
+
+        // A part of the timeline: held and failed the same way where it
+        // reaches the clip's end. One ending before the file does isn't the
+        // file ending early, on a clip past its file's end too.
+        const Result tail = exportTake(take, probe.duration_ms, 60.0, width, out, 500,
+                                       probe.duration_ms);
+        CHECK(tail.ok);
+        CHECK(tail.frames == planned(probe.duration_ms, 60.0) - planned(500, 60.0));
+        const Result tailShort = exportTake(take, probe.duration_ms + 1000, 60.0, width, out,
+                                            500, probe.duration_ms + 1000);
+        CHECK(!tailShort.ok);
+        CHECK(tailShort.message.contains(QStringLiteral("of %1 frames")
+                                             .arg(planned(probe.duration_ms + 1000, 60.0))));
+        const Result head = exportTake(take, probe.duration_ms + 1000, 60.0, width, out, 0,
+                                       1000);
+        std::printf("export_end_test: the first second of a clip past its file's end: %s\n",
+                    head.ok ? "exported" : qPrintable(head.message));
+        CHECK(head.ok);
+        CHECK(head.frames == planned(1000, 60.0));
     }
 
     std::printf(g_failures ? "export_end_test: %d FAILED\n" : "export_end_test: all passed\n",
