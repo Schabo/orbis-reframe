@@ -42,7 +42,7 @@ ExportOptionsDialog::ExportOptionsDialog(const Scope &scope, double fps,
     m_form = form;
 
     // What's exported: the whole timeline, or the part selected on it (its
-    // toolbar's Select); × goes back to the whole timeline.
+    // toolbar's Export range); × goes back to the whole timeline.
     m_scopeLabel = new QLabel(this);
     m_scopeLabel->setObjectName(QStringLiteral("exportScope"));
     m_whole = new QToolButton(this);

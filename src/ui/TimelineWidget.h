@@ -110,7 +110,7 @@ class QTimer;
 //   which stay trim handles.
 //   Export range: a stretch of the timeline picked to export, drawn
 //   tinted over the rows with a handle at each end in the ruler. In range
-//   select mode (setRangeSelectMode; Select on the edit toolbar) a
+//   select mode (setRangeSelectMode; Export range on the edit toolbar) a
 //   drag anywhere but the headers sweeps it out (snapping to the playhead
 //   and cuts), a click on a main-track clip takes that clip's span; either
 //   ends the mode -> rangeSelectModeChanged(false). Its handles drag its

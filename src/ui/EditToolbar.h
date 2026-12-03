@@ -9,7 +9,7 @@ class QTimer;
 
 // The edit toolbar above the timeline: the tools that act on clips at the
 // playhead -- split, trim in / out / restore and the reframe-authoring buttons --
-// centred, then Select (pick a part of the timeline, which the export
+// centred, then Export range (pick a part of the timeline, which the export
 // dialog exports), with a transient notice line and the timeline's zoom
 // buttons at its right end. Playback (and the screenshot) is the player bar's
 // (PlayerBar), under the viewport.
@@ -29,7 +29,7 @@ public slots:
     void setReframeArmed(bool armed);
     // Enables/disables the Del Key / Clr Path buttons.
     void setHasReframeKeys(bool hasKeys);
-    // The Select toggle follows the timeline's select mode (it ends by
+    // The Export range toggle follows the timeline's select mode (it ends by
     // itself once a part is picked); no signal.
     void setRangeSelecting(bool on);
     // A short status line beside the buttons ("Saved …"), cleared after a
@@ -53,7 +53,7 @@ signals:
     void reframeArmedChanged(bool armed);
     void deleteKeyRequested(); // at the playhead -- see trimInRequested()
     void clearReframeRequested();
-    // Select toggled: the timeline picks a part (on), or stops (off).
+    // Export range toggled: the timeline picks a part (on), or stops (off).
     void rangeSelectRequested(bool on);
     // The timeline's zoom (TimelineWidget's zoomOut / zoomToFit / zoomIn).
     void zoomOutRequested();

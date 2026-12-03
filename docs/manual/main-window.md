@@ -244,7 +244,7 @@ the playhead, in the middle of the window. From left to right:
 | <img src="images/icons/reframe-arm.png" width="24" alt=""> Arm reframe authoring | While on, every drag or zoom in the viewport sets a reframe keyframe at the playhead (`A`). |
 | <img src="images/icons/reframe-delete-key.png" width="24" alt=""> Delete keyframe | Deletes the reframe keyframe at the playhead (`Shift+K`). |
 | <img src="images/icons/reframe-delete-all.png" width="24" alt=""> Delete all keyframes | Deletes every reframe keyframe of the clip under the playhead (`Ctrl+Shift+K`). |
-| <img src="images/icons/range-select.png" width="24" alt=""> Select | Picks a part of the timeline to export: drag over the tracks, or click a clip (see [What goes into the export](projects-and-export.md#what-goes-into-the-export)). `Esc` stops selecting. |
+| <img src="images/icons/range-select.png" width="24" alt=""> Export range | Picks a part of the timeline to export: drag over the tracks, or click a clip (see [What goes into the export](projects-and-export.md#what-goes-into-the-export)). `Esc` stops picking. |
 
 At its right end are the timeline's zoom buttons:
 

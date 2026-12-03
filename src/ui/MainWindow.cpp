@@ -1134,7 +1134,7 @@ void MainWindow::connectReframe()
         else
             setTrackSelecting(false);
     });
-    // Select on the toolbar: the timeline picks the part to export; its mode
+    // Export range on the toolbar: the timeline picks the part to export; its mode
     // ends by itself once one is picked (or Esc), and the button follows.
     connect(m_editToolbar, &EditToolbar::rangeSelectRequested, m_timelineWidget,
             &TimelineWidget::setRangeSelectMode);

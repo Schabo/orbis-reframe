@@ -301,13 +301,14 @@ The export runs from the start of the first clip on the video track to the
 end of the last one, unless you pick a part of the timeline to export first.
 To pick one:
 
-1. Click **Select** (the brackets) on the toolbar above the timeline. The
-   timeline's tracks get a coloured frame with a banner saying what to do.
+1. Click **Export range** (the brackets) on the toolbar above the timeline.
+   The timeline's tracks get a coloured frame with a banner saying what to
+   do.
 2. Drag over the timeline's tracks from where the part should start to
    where it should end, or click a clip on the video track to take all of
    it. The ends snap to the playhead and the cuts; the ruler still moves the
    playhead, so you can put it where an end should go first. `Esc`, a
-   right-click or **Select** again stops selecting without picking anything.
+   right-click or **Export range** again stops without picking anything.
 3. The part shows tinted over the timeline, with a handle at each end in
    the ruler. Drag a handle to move that end; hold `Shift` while dragging to
    stop it snapping. While an end moves, the picture shows the frame it's
@@ -316,11 +317,11 @@ To pick one:
 **Export** at the top of the export dialog then says what will be exported:
 **Whole timeline**, or **Part of the timeline** and how long it is. **From**
 and **to** under it are where it starts and ends; type a time into either
-and press `Enter` (or move to the next field) to set the part exactly, and
-the picture shows that frame. The **Exporting** summary and the file size
-follow. The **×** beside the part goes back to the whole timeline, as does
-right-clicking a handle on the timeline and choosing **Clear export
-range**.
+to set the part exactly. `Tab` or a click into another field sets it, and
+the picture shows that frame; `Enter` sets it and starts the export. The
+**Exporting** summary and the file size follow. The **×** beside the part
+goes back to the whole timeline, as does right-clicking a handle on the
+timeline and choosing **Clear export range**.
 
 The part stays on the timeline after the export, ready for the next one,
 until you clear it or open another project. It's a stretch of the

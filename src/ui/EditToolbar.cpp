@@ -68,9 +68,9 @@ EditToolbar::EditToolbar(QWidget *parent)
 
     m_rangeSelectButton = makeButton(
         "rangeSelectButton", QStringLiteral("brackets"),
-        tr("Select a part of the timeline to export: drag over the tracks, or click a clip. "
-           "Its handles in the ruler adjust the ends (Shift: no snapping); Esc stops "
-           "selecting."));
+        tr("Export range: pick the part of the timeline to export -- drag over the tracks, "
+           "or click a clip. Its handles in the ruler adjust the ends (Shift: no snapping); "
+           "Esc stops picking."));
     m_rangeSelectButton->setCheckable(true);
     connect(m_rangeSelectButton, &QToolButton::toggled, this,
             &EditToolbar::rangeSelectRequested);

@@ -73,7 +73,7 @@ void testButtons()
     checkClick(bar, "reframeDeleteKeyButton", &EditToolbar::deleteKeyRequested);
     checkClick(bar, "reframeDeleteAllButton", &EditToolbar::clearReframeRequested);
 
-    // Select: a toggle that asks the timeline; the timeline's mode, pushed
+    // Export range: a toggle that asks the timeline; the timeline's mode, pushed
     // back in, sets it without asking again.
     QSignalSpy selecting(&bar, &EditToolbar::rangeSelectRequested);
     if (auto *sel = find<QToolButton>(&bar, "rangeSelectButton")) {
@@ -93,7 +93,7 @@ void testButtons()
     }
 }
 
-// The middle of the trim-in .. Select buttons (the centred group), in the bar.
+// The middle of the trim-in .. Export range buttons (the centred group), in the bar.
 int toolsCentre(EditToolbar &bar)
 {
     auto *first = find<QToolButton>(&bar, "trimInButton");
