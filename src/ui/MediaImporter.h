@@ -53,6 +53,18 @@ public:
     // say which other files were found with it.
     void showRelinked(const Relinks &relinks);
 
+    // Copy the files the project uses into <project>/Media -- the ones on a
+    // connected device (mounted volumes under the media roots, or one folder
+    // the user picks), or missing and found there. Runs in the background
+    // with a progress dialog; the copies' pool items come back through
+    // relinksReady for the caller to relink. One at a time.
+    void collectIntoProject();
+
+signals:
+    // (old path, the copy's probed item) for each file copied into the
+    // project folder -- same shape locate() returns.
+    void relinksReady(const Relinks &relinks);
+
 private:
     // `file` probed, if it is the same file as `was`; else *why says how not.
     std::optional<MediaItem> probeSame(const MediaItem &was, const QString &file,
@@ -72,4 +84,5 @@ private:
     // Bumped by newSession(); shared with the probe tasks, which skip a file
     // of an earlier session.
     std::shared_ptr<std::atomic<int>> m_session = std::make_shared<std::atomic<int>>(0);
+    bool m_collecting = false; // a copy into the project folder is running
 };
