@@ -11,6 +11,7 @@
 #include <QUrl>
 #include <QHelpEvent>
 #include <QKeyEvent>
+#include <QKeySequence>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMouseEvent>
@@ -192,11 +193,22 @@ void TimelineWidget::mousePressEvent(QMouseEvent *e)
     }
     m_pressPos = m_lastDragPos = e->pos();
     m_pressMs = timelineMsAt(e->pos().x());
+    const int pressContentY = e->pos().y() + m_viewTopPx;
+    const auto startRange = [&] {
+        QPoint start;
+        if (selectionAnchorPoint(&start))
+            startRubberBand(timelineMsAt(start.x()), start.y() + m_viewTopPx,
+                            RubberBandMode::Range);
+        else
+            startRubberBand(m_pressMs, pressContentY, RubberBandMode::Range);
+    };
     m_dragMoved = false;
     m_dragClipId = 0;
     m_dragRow = -1;
     m_reorderTarget = -1;
     m_drag = Drag::None;
+    m_rubberClickMainId = 0;
+    m_rubberClickTrackId = 0;
 
     // The export range's ends: their handles, or in select mode their lines.
     if (const int edge = rangeEdgeAt(e->pos())) {
@@ -224,6 +236,23 @@ void TimelineWidget::mousePressEvent(QMouseEvent *e)
         !(h.kind == Hit::MainClip && (inKeyLane(h.row, e->pos()) || keyPress)) &&
         !(h.kind == Hit::TrackClip && (inOverlayLane(h.track, h.clip, e->pos()) || keyPress)))
         clearKeySelection();
+    const auto startEmptySelection = [&] {
+        if (e->modifiers() & Qt::ControlModifier) {
+            startRubberBand(m_pressMs, pressContentY, RubberBandMode::Flip);
+            return;
+        }
+        if (e->modifiers() & Qt::ShiftModifier) {
+            startRange();
+            return;
+        }
+        m_selectedMainIds.clear();
+        m_selectedTrackIds.clear();
+        m_selectionAnchorMainId = m_selectionAnchorTrackId = 0;
+        update();
+        emit trackClipSelected(-1);
+        emit clipSelected(0);
+        startRubberBand(m_pressMs, pressContentY, RubberBandMode::Replace);
+    };
     switch (h.kind) {
     case Hit::Header:
         if (h.track < 0) { // the main video track: folds its sound tracks away / back
@@ -249,12 +278,35 @@ void TimelineWidget::mousePressEvent(QMouseEvent *e)
         emit transitionSelected(m_transitions[h.row].leftClipId);
         return;
     case Hit::MainClip: {
+        const int clipId = m_rows[h.row].clip.id;
+        const KeyHit k = keyAt(e->pos());
+        const bool keyOrMark = k.row >= 0;
+        const bool keyLane = inKeyLane(h.row, e->pos());
+        const QRect &rc = m_rows[h.row].rect;
+        const bool onEdge = std::abs(e->pos().x() - rc.left()) <= kEdgeGrabPx ||
+                            std::abs(e->pos().x() - rc.right()) <= kEdgeGrabPx;
+        // The desktop convention: Ctrl+click toggles one clip, Shift+click
+        // takes the range from the last clicked clip. With a drag the same
+        // keys flip the clips a rectangle touches or take the range.
+        if ((e->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) && !keyOrMark &&
+            !keyLane && !onEdge) {
+            if (e->modifiers() & Qt::ControlModifier) {
+                setSelectionAnchor(clipId, 0);
+                m_rubberClickMainId = clipId;
+                startRubberBand(m_pressMs, pressContentY, RubberBandMode::Flip);
+            } else {
+                m_rubberClickMainId = clipId;
+                startRange();
+            }
+            return;
+        }
+        setSelectionAnchor(clipId, 0);
         m_dragRow = h.row;
-        m_dragClipId = m_rows[h.row].clip.id;
-        emit clipSelected(m_rows[h.row].clip.id);
+        m_dragClipId = clipId;
+        selectOnlyClip(clipId, 0);
+        emit clipSelected(clipId);
         // A keyframe diamond or a mark's dot: jump the playhead to it, no
         // drag on the clip.
-        const KeyHit k = keyAt(e->pos());
         if (k.row >= 0)
             emit seekRequested(std::min(keyTimelineMs(k), m_totalMs));
         if (k.mark)
@@ -263,7 +315,7 @@ void TimelineWidget::mousePressEvent(QMouseEvent *e)
         // clip's in or out point) selects the keys in it: from scratch, or
         // with Ctrl flipped in what's already selected in this clip -- the
         // desktop convention, as in the Media tab.
-        if (k.row >= 0 || inKeyLane(h.row, e->pos())) {
+        if (keyOrMark || keyLane) {
             m_drag = Drag::KeySelect;
             m_keyPressOnDiamond = k.row >= 0;
             m_keyFlip = e->modifiers() & Qt::ControlModifier;
@@ -271,7 +323,6 @@ void TimelineWidget::mousePressEvent(QMouseEvent *e)
             m_keySelBase = keep ? m_keySel : KeySelection();
             return;
         }
-        const QRect &rc = m_rows[m_dragRow].rect;
         if (std::abs(e->pos().x() - rc.left()) <= kEdgeGrabPx) {
             m_drag = Drag::TrimIn;
             m_provTrimMs = m_rows[m_dragRow].clip.trimInMs;
@@ -287,14 +338,35 @@ void TimelineWidget::mousePressEvent(QMouseEvent *e)
     }
     case Hit::TrackClip: {
         const int clipId = m_tracks[h.track].clips[h.clip].id;
+        const KeyHit k = keyAt(e->pos());
+        const bool keyOrMark = k.index >= 0;
+        const bool keyLane = inOverlayLane(h.track, h.clip, e->pos());
+        const TrackClipView &c = m_tracks[h.track].clips[h.clip];
+        const QRect rc = trackClipRect(h.track, c);
+        const bool onEdge = std::abs(e->pos().x() - rc.left()) <= kEdgeGrabPx ||
+                            std::abs(e->pos().x() - rc.right()) <= kEdgeGrabPx;
+        // As on the main track: Ctrl clicks / drags flip, Shift takes a range.
+        if ((e->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) && !keyOrMark &&
+            !keyLane && !onEdge) {
+            if (e->modifiers() & Qt::ControlModifier) {
+                setSelectionAnchor(0, clipId);
+                m_rubberClickTrackId = clipId;
+                startRubberBand(m_pressMs, pressContentY, RubberBandMode::Flip);
+            } else {
+                m_rubberClickTrackId = clipId;
+                startRange();
+            }
+            return;
+        }
+        setSelectionAnchor(0, clipId);
+        selectOnlyClip(0, clipId);
         emit trackClipSelected(clipId);
         // A look-key diamond: jump the playhead to it, no drag on the clip;
         // a drag from it or along the clip's key lane selects keys, as on
         // the main track.
-        const KeyHit k = keyAt(e->pos());
         if (k.index >= 0)
             emit seekRequested(std::min(keyTimelineMs(k), m_totalMs));
-        if (k.index >= 0 || inOverlayLane(h.track, h.clip, e->pos())) {
+        if (keyOrMark || keyLane) {
             m_drag = Drag::KeySelect;
             m_keyPressOnDiamond = k.index >= 0;
             m_keyFlip = e->modifiers() & Qt::ControlModifier;
@@ -304,11 +376,9 @@ void TimelineWidget::mousePressEvent(QMouseEvent *e)
             m_keySelBase.clipId = clipId;
             return;
         }
-        const TrackClipView &c = m_tracks[h.track].clips[h.clip];
         m_dragAudioOrig = m_dragAudio = c;
         m_dragAudioTrack = m_provTrack = h.track;
         m_provStartMs = c.startMs;
-        const QRect rc = trackClipRect(h.track, c);
         if (std::abs(e->pos().x() - rc.left()) <= kEdgeGrabPx)
             m_drag = Drag::AudioTrimIn;
         else if (std::abs(e->pos().x() - rc.right()) <= kEdgeGrabPx)
@@ -323,9 +393,16 @@ void TimelineWidget::mousePressEvent(QMouseEvent *e)
         emit seekRequested(std::min(timelineMsAt(e->pos().x()), m_totalMs));
         return;
     case Hit::MainEmpty:
-    case Hit::TrackEmpty: // just deselect
-        emit trackClipSelected(-1);
-        emit clipSelected(0);
+    case Hit::TrackEmpty: // a click deselects; a drag selects a rectangle
+        startEmptySelection();
+        return;
+    case Hit::None:
+        // The empty room below the last track selects too -- but never in
+        // Export range mode, where a drag that misses the rows makes no range
+        // and must not start a clip selection instead.
+        if (!m_rangeSelect && e->pos().y() > kRulerH && e->pos().y() < scrollBarTop() &&
+            e->pos().x() >= kHeaderW)
+            startEmptySelection();
         return;
     default:
         return;
@@ -415,8 +492,10 @@ QPoint TimelineWidget::edgeScrollStep(QPoint pos) const
     // track, a header drag, and a file drag that lands on a track. Not on a
     // press's jitter: a click near the bottom shouldn't scroll.
     const bool canChangeTrack = m_drag == Drag::AudioMove && !m_dragAudioOrig.moveTargets.isEmpty();
-    const bool vertical = m_dropActive ? !m_dropClip && !m_dropTransition
-                                       : m_dragMoved && (canChangeTrack || m_drag == Drag::TrackMove);
+    const bool vertical =
+        m_dropActive ? !m_dropClip && !m_dropTransition
+                     : m_dragMoved && (canChangeTrack || m_drag == Drag::TrackMove ||
+                                       m_drag == Drag::RubberBand);
     const int top = kRulerH + kEdgeScrollBand, bottom = scrollBarTop() - kEdgeScrollBand;
     if (vertical && maxViewTop() > 0 && (pos.y() < top || pos.y() > bottom)) {
         // From a couple of pixels a tick at the band's inner edge to most of
@@ -494,6 +573,10 @@ void TimelineWidget::dragTo(QPoint pos)
     case Drag::KeySelect:
         if (m_dragMoved) // a click's jitter isn't a sweep
             selectKeysTo(pos);
+        break;
+    case Drag::RubberBand:
+        if (m_dragMoved)
+            updateRubberBand(pos);
         break;
     case Drag::Reorder:
         if (m_dragMoved) {
@@ -749,6 +832,27 @@ void TimelineWidget::mouseReleaseEvent(QMouseEvent *e)
                 emit trackMoved(m_tracks[m_dragTrackIndex].id, to);
         }
         break;
+    case Drag::RubberBand:
+        if (m_dragMoved) {
+            updateRubberBand(e->pos());
+        } else if (m_rubberMode == RubberBandMode::Flip) {
+            m_selectedMainIds = m_rubberBaseMain;
+            m_selectedTrackIds = m_rubberBaseTrack;
+            toggleClipInSelection(m_rubberClickMainId, m_rubberClickTrackId);
+        } else if (m_rubberMode == RubberBandMode::Range &&
+                   (m_rubberClickMainId || m_rubberClickTrackId)) {
+            QPoint start;
+            if (selectionAnchorPoint(&start)) {
+                updateRubberBand(e->pos());
+                if (!hasClipSelection())
+                    selectOnlyClip(m_rubberClickMainId, m_rubberClickTrackId);
+            } else {
+                selectOnlyClip(m_rubberClickMainId, m_rubberClickTrackId);
+                setSelectionAnchor(m_rubberClickMainId, m_rubberClickTrackId);
+            }
+        }
+        emit clipSelectionChanged(selectedMainClipIds(), selectedTrackClipIds());
+        break;
     default:
         break;
     }
@@ -768,6 +872,29 @@ void TimelineWidget::mouseDoubleClickEvent(QMouseEvent *e)
         return;
     }
     QWidget::mouseDoubleClickEvent(e);
+}
+
+void TimelineWidget::keyPressEvent(QKeyEvent *e)
+{
+    // Ctrl+A: every clip on the timeline, on the video, overlay and audio
+    // tracks, folded or shown. The key selection goes, as a new clip
+    // selection replaces what a Delete would act on.
+    if (e->matches(QKeySequence::SelectAll)) {
+        clearKeySelection();
+        QVector<int> mainClipIds;
+        mainClipIds.reserve(m_clips.size());
+        for (const Clip &c : m_clips)
+            mainClipIds.push_back(c.id);
+        QVector<int> trackClipIds;
+        for (const TrackView &t : m_tracks)
+            for (const TrackClipView &c : t.clips)
+                trackClipIds.push_back(c.id);
+        setSelectedClips(mainClipIds, trackClipIds);
+        emit clipSelectionChanged(selectedMainClipIds(), selectedTrackClipIds());
+        e->accept();
+        return;
+    }
+    QWidget::keyPressEvent(e);
 }
 
 void TimelineWidget::startRename(int trackIndex)
@@ -937,8 +1064,20 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
     // as an entry. An overlay clip's look keys have no reframe view to copy,
     // so their clip menu follows.
     if (h.kind == Hit::MainClip) {
-        emit clipSelected(m_rows[h.row].clip.id);
+        const int clipId = m_rows[h.row].clip.id;
+        // A right-click on a clip outside the selection selects it alone; on
+        // one inside it, the whole selection keeps its menu. Either way it is
+        // the last clicked clip: a later Shift+click ranges from it.
+        if (!m_selectedMainIds.contains(clipId))
+            selectOnlyClip(clipId, 0);
+        setSelectionAnchor(clipId, 0);
+        emit clipSelected(clipId);
         const Row &r = m_rows[h.row];
+        const QVector<int> selectedMain = selectedMainClipIds();
+        const QVector<int> selectedTrack = selectedTrackClipIds();
+        const int selectedCount = int(selectedMain.size() + selectedTrack.size());
+        const bool multi = selectedCount > 1;
+        const bool single = selectedCount == 1;
         const qint64 splitSrc = r.clip.trimInMs + std::llround((atMs - r.startMs) * r.clip.speed);
         const KeyHit keyHit = keyAt(e->pos());
         const bool onDiamond = keyHit.index >= 0 && keyHit.row == h.row && !keyHit.mark;
@@ -960,27 +1099,33 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
         if (onDiamond && !diamondInSelection) {
             copyKeyframe = menu.addAction(tr("Copy keyframe"));
             copyKeyframe->setObjectName(QStringLiteral("keyframeCopyAction"));
+            copyKeyframe->setEnabled(!multi);
         }
         if (selectionHere) {
             copyKeys = menu.addAction(tr("Copy keyframes (%1)").arg(m_keySel.keys.size()));
             copyKeys->setObjectName(QStringLiteral("keysCopyAction"));
+            copyKeys->setEnabled(!multi);
         }
         if (m_copiedKeys > 0 && playheadInClip && !r.clip.flat) {
             pasteKeys = menu.addAction(tr("Paste keyframes (%1)").arg(m_copiedKeys));
             pasteKeys->setObjectName(QStringLiteral("keysPasteAction"));
+            pasteKeys->setEnabled(!multi);
         }
         if (selectionHere) {
             deleteKeys = menu.addAction(tr("Delete keyframes (%1)").arg(m_keySel.keys.size()));
             deleteKeys->setObjectName(QStringLiteral("keysDeleteAction"));
+            deleteKeys->setEnabled(!multi);
         }
         if (onDiamond && diamondInSelection) {
             copyKeyframe = menu.addAction(tr("Copy keyframe"));
             copyKeyframe->setObjectName(QStringLiteral("keyframeCopyAction"));
+            copyKeyframe->setEnabled(!multi);
         }
         if (copyKeyframe || copyKeys || pasteKeys || deleteKeys)
             menu.addSeparator();
         QAction *split = menu.addAction(tr("Split here"));
-        split->setEnabled(splitSrc > r.clip.trimInMs + kMinTrimMs
+        split->setObjectName(QStringLiteral("clipSplitAction"));
+        split->setEnabled(single && splitSrc > r.clip.trimInMs + kMinTrimMs
                           && splitSrc < r.clip.trimOutMs - kMinTrimMs);
 
         // Playback speed. Slow motion: 4K 120 fps at 0.25x shows every
@@ -988,6 +1133,7 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
         // long stretches of a ride.
         QMenu *speedMenu = menu.addMenu(tr("Speed"));
         speedMenu->setObjectName(QStringLiteral("clipSpeedMenu"));
+        speedMenu->setEnabled(single);
         QList<QAction *> speedActions;
         for (double sp : {0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 4.0, 8.0, 16.0}) {
             QAction *a = speedMenu->addAction(sp == 1.0 ? tr("1× (normal)")
@@ -1001,34 +1147,56 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
         QAction *duplicate = menu.addAction(tr("Duplicate"));
         duplicate->setObjectName(QStringLiteral("clipDuplicateAction"));
         duplicate->setToolTip(tr("A copy of the clip right after it, with all its settings"));
+        duplicate->setEnabled(single);
         QAction *insertBefore = menu.addAction(tr("Insert clip before…"));
+        insertBefore->setEnabled(single);
         QAction *insertAfter = menu.addAction(tr("Insert clip after…"));
+        insertAfter->setEnabled(single);
         QAction *showMarks = nullptr;
         if (r.clip.hiddenMarks > 0) {
             showMarks = menu.addAction(tr("Show hidden marks (%1)").arg(r.clip.hiddenMarks));
             showMarks->setObjectName(QStringLiteral("showHiddenMarksAction"));
+            showMarks->setEnabled(single);
         }
 
         menu.addSeparator();
         QAction *copyGrade = menu.addAction(tr("Copy colour grade"));
+        copyGrade->setEnabled(single);
         QAction *pasteGrade = menu.addAction(tr("Paste colour grade"));
         QAction *pasteGradeAll = menu.addAction(tr("Paste colour grade to all clips"));
-        pasteGrade->setEnabled(m_canPasteGrade);
+        // Pasting is a bulk edit too: every selected main-track clip gets it.
+        pasteGrade->setEnabled(m_canPasteGrade && selectedTrack.isEmpty() &&
+                               !selectedMain.isEmpty());
         pasteGradeAll->setEnabled(m_canPasteGrade);
         menu.addSeparator();
         QAction *copyStab = menu.addAction(tr("Copy stabilization"));
+        copyStab->setEnabled(single);
         QAction *pasteStab = menu.addAction(tr("Paste stabilization"));
         QAction *pasteStabAll = menu.addAction(tr("Paste stabilization to all clips"));
-        pasteStab->setEnabled(m_canPasteStab);
+        pasteStab->setEnabled(m_canPasteStab && selectedTrack.isEmpty() && !selectedMain.isEmpty());
         pasteStabAll->setEnabled(m_canPasteStab);
         menu.addSeparator();
 
         QAction *moveL = menu.addAction(tr("Move left"));
-        moveL->setEnabled(h.row > 0);
+        moveL->setEnabled(single && h.row > 0);
         QAction *moveR = menu.addAction(tr("Move right"));
-        moveR->setEnabled(h.row < m_rows.size() - 1);
+        moveR->setEnabled(single && h.row < m_rows.size() - 1);
         menu.addSeparator();
-        QAction *remove = menu.addAction(tr("Remove clip"));
+        QAction *remove = menu.addAction(
+            multi ? tr("Remove selected clips (%1)").arg(selectedCount) : tr("Remove clip"));
+        remove->setObjectName(QStringLiteral("clipRemoveAction"));
+        menu.addSeparator();
+        const bool files = selectionHasFiles();
+        QAction *trash = menu.addAction(tr("Move to &trash"));
+        trash->setObjectName(QStringLiteral("clipMoveToTrashAction"));
+        trash->setEnabled(files);
+        trash->setToolTip(files ? tr("Remove the selected clips and move their files to the trash")
+                                : tr("A title, a gauge or a missing file has nothing to move"));
+        QAction *wipe = menu.addAction(tr("&Delete permanently"));
+        wipe->setObjectName(QStringLiteral("clipDeletePermanentlyAction"));
+        wipe->setEnabled(files);
+        wipe->setToolTip(files ? tr("Remove the selected clips and delete their files for good")
+                               : tr("A title, a gauge or a missing file has nothing to delete"));
 
         QAction *chosen = menu.exec(e->globalPos());
         if (!chosen)
@@ -1052,22 +1220,28 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
         else if (chosen == moveR)
             emit clipMoved(r.clip.id, h.row + 1);
         else if (chosen == remove)
-            emit clipRemoveRequested(r.clip.id);
+            emit clipsRemoveRequested(selectedMain, selectedTrack);
+        else if (chosen == trash)
+            emit clipsTrashRequested(selectedMain, selectedTrack);
+        else if (chosen == wipe)
+            emit clipsDeletePermanentlyRequested(selectedMain, selectedTrack);
         else if (chosen == insertBefore)
             emit addClipRequested(h.row);
         else if (chosen == insertAfter)
             emit addClipRequested(h.row + 1);
         else if (chosen == copyGrade)
             emit gradeCopyRequested(r.clip.id);
-        else if (chosen == pasteGrade)
-            emit gradePasteRequested(r.clip.id);
-        else if (chosen == pasteGradeAll)
+        else if (chosen == pasteGrade) {
+            for (const int id : selectedMain)
+                emit gradePasteRequested(id);
+        } else if (chosen == pasteGradeAll)
             emit gradePasteAllRequested();
         else if (chosen == copyStab)
             emit stabilizationCopyRequested(r.clip.id);
-        else if (chosen == pasteStab)
-            emit stabilizationPasteRequested(r.clip.id);
-        else if (chosen == pasteStabAll)
+        else if (chosen == pasteStab) {
+            for (const int id : selectedMain)
+                emit stabilizationPasteRequested(id);
+        } else if (chosen == pasteStabAll)
             emit stabilizationPasteAllRequested();
         else if (speedActions.contains(chosen))
             emit clipSpeedRequested(r.clip.id, chosen->data().toDouble());
@@ -1075,29 +1249,63 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
     }
 
     if (h.kind == Hit::TrackClip) {
+        const int clickedId = m_tracks[h.track].clips[h.clip].id;
+        // As on the main track: a right-click outside the selection selects
+        // the clip alone; inside it, the whole selection keeps its menu. It
+        // becomes the last clicked clip either way.
+        if (!m_selectedTrackIds.contains(clickedId))
+            selectOnlyClip(0, clickedId);
+        setSelectionAnchor(0, clickedId);
+        emit trackClipSelected(clickedId);
         const TrackClipView &c = m_tracks[h.track].clips[h.clip];
-        emit trackClipSelected(c.id);
+        const QVector<int> selectedMain = selectedMainClipIds();
+        const QVector<int> selectedTrack = selectedTrackClipIds();
+        const int selectedCount = int(selectedMain.size() + selectedTrack.size());
+        const bool multi = selectedCount > 1;
+        const bool single = selectedCount == 1;
         const qint64 atSrc = c.trimInMs + std::llround((atMs - c.startMs) * c.speed);
         QAction *deleteKeys = nullptr; // its selected look keys, as a video clip's
         if (keySelectionTrackClipId() == c.id) {
             deleteKeys = menu.addAction(tr("Delete keyframes (%1)").arg(m_keySel.keys.size()));
             deleteKeys->setObjectName(QStringLiteral("keysDeleteAction"));
+            deleteKeys->setEnabled(!multi);
             menu.addSeparator();
         }
         QAction *split = menu.addAction(tr("Split here"));
-        split->setEnabled(atSrc > c.trimInMs + kMinTrimMs && atSrc < c.trimOutMs - kMinTrimMs);
+        split->setObjectName(QStringLiteral("trackClipSplitAction"));
+        split->setEnabled(single && atSrc > c.trimInMs + kMinTrimMs &&
+                          atSrc < c.trimOutMs - kMinTrimMs);
         QAction *link = nullptr;
         if (c.linked)
             link = menu.addAction(tr("Unlink from video clip"));
         else if (c.linkable)
             link = menu.addAction(tr("Link to video clip"));
+        if (link)
+            link->setEnabled(single);
         QAction *sound = nullptr;
-        if (c.hasSound)
+        if (c.hasSound) {
             sound = menu.addAction(tr("Put its sound on an audio track"));
+            sound->setEnabled(single);
+        }
         const bool wasLinked = c.linked;
         menu.addSeparator();
-        QAction *remove = menu.addAction(m_tracks[h.track].video ? tr("Remove overlay clip")
-                                                                 : tr("Remove audio clip"));
+        QAction *remove =
+            menu.addAction(multi ? tr("Remove selected clips (%1)").arg(selectedCount)
+                                 : m_tracks[h.track].video ? tr("Remove overlay clip")
+                                                           : tr("Remove audio clip"));
+        remove->setObjectName(QStringLiteral("clipRemoveAction"));
+        menu.addSeparator();
+        const bool files = selectionHasFiles();
+        QAction *trash = menu.addAction(tr("Move to &trash"));
+        trash->setObjectName(QStringLiteral("clipMoveToTrashAction"));
+        trash->setEnabled(files);
+        trash->setToolTip(files ? tr("Remove the selected clips and move their files to the trash")
+                                : tr("A title, a gauge or a missing file has nothing to move"));
+        QAction *wipe = menu.addAction(tr("&Delete permanently"));
+        wipe->setObjectName(QStringLiteral("clipDeletePermanentlyAction"));
+        wipe->setEnabled(files);
+        wipe->setToolTip(files ? tr("Remove the selected clips and delete their files for good")
+                               : tr("A title, a gauge or a missing file has nothing to delete"));
         const int clipId = c.id; // `c` may not survive the menu's event loop
         QAction *chosen = menu.exec(e->globalPos());
         if (!chosen)
@@ -1111,7 +1319,11 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
         else if (chosen == sound)
             emit overlayAudioRequested(clipId);
         else if (chosen == remove)
-            emit trackClipRemoveRequested(clipId);
+            emit clipsRemoveRequested(selectedMain, selectedTrack);
+        else if (chosen == trash)
+            emit clipsTrashRequested(selectedMain, selectedTrack);
+        else if (chosen == wipe)
+            emit clipsDeletePermanentlyRequested(selectedMain, selectedTrack);
         return;
     }
 

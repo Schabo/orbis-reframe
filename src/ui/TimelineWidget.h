@@ -5,6 +5,7 @@
 #include <QWidget>
 
 class QLineEdit;
+class QKeyEvent;
 class QMimeData;
 class QPainter;
 class QScrollBar;
@@ -36,6 +37,10 @@ class QTimer;
 //                                        ruler is the only thing that moves
 //                                        the playhead; clicks on the track
 //                                        rows select, they don't seek.
+//   Selection:
+//   * drag on empty space              -> a selection rectangle
+//   * Ctrl+click / Ctrl+drag           -> flip one clip / the touched clips
+//   * Shift+click                      -> the range from the last clicked clip
 //   Main track:
 //   * drag a clip's left/right edge    -> clipTrimIn/OutRequested (source ms)
 //   * click a clip                     -> clipSelected (no seek)
@@ -229,6 +234,7 @@ public:
         qint64 fadeOutMs = 0;
         bool muted = false;
         bool missing = false;
+        bool drawn = false; // a title or gauge: no file behind it
         bool linked = false;   // follows a video clip
         bool linkable = false; // could be linked: a video clip shows the same footage
         Peaks peaks;
@@ -284,6 +290,12 @@ public:
     qint64 playhead() const { return m_playheadMs; }
     void setActiveClip(int clipId); // -1 = none
     void setSelectedTrackClip(int clipId); // -1 = none; does not emit
+    // The clips selected for a menu action: main-track ids and extra-track
+    // ids. Does not emit; a user gesture emits clipSelectionChanged.
+    void setSelectedClips(const QVector<int> &mainClipIds, const QVector<int> &trackClipIds);
+    QVector<int> selectedMainClipIds() const;   // timeline order
+    QVector<int> selectedTrackClipIds() const;  // track order
+    bool hasClipSelection() const;
     void setCanPasteGrade(bool canPaste);  // a colour grade has been copied
     void setCanPasteStabilization(bool canPaste); // a stabilization setting has been copied
     // A reframe keyframe block has been copied: the clip menu can paste it.
@@ -369,6 +381,20 @@ signals:
     // position `index`, in order.
     void clipFilesDropped(const QStringList &paths, int index);
     void clipSelected(int clipId); // a video clip clicked; 0 = a click on empty space
+    // A rectangle selection: every main-track and extra-track clip it touched.
+    // MainWindow keeps its active clip for the panels separate.
+    void clipSelectionChanged(const QVector<int> &mainClipIds,
+                              const QVector<int> &trackClipIds);
+    // The clip menu's bulk edits: every selected clip, main track and extra
+    // tracks. `clipsRemoveRequested` takes them off the timeline;
+    // `clipsTrashRequested` / `clipsDeletePermanentlyRequested` take their
+    // source files off the disk too, after MainWindow asks.
+    void clipsRemoveRequested(const QVector<int> &mainClipIds,
+                              const QVector<int> &trackClipIds);
+    void clipsTrashRequested(const QVector<int> &mainClipIds,
+                             const QVector<int> &trackClipIds);
+    void clipsDeletePermanentlyRequested(const QVector<int> &mainClipIds,
+                                         const QVector<int> &trackClipIds);
     void transitionSelected(int leftClipId); // a transition's box clicked
     void transitionRemoveRequested(int leftClipId);
     // A transition dragged from the Transitions tab (Transition::kMimeType;
@@ -414,6 +440,7 @@ protected:
     void mouseReleaseEvent(QMouseEvent *) override;
     void leaveEvent(QEvent *) override;
     void mouseDoubleClickEvent(QMouseEvent *) override;
+    void keyPressEvent(QKeyEvent *) override;
     void wheelEvent(QWheelEvent *) override;
     void dragEnterEvent(QDragEnterEvent *) override;
     void dragMoveEvent(QDragMoveEvent *) override;
@@ -457,6 +484,30 @@ private:
     QRect layerBox(int trackIndex) const;
     QString layerToolTip(int trackIndex) const;
     Hit hitTest(QPoint pos) const;
+    // A left drag selects the clips it touches. A plain drag replaces the
+    // selection; Ctrl flips the clips in the selection from the press; Shift
+    // takes the rectangle from the last clicked clip to the pointer. The
+    // start is a timeline time and a row position, so scrolling or zooming
+    // doesn't move the corner under the pointer.
+    enum class RubberBandMode { Replace, Flip, Range };
+    void startRubberBand(qint64 startMs, int startContentY, RubberBandMode mode);
+    // A Shift range's start: the anchor clip's current centre, so a reorder
+    // or a folded track doesn't move it. One selected clip stands in when the
+    // anchor is gone.
+    bool selectionAnchorPoint(QPoint *pos) const;
+    void updateRubberBand(QPoint pos);
+    void applyRubberBand();
+    QRect rubberBandRect() const;
+    // The last clicked clip, a Shift range starts from it. Dropped when the
+    // clip is gone.
+    void setSelectionAnchor(int mainClipId, int trackClipId);
+    void dropGoneSelectionAnchor();
+    void toggleClipInSelection(int mainClipId, int trackClipId);
+    // The selection a click or a rectangle just made (no signal).
+    void selectOnlyClip(int mainClipId, int trackClipId);
+    // Every selected clip that has a file behind it: false when one is a
+    // title, a gauge or a missing file, so the file actions stay off.
+    bool selectionHasFiles() const;
     // A keyframe diamond under `pos` (small, so forgiven a few px), or a
     // highlight mark's dot (`mark`). Main: row set; an overlay clip's:
     // track + clip; index: into the keySourceMs, or a mark's marks.
@@ -563,6 +614,25 @@ private:
     qint64 m_extentMs = 0; // what the view spans: the main track, or longer audio
     qint64 m_playheadMs = 0;
     int m_activeClipId = -1;
+    // The clips a menu action or Delete works on. The active clip is always
+    // in the sets after a click; a rectangle may hold several.
+    QSet<int> m_selectedMainIds;
+    QSet<int> m_selectedTrackIds;
+    // The selection rectangle: its start is kept in timeline time and row
+    // space, its end follows the pointer.
+    qint64 m_rubberStartMs = 0;
+    int m_rubberStartContentY = 0;
+    qint64 m_rubberEndMs = 0;
+    int m_rubberEndContentY = 0;
+    RubberBandMode m_rubberMode = RubberBandMode::Replace;
+    QSet<int> m_rubberBaseMain;
+    QSet<int> m_rubberBaseTrack;
+    int m_rubberClickMainId = 0;  // a Ctrl click's clip, toggled on release
+    int m_rubberClickTrackId = 0;
+    // The last clicked clip, for Shift+click's range. Its current rectangle
+    // is the start, so a reorder or a folded track doesn't move it.
+    int m_selectionAnchorMainId = 0;
+    int m_selectionAnchorTrackId = 0;
     bool m_canPasteGrade = false;
     bool m_canPasteStab = false;
     int m_copiedKeys = 0; // in the reframe keyframe block (for Paste keyframes)
@@ -586,7 +656,7 @@ private:
 
     enum class Drag {
         None, Seek, TrimIn, TrimOut, Reorder, KeySelect, AudioMove, AudioTrimIn, AudioTrimOut,
-        TrackMove, RangeNew, RangeIn, RangeOut
+        TrackMove, RangeNew, RangeIn, RangeOut, RubberBand
     };
     Drag m_drag = Drag::None;
     // A gesture on a main-track clip: the clip, and its row in m_rows. The
