@@ -699,6 +699,23 @@ void MainWindow::connectTimeline()
     // Clicking a video clip selects it for the panels and the trim buttons,
     // without moving the playhead; 0 = back to following the playhead.
     connect(m_timelineWidget, &TimelineWidget::clipSelected, this, &MainWindow::selectVideoClip);
+    // A rectangle selection: several clips stay selected in the widget; the
+    // panels follow a single one, or none.
+    connect(m_timelineWidget, &TimelineWidget::clipSelectionChanged, this,
+            &MainWindow::selectTimelineClips);
+    connect(m_timelineWidget, &TimelineWidget::clipSelectionChanged, this,
+            &MainWindow::leaveSource);
+    // The clip menu's bulk edits.
+    connect(m_timelineWidget, &TimelineWidget::clipsRemoveRequested, this,
+            &MainWindow::removeTimelineClips);
+    connect(m_timelineWidget, &TimelineWidget::clipsTrashRequested, this,
+            [this](const QVector<int> &mainClipIds, const QVector<int> &trackClipIds) {
+                removeTimelineClipsFromDisk(mainClipIds, trackClipIds, true);
+            });
+    connect(m_timelineWidget, &TimelineWidget::clipsDeletePermanentlyRequested, this,
+            [this](const QVector<int> &mainClipIds, const QVector<int> &trackClipIds) {
+                removeTimelineClipsFromDisk(mainClipIds, trackClipIds, false);
+            });
     // Clicking a clip, or any edit, shows the timeline again if a Media tab
     // file was shown: what's done is to the timeline.
     connect(m_timelineWidget, &TimelineWidget::clipSelected, this, &MainWindow::leaveSource);
@@ -1909,9 +1926,24 @@ void MainWindow::selectVideoClip(int clipId)
     if (clipId > 0 && !m_timeline->clipById(clipId))
         clipId = 0;
     m_selectedClipId = clipId;
-    if (clipId > 0 && m_selectedTrackClipId > 0)
-        selectTrackClip(-1); // one selection at a time
-    if (clipId > 0 && m_selectedTransition)
+    if (clipId == 0) {
+        m_selectedTrackClipId = -1;
+        if (m_selectedTransition)
+            selectTransition(0);
+        m_timelineWidget->setSelectedTrackClip(-1);
+        m_timelineWidget->setSelectedClips({}, {});
+        refreshClipPanels();
+        refreshOverlayPanel();
+        return;
+    }
+    // Already part of the selection (a right-click, or a pick made before the
+    // widgets caught up): it becomes the active clip, the set stays.
+    if (!m_timelineWidget->selectedMainClipIds().contains(clipId)) {
+        if (m_selectedTrackClipId > 0)
+            selectTrackClip(-1); // one selection at a time
+        m_timelineWidget->setSelectedClips({clipId}, {});
+    }
+    if (m_selectedTransition)
         selectTransition(0);
     refreshClipPanels();
 }
@@ -2019,6 +2051,7 @@ void MainWindow::refreshTrackRows()
             a.fadeOutMs = c.fadeOutMs;
             a.muted = c.muted;
             a.missing = c.mediaMissing;
+            a.drawn = c.isDrawn();
             a.linked = c.linkedClipId != 0;
             if (!c.mediaMissing)
                 a.peaks = waveformFor(c.sourcePath, c.stream);
@@ -2071,6 +2104,14 @@ void MainWindow::selectTrackClip(int clipId)
         refreshClipPanels();
     } else if (changed) {
         refreshAudioPanel();
+    }
+    if (clipId > 0) {
+        // Already in the set (a right-click in a rectangle selection): keep
+        // the set and only make this clip the active one.
+        if (!m_timelineWidget->selectedTrackClipIds().contains(clipId))
+            m_timelineWidget->setSelectedClips({}, {clipId});
+    } else {
+        m_timelineWidget->setSelectedClips({}, {});
     }
     refreshOverlayPanel();
 }
@@ -2952,6 +2993,18 @@ void MainWindow::setupKeyboardShortcuts()
               "transition, else the reframe keyframe at the playhead"),
            {QKeySequence(Qt::Key_Delete), QKeySequence(Qt::Key_Backspace)},
            [this] { deleteAtPlayhead(); });
+    addKey(edit, tr("Move the selected clips' files to the trash, after asking"),
+           {QKeySequence(Qt::SHIFT | Qt::Key_Delete)},
+           [this] { removeSelectedTimelineMedia(true); });
+    addKey(edit, tr("Delete the selected clips' files permanently, after asking"),
+           {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Delete)},
+           [this] { removeSelectedTimelineMedia(false); });
+    // The timeline's own key, listed here: it works only with the timeline's
+    // focus, so it is no window shortcut.
+    m_keyHelp.append({edit,
+                      tr("In the timeline: select every clip on the video, overlay and audio "
+                         "tracks"),
+                      {QKeySequence(Qt::CTRL | Qt::Key_A)}, QString()});
     addKey(edit,
            tr("Clear the selection (or stop picking an export range, cancel drawing a Track "
               "subject / Blur a plate box, "
@@ -3185,6 +3238,34 @@ void MainWindow::splitAtPlayhead()
         m_editToolbar->showNotice(tr("Too close to the clip's edge to split"), false);
 }
 
+void MainWindow::selectTimelineClips(const QVector<int> &mainClipIds,
+                                     const QVector<int> &trackClipIds)
+{
+    // One clip can be the active one for the panels; a larger selection is
+    // the widget's, and no clip in it owns the panels.
+    if (mainClipIds.size() == 1 && trackClipIds.isEmpty()) {
+        selectVideoClip(mainClipIds.first());
+        return;
+    }
+    if (trackClipIds.size() == 1 && mainClipIds.isEmpty()) {
+        selectTrackClip(trackClipIds.first());
+        return;
+    }
+    m_selectedClipId = 0;
+    m_selectedTrackClipId = -1;
+    if (m_selectedTransition)
+        selectTransition(0);
+    refreshClipPanels();
+    refreshAudioPanel();
+    refreshOverlayPanel();
+    // The clip under the playhead is no one's selection while a rectangle
+    // holds several: the selected clips carry the highlight.
+    if (mainClipIds.size() + trackClipIds.size() > 1) {
+        m_timelineWidget->setActiveClip(-1);
+        m_timelineWidget->setSelectedTrackClip(-1);
+    }
+}
+
 void MainWindow::deleteAtPlayhead()
 {
     // Keys selected in a clip's key lane go first: never the clip itself.
@@ -3194,6 +3275,13 @@ void MainWindow::deleteAtPlayhead()
     }
     if (m_selectedTransition) {
         m_timeline->removeTransition(m_selectedTransition);
+        return;
+    }
+    // A rectangle selection removes every clip in it.
+    const QVector<int> mainClipIds = m_timelineWidget->selectedMainClipIds();
+    const QVector<int> trackClipIds = m_timelineWidget->selectedTrackClipIds();
+    if (mainClipIds.size() + trackClipIds.size() > 1) {
+        removeTimelineClips(mainClipIds, trackClipIds);
         return;
     }
     if (m_selectedTrackClipId > 0) {
@@ -3206,6 +3294,19 @@ void MainWindow::deleteAtPlayhead()
     }
     if (m_clipId)
         m_timeline->removeClipReframeKeyNear(m_clipId, m_lastPositionMs, playingPane());
+}
+
+void MainWindow::removeTimelineClips(const QVector<int> &mainClipIds,
+                                     const QVector<int> &trackClipIds)
+{
+    if (mainClipIds.contains(m_selectedClipId))
+        selectVideoClip(0);
+    if (trackClipIds.contains(m_selectedTrackClipId))
+        selectTrackClip(-1);
+    for (const int id : mainClipIds)
+        m_timeline->removeClip(id);
+    for (const int id : trackClipIds)
+        m_timeline->removeTrackClip(id); // one linked to a removed clip is gone already
 }
 
 void MainWindow::clearTrim()
@@ -3567,6 +3668,28 @@ QSet<QString> timelineFiles(const Timeline &timeline)
     return used;
 }
 
+// What stays on the timeline when these clips leave it: a main clip takes its
+// linked audio along, and a track clip its own linked audio. Used to keep the
+// file actions from pulling a file out from under a clip that stays.
+QSet<QString> timelineFilesWithout(const Timeline &timeline, const QSet<int> &mainClipIds,
+                                   const QSet<int> &trackClipIds)
+{
+    QSet<QString> used;
+    for (int i = 0; i < timeline.count(); ++i)
+        if (!mainClipIds.contains(timeline.clipAt(i).id))
+            used.insert(timeline.clipAt(i).sourcePath);
+    for (int i = 0; i < timeline.trackCount(); ++i)
+        for (const TrackClip &c : timeline.trackAt(i).clips) {
+            if (trackClipIds.contains(c.id))
+                continue;
+            if (c.linkedClipId &&
+                (mainClipIds.contains(c.linkedClipId) || trackClipIds.contains(c.linkedClipId)))
+                continue;
+            used.insert(c.sourcePath);
+        }
+    return used;
+}
+
 // Every file of the selected take: the item's own files, its split parts,
 // the camera's proxies and the backup sound files. Once each.
 QStringList collectTakeFiles(const MediaPool &pool, const QStringList &paths)
@@ -3849,6 +3972,87 @@ void MainWindow::removeMediaFromDisk(const QStringList &paths, bool toTrash)
     if (!result.failed.isEmpty())
         recheckMissingMedia();
     warnFailedRemovals(this, result.failed);
+}
+
+void MainWindow::removeTimelineClipsFromDisk(const QVector<int> &mainClipIds,
+                                             const QVector<int> &trackClipIds, bool toTrash)
+{
+    QStringList paths;
+    for (const int id : mainClipIds)
+        if (const ClipItem *c = m_timeline->clipById(id))
+            paths << c->sourcePath;
+    for (const int id : trackClipIds)
+        if (const TrackClip *c = m_timeline->trackClipById(id); c && !c->isDrawn())
+            paths << c->sourcePath;
+    paths.removeDuplicates();
+
+    auto noFile = [this] {
+        m_editToolbar->showNotice(tr("The selected clips have no file to delete"), false);
+    };
+    if (paths.isEmpty()) {
+        noFile();
+        return;
+    }
+    QStringList missing;
+    for (const QString &path : paths)
+        if (!QFileInfo::exists(path))
+            missing << QFileInfo(path).fileName();
+    if (!missing.isEmpty()) {
+        m_editToolbar->showNotice(tr("File not found: %1").arg(missing.join(QStringLiteral(", "))),
+                                  false);
+        return;
+    }
+
+    MediaPool *pool = m_project->mediaPool();
+    QStringList files = collectTakeFiles(*pool, paths);
+    QSet<int> mainSet;
+    QSet<int> trackSet;
+    for (const int id : mainClipIds)
+        mainSet.insert(id);
+    for (const int id : trackClipIds)
+        trackSet.insert(id);
+    const QSet<QString> used = timelineFilesWithout(*m_timeline, mainSet, trackSet);
+    QStringList blocked;
+    if (!keepRemovableFiles(files, used, &blocked)) {
+        if (!blocked.isEmpty())
+            tellFilesOnTimeline(this, blocked);
+        else
+            noFile();
+        return;
+    }
+    if (!confirmRemoveFiles(this, files, toTrash))
+        return;
+
+    removeTimelineClips(mainClipIds, trackClipIds);
+    const RemovalResult result = removeTakeFiles(files, toTrash);
+    removeGonePoolItems(*pool, paths, files, result.gone);
+    if (!result.failed.isEmpty())
+        recheckMissingMedia();
+    warnFailedRemovals(this, result.failed);
+}
+
+void MainWindow::removeSelectedTimelineMedia(bool toTrash)
+{
+    const QVector<int> mainClipIds = m_timelineWidget->selectedMainClipIds();
+    const QVector<int> trackClipIds = m_timelineWidget->selectedTrackClipIds();
+    if (mainClipIds.isEmpty() && trackClipIds.isEmpty()) {
+        m_editToolbar->showNotice(tr("Select a clip to delete its file"), false);
+        return;
+    }
+    // As the clip menu: a title, a gauge or a missing file has nothing to
+    // delete, and the shortcut must not take the clips around it either.
+    for (const int id : mainClipIds)
+        if (const ClipItem *c = m_timeline->clipById(id); c && c->mediaMissing) {
+            m_editToolbar->showNotice(tr("The selected clips have no file to delete"), false);
+            return;
+        }
+    for (const int id : trackClipIds)
+        if (const TrackClip *c = m_timeline->trackClipById(id);
+            c && (c->mediaMissing || c->isDrawn())) {
+            m_editToolbar->showNotice(tr("The selected clips have no file to delete"), false);
+            return;
+        }
+    removeTimelineClipsFromDisk(mainClipIds, trackClipIds, toTrash);
 }
 
 void MainWindow::recheckMissingMedia()

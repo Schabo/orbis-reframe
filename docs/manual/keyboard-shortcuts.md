@@ -27,7 +27,10 @@ shortcuts.
 | `[` / `]` | Trim: make the clip start / end at the playhead. Works on the selected audio or overlay clip, otherwise on the video clip. |
 | `R` | Restore: give the clip back its full length. Works on the selected audio or overlay clip, otherwise on the video clip. |
 | `S` | Split at the playhead: the selected audio or overlay clip, otherwise the video clip. |
+| `Ctrl+A` | Select every clip on the timeline: video, overlay and audio clips, also on folded sound tracks. |
 | `Delete` or `Backspace` | Delete the keyframes selected in a clip's keyframe lane. Otherwise: delete the selected clip or transition; with nothing selected, the reframe keyframe at the playhead. |
+| `Shift+Delete` | Remove the selected clips and move their files to the trash. Asks first. A file that another clip still uses stays. |
+| `Ctrl+Shift+Delete` | Remove the selected clips and delete their files for good. Asks first. A file that another clip still uses stays. |
 | `M` | Add a highlight mark at the playhead, on the clip under it (in a file previewed from the **Media** tab, on the file). |
 | `Shift+M` | Delete the highlight mark at the playhead; one set while recording is hidden. |
 | `Esc` | Clear the selection. While picking a part to export (**Export range** on the toolbar above the timeline): stop picking. While drawing a box for Track subject or Blur a plate: cancel it. In full screen: leave full screen. While a Media tab file previews: back to the timeline. |
@@ -129,9 +132,12 @@ file, `Alt+S` saves (`Enter` does too).
 |---|---|
 | Click or drag on the ruler | Move the playhead / scrub. |
 | Click a clip | Select it. |
+| Drag on empty space | Draw a selection rectangle. Every video, overlay and audio clip it touches is selected. `Ctrl`+drag flips the clips it touches: an unselected clip joins, a selected one leaves. |
+| `Ctrl`+click a clip | Add it to the selection, or take it out. |
+| `Shift`+click a clip | Select from the last clicked clip to this one, the same clips a rectangle between the two would select. |
 | Drag a clip | Move it: reorder on the video track; move in time or to another track on audio and overlay tracks (a linked audio clip stays put). |
 | Drag a clip's edge | Trim it. |
-| Right-click a clip | Its menu: copy or paste reframe keyframes, split, speed, duplicate, insert, show hidden highlight marks, move, remove, link, put its sound on an audio track. |
+| Right-click a clip | Its menu acts on every selected clip. Entries that need one clip are greyed out when several are selected. |
 | Drag along a video or overlay clip's keyframe lane (its bottom strip) | Select the keyframes in that stretch; `Ctrl`+drag flips the ones it passes over: adds those not selected, takes out those that are. `Delete` or the clip's right-click **Delete keyframes** removes them; **Copy keyframes** copies them; **Paste keyframes** writes the copy at the playhead. Right-clicking one diamond adds **Copy keyframe** to the clip's menu, which copies that keyframe alone. `Esc` or a click on the lane between keyframes clears the selection. |
 | Click a highlight mark's dot | Move the playhead to it. Right-click: delete it (yours) or hide it (set while recording). |
 | Right-click an empty spot | Add clips, audio or overlays there; add, rename, move or remove tracks; zoom. |

@@ -259,10 +259,36 @@ own too, say while watching a ride through before you edit it.
 Only clips from cameras whose marks orbis-reframe knows how to read show
 the camera's marks; so far that's the X5.
 
+### Selecting several clips
+
+Click a clip to select it. Press `Ctrl+A` to select every clip on the
+timeline, including clips on folded sound tracks. To select several clips,
+drag on empty space: a rectangle appears, and every video, overlay and audio
+clip it touches is selected. `Ctrl`+click adds or removes one clip.
+`Shift`+click selects from the last clicked clip to the new one, the same
+clips a rectangle between the two would select. `Ctrl`+drag flips every clip
+the rectangle touches: an unselected clip joins, a selected one leaves. `Esc`
+clears the selection.
+
+Right-click a selected clip to open its menu. The menu acts on the whole
+selection. Entries that need one clip, such as **Split here** or **Duplicate**,
+are greyed out. Pasting a colour grade or stabilization applies to every
+selected clip on the video track.
+
 ### Removing
 
 Select the clip and press `Delete` (or `Backspace`), or right-click it and
-choose **Remove clip**. Its linked audio (see below) is removed with it.
+choose **Remove clip** (with several selected: **Remove selected clips**). Its
+linked audio (see below) is removed with it.
+
+To remove the clip and its media files, use `Shift+Delete` to move the files
+to the trash or `Ctrl+Shift+Delete` to delete them for good. Both ask first
+and list the files. This is the same as the **Media** tab's file actions: a
+take loses all its files, the trash is the recovery path, and an undo does not
+bring a deleted file back. A file that another clip on the timeline still uses
+stays, and a notice names it. The clip menu has **Move to trash** and
+**Delete permanently** for the same actions. These entries are greyed out for
+a title, a gauge or a missing file.
 
 ### The camera's sound
 

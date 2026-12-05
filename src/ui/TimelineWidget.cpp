@@ -219,8 +219,15 @@ QSize TimelineWidget::minimumSizeHint() const
 void TimelineWidget::setClips(const QVector<Clip> &clips)
 {
     m_clips = clips;
-    // A selection of keys that are no longer as they were (deleted, a pane
-    // or a trim changed them, the clip is gone) is dropped.
+    // A selection or a selected keyframe block of a clip that is gone (an
+    // undo, a delete) is dropped.
+    QSet<int> alive;
+    for (const Clip &c : clips)
+        alive.insert(c.id);
+    m_selectedMainIds.intersect(alive);
+    dropGoneSelectionAnchor();
+    if (m_activeClipId > 0 && !alive.contains(m_activeClipId))
+        m_activeClipId = -1;
     if (m_keySel.clipId && !m_keySel.overlay) {
         const auto it = std::find_if(clips.begin(), clips.end(),
                                      [&](const Clip &c) { return c.id == m_keySel.clipId; });
@@ -344,6 +351,16 @@ void TimelineWidget::setTracks(const QVector<TrackView> &tracks)
 {
     const bool resized = tracks.size() != m_tracks.size();
     const QVector<TrackView> oldTracks = std::exchange(m_tracks, tracks);
+    // A selected extra-track clip that is gone (an undo, a delete) is
+    // dropped; so is the active one.
+    QSet<int> alive;
+    for (const TrackView &t : tracks)
+        for (const TrackClipView &c : t.clips)
+            alive.insert(c.id);
+    m_selectedTrackIds.intersect(alive);
+    dropGoneSelectionAnchor();
+    if (m_selectedAudioId > 0 && !alive.contains(m_selectedAudioId))
+        m_selectedAudioId = -1;
     // An overlay clip's selected keys, as for a main clip's (setClips).
     if (m_keySel.clipId && m_keySel.overlay) {
         const TrackClipView *c = trackClipById(m_keySel.clipId);
@@ -403,6 +420,80 @@ void TimelineWidget::setSelectedTrackClip(int clipId)
         return;
     m_selectedAudioId = clipId;
     update();
+}
+
+void TimelineWidget::setSelectedClips(const QVector<int> &mainClipIds,
+                                      const QVector<int> &trackClipIds)
+{
+    QSet<int> mainIds;
+    QSet<int> trackIds;
+    for (const int id : mainClipIds)
+        if (id > 0)
+            mainIds.insert(id);
+    for (const int id : trackClipIds)
+        if (id > 0)
+            trackIds.insert(id);
+    if (mainIds == m_selectedMainIds && trackIds == m_selectedTrackIds)
+        return;
+    m_selectedMainIds = mainIds;
+    m_selectedTrackIds = trackIds;
+    update();
+}
+
+QVector<int> TimelineWidget::selectedMainClipIds() const
+{
+    QVector<int> ids;
+    for (const Row &r : m_rows)
+        if (m_selectedMainIds.contains(r.clip.id))
+            ids.push_back(r.clip.id);
+    return ids;
+}
+
+QVector<int> TimelineWidget::selectedTrackClipIds() const
+{
+    QVector<int> ids;
+    for (const TrackView &t : m_tracks)
+        for (const TrackClipView &c : t.clips)
+            if (m_selectedTrackIds.contains(c.id))
+                ids.push_back(c.id);
+    return ids;
+}
+
+bool TimelineWidget::hasClipSelection() const
+{
+    for (const Row &r : m_rows)
+        if (m_selectedMainIds.contains(r.clip.id))
+            return true;
+    for (const TrackView &t : m_tracks)
+        for (const TrackClipView &c : t.clips)
+            if (m_selectedTrackIds.contains(c.id))
+                return true;
+    return false;
+}
+
+void TimelineWidget::selectOnlyClip(int mainClipId, int trackClipId)
+{
+    setSelectedClips(mainClipId > 0 ? QVector<int>{mainClipId} : QVector<int>(),
+                     trackClipId > 0 ? QVector<int>{trackClipId} : QVector<int>());
+}
+
+bool TimelineWidget::selectionHasFiles() const
+{
+    bool any = false;
+    for (const Row &r : m_rows)
+        if (m_selectedMainIds.contains(r.clip.id)) {
+            any = true;
+            if (r.clip.missing)
+                return false;
+        }
+    for (const TrackView &t : m_tracks)
+        for (const TrackClipView &c : t.clips)
+            if (m_selectedTrackIds.contains(c.id)) {
+                any = true;
+                if (c.missing || c.drawn)
+                    return false;
+            }
+    return any;
 }
 
 void TimelineWidget::resizeEvent(QResizeEvent *)
@@ -592,6 +683,146 @@ int TimelineWidget::trackAtY(int y) const
             return i;
     }
     return -1;
+}
+
+QRect TimelineWidget::rubberBandRect() const
+{
+    const QPoint start(xForTimelineMs(m_rubberStartMs), m_rubberStartContentY - m_viewTopPx);
+    const QPoint end(xForTimelineMs(m_rubberEndMs), m_rubberEndContentY - m_viewTopPx);
+    return QRect(start, end).normalized();
+}
+
+void TimelineWidget::startRubberBand(qint64 startMs, int startContentY, RubberBandMode mode)
+{
+    m_drag = Drag::RubberBand;
+    m_rubberMode = mode;
+    m_rubberStartMs = m_rubberEndMs = startMs;
+    m_rubberStartContentY = m_rubberEndContentY = startContentY;
+    // A flip works from the selection at the press, so a clip the rectangle
+    // leaves again goes back to how it was.
+    m_rubberBaseMain = mode == RubberBandMode::Flip ? m_selectedMainIds : QSet<int>();
+    m_rubberBaseTrack = mode == RubberBandMode::Flip ? m_selectedTrackIds : QSet<int>();
+    update();
+}
+
+void TimelineWidget::updateRubberBand(QPoint pos)
+{
+    m_rubberEndMs = timelineMsAt(pos.x());
+    m_rubberEndContentY = pos.y() + m_viewTopPx;
+    applyRubberBand();
+    update(); // the rectangle follows the pointer even over empty space
+}
+
+void TimelineWidget::applyRubberBand()
+{
+    QSet<int> mainIds;
+    QSet<int> trackIds;
+    if (m_rubberMode == RubberBandMode::Flip) {
+        mainIds = m_rubberBaseMain;
+        trackIds = m_rubberBaseTrack;
+    }
+    const QRect band = rubberBandRect();
+    for (const Row &r : m_rows)
+        if (band.intersects(r.rect)) {
+            if (m_rubberMode == RubberBandMode::Flip && mainIds.contains(r.clip.id))
+                mainIds.remove(r.clip.id);
+            else
+                mainIds.insert(r.clip.id);
+        }
+    for (int i = 0; i < m_tracks.size(); ++i) {
+        if (!trackShown(i))
+            continue;
+        for (const TrackClipView &c : m_tracks[i].clips)
+            if (band.intersects(trackClipRect(i, c))) {
+                if (m_rubberMode == RubberBandMode::Flip && trackIds.contains(c.id))
+                    trackIds.remove(c.id);
+                else
+                    trackIds.insert(c.id);
+            }
+    }
+    QVector<int> mainClips;
+    QVector<int> trackClips;
+    for (const int id : mainIds)
+        mainClips.push_back(id);
+    for (const int id : trackIds)
+        trackClips.push_back(id);
+    setSelectedClips(mainClips, trackClips);
+}
+
+void TimelineWidget::setSelectionAnchor(int mainClipId, int trackClipId)
+{
+    m_selectionAnchorMainId = mainClipId > 0 ? mainClipId : 0;
+    m_selectionAnchorTrackId = m_selectionAnchorMainId ? 0 : std::max(0, trackClipId);
+}
+
+void TimelineWidget::dropGoneSelectionAnchor()
+{
+    if (m_selectionAnchorMainId) {
+        const auto it = std::find_if(m_clips.begin(), m_clips.end(), [&](const Clip &c) {
+            return c.id == m_selectionAnchorMainId;
+        });
+        if (it == m_clips.end())
+            m_selectionAnchorMainId = 0;
+    }
+    if (m_selectionAnchorTrackId) {
+        if (!trackClipById(m_selectionAnchorTrackId))
+            m_selectionAnchorTrackId = 0;
+    }
+}
+
+bool TimelineWidget::selectionAnchorPoint(QPoint *pos) const
+{
+    QRect rc;
+    if (m_selectionAnchorMainId) {
+        for (const Row &r : m_rows)
+            if (r.clip.id == m_selectionAnchorMainId)
+                rc = r.rect;
+    } else if (m_selectionAnchorTrackId) {
+        for (int i = 0; i < m_tracks.size(); ++i) {
+            if (!trackShown(i))
+                continue;
+            for (const TrackClipView &c : m_tracks[i].clips)
+                if (c.id == m_selectionAnchorTrackId)
+                    rc = trackClipRect(i, c);
+        }
+    }
+    // The anchor can be gone after a selection made before it was set. One
+    // selected clip stands in, so a Shift range still starts from the clip
+    // the user picked.
+    if (!rc.isValid() && m_selectedMainIds.size() == 1 && m_selectedTrackIds.isEmpty()) {
+        for (const Row &r : m_rows)
+            if (m_selectedMainIds.contains(r.clip.id))
+                rc = r.rect;
+    }
+    if (!rc.isValid() && m_selectedTrackIds.size() == 1 && m_selectedMainIds.isEmpty()) {
+        for (int i = 0; i < m_tracks.size(); ++i) {
+            if (!trackShown(i))
+                continue;
+            for (const TrackClipView &c : m_tracks[i].clips)
+                if (m_selectedTrackIds.contains(c.id))
+                    rc = trackClipRect(i, c);
+        }
+    }
+    if (!rc.isValid())
+        return false;
+    *pos = rc.center();
+    return true;
+}
+
+void TimelineWidget::toggleClipInSelection(int mainClipId, int trackClipId)
+{
+    if (mainClipId > 0) {
+        if (m_selectedMainIds.contains(mainClipId))
+            m_selectedMainIds.remove(mainClipId);
+        else
+            m_selectedMainIds.insert(mainClipId);
+    } else if (trackClipId > 0) {
+        if (m_selectedTrackIds.contains(trackClipId))
+            m_selectedTrackIds.remove(trackClipId);
+        else
+            m_selectedTrackIds.insert(trackClipId);
+    }
+    update();
 }
 
 TimelineWidget::Hit TimelineWidget::hitTest(QPoint pos) const

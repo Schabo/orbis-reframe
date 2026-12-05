@@ -219,8 +219,10 @@ void TimelineWidget::paintEvent(QPaintEvent *)
         const Row &r = m_rows[i];
         QRect rc = r.rect;
         // The clip under the playhead reads as selected -- unless an audio clip
-        // is: then that one alone is highlighted.
+        // is: then that one alone is highlighted. A rectangle selection
+        // highlights every clip it took, the active one with a thicker border.
         const bool active = r.clip.id == m_activeClipId && m_selectedAudioId <= 0;
+        const bool selected = m_selectedMainIds.contains(r.clip.id) || active;
 
         // Provisional geometry while an edge of this row is being dragged. In
         // a gapless timeline the clip's left edge stays anchored; both trims
@@ -233,9 +235,8 @@ void TimelineWidget::paintEvent(QPaintEvent *)
             rc.setRight(xForTimelineMs(r.startMs + std::max<qint64>(0, newDur)));
         }
 
-        p.setBrush(clipFill(i, active, r.clip.missing));
-        p.setPen(QPen(active ? tc.accent : tc.menuBar,
-                      active ? 2 : 1));
+        p.setBrush(clipFill(i, selected, r.clip.missing));
+        p.setPen(QPen(selected ? tc.accent : tc.menuBar, active ? 2 : 1));
         p.drawRect(rc.adjusted(0, 0, -1, -1));
         // A part of its recording that isn't there, inside the border.
         if (!r.clip.missing && m_drag != Drag::TrimIn && m_drag != Drag::TrimOut)
@@ -246,7 +247,7 @@ void TimelineWidget::paintEvent(QPaintEvent *)
                     std::min(rc.right(), xForTimelineMs(r.startMs + r.clip.localMs(g.toMs)));
                 if (x1 > x0)
                     p.fillRect(QRect(x0, rc.top() + 1, x1 - x0, rc.height() - 2),
-                               clipFill(i, active, true));
+                               clipFill(i, selected, true));
             }
 
         // The key lane along its bottom.
@@ -346,7 +347,7 @@ void TimelineWidget::paintEvent(QPaintEvent *)
     const QIcon linkIcon = theme::icon(QStringLiteral("link"));
     auto drawAudio = [&](int trackIndex, int clipIndex, const TrackClipView &c, bool ghost) {
         const QRect rc = trackClipRect(trackIndex, c);
-        const bool sel = c.id == m_selectedAudioId;
+        const bool sel = m_selectedTrackIds.contains(c.id) || c.id == m_selectedAudioId;
         QColor fill = m_tracks[trackIndex].video
                           ? overlayFill(sel, m_tracks[trackIndex].muted, c.missing)
                           : audioFill(sel, c.muted || m_tracks[trackIndex].muted, c.missing);
@@ -456,6 +457,20 @@ void TimelineWidget::paintEvent(QPaintEvent *)
             const int gx = hr.center().x();
             p.drawLine(gx - 1, 3, gx - 1, kRulerH - 4);
             p.drawLine(gx + 1, 3, gx + 1, kRulerH - 4);
+        }
+    }
+
+    // The rectangle being drawn.
+    if (m_drag == Drag::RubberBand && m_dragMoved) {
+        const QRect band = rubberBandRect().intersected(
+            QRect(cLeft, kRulerH, usableW, rowsBottom - kRulerH));
+        if (!band.isEmpty()) {
+            QColor fill = tc.accent;
+            fill.setAlpha(35);
+            p.setBrush(fill);
+            p.setPen(QPen(tc.accent, 1, Qt::DashLine));
+            p.drawRect(band.adjusted(0, 0, -1, -1));
+            p.setBrush(Qt::NoBrush);
         }
     }
 

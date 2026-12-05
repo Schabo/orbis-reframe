@@ -557,8 +557,22 @@ private:
     void splitAtPlayhead();
     // Delete: the keys selected in a clip's key lane, else the selected
     // transition, audio / overlay clip or video clip, else the reframe
-    // keyframe at the playhead.
+    // keyframe at the playhead. A multi-clip selection removes every clip in
+    // it.
     void deleteAtPlayhead();
+    // The timeline's rectangle selection: one clip becomes the active one for
+    // the panels; several leave no active clip, while the widget keeps the
+    // set the menus and Delete work on.
+    void selectTimelineClips(const QVector<int> &mainClipIds,
+                             const QVector<int> &trackClipIds);
+    // Remove the selected clips from the timeline (linked audio included).
+    void removeTimelineClips(const QVector<int> &mainClipIds,
+                             const QVector<int> &trackClipIds);
+    // The same, and their take files go to the trash / are deleted for good
+    // after asking. Nothing changes when another clip still uses a file.
+    void removeTimelineClipsFromDisk(const QVector<int> &mainClipIds,
+                                     const QVector<int> &trackClipIds, bool toTrash);
+    void removeSelectedTimelineMedia(bool toTrash);
     // Reflect clip `c`'s source file in the Media information panel (probed
     // once per path, cached in m_mediaInfo; a failed probe isn't cached).
     void syncMediaInfoPanel(const ClipItem &c);

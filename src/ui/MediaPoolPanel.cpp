@@ -325,6 +325,19 @@ bool isRemoveKey(const QKeyEvent *k)
            (k->modifiers() & ~Qt::KeypadModifier) == Qt::NoModifier;
 }
 
+bool isMoveToTrashKey(const QKeyEvent *k)
+{
+    return k->key() == Qt::Key_Delete &&
+           (k->modifiers() & ~Qt::KeypadModifier) == Qt::ShiftModifier;
+}
+
+bool isDeletePermanentlyKey(const QKeyEvent *k)
+{
+    return k->key() == Qt::Key_Delete &&
+           (k->modifiers() & ~Qt::KeypadModifier) ==
+               (Qt::ControlModifier | Qt::ShiftModifier);
+}
+
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -407,7 +420,8 @@ bool MediaPoolList::event(QEvent *e)
         const auto *k = static_cast<QKeyEvent *>(e);
         if ((k->key() == Qt::Key_Space && k->modifiers() == Qt::NoModifier &&
              !previewPath().isEmpty()) ||
-            (isRemoveKey(k) && !selectedItems().isEmpty())) {
+            (isRemoveKey(k) && !selectedItems().isEmpty()) || isMoveToTrashKey(k) ||
+            isDeletePermanentlyKey(k)) {
             e->accept();
             return true;
         }
@@ -417,6 +431,16 @@ bool MediaPoolList::event(QEvent *e)
 
 void MediaPoolList::keyPressEvent(QKeyEvent *e)
 {
+    if (isMoveToTrashKey(e) && !selectedItems().isEmpty()) {
+        emit moveToTrashKeyPressed();
+        e->accept();
+        return;
+    }
+    if (isDeletePermanentlyKey(e) && !selectedItems().isEmpty()) {
+        emit deletePermanentlyKeyPressed();
+        e->accept();
+        return;
+    }
     if (isRemoveKey(e) && !selectedItems().isEmpty()) {
         emit removeKeyPressed();
         e->accept();
@@ -596,7 +620,8 @@ bool MediaPoolGrid::event(QEvent *e)
         const auto *k = static_cast<QKeyEvent *>(e);
         if ((k->key() == Qt::Key_Space && k->modifiers() == Qt::NoModifier &&
              !previewPath().isEmpty()) ||
-            (isRemoveKey(k) && !selectedItems().isEmpty())) {
+            (isRemoveKey(k) && !selectedItems().isEmpty()) || isMoveToTrashKey(k) ||
+            isDeletePermanentlyKey(k)) {
             e->accept();
             return true;
         }
@@ -606,6 +631,16 @@ bool MediaPoolGrid::event(QEvent *e)
 
 void MediaPoolGrid::keyPressEvent(QKeyEvent *e)
 {
+    if (isMoveToTrashKey(e) && !selectedItems().isEmpty()) {
+        emit moveToTrashKeyPressed();
+        e->accept();
+        return;
+    }
+    if (isDeletePermanentlyKey(e) && !selectedItems().isEmpty()) {
+        emit deletePermanentlyKeyPressed();
+        e->accept();
+        return;
+    }
     if (isRemoveKey(e) && !selectedItems().isEmpty()) {
         emit removeKeyPressed();
         e->accept();
@@ -905,6 +940,14 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent) : QWidget(paren
     separator->setSeparator(true);
     auto *fileSeparator = new QAction(this);
     fileSeparator->setSeparator(true);
+    // The views claim Shift+Delete / Ctrl+Shift+Delete for the file actions,
+    // so the timeline's window shortcuts don't match as well.
+    connect(m_list, &MediaPoolList::moveToTrashKeyPressed, m_trashAction, &QAction::trigger);
+    connect(m_list, &MediaPoolList::deletePermanentlyKeyPressed, m_deleteAction,
+            &QAction::trigger);
+    connect(m_grid, &MediaPoolGrid::moveToTrashKeyPressed, m_trashAction, &QAction::trigger);
+    connect(m_grid, &MediaPoolGrid::deletePermanentlyKeyPressed, m_deleteAction,
+            &QAction::trigger);
     // The same actions on both views: context menu and keys (Shift+Delete)
     // follow whichever is shown.
     const QList<QAction *> actions{m_addAction,     m_locateAction, m_showAction,   separator,

@@ -55,6 +55,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QContextMenuEvent>
 #include <QDialog>
 #include <QDir>
 #include <QDoubleSpinBox>
@@ -1252,6 +1253,152 @@ void testRemoveFromFileSystem(const Ctx &c)
     testRemoveNoBackupDialog(c, ui);
     testRemoveBackupAudio(c, ui);
     testRemoveTimelineGuard(c, ui);
+}
+
+// Shift+Delete / Ctrl+Shift+Delete on the timeline remove the selected clips
+// and their files. Another clip that plays the same file keeps it; a
+// selection of several clips loses all their takes.
+void testTimelineFileRemoval(const Ctx &c)
+{
+    std::printf("  timeline file removal\n");
+    settle();
+    while (c.timeline->count() > 0)
+        c.timeline->removeClip(c.timeline->clipAt(0).id);
+    writeFile(c.clipA);
+    writeFile(c.clipB);
+    const int a = c.timeline->appendClip(c.clipA, kClipMs, kFps);
+    const int b = c.timeline->appendClip(c.clipB, kClipMs, kFps);
+    const int duplicate = c.timeline->appendClip(c.clipA, kClipMs, kFps);
+    settle();
+    c.w->activateWindow();
+    CHECK(QTest::qWaitForWindowActive(c.w));
+    c.timelineWidget->setFocus();
+    CHECK(c.timelineWidget->hasFocus());
+
+    // A second clip still plays A: the file stays, and the notice names it.
+    emit c.timelineWidget->clipSelected(a);
+    QString noticeTitle, noticeText;
+    whenDialog([&](QWidget *w) {
+        auto *box = qobject_cast<QMessageBox *>(w);
+        if (box) {
+            noticeTitle = box->windowTitle();
+            noticeText = box->text();
+        }
+        w->close();
+    });
+    key(c, Qt::Key_Delete, Qt::ShiftModifier);
+    CHECK(QFile::exists(c.clipA));
+    CHECK(c.timeline->clipById(a));
+    CHECK(noticeTitle == QStringLiteral("Files on the timeline"));
+    CHECK(noticeText.contains(QFileInfo(c.clipA).fileName()));
+    c.timeline->removeClip(duplicate);
+    settle();
+
+    // Both clips selected: both takes go to the trash.
+    c.timelineWidget->setSelectedClips({a, b}, {});
+    QString trashTitle;
+    answerMessageBox(QStringLiteral("Move to trash"), {}, nullptr, nullptr, &trashTitle);
+    key(c, Qt::Key_Delete, Qt::ShiftModifier);
+    CHECK(trashTitle == QStringLiteral("Move to trash"));
+    CHECK(!QFile::exists(c.clipA) && !QFile::exists(c.clipB));
+    CHECK(c.timeline->count() == 0);
+    CHECK(!c.project->mediaPool()->contains(c.clipA));
+    CHECK(!c.project->mediaPool()->contains(c.clipB));
+    CHECK(c.timelineWidget->selectedMainClipIds().isEmpty());
+
+    // The same for a permanent delete.
+    writeFile(c.clipA);
+    writeFile(c.clipB);
+    const int a2 = c.timeline->appendClip(c.clipA, kClipMs, kFps);
+    const int b2 = c.timeline->appendClip(c.clipB, kClipMs, kFps);
+    settle();
+    c.w->activateWindow();
+    CHECK(QTest::qWaitForWindowActive(c.w));
+    c.timelineWidget->setFocus();
+    c.timelineWidget->setSelectedClips({a2, b2}, {});
+    QString wipeTitle;
+    answerMessageBox(QStringLiteral("Delete permanently"), {}, nullptr, nullptr, &wipeTitle);
+    key(c, Qt::Key_Delete, Qt::ControlModifier | Qt::ShiftModifier);
+    CHECK(wipeTitle == QStringLiteral("Delete permanently"));
+    CHECK(!QFile::exists(c.clipA) && !QFile::exists(c.clipB));
+    CHECK(c.timeline->count() == 0);
+    CHECK(!c.project->mediaPool()->contains(c.clipA));
+    CHECK(!c.project->mediaPool()->contains(c.clipB));
+
+    // A project file saved earlier still names these sources.
+    writeFile(c.clipA);
+    writeFile(c.clipB);
+}
+
+// The reviewer's anchor scenario on the real window: click A, drag A to the
+// end, then Shift+click C. A right-click also sets the anchor.
+void testShiftRangeAfterReorder(const Ctx &c)
+{
+    std::printf("  shift range after reorder\n");
+    settle();
+    while (c.timeline->count() > 0)
+        c.timeline->removeClip(c.timeline->clipAt(0).id);
+    writeFile(c.clipA);
+    writeFile(c.clipB);
+    const int a = c.timeline->appendClip(c.clipA, kClipMs, kFps);
+    const int b = c.timeline->appendClip(c.clipB, kClipMs, kFps);
+    const int cc = c.timeline->appendClip(c.clipA, kClipMs, kFps);
+    settle();
+    c.w->activateWindow();
+    CHECK(QTest::qWaitForWindowActive(c.w));
+    TimelineWidget *w = c.timelineWidget;
+    const auto *vs = w->findChild<QScrollBar *>(QStringLiteral("timelineVScroll"));
+    const int left = 180 + 3;
+    const int width = w->width() - left - 3 - (vs && vs->isVisible() ? 12 : 0);
+    const qint64 total = c.timeline->totalDurationMs();
+    const auto x = [&](qint64 ms) { return left + int(ms * width / total); };
+    const int y = 14 + 25;
+    QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier, QPoint(x(2000), y));
+    CHECK(w->selectedMainClipIds() == (QVector<int>{a}));
+    QTest::mousePress(w, Qt::LeftButton, Qt::NoModifier, QPoint(x(2000), y));
+    for (int i = 1; i <= 8; ++i)
+        QTest::mouseMove(w, QPoint(x(2000 + 9000 * i / 8), y));
+    QTest::mouseRelease(w, Qt::LeftButton, Qt::NoModifier, QPoint(x(11000), y));
+    settle();
+    CHECK(c.timeline->count() == 3 && c.timeline->clipAt(0).id == b &&
+          c.timeline->clipAt(1).id == cc && c.timeline->clipAt(2).id == a);
+    QTest::mouseClick(w, Qt::LeftButton, Qt::ShiftModifier, QPoint(x(6000), y));
+    CHECK(w->selectedMainClipIds() == (QVector<int>{cc, a}));
+
+    // A right-click also makes that clip the last clicked one: select B,
+    // right-click A, close the menu, then Shift+click C. The range runs from
+    // A, not from B.
+    QTest::mouseClick(w, Qt::LeftButton, Qt::NoModifier, QPoint(x(2000), y));
+    CHECK(w->selectedMainClipIds() == (QVector<int>{b}));
+    QTimer::singleShot(0, [] {
+        if (auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget()))
+            QTest::keyClick(menu, Qt::Key_Escape);
+    });
+    const QPoint at(x(10000), y);
+    QContextMenuEvent menuEvent(QContextMenuEvent::Mouse, at, w->mapToGlobal(at));
+    QApplication::sendEvent(w, &menuEvent);
+    QTest::mouseClick(w, Qt::LeftButton, Qt::ShiftModifier, QPoint(x(6000), y));
+    CHECK(w->selectedMainClipIds() == (QVector<int>{cc, a}));
+}
+
+// Escape leaves Export range mode first, keeping the clip selection; the
+// next Escape clears the selection.
+void testEscapeOrder(const Ctx &c)
+{
+    std::printf("  escape order\n");
+    settle();
+    const int a = c.timeline->appendClip(c.clipA, kClipMs, kFps);
+    settle();
+    c.w->activateWindow();
+    CHECK(QTest::qWaitForWindowActive(c.w));
+    emit c.timelineWidget->clipSelected(a);
+    CHECK(c.timelineWidget->selectedMainClipIds() == (QVector<int>{a}));
+    c.timelineWidget->setRangeSelectMode(true);
+    key(c, Qt::Key_Escape);
+    CHECK(!c.timelineWidget->rangeSelectMode());
+    CHECK(c.timelineWidget->selectedMainClipIds() == (QVector<int>{a}));
+    key(c, Qt::Key_Escape);
+    CHECK(c.timelineWidget->selectedMainClipIds().isEmpty());
 }
 
 void testOpenClip(const Ctx &c)
@@ -2807,10 +2954,10 @@ void testDeleteKeyFollowsFocus(const Ctx &c)
 
     c.w->activateWindow();
     (void)QTest::qWaitForWindowActive(c.w);
-    const auto pressWatched = [&](int k) {
+    const auto pressWatched = [&](int k, Qt::KeyboardModifiers mods = Qt::NoModifier) {
         g_ambiguousShortcut = false;
         g_previousMessageHandler = qInstallMessageHandler(watchAmbiguousShortcut);
-        key(c, k);
+        key(c, k, mods);
         qInstallMessageHandler(g_previousMessageHandler);
         g_previousMessageHandler = nullptr;
         return !g_ambiguousShortcut;
@@ -2819,6 +2966,8 @@ void testDeleteKeyFollowsFocus(const Ctx &c)
         panel->setViewMode(mode);
         panel->selectPaths({path});
         CHECK(waitFor([&] { return panel->selectedPaths() == QStringList{path}; }));
+        c.w->activateWindow();
+        CHECK(QTest::qWaitForWindowActive(c.w));
         view->setFocus();
         CHECK(waitFor([&] { return view->hasFocus(); }));
     };
@@ -2837,6 +2986,34 @@ void testDeleteKeyFollowsFocus(const Ctx &c)
     CHECK(pressWatched(Qt::Key_Backspace));
     CHECK(waitFor([&] { return !pool->contains(files[2]); }));
     CHECK(c.timeline->count() == clips);
+
+    // Shift+Delete and Ctrl+Shift+Delete are the Media tab's own file
+    // actions there; the timeline's new shortcuts must not take them.
+    const QString trashFile =
+        QDir(c.dir).filePath(QStringLiteral("VID_20260101_144000_00_008.insv"));
+    const QString wipeFile =
+        QDir(c.dir).filePath(QStringLiteral("VID_20260101_145000_00_009.insv"));
+    for (const QString &path : {trashFile, wipeFile})
+        writeFile(path);
+    emit panel->filesDropped({trashFile, wipeFile});
+    CHECK(waitFor([&] { return pool->contains(trashFile) && pool->contains(wipeFile); }));
+    if (clips > 0)
+        emit c.timelineWidget->clipSelected(c.timeline->clipAt(0).id);
+    settle();
+    focusOn(list, MediaPoolPanel::ViewMode::List, trashFile);
+    QString trashTitle;
+    answerMessageBox(QStringLiteral("Move to trash"), {}, nullptr, nullptr, &trashTitle);
+    CHECK(pressWatched(Qt::Key_Delete, Qt::ShiftModifier));
+    CHECK(waitFor([&] { return !pool->contains(trashFile); }));
+    CHECK(trashTitle == QStringLiteral("Move to trash"));
+    CHECK(!QFile::exists(trashFile) && c.timeline->count() == clips);
+    focusOn(list, MediaPoolPanel::ViewMode::List, wipeFile);
+    QString wipeTitle;
+    answerMessageBox(QStringLiteral("Delete permanently"), {}, nullptr, nullptr, &wipeTitle);
+    CHECK(pressWatched(Qt::Key_Delete, Qt::ControlModifier | Qt::ShiftModifier));
+    CHECK(waitFor([&] { return !pool->contains(wipeFile); }));
+    CHECK(wipeTitle == QStringLiteral("Delete permanently"));
+    CHECK(!QFile::exists(wipeFile) && c.timeline->count() == clips);
 
     // A file on the timeline can't be removed; Delete must not delete the
     // timeline's selected clip instead.
@@ -2863,6 +3040,22 @@ void testDeleteKeyFollowsFocus(const Ctx &c)
     CHECK(waitFor([&] { return c.timeline->clipById(used) == nullptr; }));
     CHECK(pool->contains(files[3]));
     CHECK(c.timeline->count() == clips);
+
+    // Ctrl+A selects every clip on the timeline. The Media list keeps the
+    // key: with its focus, Ctrl+A does not touch the timeline's selection.
+    c.timelineWidget->setSelectedClips({}, {});
+    CHECK(pressWatched(Qt::Key_A, Qt::ControlModifier));
+    CHECK(c.timelineWidget->selectedMainClipIds().size() == c.timeline->count());
+    c.w->activateWindow();
+    CHECK(QTest::qWaitForWindowActive(c.w));
+    list->setFocus();
+    CHECK(waitFor([&] { return list->hasFocus(); }));
+    c.timelineWidget->setSelectedClips({}, {});
+    CHECK(pressWatched(Qt::Key_A, Qt::ControlModifier));
+    CHECK(c.timelineWidget->selectedMainClipIds().isEmpty());
+    c.timelineWidget->setFocus();
+    CHECK(waitFor([&] { return c.timelineWidget->hasFocus(); }));
+
     pool->remove({files[3]});
 }
 
@@ -4932,6 +5125,9 @@ int main(int argc, char **argv)
     qputenv("XDG_CONFIG_HOME", (home.path() + QStringLiteral("/config")).toLocal8Bit());
     qputenv("XDG_DATA_HOME", (home.path() + QStringLiteral("/data")).toLocal8Bit());
     qputenv("XDG_CACHE_HOME", (home.path() + QStringLiteral("/cache")).toLocal8Bit());
+    // QFile::moveToTrash needs the data directory's parent to exist.
+    for (const char *dir : {"/config", "/data", "/cache"})
+        QDir().mkpath(home.path() + QLatin1String(dir));
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication app(argc, argv);
     // As the app does: QApplication applies the user's LC_NUMERIC, and a
@@ -5047,6 +5243,9 @@ int main(int argc, char **argv)
             testEmptyTimelineStops(c);
             testOpenTakeFile(c); // replaces the project
             testRemoveFromFileSystem(c);
+            testTimelineFileRemoval(c);
+            testEscapeOrder(c);
+            testShiftRangeAfterReorder(c);
         }
     }
     testWindowGeometry(c);

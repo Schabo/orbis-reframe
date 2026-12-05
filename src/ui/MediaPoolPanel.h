@@ -47,6 +47,11 @@ signals:
     void previewKeyPressed(const QString &path);
     // Delete or Backspace, with something selected: remove it from the project.
     void removeKeyPressed();
+    // Shift+Delete / Ctrl+Shift+Delete, with something selected: the same as
+    // the file actions. The views claim the keys so the timeline's window
+    // shortcuts don't match as well.
+    void moveToTrashKeyPressed();
+    void deletePermanentlyKeyPressed();
     // Return or Enter, with an item current: add it, as a double-click does.
     // A click itself can be an activation when the desktop asks for one
     // (KDE's single-click setting), which here would add a file the user meant
@@ -100,6 +105,8 @@ signals:
     void previewClicked(const QString &path);
     void previewKeyPressed(const QString &path);
     void removeKeyPressed();
+    void moveToTrashKeyPressed();
+    void deletePermanentlyKeyPressed();
     void thumbScaleChanged(double scale);
 
 protected:
