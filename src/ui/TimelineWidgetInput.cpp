@@ -851,6 +851,10 @@ void TimelineWidget::mouseReleaseEvent(QMouseEvent *e)
                 setSelectionAnchor(m_rubberClickMainId, m_rubberClickTrackId);
             }
         }
+        // A rectangle, a Ctrl+click or a Ctrl+drag is what the next Shift
+        // range adds to; a Shift range itself leaves that alone.
+        if (m_rubberMode != RubberBandMode::Range)
+            keepShiftBase();
         emit clipSelectionChanged(selectedMainClipIds(), selectedTrackClipIds());
         break;
     default:

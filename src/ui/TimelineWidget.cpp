@@ -225,6 +225,7 @@ void TimelineWidget::setClips(const QVector<Clip> &clips)
     for (const Clip &c : clips)
         alive.insert(c.id);
     m_selectedMainIds.intersect(alive);
+    m_shiftBaseMain.intersect(alive);
     dropGoneSelectionAnchor();
     if (m_activeClipId > 0 && !alive.contains(m_activeClipId))
         m_activeClipId = -1;
@@ -358,6 +359,7 @@ void TimelineWidget::setTracks(const QVector<TrackView> &tracks)
         for (const TrackClipView &c : t.clips)
             alive.insert(c.id);
     m_selectedTrackIds.intersect(alive);
+    m_shiftBaseTrack.intersect(alive);
     dropGoneSelectionAnchor();
     if (m_selectedAudioId > 0 && !alive.contains(m_selectedAudioId))
         m_selectedAudioId = -1;
@@ -435,9 +437,23 @@ void TimelineWidget::setSelectedClips(const QVector<int> &mainClipIds,
             trackIds.insert(id);
     if (mainIds == m_selectedMainIds && trackIds == m_selectedTrackIds)
         return;
+    assignClipSelection(mainIds, trackIds);
+    keepShiftBase();
+}
+
+void TimelineWidget::assignClipSelection(const QSet<int> &mainIds, const QSet<int> &trackIds)
+{
+    if (mainIds == m_selectedMainIds && trackIds == m_selectedTrackIds)
+        return;
     m_selectedMainIds = mainIds;
     m_selectedTrackIds = trackIds;
     update();
+}
+
+void TimelineWidget::keepShiftBase()
+{
+    m_shiftBaseMain = m_selectedMainIds;
+    m_shiftBaseTrack = m_selectedTrackIds;
 }
 
 QVector<int> TimelineWidget::selectedMainClipIds() const
@@ -475,6 +491,7 @@ void TimelineWidget::selectOnlyClip(int mainClipId, int trackClipId)
 {
     setSelectedClips(mainClipId > 0 ? QVector<int>{mainClipId} : QVector<int>(),
                      trackClipId > 0 ? QVector<int>{trackClipId} : QVector<int>());
+    keepShiftBase(); // a plain click starts over, also when it was selected alone
 }
 
 bool TimelineWidget::selectionHasFiles() const
@@ -699,9 +716,23 @@ void TimelineWidget::startRubberBand(qint64 startMs, int startContentY, RubberBa
     m_rubberStartMs = m_rubberEndMs = startMs;
     m_rubberStartContentY = m_rubberEndContentY = startContentY;
     // A flip works from the selection at the press, so a clip the rectangle
-    // leaves again goes back to how it was.
-    m_rubberBaseMain = mode == RubberBandMode::Flip ? m_selectedMainIds : QSet<int>();
-    m_rubberBaseTrack = mode == RubberBandMode::Flip ? m_selectedTrackIds : QSet<int>();
+    // leaves again goes back to how it was. A Shift range adds to the
+    // selection from before the last Shift range, so a second Shift+click
+    // replaces the first one's range and keeps the clips picked with Ctrl.
+    switch (mode) {
+    case RubberBandMode::Flip:
+        m_rubberBaseMain = m_selectedMainIds;
+        m_rubberBaseTrack = m_selectedTrackIds;
+        break;
+    case RubberBandMode::Range:
+        m_rubberBaseMain = m_shiftBaseMain;
+        m_rubberBaseTrack = m_shiftBaseTrack;
+        break;
+    case RubberBandMode::Replace:
+        m_rubberBaseMain.clear();
+        m_rubberBaseTrack.clear();
+        break;
+    }
     update();
 }
 
@@ -715,12 +746,8 @@ void TimelineWidget::updateRubberBand(QPoint pos)
 
 void TimelineWidget::applyRubberBand()
 {
-    QSet<int> mainIds;
-    QSet<int> trackIds;
-    if (m_rubberMode == RubberBandMode::Flip) {
-        mainIds = m_rubberBaseMain;
-        trackIds = m_rubberBaseTrack;
-    }
+    QSet<int> mainIds = m_rubberBaseMain;
+    QSet<int> trackIds = m_rubberBaseTrack;
     const QRect band = rubberBandRect();
     for (const Row &r : m_rows)
         if (band.intersects(r.rect)) {
@@ -740,13 +767,7 @@ void TimelineWidget::applyRubberBand()
                     trackIds.insert(c.id);
             }
     }
-    QVector<int> mainClips;
-    QVector<int> trackClips;
-    for (const int id : mainIds)
-        mainClips.push_back(id);
-    for (const int id : trackIds)
-        trackClips.push_back(id);
-    setSelectedClips(mainClips, trackClips);
+    assignClipSelection(mainIds, trackIds);
 }
 
 void TimelineWidget::setSelectionAnchor(int mainClipId, int trackClipId)

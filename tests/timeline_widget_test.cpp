@@ -1924,6 +1924,83 @@ void testRubberBandSelection()
     CHECK(fresh.selectedMainClipIds() == (QVector<int>{10, 20}));
 }
 
+// Five 4 s clips on the main track, ids 1..5, spanning the 20 s view.
+struct FiveClips {
+    TimelineWidget w;
+    FiveClips()
+    {
+        QVector<TimelineWidget::Clip> clips;
+        for (int id = 1; id <= 5; ++id) {
+            TimelineWidget::Clip c;
+            c.id = id;
+            c.label = QString::number(id);
+            c.trimOutMs = c.sourceDurationMs = 4000;
+            clips.push_back(c);
+        }
+        w.setClips(clips);
+        w.resize(kWidth, kRulerH + kMainH + 80);
+        w.show();
+    }
+    // The middle of clip `id`.
+    static QPoint at(int id) { return QPoint(Fixture::x((id - 1) * 4000 + 2000), mainY()); }
+};
+
+// Shift+click adds its range to what was selected before it, as the Media
+// tab's lists do: clips picked with Ctrl stay, and a second Shift+click
+// replaces only the first one's range. A plain click starts over.
+void testShiftRangeAddsToSelection()
+{
+    FiveClips f;
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::ControlModifier, f.at(1));
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::ControlModifier, f.at(3));
+    CHECK(f.w.selectedMainClipIds() == (QVector<int>{1, 3}));
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::ShiftModifier, f.at(5));
+    CHECK(f.w.selectedMainClipIds() == (QVector<int>{1, 3, 4, 5}));
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::ShiftModifier, f.at(4));
+    CHECK(f.w.selectedMainClipIds() == (QVector<int>{1, 3, 4}));
+
+    // A Ctrl+click after a Shift range keeps that range for the next one.
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::ControlModifier, f.at(5));
+    CHECK(f.w.selectedMainClipIds() == (QVector<int>{1, 3, 4, 5}));
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::ShiftModifier, f.at(2));
+    CHECK(f.w.selectedMainClipIds() == (QVector<int>{1, 2, 3, 4, 5}));
+
+    // A plain click starts over: the next Shift range has nothing to add to.
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier, f.at(2));
+    CHECK(f.w.selectedMainClipIds() == (QVector<int>{2}));
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::ShiftModifier, f.at(4));
+    CHECK(f.w.selectedMainClipIds() == (QVector<int>{2, 3, 4}));
+
+    // So does a selection set from outside (Esc, a panel): the clips it
+    // dropped don't come back with the next Shift range.
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::ControlModifier, f.at(5));
+    CHECK(f.w.selectedMainClipIds() == (QVector<int>{2, 3, 4, 5}));
+    f.w.setSelectedClips({}, {});
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::ShiftModifier, f.at(4));
+    CHECK(f.w.selectedMainClipIds() == (QVector<int>{4, 5}));
+}
+
+// With clips selected, the clip under the playhead (the active one while no
+// clip is picked) doesn't look selected: only the set does, so what looks
+// selected is what Delete and the clip menu act on.
+void testSelectionOutranksPlayheadClip()
+{
+    FiveClips f;
+    const QRect clip1(Fixture::x(0) + 1, kRulerH + 1, Fixture::x(4000) - Fixture::x(0) - 2,
+                      kMainH - 2);
+    const auto look = [&](int activeClipId, const QVector<int> &selected) {
+        f.w.setActiveClip(activeClipId);
+        f.w.setSelectedClips(selected, {});
+        return f.w.grab().toImage().copy(clip1);
+    };
+    // With nothing selected, the active clip reads as selected...
+    CHECK(look(1, {}) != look(-1, {}));
+    // ...but not while other clips are.
+    CHECK(look(1, {2, 3}) == look(-1, {2, 3}));
+    // In the set, it still does.
+    CHECK(look(1, {1, 3}) != look(-1, {3}));
+}
+
 // A source no longer than the shortest trim (100 ms) plays whole: its edges
 // don't move when dragged (the test is built with _GLIBCXX_ASSERTIONS, so a
 // clamp with its bounds the wrong way round aborts it).
@@ -2104,6 +2181,8 @@ int main(int argc, char **argv)
     testGestureAcrossModelChange();
     testSpeedMenu();
     testRubberBandSelection();
+    testShiftRangeAddsToSelection();
+    testSelectionOutranksPlayheadClip();
     testTrimShortClip();
     testExportRange();
     if (g_failures == 0)

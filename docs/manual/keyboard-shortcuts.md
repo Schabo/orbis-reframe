@@ -134,7 +134,7 @@ file, `Alt+S` saves (`Enter` does too).
 | Click a clip | Select it. |
 | Drag on empty space | Draw a selection rectangle. Every video, overlay and audio clip it touches is selected. `Ctrl`+drag flips the clips it touches: an unselected clip joins, a selected one leaves. |
 | `Ctrl`+click a clip | Add it to the selection, or take it out. |
-| `Shift`+click a clip | Select from the last clicked clip to this one, the same clips a rectangle between the two would select. |
+| `Shift`+click a clip | Add the clips from the last clicked clip to this one, the same clips a rectangle between the two would select. Clips picked with `Ctrl` stay selected; another `Shift`+click replaces only that range. |
 | Drag a clip | Move it: reorder on the video track; move in time or to another track on audio and overlay tracks (a linked audio clip stays put). |
 | Drag a clip's edge | Trim it. |
 | Right-click a clip | Its menu acts on every selected clip. Entries that need one clip are greyed out when several are selected. |

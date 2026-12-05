@@ -265,10 +265,11 @@ Click a clip to select it. Press `Ctrl+A` to select every clip on the
 timeline, including clips on folded sound tracks. To select several clips,
 drag on empty space: a rectangle appears, and every video, overlay and audio
 clip it touches is selected. `Ctrl`+click adds or removes one clip.
-`Shift`+click selects from the last clicked clip to the new one, the same
-clips a rectangle between the two would select. `Ctrl`+drag flips every clip
-the rectangle touches: an unselected clip joins, a selected one leaves. `Esc`
-clears the selection.
+`Shift`+click adds the clips from the last clicked clip to the new one, the
+same clips a rectangle between the two would select; clips you picked with
+`Ctrl` stay selected, and another `Shift`+click replaces only that range.
+`Ctrl`+drag flips every clip the rectangle touches: an unselected clip joins,
+a selected one leaves. `Esc` clears the selection.
 
 Right-click a selected clip to open its menu. The menu acts on the whole
 selection. Entries that need one clip, such as **Split here** or **Duplicate**,

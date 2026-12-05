@@ -215,14 +215,20 @@ void TimelineWidget::paintEvent(QPaintEvent *)
 
     // Main-track clip blocks.
     p.setRenderHint(QPainter::Antialiasing, false);
+    // With clips selected, only those read as selected: the clip under the
+    // playhead is then no selection of its own, or it would look part of
+    // what Delete and the clip menu act on.
+    const bool clipsSelected = hasClipSelection();
     for (int i = 0; i < m_rows.size(); ++i) {
         const Row &r = m_rows[i];
         QRect rc = r.rect;
-        // The clip under the playhead reads as selected -- unless an audio clip
-        // is: then that one alone is highlighted. A rectangle selection
-        // highlights every clip it took, the active one with a thicker border.
+        // The active clip (the selected one, or with nothing selected the one
+        // under the playhead) reads as selected -- unless an audio clip is:
+        // then that one alone is highlighted. A selection of several
+        // highlights every clip in it, the active one with a thicker border.
         const bool active = r.clip.id == m_activeClipId && m_selectedAudioId <= 0;
-        const bool selected = m_selectedMainIds.contains(r.clip.id) || active;
+        const bool selected =
+            m_selectedMainIds.contains(r.clip.id) || (active && !clipsSelected);
 
         // Provisional geometry while an edge of this row is being dragged. In
         // a gapless timeline the clip's left edge stays anchored; both trims
@@ -236,7 +242,7 @@ void TimelineWidget::paintEvent(QPaintEvent *)
         }
 
         p.setBrush(clipFill(i, selected, r.clip.missing));
-        p.setPen(QPen(selected ? tc.accent : tc.menuBar, active ? 2 : 1));
+        p.setPen(QPen(selected ? tc.accent : tc.menuBar, selected && active ? 2 : 1));
         p.drawRect(rc.adjusted(0, 0, -1, -1));
         // A part of its recording that isn't there, inside the border.
         if (!r.clip.missing && m_drag != Drag::TrimIn && m_drag != Drag::TrimOut)

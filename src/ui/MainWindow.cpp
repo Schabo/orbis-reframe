@@ -3258,12 +3258,10 @@ void MainWindow::selectTimelineClips(const QVector<int> &mainClipIds,
     refreshClipPanels();
     refreshAudioPanel();
     refreshOverlayPanel();
-    // The clip under the playhead is no one's selection while a rectangle
-    // holds several: the selected clips carry the highlight.
-    if (mainClipIds.size() + trackClipIds.size() > 1) {
-        m_timelineWidget->setActiveClip(-1);
-        m_timelineWidget->setSelectedTrackClip(-1);
-    }
+    // No audio or overlay clip is the active one now, also when a Ctrl+click
+    // took the last one out. The clip under the playhead stays the active
+    // video clip; the widget draws only the selected set as selected.
+    m_timelineWidget->setSelectedTrackClip(-1);
 }
 
 void MainWindow::deleteAtPlayhead()

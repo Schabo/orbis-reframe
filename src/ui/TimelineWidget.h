@@ -486,7 +486,8 @@ private:
     Hit hitTest(QPoint pos) const;
     // A left drag selects the clips it touches. A plain drag replaces the
     // selection; Ctrl flips the clips in the selection from the press; Shift
-    // takes the rectangle from the last clicked clip to the pointer. The
+    // adds the rectangle from the last clicked clip to the pointer to the
+    // selection from before the Shift range (m_shiftBase*). The
     // start is a timeline time and a row position, so scrolling or zooming
     // doesn't move the corner under the pointer.
     enum class RubberBandMode { Replace, Flip, Range };
@@ -503,6 +504,11 @@ private:
     void setSelectionAnchor(int mainClipId, int trackClipId);
     void dropGoneSelectionAnchor();
     void toggleClipInSelection(int mainClipId, int trackClipId);
+    // Sets the selection and repaints, leaving the Shift base alone: a Shift
+    // range in progress replaces only its own clips.
+    void assignClipSelection(const QSet<int> &mainIds, const QSet<int> &trackIds);
+    // What a later Shift range adds to: the selection as it is now.
+    void keepShiftBase();
     // The selection a click or a rectangle just made (no signal).
     void selectOnlyClip(int mainClipId, int trackClipId);
     // Every selected clip that has a file behind it: false when one is a
@@ -633,6 +639,12 @@ private:
     // is the start, so a reorder or a folded track doesn't move it.
     int m_selectionAnchorMainId = 0;
     int m_selectionAnchorTrackId = 0;
+    // The selection from the last gesture that wasn't a Shift range. Each
+    // Shift+click is this plus its range, so clips picked with Ctrl stay and
+    // a second Shift+click replaces only the first one's range -- as the
+    // Media tab's lists do.
+    QSet<int> m_shiftBaseMain;
+    QSet<int> m_shiftBaseTrack;
     bool m_canPasteGrade = false;
     bool m_canPasteStab = false;
     int m_copiedKeys = 0; // in the reframe keyframe block (for Paste keyframes)
