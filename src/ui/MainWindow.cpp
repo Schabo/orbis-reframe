@@ -385,6 +385,7 @@ void MainWindow::setupSourcesSidebar()
     };
     connect(m_project->mediaPool(), &MediaPool::changed, this, previewGone);
     connect(m_project->mediaPool(), &MediaPool::changed, this, &MainWindow::showSourceMarks);
+    connect(m_project->mediaPool(), &MediaPool::changed, this, &MainWindow::sourceSettingsChanged);
     // The marks on the player bar's strip are the file previewed's.
     connect(m_playerBar, &PlayerBar::markDeleteRequested, this, [this](qint64 ms) {
         if (previewing())
@@ -603,7 +604,7 @@ void MainWindow::setupPlayback()
     m_controller->setViewProvider(m_frameViews.provider());
     // The copy of every clip's reframe path and grade that presented frames
     // take their view from: refreshed with any change to them or the clips.
-    const auto views = [this] { m_frameViews.update(*m_timeline); };
+    const auto views = [this] { updateFrameViews(); };
     connect(m_timeline, &Timeline::clipReframeChanged, this, views);
     connect(m_timeline, &Timeline::clipColorChanged, this, views);
     connect(m_timeline, &Timeline::clipEffectsChanged, this, views);
@@ -1960,8 +1961,9 @@ void MainWindow::refreshClipPanels()
     if (!c) {
         m_privacyPanel->setNotApplicable(QString());
         m_privacyPanel->setNoClip();
-        m_stabilizationPanel->setNotApplicable(QString());
-        m_stabilizationPanel->setNoClip();
+        syncStabilizationPanel(); // none, or the file previewed's own
+        if (editingSourceSettings())
+            syncColourPanel(m_sourceClip->color);
         syncStitchingPanel();
         m_reframePanel->setNoClip();
         m_splitScreenPanel->setNotApplicable(QString());
@@ -1971,7 +1973,7 @@ void MainWindow::refreshClipPanels()
         return;
     }
     syncMediaInfoPanel(*c);
-    syncColourPanel(c->color);
+    syncColourPanel(editingSourceSettings() ? m_sourceClip->color : c->color);
     syncEffectsPanel(*c);
     m_reframePanel->setClip(c->flat, c->fit == ClipItem::Fit::Fill);
     m_reframePanel->setPaneLayout(c->split.layout);
@@ -3585,10 +3587,15 @@ void MainWindow::addClipFiles(const QStringList &paths, int index)
         const int id = m_timeline->insertClip(index++, path, m->durationMs, m->fps, m->width,
                                               m->height, audioStreamCount(path), flat,
                                               probe.lens_guards);
-        // The marks set on the file in the Media tab's preview: a copy, the
-        // clip's own from now on.
-        if (const MediaItem *item = m_project->mediaPool()->item(path))
+        // The marks set on the file in the Media tab's preview, and its own
+        // stabilization and colour: a copy, the clip's own from now on.
+        if (const MediaItem *item = m_project->mediaPool()->item(path)) {
             m_timeline->setClipMarks(id, item->marks, item->hiddenMarks);
+            if (!flat && item->settings) {
+                m_timeline->setClipStabilization(id, item->settings->stabilization);
+                m_timeline->setClipColor(id, item->settings->color);
+            }
+        }
         if (wasEmpty) {
             m_clipPath = path;
             m_fps = m->fps;

@@ -137,11 +137,15 @@ While a file plays this way:
   [Stitching](stitching.md)): the same as its clips on the timeline, if it
   has some, which change with it. After a few seconds it's measured as the
   timeline's videos are (seam alignment, lens colour, gyro sync; see
-  [Seam alignment](stitching.md#seam-alignment)). It's stabilized as it
-  would be if you put it on the timeline now (with the stabilization of the
-  last 360° clip on the timeline; none if there isn't one), but without
-  colour or a split screen: those are set on a clip, once it's on the
-  timeline;
+  [Seam alignment](stitching.md#seam-alignment));
+- a 360° clip has its own stabilization and colour, which the
+  **Stabilization** and **Colour** sections show and change while it's
+  previewed, not the timeline's clip. Until you change them it's
+  stabilized as it would be if you put it on the timeline now (with the
+  stabilization of the last 360° clip on the timeline; none if there isn't
+  one), without colour. Putting it on the timeline gives the clip a copy of
+  them; changing them later leaves clips already on the timeline as they
+  are. A split screen is set on a clip, once it's on the timeline;
 - **Media information** in the settings sidebar shows the file previewed
   ([Media information](media-information.md));
 - a video shows as it would as the only clip on the video track, fitted
@@ -153,10 +157,11 @@ timeline -- putting the file on it with a double-click or a drag, a trim, a
 keyframe (`K`), undo of a change to the timeline -- also goes back to it
 first or right after, so you always see what you changed. Changing the
 file's stitching keeps it previewed, and so does undoing a mark you set in
-the file or a stitching change of a file not on the timeline. The view, and
-the playhead, are where they were before the preview. Of a preview, the
-file's marks, its stitch settings and what was measured from it are saved
-in the project.
+the file, a change to its stabilization or colour, or a stitching change of
+a file not on the timeline. The view, and the playhead, are where they were
+before the preview. Of a preview, the file's marks, its stitch settings, its
+stabilization and colour, and what was measured from it are saved in the
+project.
 
 ## The timeline
 

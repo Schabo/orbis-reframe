@@ -210,7 +210,12 @@ public:
     // every "seamAdjust" and "lensColour" kept for it, each with the
     // "calibration" it was measured through): an older build measures it
     // again.
-    static constexpr int kFormatVersion = 23;
+    // 24: a 360 video's own stabilization and colour in its media entry
+    // ("media": [{..., "stabilization": {...}, "color": {...}}], as a
+    // clip's; MediaItem::settings), written only for a video that has them:
+    // an older build would drop them.
+    static constexpr int kFormatVersion = 24;
+    static constexpr int kMediaSettingsFormatVersion = 24;
     static constexpr int kEffectsFormatVersion = 23;
     static constexpr int kViewShapeFormatVersion = 23;
     static constexpr int kPartsFormatVersion = 22;

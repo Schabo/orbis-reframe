@@ -168,6 +168,8 @@ bool MediaPool::relink(const QString &from, MediaItem item)
             to.hiddenMarks = highlight::merged(to.hiddenMarks, m_items[i].hiddenMarks);
             if (!to.stitch)
                 to.stitch = m_items[i].stitch;
+            if (!to.settings)
+                to.settings = m_items[i].settings;
             m_items.removeAt(i);
         } else { // the same clip file; its take's other files may have moved
             m_items[i].companions = item.companions;
@@ -181,6 +183,7 @@ bool MediaPool::relink(const QString &from, MediaItem item)
         item.marks = m_items[i].marks;
         item.hiddenMarks = m_items[i].hiddenMarks;
         item.stitch = m_items[i].stitch;
+        item.settings = m_items[i].settings;
         m_items[i] = std::move(item);
     }
     if (toPath != from)
@@ -196,6 +199,19 @@ void MediaPool::setStitch(const QString &path, const SourceStitch &stitch)
         return;
     m_items[i].stitch = stitch;
     emit stitchChanged(path);
+    emit changed();
+}
+
+void MediaPool::setSettings(const QString &path, const MediaItem::Settings &settings)
+{
+    const int i = indexOf(path);
+    if (i < 0 || m_items[i].kind != MediaItem::Kind::Clip360)
+        return;
+    MediaItem::Settings s = settings;
+    s.color.clamp();
+    if (m_items[i].settings == s)
+        return;
+    m_items[i].settings = s;
     emit changed();
 }
 

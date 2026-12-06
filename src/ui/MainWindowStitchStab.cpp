@@ -154,7 +154,7 @@ void MainWindow::connectStitchAndStabilization()
     // slider, Custom from the knobs, Off otherwise).
     connect(m_stabilizationPanel, &StabilizationPanel::modeChanged, this,
             [this](StabilizationPanel::Mode, const orbiscore::StabConfig &nativeCfg) {
-                const ClipItem *c = m_timeline->clipById(editClipId());
+                const ClipItem *c = settingsClip();
                 if (!c)
                     return;
                 orbiscore::StabConfig cfg = nativeCfg;
@@ -163,15 +163,15 @@ void MainWindow::connectStitchAndStabilization()
                 // playhead.
                 if (cfg.lockDirection && !c->stabilization.lockDirection)
                     cfg.directionSec = directionSecAtPlayhead(*c);
-                m_timeline->setClipStabilization(c->id, cfg);
+                setPanelStabilization(*c, cfg);
             });
     connect(m_stabilizationPanel, &StabilizationPanel::lockDirectionRequested, this, [this] {
-        const ClipItem *c = m_timeline->clipById(editClipId());
+        const ClipItem *c = settingsClip();
         if (!c || !c->stabilization.lockDirection)
             return;
         orbiscore::StabConfig cfg = c->stabilization;
         cfg.directionSec = directionSecAtPlayhead(*c);
-        m_timeline->setClipStabilization(c->id, cfg);
+        setPanelStabilization(*c, cfg);
     });
     // Copy / paste a clip's stabilization, as the colour grade.
     const auto copyStab = [this](int clipId) {
@@ -189,10 +189,22 @@ void MainWindow::connectStitchAndStabilization()
             m_timeline->setClipStabilization(
                 clipId, pastedStabilization(*m_copiedStab, m_copiedStabSource, *c));
     };
-    connect(m_stabilizationPanel, &StabilizationPanel::copyRequested, this,
-            [this, copyStab] { copyStab(editClipId()); });
-    connect(m_stabilizationPanel, &StabilizationPanel::pasteRequested, this,
-            [this, pasteStab] { pasteStab(editClipId()); });
+    // The panel's buttons act on what it shows: a file previewed, too.
+    connect(m_stabilizationPanel, &StabilizationPanel::copyRequested, this, [this, copyStab] {
+        if (!editingSourceSettings())
+            return copyStab(editClipId());
+        m_copiedStab = m_sourceClip->stabilization;
+        m_copiedStabSource = m_sourceClip->sourcePath;
+        m_stabilizationPanel->setCanPaste(true);
+        m_timelineWidget->setCanPasteStabilization(true);
+    });
+    connect(m_stabilizationPanel, &StabilizationPanel::pasteRequested, this, [this, pasteStab] {
+        if (!editingSourceSettings())
+            return pasteStab(editClipId());
+        if (m_copiedStab)
+            setSourceStabilization(
+                pastedStabilization(*m_copiedStab, m_copiedStabSource, *m_sourceClip));
+    });
     connect(m_timelineWidget, &TimelineWidget::stabilizationCopyRequested, this, copyStab);
     connect(m_timelineWidget, &TimelineWidget::stabilizationPasteRequested, this, pasteStab);
     connect(m_timelineWidget, &TimelineWidget::stabilizationPasteAllRequested, this, [this] {
@@ -377,10 +389,18 @@ void MainWindow::publishStabilizer()
 
 void MainWindow::applyStabilization(qint64 sourceMs)
 {
-    if (previewing()) // a Media tab file plays as recorded (showSource)
+    // A Media tab file previewed: a 360 one with its stabilization
+    // (showSource), at the frame on screen; anything else as recorded.
+    if (previewing() && !m_sourceClip)
         return;
     float m[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-    if (const ClipItem *c = m_timeline->clipById(m_clipId)) {
+    if (previewing()) {
+        qint64 sourceUs = m_sourcePositionMs * 1000;
+        m_controller->shownSourceUs(m_sourceClip->id, sourceUs);
+        m_stabilizers.correctionFor(*m_sourceClip,
+                                    m_project->fileMeasured(m_sourcePath).syncAdjustMs, sourceUs,
+                                    m);
+    } else if (const ClipItem *c = m_timeline->clipById(m_clipId)) {
         // At the frame on screen's own time, as playback took it; the
         // playhead's time only before that clip has shown a frame.
         qint64 sourceUs = sourceMs * 1000;
@@ -392,7 +412,7 @@ void MainWindow::applyStabilization(qint64 sourceMs)
 
 void MainWindow::syncStabilizationPanel()
 {
-    const ClipItem *c = m_timeline->clipById(editClipId());
+    const ClipItem *c = settingsClip();
     QString why;
     if (c && c->flat) {
         why = tr("A flat video has no motion data to stabilize with.");
@@ -432,7 +452,10 @@ void MainWindow::syncStabilizationPanel()
     if (s.lockDirection) {
         const qint64 sourceMs = std::llround(double(s.directionSec) * 1000.0);
         const int index = m_timeline->indexOfId(c->id);
-        if (sourceMs >= c->trimInMs && sourceMs <= c->trimOutMs && index >= 0)
+        if (editingSourceSettings()) // the file previewed: its own time
+            where = tr("Holds the direction the camera faced at %1.")
+                        .arg(PlayerBar::formatTime(sourceMs, m_sourceFps));
+        else if (sourceMs >= c->trimInMs && sourceMs <= c->trimOutMs && index >= 0)
             where = tr("Holds the direction the camera faced at %1.")
                         .arg(PlayerBar::formatTime(
                             m_timeline->clipToTimeline(index, c->localAtSourceMs(sourceMs)),
@@ -447,10 +470,20 @@ void MainWindow::syncStabilizationPanel()
 
 float MainWindow::directionSecAtPlayhead(const ClipItem &c) const
 {
+    if (editingSourceSettings() && &c == &*m_sourceClip)
+        return float(m_sourcePositionMs) / 1000.0f;
     const Timeline::Point p = m_timeline->timelineToClip(m_lastTimelineMs);
     if (p.clipIndex >= 0 && m_timeline->clipAt(p.clipIndex).id == c.id)
         return float(c.sourceAtLocalMs(p.clipLocalMs)) / 1000.0f;
     return float(c.trimInMs) / 1000.0f;
+}
+
+void MainWindow::setPanelStabilization(const ClipItem &c, const orbiscore::StabConfig &cfg)
+{
+    if (editingSourceSettings() && &c == &*m_sourceClip)
+        setSourceStabilization(cfg);
+    else
+        m_timeline->setClipStabilization(c.id, cfg);
 }
 
 orbiscore::StabConfig MainWindow::pastedStabilization(orbiscore::StabConfig cfg,

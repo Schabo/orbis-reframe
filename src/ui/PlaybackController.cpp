@@ -725,14 +725,12 @@ void PlaybackController::tick()
             }
             float stab[9];
             const auto stabT0 = render::framestats::Clock::now();
-            // A source (showSource) has the stabilization it would get on the
-            // timeline, if the provider has one for it; none of a clip's
-            // other settings, and the view the user's own.
+            // A source (showSource) has the stabilization and grade the
+            // providers give it, if any; no region outlines, and the view the
+            // user's own.
             const bool source = chosenClipId == kSourceClipId;
-            if (source) {
+            if (source)
                 outlineProvider = nullptr;
-                viewProvider = nullptr;
-            }
             bool haveStab = provider && provider(chosenClipId, chosenSourceUs, stab);
             if (source && !haveStab) {
                 static constexpr float kIdentity[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
@@ -753,9 +751,11 @@ void PlaybackController::tick()
             if (viewProvider)
                 viewProvider(chosenClipId, chosenSourceMs, view);
             if (source) {
-                view.hasGrade = true; // neutral
+                view.hasGrade = true; // neutral without the provider's
                 view.hasPanes = true; // one pane
+                view.split = {};
                 view.hasPose = m_sourceLookForward;
+                view.pose = {};
                 m_sourceLookForward = false;
             }
             if (chosenLens)

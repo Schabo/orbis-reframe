@@ -8,6 +8,7 @@
 
 #include <optional>
 
+#include "ClipItem.h"
 #include "HighlightMarks.h"
 #include "SourceGap.h"
 #include "SourceStitch.h"
@@ -65,6 +66,18 @@ struct MediaItem {
     // its camera's defaults (Project::fileStitch). Unused on a flat video
     // or an audio file.
     std::optional<SourceStitch> stitch;
+    // A 360 video's own stabilization and colour, set in its preview: what
+    // the preview shows it with, and what a clip made from it starts with (a
+    // copy: editing them later leaves clips already made as they are).
+    // None until first edited -- and in a project from before them: the
+    // preview and a new clip then take what a clip at the timeline's end
+    // would (Timeline::newClip). Unused on a flat video or an audio file.
+    struct Settings {
+        orbiscore::StabConfig stabilization;
+        ColorGrade color;
+        bool operator==(const Settings &) const = default;
+    };
+    std::optional<Settings> settings;
 
     // `path`, then the companions.
     QStringList files() const { return QStringList{path} + companions; }
@@ -83,7 +96,8 @@ struct MediaItem {
         return path == o.path && kind == o.kind && durationMs == o.durationMs &&
                width == o.width && height == o.height && fps == o.fps &&
                companions == o.companions && parts == o.parts && missing == o.missing &&
-               marks == o.marks && hiddenMarks == o.hiddenMarks && stitch == o.stitch;
+               marks == o.marks && hiddenMarks == o.hiddenMarks && stitch == o.stitch &&
+               settings == o.settings;
     }
 };
 
@@ -147,8 +161,8 @@ public:
     // it takes `from`'s place in the list, or `from` just goes when `item`'s
     // path is in the pool already. `missing` is set from the disk; the
     // highlight marks go with the file (into the item already there, with
-    // its own), and so do its stitch settings (the item already there keeps
-    // its own if it has them). False if `from` isn't in the pool.
+    // its own), and so do its stitch settings and its own settings (the item
+    // already there keeps its own if it has them). False if `from` isn't in the pool.
     bool relink(const QString &from, MediaItem item);
     // Set `missing` from `missing` (path -> missing) for the items it names,
     // and each part's for the parts it names. Emits missingChanged(), not
@@ -169,6 +183,10 @@ public:
     // video, an audio file or a path not in the pool. Emits stitchChanged()
     // and changed() when they changed.
     void setStitch(const QString &path, const SourceStitch &stitch);
+    // A 360 video's own settings (MediaItem::settings); the grade is clamped
+    // as a clip's. Refused on a flat video, an audio file or a path not in
+    // the pool. Emits changed() when they changed.
+    void setSettings(const QString &path, const MediaItem::Settings &settings);
     // Replace everything (a project load / undo). Emits changed() once.
     void setItems(const QList<MediaItem> &items);
     void clear() { setItems({}); }

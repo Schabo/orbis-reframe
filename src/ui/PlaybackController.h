@@ -194,9 +194,9 @@ public:
     // meanwhile: setTimeline(), setInsets(), seek() and scrub() go on
     // changing them, and seekSource() / scrubSource() move in the source.
     // A source has the stabilization the stab provider gives kSourceClipId
-    // (none without), but no reframe path, grade, split screen or region
-    // outlines: its view is the viewport's own, looking forward when it
-    // starts. Invoked like setTimeline (worker thread).
+    // (none without) and the grade the view provider gives it (neutral
+    // without), but no reframe path, split screen or region outlines: its
+    // view is the viewport's own, looking forward when it starts. Invoked like setTimeline (worker thread).
     // sourceShownChanged comes before the durationChanged / positionChanged
     // of the program switched to.
     static constexpr int kSourceClipId = -1;

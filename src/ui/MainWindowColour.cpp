@@ -28,6 +28,13 @@ void MainWindow::connectColour()
     // clipColorChanged pushes it straight into the viewport if it's the
     // clip currently showing -- no re-stitch, applied at reprojection time.
     connect(m_colourPanel, &ColourPanel::gradeEdited, this, [this](ColorGrade g) {
+        if (editingSourceSettings()) { // the file previewed's own
+            if (lutIntoProject(g))
+                setSourceGrade(g);
+            else
+                syncColourPanel(m_sourceClip->color);
+            return;
+        }
         const int id = editClipId();
         if (!id)
             return;
@@ -56,10 +63,20 @@ void MainWindow::connectColour()
         if (m_copiedGrade && clipId && lutIntoProject(*m_copiedGrade))
             m_timeline->setClipColor(clipId, *m_copiedGrade);
     };
-    connect(m_colourPanel, &ColourPanel::copyRequested, this,
-            [this, copyGrade] { copyGrade(editClipId()); });
-    connect(m_colourPanel, &ColourPanel::pasteRequested, this,
-            [this, pasteGrade] { pasteGrade(editClipId()); });
+    // The panel's buttons act on what it shows: a file previewed, too.
+    connect(m_colourPanel, &ColourPanel::copyRequested, this, [this, copyGrade] {
+        if (!editingSourceSettings())
+            return copyGrade(editClipId());
+        m_copiedGrade = m_sourceClip->color;
+        m_colourPanel->setCanPaste(true);
+        m_timelineWidget->setCanPasteGrade(true);
+    });
+    connect(m_colourPanel, &ColourPanel::pasteRequested, this, [this, pasteGrade] {
+        if (!editingSourceSettings())
+            return pasteGrade(editClipId());
+        if (ColorGrade g = m_copiedGrade.value_or(ColorGrade{}); m_copiedGrade && lutIntoProject(g))
+            setSourceGrade(g);
+    });
     connect(m_timelineWidget, &TimelineWidget::gradeCopyRequested, this, copyGrade);
     connect(m_timelineWidget, &TimelineWidget::gradePasteRequested, this, pasteGrade);
     connect(m_timelineWidget, &TimelineWidget::gradePasteAllRequested, this, [this] {
@@ -73,7 +90,7 @@ void MainWindow::connectColour()
             pushInsetsToController(); // its picture is a layer, graded there
         if (const ClipItem *c = m_timeline->clipById(id); c && id == m_clipId) // on screen
             applyColorGrade(*c);
-        if (id == editClipId()) // in the panel
+        if (id == editClipId() && !editingSourceSettings()) // in the panel
             syncColourPanel(grade);
     });
     connect(m_colourPanel, &ColourPanel::loadLutRequested, this, &MainWindow::loadLut);
@@ -105,13 +122,17 @@ QStringList MainWindow::availableLuts(const QString &hdrFormat) const
             names << f.fileName();
         }
     }
-    for (int i = 0; i < m_timeline->count(); ++i) {
-        const QString &lut = m_timeline->clipAt(i).color.lut;
+    const auto add = [&](const QString &lut) {
         if (!lut.isEmpty() && !luts.contains(lut)) {
             luts << lut;
             names << QFileInfo(lut).fileName();
         }
-    }
+    };
+    for (int i = 0; i < m_timeline->count(); ++i)
+        add(m_timeline->clipAt(i).color.lut);
+    for (const MediaItem &m : m_project->mediaPool()->items()) // the videos' own
+        if (m.settings)
+            add(m.settings->color.lut);
     // A shipped LUT converts one HDR format ("HLG to Rec.709.cube"): offered
     // only for a clip in that format, where it's the right one -- on any
     // other picture it's wrong.
@@ -125,7 +146,7 @@ QStringList MainWindow::availableLuts(const QString &hdrFormat) const
 
 void MainWindow::syncColourPanel(const ColorGrade &grade)
 {
-    const ClipItem *c = m_timeline->clipById(editClipId());
+    const ClipItem *c = settingsClip();
     const camera::MediaInfo *info = c && !c->mediaMissing ? mediaInfoFor(c->sourcePath) : nullptr;
     const QString hdr = info ? QString::fromStdString(info->hdrFormat) : QString();
     m_colourPanel->setLuts(availableLuts(hdr));
@@ -180,6 +201,15 @@ bool MainWindow::lutIntoProject(ColorGrade &grade)
 
 void MainWindow::loadLut()
 {
+    if (editingSourceSettings()) { // the file previewed's own
+        const QString lut = pickLut(projectfolder::LutUse::Clip);
+        if (lut.isEmpty() || !editingSourceSettings())
+            return;
+        ColorGrade g = m_sourceClip->color;
+        g.lut = lut;
+        setSourceGrade(g); // the panel follows (sourceSettingsChanged)
+        return;
+    }
     const int id = editClipId();
     if (!m_timeline->clipById(id))
         return;

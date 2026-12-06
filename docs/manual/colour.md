@@ -117,6 +117,11 @@ selected, or the clip under the playhead if none is selected (see
 [The main window](main-window.md)). Each clip keeps its own settings. When
 you split a clip, both halves keep them.
 
+While you preview a 360° video from the **Media** tab, the section shows and
+changes that video's own settings instead (see
+[Previewing a file](main-window.md#previewing-a-file)). Putting the video on
+the timeline gives its clip a copy of them.
+
 The settings are the same for the whole clip: they don't change over time.
 They apply to playback, screenshots and the export. Picture-in-picture videos
 aren't changed.
