@@ -296,7 +296,10 @@ A project is one `.orp` file (JSON), written by `core/Project`.
   timeline clips); its clips carry a copy (`ClipItem::measured`), and
   `ClipMeasurements` measures every file in use -- the timeline's, and the
   one previewed from the Media tab -- through `Project::setMeasuredSeam` and
-  the like.
+  the like. A 360 file's own stabilization and colour
+  (`MediaItem::settings`) aren't kept in step like that: they are what its
+  preview shows and what a clip made from it starts with, a copy the clip
+  owns from then on.
 - **Undo comes from it**: an undo point is a snapshot of the whole project
   document, so anything stored in the project is undoable for free, and
   anything that isn't, isn't.

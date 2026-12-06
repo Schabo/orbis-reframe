@@ -10,6 +10,7 @@
 
 #include "../core/ReframeTrack.h"
 
+struct ClipItem;
 class Timeline;
 
 // Each main-track clip's reframe paths, split and colour grade, copied for
@@ -22,8 +23,11 @@ class FrameViewCache {
 public:
     FrameViewCache();
 
-    // GUI thread: copy every main-track clip's path and grade.
-    void update(const Timeline &timeline);
+    // GUI thread: copy every main-track clip's path and grade, and the grade
+    // of `source`, the 360 file previewed from the Media tab (its id
+    // PlaybackController::kSourceClipId), if any: only its grade -- its view
+    // is the user's, in one pane.
+    void update(const Timeline &timeline, const ClipItem *source = nullptr);
     // While the user drags the view, frames leave it alone (a clip with
     // keys would otherwise pull it back every frame).
     void setDragging(bool dragging);

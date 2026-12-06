@@ -15,6 +15,7 @@
 #include "PlateScanCache.h"
 #include "../core/Autosave.h"
 #include "../core/ClipItem.h"
+#include "../core/MediaPool.h"
 #include "../core/Project.h"
 #include "../core/ProjectFolder.h"
 #include "../core/ProjectLibrary.h"
@@ -129,6 +130,18 @@ void ProjectFiles::copyLuts(Project &project, const QString &toFile)
             fx::ClipEffects e = c.effects;
             e.look->lut = copy.toStdString();
             timeline->setClipEffects(c.id, e);
+        }
+    }
+    // A 360 video's own grade (MediaItem::settings), likewise.
+    MediaPool *pool = project.mediaPool();
+    for (const MediaItem &m : QList<MediaItem>(pool->items())) {
+        if (!m.settings)
+            continue;
+        if (const QString copy = copyOf(m.settings->color.lut, projectfolder::LutUse::Clip);
+            !copy.isEmpty()) {
+            MediaItem::Settings s = *m.settings;
+            s.color.lut = copy;
+            pool->setSettings(m.path, s);
         }
     }
 }

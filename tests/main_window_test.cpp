@@ -2431,6 +2431,101 @@ void testPreviewStitching(const Ctx &c)
     settle();
 }
 
+// A 360 file previewed from the Media tab has its own stabilization and
+// colour (MediaItem::settings): the Colour and Stabilization sections edit
+// them, not the timeline's clip; the picture shows its grade; an undo keeps
+// the preview; and the file put on the timeline starts with a copy.
+void testPreviewSettings(const Ctx &c)
+{
+    auto *panel = find<MediaPoolPanel>(c.w, "mediaPoolPanel");
+    auto *row = find<QWidget>(c.w, "playerSourceRow");
+    auto *exposure = find<QSlider>(c.w, "colourExposure");
+    auto *mode = find<QComboBox>(c.w, "stabilizationMode");
+    QAction *undo = action(c, "undoAction");
+    QAction *redo = action(c, "redoAction");
+    if (!panel || !row || !exposure || !mode || !undo || !redo || c.timeline->count() < 1)
+        return;
+    const QString clipE = QDir(c.dir).filePath(QStringLiteral("VID_20260101_150000_00_005.insv"));
+    writeFile(clipE);
+    emit panel->filesDropped({clipE});
+    MediaPool *pool = c.project->mediaPool();
+    CHECK(waitFor([&] { return pool->contains(clipE); }));
+    settle();
+    CHECK(seekTo(c, 500));
+    const ClipItem timelineA = c.timeline->clipAt(0);
+    // The grade the frames presented bring (taken as the renderer would).
+    EquirectViewportWindow *viewport = c.w->viewport();
+    int width = 0, height = 0;
+    std::vector<uint8_t> rgba;
+    std::shared_ptr<const render::LensFrame> lens;
+    const auto showsGrade = [&](const ColorGrade &g) {
+        return waitFor([&] {
+            viewport->TakePendingFrame(width, height, rgba, lens);
+            return viewport->CurrentColorGrade().adjust == g.packed();
+        });
+    };
+
+    // None of its own yet: the sections show what a new clip would get.
+    emit panel->previewRequested(clipE);
+    CHECK(waitFor([&] { return wasOpened(clipE); }));
+    emit panel->previewRequested(clipE); // pause
+    CHECK(!pool->item(clipE)->settings);
+    CHECK(waitFor([&] { return exposure->value() == 0; }));
+    CHECK(showsGrade(ColorGrade{}));
+
+    // An edit is the file's, and the picture shows it at once, paused (no
+    // new frame comes); the timeline's clip is left alone.
+    settle();
+    viewport->TakePendingFrame(width, height, rgba, lens); // on screen by now
+    exposure->setValue(10); // +1.0 EV
+    const MediaItem *item = pool->item(clipE);
+    CHECK(item && item->settings && std::abs(item->settings->color.exposureEv - 1.0f) < 1e-4f);
+    CHECK(c.timeline->clipAt(0).color == timelineA.color);
+    CHECK(row->isVisibleTo(c.w)); // still previewed
+    CHECK(showsGrade(pool->item(clipE)->settings->color));
+    settle();
+    mode->setCurrentIndex(mode->findData(int(StabilizationPanel::Mode::HorizonLock)));
+    item = pool->item(clipE);
+    CHECK(item->settings->stabilization.mode == orbiscore::StabMode::HorizonLock);
+    CHECK(std::abs(item->settings->color.exposureEv - 1.0f) < 1e-4f); // kept
+    CHECK(c.timeline->clipAt(0).stabilization == timelineA.stabilization);
+
+    // Undone, still previewed: back to none of its own.
+    settle();
+    undo->trigger();
+    CHECK(pool->item(clipE)->settings &&
+          pool->item(clipE)->settings->stabilization.mode != orbiscore::StabMode::HorizonLock);
+    undo->trigger();
+    CHECK(!pool->item(clipE)->settings && row->isVisibleTo(c.w));
+    CHECK(waitFor([&] { return exposure->value() == 0; }));
+    CHECK(showsGrade(ColorGrade{}));
+    redo->trigger();
+    redo->trigger();
+    CHECK(pool->item(clipE)->settings &&
+          pool->item(clipE)->settings->stabilization.mode == orbiscore::StabMode::HorizonLock);
+    CHECK(waitFor([&] { return exposure->value() == 10; }));
+
+    // Back on the timeline, the sections are its clip's again.
+    key(c, Qt::Key_Escape);
+    CHECK(!row->isVisibleTo(c.w));
+    CHECK(waitFor([&] { return exposure->value() == std::lround(timelineA.color.exposureEv * 10.0f); }));
+
+    // Put on the timeline, it starts with a copy of them.
+    const int before = c.timeline->count();
+    emit panel->addToTimelineRequested({clipE});
+    CHECK(c.timeline->count() == before + 1);
+    if (c.timeline->count() == before + 1) {
+        const ClipItem &added = c.timeline->clipAt(before);
+        CHECK(added.sourcePath == clipE);
+        CHECK(added.stabilization == pool->item(clipE)->settings->stabilization);
+        CHECK(added.color == pool->item(clipE)->settings->color);
+        settle();
+        undo->trigger();
+        CHECK(c.timeline->count() == before);
+    }
+    settle();
+}
+
 // Direction lock: picking it holds the direction under the playhead, the
 // button takes it again where the playhead is now, and pasting it onto a
 // clip of another file holds that clip's first frame.
@@ -5354,6 +5449,7 @@ int main(int argc, char **argv)
             testStitchingWithoutGuards(c);
             testPreviewLensGuard(c);
             testPreviewStitching(c);
+            testPreviewSettings(c);
             testDirectionLock(c);
             testSplitScreen(c);
             testSplitPaneKeyCopyPaste(c);

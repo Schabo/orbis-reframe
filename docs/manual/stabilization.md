@@ -234,6 +234,12 @@ A clip you add takes the setting of the clip before it on the video track
 (the clip after it, if you add it at the start). When you split a clip,
 both halves keep its setting.
 
+While you preview a 360° video from the **Media** tab, the section shows and
+changes that video's own setting instead (see
+[Previewing a file](main-window.md#previewing-a-file)). A video whose
+setting you changed there gives its clip a copy of it when you put it on
+the timeline, instead of the setting of the clip before it.
+
 To give several clips the same setting:
 
 1. Select the clip whose setting you want, and click **Copy

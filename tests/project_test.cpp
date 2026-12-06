@@ -2340,6 +2340,96 @@ void testFileStitch()
     CHECK(tl->clipById(a3)->sourceStitch == edited && tl->clipById(m1)->sourceStitch == edited);
 }
 
+// A 360 file's own stabilization and colour (MediaItem::settings): set in
+// the pool, the grade clamped, refused on a flat video; one undo step of the
+// pool only; saved in its media entry at format 24, a project without them
+// at the version before; read back; carried by a relink.
+void testFileSettings()
+{
+    QTemporaryDir tmp;
+    CHECK(tmp.isValid());
+    const QString a = tmp.path() + "/a.insv";
+    const QString b = tmp.path() + "/b.insv";
+    const QString moved = tmp.path() + "/moved.insv";
+    const QString v = tmp.path() + "/phone.mp4";
+    for (const QString &f : {a, b, moved, v})
+        writeFile(f);
+    const QString file = tmp.path() + "/settings.orp";
+    auto document = [&file] {
+        QFile f(file);
+        return f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).object()
+                                           : QJsonObject();
+    };
+    auto mediaEntry = [&](const QString &path) {
+        for (const QJsonValue jv : document().value("media").toArray())
+            if (QDir(tmp.path()).absoluteFilePath(jv.toObject().value("source").toString()) == path)
+                return jv.toObject();
+        return QJsonObject();
+    };
+    QString err;
+
+    Project p;
+    MediaPool *pool = p.mediaPool();
+    CHECK(pool->add({a, MediaItem::Kind::Clip360, 10000, 3840, 1920, 30.0}));
+    CHECK(pool->add({b, MediaItem::Kind::Clip360, 10000, 3840, 1920, 30.0}));
+    CHECK(pool->add({v, MediaItem::Kind::Video, 5000, 1920, 1080, 30.0}));
+    CHECK(!pool->item(a)->settings);
+
+    // None: written as before, at the version before.
+    CHECK(p.save(file, &err));
+    CHECK(document().value("version").toInt() < Project::kMediaSettingsFormatVersion);
+    CHECK(!mediaEntry(a).contains("stabilization") && !mediaEntry(a).contains("color"));
+    p.undo(); // settle the above into a step of its own
+    p.redo();
+
+    MediaItem::Settings s;
+    s.stabilization = orbiscore::StabConfig::preset(orbiscore::StabMode::HorizonLock);
+    s.color.exposureEv = 1.5f;
+    s.color.saturation = 1000.0f; // out of range: clamped as a clip's
+    pool->setSettings(a, s);
+    CHECK(pool->item(a)->settings);
+    ColorGrade clamped = s.color;
+    clamped.clamp();
+    CHECK(pool->item(a)->settings->color == clamped);
+    CHECK(pool->item(a)->settings->stabilization == s.stabilization);
+    CHECK(!pool->item(b)->settings); // only that file's
+    pool->setSettings(v, s);         // a flat video has none
+    CHECK(!pool->item(v)->settings);
+
+    // One undo step, of the pool only (the preview stays).
+    p.undo();
+    CHECK(p.lastStepOnlyMedia() && !pool->item(a)->settings);
+    p.redo();
+    CHECK(pool->item(a)->settings && pool->item(a)->settings->color == clamped);
+
+    // Saved in its media entry, at format 24, and read back.
+    CHECK(p.save(file, &err));
+    CHECK(document().value("version").toInt() == Project::kMediaSettingsFormatVersion);
+    CHECK(mediaEntry(a).contains("stabilization") && mediaEntry(a).contains("color"));
+    CHECK(!mediaEntry(b).contains("stabilization") && !mediaEntry(v).contains("stabilization"));
+    {
+        Project q;
+        CHECK(q.load(file, &err));
+        const MediaItem *qa = q.mediaPool()->item(a);
+        CHECK(qa && qa->settings && *qa->settings == *pool->item(a)->settings);
+        CHECK(!q.mediaPool()->item(b)->settings);
+        CHECK(!q.modified());
+    }
+
+    // A relink carries them; into an item already there, only if it has
+    // none of its own.
+    MediaItem to{moved, MediaItem::Kind::Clip360, 10000, 3840, 1920, 30.0};
+    CHECK(p.relinkMedia(a, to) >= 0);
+    CHECK(pool->item(moved) && pool->item(moved)->settings &&
+          pool->item(moved)->settings->color == clamped);
+    MediaItem::Settings own;
+    own.color.contrast = 20.0f;
+    pool->setSettings(b, own);
+    MediaItem ontoB{b, MediaItem::Kind::Clip360, 10000, 3840, 1920, 30.0};
+    CHECK(p.relinkMedia(moved, ontoB) >= 0);
+    CHECK(!pool->contains(moved) && pool->item(b)->settings == own);
+}
+
 // What's measured from a 360 file without timeline clips (previewed) is kept
 // for the file: not an edit, written into the project file at once, in its
 // media entry with no newer version, read back, kept by an undo; under the
@@ -4019,6 +4109,7 @@ int main(int argc, char **argv)
     testMarksJson();
     testMediaMarks();
     testFileStitch();
+    testFileSettings();
     testFileMeasured();
     testLensCalibrationJson();
     testLensCalibrationStore();

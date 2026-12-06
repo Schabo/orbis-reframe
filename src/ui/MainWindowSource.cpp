@@ -73,8 +73,9 @@ bool MainWindow::showSource(const QString &path)
     switch (m->kind) {
     case MediaItem::Kind::Clip360: {
         // Stitched with the file's own settings (its camera's until it has
-        // some), and stabilized as it would be if it went on at the end of
-        // the timeline: the nearest 360 clip's (Off with none). The lens
+        // some), and stabilized and graded with its own; until it has them,
+        // as it would be if it went on at the end of the timeline: the
+        // nearest 360 clip's stabilization (Off with none). The lens
         // guard profiles are read now if they aren't in yet, as the
         // timeline reads them when a file goes on.
         const ClipFileFacts facts = m_clipFacts->factsNow(path);
@@ -84,6 +85,10 @@ bool MainWindow::showSource(const QString &path)
         c.sourceStitch = m_project->fileStitch(path);
         c.measured = m_project->fileMeasured(path); // measured in an earlier preview, say
         c.id = PlaybackController::kSourceClipId;
+        if (m->settings) {
+            c.stabilization = m->settings->stabilization;
+            c.color = m->settings->color;
+        }
         clip = c;
         seg.lensGuard = c.sourceStitch.lensGuard;
         seg.stitchMethod = c.sourceStitch.stitchMethod;
@@ -122,6 +127,7 @@ bool MainWindow::showSource(const QString &path)
     m_measurements->setPreviewPath(clip ? path : QString());
     pushSeamCorrection();
     ensureStabilizers(); // before its first frame is shown
+    updateFrameViews();  // its grade, likewise
     QMetaObject::invokeMethod(m_controller, [ctrl = m_controller, seg, insets] {
         ctrl->showSource(seg, insets);
     });
@@ -133,6 +139,8 @@ bool MainWindow::showSource(const QString &path)
     m_mediaPanel->setPreview(path, false);
     showMediaInfo(path, true);
     syncStitchingPanel(); // the file's own settings
+    syncColourPanel(m_sourceClip ? m_sourceClip->color : ColorGrade{});
+    syncStabilizationPanel();
     updateSeamStatus();
     updateSyncStatus();
     updateScreenshotEnabled();
@@ -161,6 +169,7 @@ void MainWindow::leaveSource()
     m_sourceMarks.clear();
     m_sourceClip.reset();
     m_measurements->setPreviewPath(QString());
+    updateFrameViews();
     publishStabilizer();
     updateReadProgress();
     QMetaObject::invokeMethod(m_controller, &PlaybackController::showTimeline);
@@ -178,6 +187,9 @@ void MainWindow::leaveSource()
     else
         m_mediaInfoPanel->setNoClip();
     syncStitchingPanel(); // the timeline clip's file again
+    if (const ClipItem *c = m_timeline->clipById(editClipId()))
+        syncColourPanel(c->color);
+    syncStabilizationPanel();
     updateSeamStatus();
     updateSyncStatus();
     updateScreenshotEnabled();
@@ -267,4 +279,48 @@ void MainWindow::undoRedoKeepingSource(const std::function<void()> &step)
     seekSource(at, false);
     if (playing)
         QMetaObject::invokeMethod(m_controller, "play", Qt::QueuedConnection);
+}
+
+const ClipItem *MainWindow::settingsClip() const
+{
+    if (editingSourceSettings())
+        return &*m_sourceClip;
+    return m_timeline->clipById(editClipId());
+}
+
+void MainWindow::setSourceStabilization(const orbiscore::StabConfig &stab)
+{
+    if (editingSourceSettings())
+        m_project->mediaPool()->setSettings(m_sourcePath, {stab, m_sourceClip->color});
+}
+
+void MainWindow::setSourceGrade(const ColorGrade &grade)
+{
+    if (editingSourceSettings())
+        m_project->mediaPool()->setSettings(m_sourcePath, {m_sourceClip->stabilization, grade});
+}
+
+void MainWindow::sourceSettingsChanged()
+{
+    if (!editingSourceSettings())
+        return;
+    const MediaItem *m = m_project->mediaPool()->item(m_sourcePath);
+    if (!m || !m->settings)
+        return; // none of its own yet: shown as a new clip would be
+    if (m_sourceClip->stabilization == m->settings->stabilization &&
+        m_sourceClip->color == m->settings->color)
+        return;
+    m_sourceClip->stabilization = m->settings->stabilization;
+    m_sourceClip->color = m->settings->color;
+    updateFrameViews();
+    applyColorGrade(*m_sourceClip); // the frame on screen, now
+    ensureStabilizers();
+    applyStabilization(m_sourcePositionMs);
+    syncColourPanel(m_sourceClip->color);
+    syncStabilizationPanel();
+}
+
+void MainWindow::updateFrameViews()
+{
+    m_frameViews.update(*m_timeline, editingSourceSettings() ? &*m_sourceClip : nullptr);
 }

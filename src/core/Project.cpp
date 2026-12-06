@@ -1987,6 +1987,7 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
     json media = json::array();
     bool anyParts = false;     // a recording in several files
     bool anyMediaMark = false; // a file's highlight marks
+    bool anyMediaSettings = false; // a video's own stabilization and colour
     QSet<QString> stitchedOnTimeline; // 360 files whose clips carry their stitch settings
     for (int i = 0; i < m_timeline->count(); ++i)
         if (!m_timeline->clipAt(i).flat)
@@ -2027,6 +2028,11 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
             media.back()["hiddenMarks"] = marksToJson(m.hiddenMarks);
         anyMediaMark = anyMediaMark || media.back().contains("marks") ||
                        media.back().contains("hiddenMarks");
+        if (m.kind == MediaItem::Kind::Clip360 && m.settings) {
+            media.back()["stabilization"] = stabilizationToJson(m.settings->stabilization);
+            media.back()["color"] = colorGradeToJson(m.settings->color, projectDir);
+            anyMediaSettings = true;
+        }
         // A 360 file's stitch settings: on its timeline clips while it has
         // some, where every build reads them; else here. No newer version
         // for them (kFormatVersion).
@@ -2051,7 +2057,8 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
     }
     json doc = {
         {"format", kFormatTag},
-        {"version", anyEffect                     ? kEffectsFormatVersion
+        {"version", anyMediaSettings              ? kMediaSettingsFormatVersion
+                    : anyEffect               ? kEffectsFormatVersion
                     : anyViewShape            ? kViewShapeFormatVersion
                     : anyParts || anyMediaMark ? kPartsFormatVersion
                     : anyMark                 ? kMarkFormatVersion
@@ -2317,6 +2324,13 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
                     SourceStitch s;
                     sourceStitchFromJson(jm.at("stitch"), s);
                     m.stitch = s;
+                }
+                if (m.kind == MediaItem::Kind::Clip360 && jm.contains("stabilization")) {
+                    MediaItem::Settings st;
+                    st.stabilization = stabilizationFromJson(jm.at("stabilization"));
+                    st.color = colorGradeFromJson(jm.value("color", json::object()), projectDir);
+                    st.color.clamp();
+                    m.settings = st;
                 }
                 m.missing = !media::firstMissingFile(m).isEmpty();
                 media::checkParts(m);

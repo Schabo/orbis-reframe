@@ -351,6 +351,20 @@ private:
     void reshowSource();
     void leaveSource();
     bool previewing() const { return !m_sourcePath.isEmpty(); }
+    // A 360 file previewed: the Colour and Stabilization panels edit its
+    // own settings (MediaItem::settings), not a timeline clip's.
+    bool editingSourceSettings() const { return previewing() && m_sourceClip.has_value(); }
+    // The clip those panels show: the file previewed's, else the timeline's
+    // (editClipId()).
+    const ClipItem *settingsClip() const;
+    // Into the file previewed's own settings, the rest of them as they are.
+    void setSourceStabilization(const orbiscore::StabConfig &stab);
+    void setSourceGrade(const ColorGrade &grade);
+    // The file previewed's own settings changed in the pool (an edit, Save
+    // As's LUT copy): onto its preview, the picture and the panels.
+    void sourceSettingsChanged();
+    // The presented frames' views and grades (FrameViewCache), again.
+    void updateFrameViews();
     // The file shown's highlight marks on the player bar's strip: its own
     // and its camera's it doesn't hide (MediaItem::marks), none on the
     // timeline. Again after each change to the media pool.
@@ -390,6 +404,8 @@ private:
     // whose heading the view holds; the clip's first frame when the playhead
     // is on another clip.
     float directionSecAtPlayhead(const ClipItem &c) const;
+    // `cfg` onto the clip the Stabilization panel shows (settingsClip()).
+    void setPanelStabilization(const ClipItem &c, const orbiscore::StabConfig &cfg);
     // `cfg` for clip `target`, pasted from a clip of `fromSource`: a held
     // direction is a time in its file, so on another file's clip it starts
     // at that clip's first frame.
@@ -787,7 +803,8 @@ private:
     view::Pose m_sourceSavedPose;
     bool m_positionsAreSource = false;
     // A 360 file previewed as the clip it would be at the timeline's end
-    // (Timeline::newClip; id PlaybackController::kSourceClipId): its
+    // (Timeline::newClip; id PlaybackController::kSourceClipId), with the
+    // file's own stabilization and colour once it has them: its
     // stabilization is built and published like a timeline clip's.
     std::optional<ClipItem> m_sourceClip;
 
