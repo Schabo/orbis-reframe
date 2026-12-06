@@ -139,7 +139,7 @@ bool MainWindow::showSource(const QString &path)
     m_mediaPanel->setPreview(path, false);
     showMediaInfo(path, true);
     syncStitchingPanel(); // the file's own settings
-    syncColourPanel(m_sourceClip ? m_sourceClip->color : ColorGrade{});
+    syncColourPanel(); // the file's own, or the timeline clip's it edits
     syncStabilizationPanel();
     updateSeamStatus();
     updateSyncStatus();
@@ -187,8 +187,7 @@ void MainWindow::leaveSource()
     else
         m_mediaInfoPanel->setNoClip();
     syncStitchingPanel(); // the timeline clip's file again
-    if (const ClipItem *c = m_timeline->clipById(editClipId()))
-        syncColourPanel(c->color);
+    syncColourPanel();
     syncStabilizationPanel();
     updateSeamStatus();
     updateSyncStatus();
@@ -316,7 +315,7 @@ void MainWindow::sourceSettingsChanged()
     applyColorGrade(*m_sourceClip); // the frame on screen, now
     ensureStabilizers();
     applyStabilization(m_sourcePositionMs);
-    syncColourPanel(m_sourceClip->color);
+    syncColourPanel();
     syncStabilizationPanel();
 }
 

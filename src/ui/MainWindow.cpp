@@ -1962,8 +1962,7 @@ void MainWindow::refreshClipPanels()
         m_privacyPanel->setNotApplicable(QString());
         m_privacyPanel->setNoClip();
         syncStabilizationPanel(); // none, or the file previewed's own
-        if (editingSourceSettings())
-            syncColourPanel(m_sourceClip->color);
+        syncColourPanel();        // likewise
         syncStitchingPanel();
         m_reframePanel->setNoClip();
         m_splitScreenPanel->setNotApplicable(QString());
@@ -1973,7 +1972,7 @@ void MainWindow::refreshClipPanels()
         return;
     }
     syncMediaInfoPanel(*c);
-    syncColourPanel(editingSourceSettings() ? m_sourceClip->color : c->color);
+    syncColourPanel();
     syncEffectsPanel(*c);
     m_reframePanel->setClip(c->flat, c->fit == ClipItem::Fit::Fill);
     m_reframePanel->setPaneLayout(c->split.layout);

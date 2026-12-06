@@ -286,9 +286,11 @@ private:
     // Push a clip's colour grade and effects into the viewport, its LUT
     // loaded.
     void applyColorGrade(const ClipItem &clip);
-    // A clip's grade into the Colour panel, with the LUTs it offers and
-    // whether the clip's own can be applied.
-    void syncColourPanel(const ColorGrade &grade);
+    // The grade of the clip the Colour panel edits (settingsClip()) into
+    // it, with the LUTs it offers and whether the clip's own can be applied;
+    // with none, the panel is off. It takes no grade from its callers: the
+    // panel's edits go to that clip, so it must show that clip's grade.
+    void syncColourPanel();
     // The project's LUTs (its luts/ folder), the clips', and, for a clip in
     // HDR format `hdrFormat` ("HLG"), the one the app ships for it (unless
     // the project has a copy).

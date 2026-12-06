@@ -32,7 +32,7 @@ void MainWindow::connectColour()
             if (lutIntoProject(g))
                 setSourceGrade(g);
             else
-                syncColourPanel(m_sourceClip->color);
+                syncColourPanel();
             return;
         }
         const int id = editClipId();
@@ -41,7 +41,7 @@ void MainWindow::connectColour()
         // A LUT the app ships goes into the project like a loaded one, so the
         // project doesn't depend on where the app is installed.
         if (!lutIntoProject(g)) {
-            syncColourPanel(m_timeline->clipById(id)->color);
+            syncColourPanel();
             return;
         }
         m_timeline->setClipColor(id, g);
@@ -85,13 +85,14 @@ void MainWindow::connectColour()
         for (int i = 0; i < m_timeline->count(); ++i)
             m_timeline->setClipColor(m_timeline->clipAt(i).id, *m_copiedGrade);
     });
-    connect(m_timeline, &Timeline::clipColorChanged, this, [this](int id, ColorGrade grade) {
+    connect(m_timeline, &Timeline::clipColorChanged, this, [this](int id) {
         if (const ClipItem *c = m_timeline->clipById(id); c && c->flat)
             pushInsetsToController(); // its picture is a layer, graded there
-        if (const ClipItem *c = m_timeline->clipById(id); c && id == m_clipId) // on screen
+        // On screen; a file previewed shows its own grade instead.
+        if (const ClipItem *c = m_timeline->clipById(id); c && id == m_clipId && !previewing())
             applyColorGrade(*c);
         if (id == editClipId() && !editingSourceSettings()) // in the panel
-            syncColourPanel(grade);
+            syncColourPanel();
     });
     connect(m_colourPanel, &ColourPanel::loadLutRequested, this, &MainWindow::loadLut);
 }
@@ -144,10 +145,15 @@ QStringList MainWindow::availableLuts(const QString &hdrFormat) const
     return luts;
 }
 
-void MainWindow::syncColourPanel(const ColorGrade &grade)
+void MainWindow::syncColourPanel()
 {
     const ClipItem *c = settingsClip();
-    const camera::MediaInfo *info = c && !c->mediaMissing ? mediaInfoFor(c->sourcePath) : nullptr;
+    if (!c) {
+        m_colourPanel->setNoClip();
+        return;
+    }
+    const ColorGrade &grade = c->color;
+    const camera::MediaInfo *info = !c->mediaMissing ? mediaInfoFor(c->sourcePath) : nullptr;
     const QString hdr = info ? QString::fromStdString(info->hdrFormat) : QString();
     m_colourPanel->setLuts(availableLuts(hdr));
     m_colourPanel->setState(grade);
@@ -163,7 +169,7 @@ void MainWindow::syncColourPanel(const ColorGrade &grade)
     // Filmed in log or HDR and no LUT yet: point at the picker. A flat video
     // can be HDR too (phones film HLG); only camera clips name a log profile.
     QString wanted;
-    if (c && grade.lut.isEmpty() && !c->mediaMissing) {
+    if (grade.lut.isEmpty() && !c->mediaMissing) {
         const QString log = info ? QString::fromStdString(info->logProfile) : QString();
         if (!log.isEmpty())
             wanted = tr("This clip was filmed in %1, a log profile, so it looks flat and grey. "
@@ -220,7 +226,7 @@ void MainWindow::loadLut()
     ColorGrade g = c->color;
     g.lut = lut;
     m_timeline->setClipColor(id, g);
-    syncColourPanel(m_timeline->clipById(id)->color); // the new LUT in the list
+    syncColourPanel(); // the new LUT in the list
 }
 
 QString MainWindow::pickLut(projectfolder::LutUse use)

@@ -2508,7 +2508,31 @@ void testPreviewSettings(const Ctx &c)
     // Back on the timeline, the sections are its clip's again.
     key(c, Qt::Key_Escape);
     CHECK(!row->isVisibleTo(c.w));
-    CHECK(waitFor([&] { return exposure->value() == std::lround(timelineA.color.exposureEv * 10.0f); }));
+    const long timelineEv = std::lround(timelineA.color.exposureEv * 10.0f);
+    CHECK(waitFor([&] { return exposure->value() == timelineEv; }));
+
+    // A flat video has none of its own: previewed, the section stays the
+    // timeline clip's, showing its grade, and an edit keeps the rest of it.
+    emit panel->filesDropped({c.mp4});
+    CHECK(waitFor([&] { return pool->contains(c.mp4); }));
+    settle();
+    ColorGrade graded = timelineA.color;
+    graded.contrast = 20.0f;
+    c.timeline->setClipColor(c.timeline->clipAt(0).id, graded); // an undo gave it a new id
+    settle();
+    auto *contrast = find<QSlider>(c.w, "colourContrast");
+    emit panel->previewRequested(c.mp4);
+    CHECK(waitFor([&] { return row->isVisibleTo(c.w); }));
+    emit panel->previewRequested(c.mp4); // pause
+    CHECK(contrast && contrast->value() == 20 && exposure->value() == timelineEv);
+    exposure->setValue(timelineEv + 5);
+    CHECK(c.timeline->clipAt(0).color.contrast == 20.0f);
+    key(c, Qt::Key_Escape);
+    CHECK(!row->isVisibleTo(c.w));
+    settle();
+    undo->trigger();
+    undo->trigger();
+    CHECK(c.timeline->clipAt(0).color == timelineA.color);
 
     // Put on the timeline, it starts with a copy of them.
     const int before = c.timeline->count();
