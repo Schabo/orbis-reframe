@@ -118,7 +118,11 @@ Another app can hand over the part of the clip to work on:
 start 12.345 s and end 40.5 s after the first frame of the file named. The
 times are seconds with `.` as the decimal point, and either can be given
 alone. They count from that file even when it's a later part of a split
-recording, which opens as the whole recording. The trim is an ordinary one:
+recording, which opens as the whole recording. The clip starts with the
+frame at the in time, or the first one after it, and ends just before the
+frame at the out time: a frame's time is when it starts, to the
+millisecond, so the in point is the time of the first frame to keep and the
+out point the time of the first frame not to keep. The trim is an ordinary one:
 it's saved with the project, and the clip's edges can be dragged out to the
 whole recording. A time past either end of the clip is moved to that end,
 and an out point that isn't after the in point opens the whole clip; a
