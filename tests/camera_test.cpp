@@ -1692,6 +1692,15 @@ void testGoproChapters(const std::filesystem::path& first)
     CHECK(camera::ClipFileOf(at("GS022266.360")) == first.string());
     CHECK(camera::ClipFileOf(at("GS032266.360")) == first.string());
     CHECK(camera::ClipFileOf(at("GS022266.LRV")) == at("GS022266.360"));
+    // Where each chapter starts in the take: a range handed over with a
+    // later chapter (--in / --out) counts from there. The first chapter's
+    // proxy is the take's, from its start.
+    for (const auto& [name, part] : {std::pair{"GS012266.360", 0}, std::pair{"GS022266.360", 1},
+                                     std::pair{"GS032266.360", 2}, std::pair{"GS012266.LRV", 0}}) {
+        stitch::ClipProbe probe;
+        CHECK(stitch::ProbeClip(at(name), probe, err) && probe.clip_path == first.string() &&
+              probe.file_start_ms == clip->parts[part].startUs / 1000);
+    }
     // Every chapter's .THM and the later chapters' .LRV belong to the clip
     // (the first chapter's .LRV is its proxy).
     CHECK(clip->proxyPath == at("GS012266.LRV"));
