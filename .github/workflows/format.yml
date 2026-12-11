@@ -1,0 +1,49 @@
+# The C++ layout (.clang-format, CONTRIBUTING.md "Code and docs"): every
+# .cpp and .h but external/ as clang-format lays it out. One pinned version
+# (PyPI's wheel, the same as apt's clang-format-23 on this tree): another
+# version can lay the same code out differently. Its own workflow, like
+# commits.yml, so it answers in seconds and without the build.
+name: Format
+
+on:
+  push:
+    branches: [main]
+    paths: ["**.cpp", "**.h", ".clang-format", ".github/workflows/format.yml"]
+  pull_request:
+    paths: ["**.cpp", "**.h", ".clang-format", ".github/workflows/format.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: format-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  format:
+    name: clang-format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install clang-format
+        run: pipx install clang-format==23.1.5
+      - name: Check the layout
+        run: |
+          clang-format --version
+          status=0
+          while IFS= read -r -d '' f; do
+              clang-format "$f" | diff -u --label "a/$f" --label "b/$f" "$f" - || status=1
+              # A lost "on" (easy in a merge next to a hand-laid table)
+              # would leave the rest of the file unformatted and unchecked.
+              off=$(grep -c '// clang-format off' "$f" || true)
+              on=$(grep -c '// clang-format on' "$f" || true)
+              if [ "$off" != "$on" ]; then
+                  echo "::error file=$f::$off '// clang-format off' but $on '// clang-format on'"
+                  status=1
+              fi
+          done < <(git ls-files -z '*.cpp' '*.h' ':!external')
+          if [ "$status" -ne 0 ]; then
+              echo "::error::the C++ layout check failed (above): format your change with clang-format 23 ('git clang-format <its base commit>') and commit the result"
+          fi
+          exit "$status"

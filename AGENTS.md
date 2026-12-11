@@ -89,7 +89,9 @@ These come from reviews; a pull request that breaks one is sent back.
   (`reframe_export`, `orbis_stitch`, `view_compare`, `insv_trailer_dump`, ...)
   and say in the PR which clips and which GPU you used.
 - Use `tmp/` in the repository for scratch files, not `/tmp`.
-- Match the code around the change: naming, formatting, comment density.
+- Match the code around the change: naming, comment density. The layout
+  is clang-format 23's (`.clang-format`): `git clang-format` before
+  committing; CI checks it.
   Comments say *why* and stand on their own -- no references to issue
   numbers, chats or PRs.
 - Keep docs in the same commit as the change: the manual chapter for

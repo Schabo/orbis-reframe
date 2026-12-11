@@ -10,7 +10,8 @@
 # which isn't a release target but moves first: a new OpenCV, Qt or FFmpeg
 # shows there before Debian testing has it. No GPU here: ctest runs
 # offscreen, and the GPU checks stay with gpu.yml and scripts/release_test.sh.
-# Commit messages are checked by commits.yml, for every push and pull request.
+# Commit messages are checked by commits.yml, for every push and pull request,
+# and the C++ layout by format.yml.
 name: CI
 
 on:

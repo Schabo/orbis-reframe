@@ -45,7 +45,8 @@ dependencies, and on Arch Linux, and runs the tests. The Arch job may fail
 without blocking a merge: it is there to show early what newer OpenCV, Qt
 or FFmpeg versions break. CI has no GPU, so it can't replace
 trying the change on real clips. `.github/workflows/commits.yml` checks the
-commit messages of every pull request, docs included. For contributors from
+commit messages of every pull request, docs included, and
+`.github/workflows/format.yml` the layout of the C++. For contributors from
 outside the project these runs start once a maintainer has approved them.
 `.github/workflows/gpu.yml` runs the GPU checks (build, tests, the
 headless GPU tools and a smoke test of the whole app on a real clip) for
@@ -75,7 +76,8 @@ Optional body: why, and anything a reviewer should know.
   `BREAKING CHANGE:` line in the body.
 - Don't edit the version number by hand; the release process sets it.
 
-A commit hook checks the format with commitizen. Turn it on once per clone:
+A commit hook checks the format with commitizen, and a second one the
+layout of the C++ lines you stage (below). Turn them on once per clone:
 
 ```sh
 sudo apt install commitizen
@@ -84,7 +86,12 @@ git config core.hooksPath .githooks
 
 ## Code and docs
 
-- Match the code around your change: naming, formatting, comment style.
+- Match the code around your change: naming and comment style. The layout
+  is clang-format's (`.clang-format`, version 23: `clang-format-23` from
+  apt, or `pipx install clang-format==23.1.5`): run `git clang-format`
+  before you commit, which formats just the lines you changed. CI checks
+  it. Tables laid out by hand sit between `// clang-format off` and
+  `// clang-format on`.
   Comments explain *why*, and stand on their own.
 - Keep the docs in step with the change:
   - the user manual ([`docs/manual/`](docs/manual/README.md)) for anything

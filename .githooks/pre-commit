@@ -1,0 +1,46 @@
+#!/bin/sh
+# Checks the layout of the staged C++ lines against .clang-format
+# (CONTRIBUTING.md "Code and docs"). Only checks, never rewrites: with a
+# file partly staged, a fix written into the working tree could take in
+# lines that aren't part of this commit. Prints the fix instead.
+# Needs clang-format 23 -- other versions lay some code out differently;
+# without it the commit goes through with a note, and CI's format check
+# (.github/workflows/format.yml) is what holds the line.
+# Enable once per clone:  git config core.hooksPath .githooks
+git rev-parse --verify -q HEAD >/dev/null || exit 0
+
+cf=
+for c in clang-format-23 clang-format; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" --version | grep -q 'version 23\.'; then
+        cf=$(command -v "$c")
+        break
+    fi
+done
+gcf=
+for g in git-clang-format-23 git-clang-format; do
+    if command -v "$g" >/dev/null 2>&1; then
+        gcf=$g
+        break
+    fi
+done
+if [ -z "$cf" ] || [ -z "$gcf" ]; then
+    echo "pre-commit: no clang-format 23 (apt: clang-format-23, or pipx install clang-format==23.1.5);" >&2
+    echo "            the C++ layout isn't checked here, CI checks it" >&2
+    exit 0
+fi
+
+out=$("$gcf" --binary "$cf" --staged --diff --extensions cpp,h HEAD -- ':!external' 2>&1)
+case $? in
+0) exit 0 ;;
+1)
+    printf '%s\n' "$out" >&2
+    echo "pre-commit: staged C++ lines aren't formatted (diff above). Format them with" >&2
+    echo "            git clang-format --binary $cf, git add what it changed, and commit again" >&2
+    exit 1
+    ;;
+*)
+    printf '%s\n' "$out" >&2
+    echo "pre-commit: git-clang-format failed" >&2
+    exit 1
+    ;;
+esac

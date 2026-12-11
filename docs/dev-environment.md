@@ -12,6 +12,7 @@ Update this file if the toolchain moves.
 - **Qt**: 6.11.2 (apt: `qt6-base-dev`, `qt6-base-dev-tools`, `qt6-wayland`; `qt6-svg-plugins` draws the icons at run time, and `theme_test` needs it)
 - **Vulkan**: loader/instance 1.4.363 (apt: `libvulkan-dev`, `vulkan-tools`)
 - **Shader compiler**: `glslangValidator` (apt: `glslang-tools`)
+- **clang-format** 23.1.6 (apt: `clang-format-23`; not needed to build): the C++ layout, `.clang-format`. CI pins PyPI's 23.1.5 (`pipx install clang-format==23.1.5`, with `git-clang-format`), which lays this tree out the same; another major version can lay the same code out differently, so use 23. The commit hook (`.githooks/pre-commit`) checks the staged lines with it, `.github/workflows/format.yml` the whole tree.
 - **Other libs**: `nlohmann-json3-dev`, `zlib1g-dev` (unpacking the zips LUTs come in)
 - **FFmpeg dev** 9.1, 7.1 at least (demux/decode/encode for the stitch layer, export and tools): `libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev` (libavfilter for `atempo`, the audio time-stretch for clips at speed ≠ 1). CMake requires libavutil 59.34.100 (FFmpeg 7.1), where `AVVulkanDeviceContext` got the queue-family array the Vulkan decoder reads; with an older FFmpeg it skips the app with a `STATUS` message.
 - **OpenCV** 4.10 (*optional* — the new stitcher's seam flow on the CPU stitch fallback (DIS optical flow, the `video` module; the GPU stitch has its own), the per-clip gyro sync fine-tune, the plate scan, lens calibration (the `objdetect` module's ChArUco detector; `tools/lens_calib`), `tools/residual_stab`, `tools/stitch_bench` and its test; subject tracking also needs the contrib `tracking` + `dnn` modules, `libopencv-contrib-dev`): `libopencv-dev`. CMake skips what needs it with a `STATUS` message when absent; the app still builds (CI checks it, on Debian 13 without any optional dependency). OpenCV 5 builds too (CI's Arch job builds against Arch's current one): it moved `goodFeaturesToTrack` into the `features` module and `findHomography` / `estimateAffinePartial2D` from `calib3d` into `geometry`, and `CMakeLists.txt` links those by version; the sources include them through `lib/orbis-core/orbis-core/opencv/` (`Features.h`, `Geometry.h`), never through OpenCV 5's compatibility headers (`features2d.hpp`). An OpenCV 5 built without `features` still gives the CPU seam flow and `tools/stitch_bench` (core, imgproc and video are enough); the sync fine-tune, the plate scan and `tools/residual_stab` need feature tracking and are skipped.
@@ -56,8 +57,10 @@ handy but not needed to build.)
 
 Commit messages follow Conventional Commits (`CONTRIBUTING.md`, "Commit
 messages").
-Turn on the check once per clone -- it runs `cz check` (commitizen, `sudo apt
-install commitizen`) on every commit message:
+Turn on the checks once per clone -- `cz check` (commitizen, `sudo apt
+install commitizen`) on every commit message, and clang-format 23 on the
+staged C++ lines (only a check: it prints the diff and `git clang-format`
+fixes it; without clang-format 23 it lets the commit through and CI checks):
 
 ```sh
 git config core.hooksPath .githooks
