@@ -3,7 +3,6 @@
 #include <vulkan/vulkan.h>
 
 #include <QApplication>
-#include <QFileInfo>
 #include <QSettings>
 #include <QLoggingCategory>
 #include <QMessageBox>
@@ -23,7 +22,7 @@
 #include "../core/DataPaths.h"
 #include "../core/GpuChoice.h"
 #include "../core/OpenRange.h"
-#include "../core/Project.h"
+#include "../core/ProjectFolder.h"
 #include "../core/Log.h"
 #include "../core/Version.h"
 #include "../export/ReframeFlatten.h"
@@ -242,9 +241,7 @@ int main(int argc, char *argv[])
             opened = QString::fromLocal8Bit(argv[i]);
         }
     }
-    if (range.any() && (opened.isEmpty() || QFileInfo(opened).suffix().compare(
-                                                 QLatin1String(Project::kFileExtension),
-                                                 Qt::CaseInsensitive) == 0)) {
+    if (range.any() && (opened.isEmpty() || projectfolder::isProjectFile(opened))) {
         std::fprintf(stderr, "orbis-reframe: --in and --out go with a clip to open\n");
         return 2;
     }

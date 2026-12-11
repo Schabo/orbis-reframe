@@ -52,8 +52,7 @@
 
 void MainWindow::openPath(const QString &path, const openrange::Asked &range)
 {
-    if (QFileInfo(path).suffix().compare(QLatin1String(Project::kFileExtension),
-                                         Qt::CaseInsensitive) == 0)
+    if (projectfolder::isProjectFile(path))
         openProject(path);
     else
         openClip(path, range);

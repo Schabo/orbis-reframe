@@ -34,6 +34,9 @@ QString create(const QString &parentDir, const QString &name, QString *error = n
 // been put in it: only when it holds no file. True when it is gone.
 bool removeUnused(const QString &projectFile);
 
+// True when `path` names a project file (*.orp), whatever its case: what a
+// path given to open is read as.
+bool isProjectFile(const QString &path);
 // True when `projectFile` is <name>/<name>.orp, inside its own folder.
 bool isProjectFolder(const QString &projectFile);
 

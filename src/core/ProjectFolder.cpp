@@ -92,13 +92,18 @@ bool removeUnused(const QString &projectFile)
     return QDir(folder).removeRecursively();
 }
 
+bool isProjectFile(const QString &path)
+{
+    return QFileInfo(path).suffix().compare(QLatin1String(Project::kFileExtension),
+                                            Qt::CaseInsensitive) == 0;
+}
+
 bool isProjectFolder(const QString &projectFile)
 {
     if (projectFile.isEmpty())
         return false;
     const QFileInfo fi(projectFile);
-    return fi.suffix().compare(QLatin1String(Project::kFileExtension), Qt::CaseInsensitive) == 0
-           && fi.completeBaseName() == fi.absoluteDir().dirName();
+    return isProjectFile(projectFile) && fi.completeBaseName() == fi.absoluteDir().dirName();
 }
 
 QString cacheDir(const QString &projectFile) { return subDir(projectFile, "cache"); }
