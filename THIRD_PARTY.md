@@ -68,7 +68,7 @@ library, unpack the AppImage (`--appimage-extract`), replace the library in
 | brotli | Debian 13 | 1.1.0 | MIT | -- |
 | bzip2 | Debian 13 | 1.0.8 | bzip2-1.0.6 | -- |
 | cpuinfo | Debian 13 | 0.0~git20250327.39ea79a | BSD-2-Clause | -- |
-| dbus | Debian 13 | 1.16.2 | GPL-2.0-or-later OR AFL-2.1 | snapshot.debian.org |
+| dbus | Debian 13 | 1.16.6 | GPL-2.0-or-later OR AFL-2.1 | snapshot.debian.org |
 | double-conversion | Debian 13 | 3.3.1 | BSD-3-Clause | -- |
 | gcc-14 | Debian 13 | 14.2.0 | GPL-3.0-or-later WITH GCC-exception-3.1 | snapshot.debian.org |
 | glib2.0 | Debian 13 | 2.84.4 | LGPL-2.1-or-later | snapshot.debian.org |
