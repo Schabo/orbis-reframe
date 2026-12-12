@@ -9,28 +9,22 @@ namespace orbiscore {
 
 namespace {
 
-double dot3(const double a[3], const float b[3])
-{
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-}
+double dot3(const double a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
-double cross2(double ax, double ay, double bx, double by)
-{
-    return ax * by - ay * bx;
-}
+double cross2(double ax, double ay, double bx, double by) { return ax * by - ay * bx; }
 
 } // namespace
 
-bool prepareBlurQuad(const BlurQuad& q, BlurQuadFrame& out)
+bool prepareBlurQuad(const BlurQuad &q, BlurQuadFrame &out)
 {
     double c[3] = {0, 0, 0};
-    for (const auto& k : q.corner)
+    for (const auto &k : q.corner)
         for (int i = 0; i < 3; ++i)
             c[i] += k[i];
     double n = std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
     if (n < 1e-9)
         return false;
-    for (double& v : c)
+    for (double &v : c)
         v /= n;
     // Tangent basis: r horizontal (to the right seen from the centre), u
     // perpendicular to it, pointing up. Any orthonormal pair would do.
@@ -41,17 +35,17 @@ bool prepareBlurQuad(const BlurQuad& q, BlurQuadFrame& out)
         r[1] = r[2] = 0.0;
         rn = 1.0;
     }
-    for (double& v : r)
+    for (double &v : r)
         v /= rn;
     double u[3] = {c[1] * r[2] - c[2] * r[1], c[2] * r[0] - c[0] * r[2], c[0] * r[1] - c[1] * r[0]};
     if (u[1] < 0.0)
-        for (double& v : u)
+        for (double &v : u)
             v = -v;
 
     double minZ = 1.0;
     double px[4][2];
     for (int k = 0; k < 4; ++k) {
-        const float* d = q.corner[k];
+        const float *d = q.corner[k];
         const double z = c[0] * d[0] + c[1] * d[1] + c[2] * d[2];
         if (z < std::cos(80.0 * std::numbers::pi / 180.0))
             return false;
@@ -60,7 +54,7 @@ bool prepareBlurQuad(const BlurQuad& q, BlurQuadFrame& out)
         px[k][1] = (u[0] * d[0] + u[1] * d[1] + u[2] * d[2]) / z;
     }
     double scale = 0.0;
-    for (const auto& p : px)
+    for (const auto &p : px)
         scale = std::max(scale, std::hypot(p[0], p[1]));
     if (scale < 1e-9)
         return false;
@@ -82,8 +76,8 @@ bool prepareBlurQuad(const BlurQuad& q, BlurQuadFrame& out)
     }
     // A little inside the farthest corner's angle, so the reject never cuts
     // the quad (float rounding in the shader).
-    out.cosRadius = static_cast<float>(std::cos(std::min(std::acos(std::clamp(minZ, -1.0, 1.0)) * 1.02 + 1e-4,
-                                                         std::numbers::pi / 2)));
+    out.cosRadius = static_cast<float>(std::cos(
+        std::min(std::acos(std::clamp(minZ, -1.0, 1.0)) * 1.02 + 1e-4, std::numbers::pi / 2)));
     out.scale = static_cast<float>(scale);
 
     auto len = [&](int a, int b) {
@@ -100,11 +94,11 @@ bool prepareBlurQuad(const BlurQuad& q, BlurQuadFrame& out)
 }
 
 // Inverse bilinear (after Inigo Quilez): p = a + s e + t f + s t g.
-bool prepareBlurQuads(const std::vector<BlurQuad>& quads, std::vector<BlurQuadFrame>& out)
+bool prepareBlurQuads(const std::vector<BlurQuad> &quads, std::vector<BlurQuadFrame> &out)
 {
     out.clear();
     out.reserve(quads.size());
-    for (const BlurQuad& q : quads) {
+    for (const BlurQuad &q : quads) {
         BlurQuadFrame f;
         if (prepareBlurQuad(q, f))
             out.push_back(f);
@@ -112,7 +106,7 @@ bool prepareBlurQuads(const std::vector<BlurQuad>& quads, std::vector<BlurQuadFr
     return out.size() <= static_cast<size_t>(kMaxBlurQuads);
 }
 
-bool blurQuadST(const BlurQuadFrame& f, const double dir[3], double& s, double& t)
+bool blurQuadST(const BlurQuadFrame &f, const double dir[3], double &s, double &t)
 {
     const double z = dot3(dir, f.c);
     if (z < f.cosRadius || z <= 0.0)
@@ -155,7 +149,7 @@ bool blurQuadST(const BlurQuadFrame& f, const double dir[3], double& s, double& 
     return inside(s, t);
 }
 
-void blurQuadDir(const BlurQuadFrame& f, double s, double t, double dir[3])
+void blurQuadDir(const BlurQuadFrame &f, double s, double t, double dir[3])
 {
     double p[2];
     for (int k = 0; k < 2; ++k) {
@@ -180,12 +174,12 @@ double blurQuadWeight(double s, double t)
     return x * x * (3.0 - 2.0 * x); // smoothstep, as the shader
 }
 
-int blurCellCount(const BlurQuadFrame& f)
+int blurCellCount(const BlurQuadFrame &f)
 {
     return static_cast<int>(f.cells[0]) * static_cast<int>(f.cells[1]);
 }
 
-void blurCellTapDir(const BlurQuadFrame& f, int cell, int i, int j, double dir[3])
+void blurCellTapDir(const BlurQuadFrame &f, int cell, int i, int j, double dir[3])
 {
     const int ns = static_cast<int>(f.cells[0]);
     const double cs = cell % ns, ct = cell / ns;
@@ -193,7 +187,7 @@ void blurCellTapDir(const BlurQuadFrame& f, int cell, int i, int j, double dir[3
                 (ct + (j + 0.5) / kBlurCellTaps) / f.cells[1], dir);
 }
 
-void blurCellMix(const BlurQuadFrame& f, double s, double t, int cell[4], double w[4])
+void blurCellMix(const BlurQuadFrame &f, double s, double t, int cell[4], double w[4])
 {
     // As the shader: cell-centre coordinates, clamped to the outer centres.
     const double st[2] = {s, t};

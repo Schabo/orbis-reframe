@@ -109,7 +109,7 @@ void MainWindow::connectTransitions()
 
     connect(m_timeline, &Timeline::transitionsChanged, this, [this] {
         refreshTransitions();
-        pushInsetsToController(); // the other clips' layers
+        pushInsetsToController();                                 // the other clips' layers
         m_audioPlayer->setMix(renderjobs::mixClips(*m_timeline)); // the crossfading sound
     });
     // A transition's other clip is drawn with its own settings: when one
@@ -151,7 +151,8 @@ void MainWindow::addTransition(int leftClipId, const QString &type)
 {
     // On a cut that has one: that one becomes this type, its duration kept.
     const Transition *had = m_timeline->transitionAfter(leftClipId);
-    if (!m_timeline->setTransition(leftClipId, Transition::typeFromName(type.toLatin1().constData()),
+    if (!m_timeline->setTransition(leftClipId,
+                                   Transition::typeFromName(type.toLatin1().constData()),
                                    had ? had->durationMs : Transition::kDefaultMs) &&
         !had)
         return; // no cut there
@@ -207,11 +208,11 @@ void MainWindow::refreshTransitions()
 
     const Transition *t = m_timeline->transitionAfter(m_selectedTransition);
     if (t && m_timeline->clipById(t->leftClipId) && m_timeline->clipById(t->rightClipId))
-        m_transitionPanel->setTransition(*t,
-                                         tr("%1 and %2")
-                                             .arg(clipName(*m_timeline, t->leftClipId),
-                                                  clipName(*m_timeline, t->rightClipId)),
-                                         shortenedNote(*m_timeline, *t));
+        m_transitionPanel->setTransition(
+            *t,
+            tr("%1 and %2")
+                .arg(clipName(*m_timeline, t->leftClipId), clipName(*m_timeline, t->rightClipId)),
+            shortenedNote(*m_timeline, *t));
     else
         m_transitionPanel->setNoTransition(QString());
 }

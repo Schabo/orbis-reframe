@@ -16,7 +16,12 @@
 // Plain value type, no Qt: shared by Project (persisted as the .orp's
 // "output" block), File ▸ Project settings… (ProjectSettingsDialog), and ExportOptionsDialog.
 struct OutputSettings {
-    enum class Aspect { Landscape16x9, Portrait9x16, Square1x1, Classic4x3 };
+    enum class Aspect {
+        Landscape16x9,
+        Portrait9x16,
+        Square1x1,
+        Classic4x3
+    };
 
     Aspect aspect = Aspect::Landscape16x9;
     int width = 1920;
@@ -34,10 +39,7 @@ struct OutputSettings {
     double aspectRatio() const { return height > 0 ? double(width) / height : 16.0 / 9.0; }
 
     // The rate to actually export at, given the first clip's rate.
-    double effectiveFps(double firstClipFps) const
-    {
-        return fps > 0.0 ? fps : firstClipFps;
-    }
+    double effectiveFps(double firstClipFps) const { return fps > 0.0 ? fps : firstClipFps; }
 
     bool operator==(const OutputSettings &o) const
     {
@@ -60,10 +62,14 @@ struct OutputSettings {
         static constexpr Size k1x1[] = {{720, 720}, {1080, 1080}, {1440, 1440}, {2160, 2160}};
         static constexpr Size k4x3[] = {{960, 720}, {1440, 1080}, {1920, 1440}, {2880, 2160}};
         switch (a) {
-        case Aspect::Portrait9x16: return k9x16;
-        case Aspect::Square1x1: return k1x1;
-        case Aspect::Classic4x3: return k4x3;
-        case Aspect::Landscape16x9: break;
+        case Aspect::Portrait9x16:
+            return k9x16;
+        case Aspect::Square1x1:
+            return k1x1;
+        case Aspect::Classic4x3:
+            return k4x3;
+        case Aspect::Landscape16x9:
+            break;
         }
         return k16x9;
     }
@@ -78,7 +84,12 @@ struct OutputSettings {
     }
 
     // Export quality levels (Export dialog). Custom = a bitrate typed in.
-    enum class Quality { Smaller, Standard, High, Custom };
+    enum class Quality {
+        Smaller,
+        Standard,
+        High,
+        Custom
+    };
 
     // Video bitrate range the export accepts: both NVENC encoders open at
     // 300 Mbit/s with the 1.5x VBR peak (ReframeFlatten), at every preset size.

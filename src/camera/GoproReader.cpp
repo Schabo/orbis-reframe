@@ -38,31 +38,35 @@ namespace {
 namespace fs = std::filesystem;
 using Bytes = std::vector<uint8_t>;
 
-std::string lower(std::string s) {
+std::string lower(std::string s)
+{
     std::transform(s.begin(), s.end(), s.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return s;
 }
 
-std::string avError(int rc) {
+std::string avError(int rc)
+{
     char why[AV_ERROR_MAX_STRING_SIZE] = {};
     av_strerror(rc, why, sizeof(why));
     return why;
 }
 
-void logUnread(const std::string& path, const char* what, const std::string& err) {
+void logUnread(const std::string &path, const char *what, const std::string &err)
+{
     orbiscore::Warn("[camera] %s: can't read the %s: %s\n", path.c_str(), what, err.c_str());
 }
 
 // The file's first `n` bytes, ""-short on a shorter file, empty on a read
 // error. The maker note sits near the front of every `.360` measured (the
 // serial and `GoPro Max` at offset 130), so this is enough to claim a file.
-Bytes readHead(const std::string& path, size_t n) {
+Bytes readHead(const std::string &path, size_t n)
+{
     std::ifstream f(path, std::ios::binary);
     if (!f)
         return {};
     Bytes b(n);
-    f.read(reinterpret_cast<char*>(b.data()), static_cast<std::streamsize>(n));
+    f.read(reinterpret_cast<char *>(b.data()), static_cast<std::streamsize>(n));
     b.resize(static_cast<size_t>(std::max(f.gcount(), static_cast<std::streamsize>(0))));
     return b;
 }
@@ -71,7 +75,8 @@ Bytes readHead(const std::string& path, size_t n) {
 // The hdlr boxes carry "GoPro AVC" / "GoPro AMB" / "GoPro TCD" strings too,
 // and in a fast-start file those could come first; the maker note is the
 // only one that names the camera ("GoPro Max", "GoPro Hero13 Black").
-size_t findMaker(const Bytes& head) {
+size_t findMaker(const Bytes &head)
+{
     static const char kMark[] = "GoPro ";
     if (head.size() < sizeof(kMark))
         return std::string::npos;
@@ -79,7 +84,7 @@ size_t findMaker(const Bytes& head) {
         if (!std::equal(std::begin(kMark), std::end(kMark) - 1, head.begin() + i))
             continue;
         const size_t w = i + 6;
-        const auto at = [&](const char* s, size_t n) {
+        const auto at = [&](const char *s, size_t n) {
             return w + n <= head.size() &&
                    std::equal(s, s + n, head.begin() + w,
                               [](char a, char b) { return std::tolower(a) == std::tolower(b); });
@@ -93,7 +98,8 @@ size_t findMaker(const Bytes& head) {
 // The serial: the maker note carries it under an `SNb` tag whose next byte
 // is a length, the serial itself ending at the NUL before `GoPro `. Falls
 // back to the printable run before the NUL when the tag isn't there.
-std::string printableBefore(const Bytes& head, size_t pos) {
+std::string printableBefore(const Bytes &head, size_t pos)
+{
     for (size_t q = pos > 24 ? pos - 24 : 0; q + 4 <= pos; ++q) {
         if (head[q] == 'S' && head[q + 1] == 'N' && head[q + 2] == 'b') {
             const size_t begin = q + 4; // past the tag and its length byte
@@ -101,7 +107,7 @@ std::string printableBefore(const Bytes& head, size_t pos) {
                 size_t end = pos; // the serial ends at its NUL
                 while (end > begin && head[end - 1] == 0)
                     --end;
-                return std::string(reinterpret_cast<const char*>(head.data() + begin),
+                return std::string(reinterpret_cast<const char *>(head.data() + begin),
                                    end - begin);
             }
         }
@@ -111,27 +117,30 @@ std::string printableBefore(const Bytes& head, size_t pos) {
         --begin;
     while (begin && std::isprint(head[begin - 1]))
         --begin;
-    return std::string(reinterpret_cast<const char*>(head.data() + begin), pos - begin);
+    return std::string(reinterpret_cast<const char *>(head.data() + begin), pos - begin);
 }
 
 // The model after the maker note, up to the NUL padding.
-std::string modelAfter(const Bytes& head, size_t pos) {
+std::string modelAfter(const Bytes &head, size_t pos)
+{
     size_t end = pos + 6; // past "GoPro "
     while (end < head.size() && head[end] != 0)
         ++end;
-    return std::string(reinterpret_cast<const char*>(head.data() + pos), end - pos);
+    return std::string(reinterpret_cast<const char *>(head.data() + pos), end - pos);
 }
 
 // An open file and its GPMF sensor track: the data track whose samples are
 // GPMF (tag `gpmd`; the first sample opens with `DEVC`). Closed with it.
 struct GpmdFile {
-    AVFormatContext* fmt = nullptr;
+    AVFormatContext *fmt = nullptr;
     int gpmd = -1;
-    ~GpmdFile() {
+    ~GpmdFile()
+    {
         if (fmt)
             avformat_close_input(&fmt);
     }
-    bool open(const std::string& path) {
+    bool open(const std::string &path)
+    {
         if (avformat_open_input(&fmt, path.c_str(), nullptr, nullptr) < 0) {
             fmt = nullptr;
             return false;
@@ -141,17 +150,18 @@ struct GpmdFile {
             return false;
         }
         for (unsigned i = 0; i < fmt->nb_streams; ++i) {
-            const AVCodecParameters* p = fmt->streams[i]->codecpar;
-            if (p->codec_type == AVMEDIA_TYPE_DATA &&
-                (p->codec_tag == MKTAG('g', 'p', 'm', 'd') || p->codec_tag == MKTAG('d', 'e', 'v', 'c'))) {
+            const AVCodecParameters *p = fmt->streams[i]->codecpar;
+            if (p->codec_type == AVMEDIA_TYPE_DATA && (p->codec_tag == MKTAG('g', 'p', 'm', 'd') ||
+                                                       p->codec_tag == MKTAG('d', 'e', 'v', 'c'))) {
                 gpmd = static_cast<int>(i);
                 break;
             }
         }
         return true;
     }
-    std::string formatTag(const char* key) const {
-        const AVDictionaryEntry* e = av_dict_get(fmt->metadata, key, nullptr, 0);
+    std::string formatTag(const char *key) const
+    {
+        const AVDictionaryEntry *e = av_dict_get(fmt->metadata, key, nullptr, 0);
         return e && e->value ? e->value : "";
     }
     // Every sample of the sensor track: its presentation time in
@@ -160,15 +170,16 @@ struct GpmdFile {
     // `progress` (0..1, by the samples' time through the file) follows it:
     // the samples are spread over the whole file, a seek each. When it asks
     // to stop, false with `stopped` set and `err` empty.
-    bool samples(std::vector<std::pair<int64_t, Bytes>>& out, std::string& err,
-                 const camera::ReadProgress& progress = {}, bool* stopped = nullptr) {
+    bool samples(std::vector<std::pair<int64_t, Bytes>> &out, std::string &err,
+                 const camera::ReadProgress &progress = {}, bool *stopped = nullptr)
+    {
         out.clear();
         if (gpmd < 0)
             return true;
         for (unsigned i = 0; i < fmt->nb_streams; ++i)
             fmt->streams[i]->discard =
                 static_cast<int>(i) == gpmd ? AVDISCARD_DEFAULT : AVDISCARD_ALL;
-        AVPacket* pkt = av_packet_alloc();
+        AVPacket *pkt = av_packet_alloc();
         if (!pkt) {
             err = "out of memory reading the GoPro telemetry";
             return false;
@@ -181,8 +192,8 @@ struct GpmdFile {
                 out.emplace_back(av_rescale_q(pkt->pts, fmt->streams[gpmd]->time_base, us),
                                  Bytes(pkt->data, pkt->data + pkt->size));
                 if (progress && fileUs > 0 &&
-                    !progress(std::clamp(static_cast<double>(out.back().first) / fileUs, 0.0,
-                                         1.0))) {
+                    !progress(
+                        std::clamp(static_cast<double>(out.back().first) / fileUs, 0.0, 1.0))) {
                     av_packet_unref(pkt);
                     av_packet_free(&pkt);
                     if (stopped)
@@ -200,13 +211,14 @@ struct GpmdFile {
         return true;
     }
     // The sensor track's first sample; false when there is none.
-    bool firstSample(Bytes& out) {
+    bool firstSample(Bytes &out)
+    {
         if (gpmd < 0)
             return false;
         for (unsigned i = 0; i < fmt->nb_streams; ++i)
             fmt->streams[i]->discard =
                 static_cast<int>(i) == gpmd ? AVDISCARD_DEFAULT : AVDISCARD_ALL;
-        AVPacket* pkt = av_packet_alloc();
+        AVPacket *pkt = av_packet_alloc();
         if (!pkt)
             return false;
         bool found = false;
@@ -223,20 +235,22 @@ struct GpmdFile {
     // The camera clock (STMP, microseconds) at the start of the sensor
     // track's first sample: its CameraOrientation's, whose row 0 is video
     // frame 0, else its first stream's. False when there is none.
-    bool firstStmp(int64_t& us) {
+    bool firstStmp(int64_t &us)
+    {
         if (gpmd < 0)
             return false;
         for (unsigned i = 0; i < fmt->nb_streams; ++i)
             fmt->streams[i]->discard =
                 static_cast<int>(i) == gpmd ? AVDISCARD_DEFAULT : AVDISCARD_ALL;
-        AVPacket* pkt = av_packet_alloc();
+        AVPacket *pkt = av_packet_alloc();
         if (!pkt)
             return false;
         bool found = false;
         while (!found && av_read_frame(fmt, pkt) >= 0) {
             if (pkt->stream_index == gpmd && pkt->size > 0) {
-                const orbiscore::GpmfSample s = orbiscore::ParseGpmfSensorSample(pkt->data, pkt->size);
-                for (const orbiscore::GpmfStream& st : s)
+                const orbiscore::GpmfSample s =
+                    orbiscore::ParseGpmfSensorSample(pkt->data, pkt->size);
+                for (const orbiscore::GpmfStream &st : s)
                     if (st.dataTag == "CORI") {
                         us = st.stmpUs;
                         found = true;
@@ -259,7 +273,8 @@ struct Chapter {
     int chapter = 0;
     std::string take;
 };
-std::optional<Chapter> chapterOf(const fs::path& p) {
+std::optional<Chapter> chapterOf(const fs::path &p)
+{
     const std::string s = p.stem().string();
     if (s.size() != 8 || (s[0] != 'G' && s[0] != 'g') || (s[1] != 'S' && s[1] != 's') ||
         !std::all_of(s.begin() + 2, s.end(), [](unsigned char c) { return std::isdigit(c); }))
@@ -269,7 +284,8 @@ std::optional<Chapter> chapterOf(const fs::path& p) {
         return std::nullopt;
     return Chapter{ch, s.substr(4)};
 }
-fs::path chapterPath(const fs::path& like, int chapter, const std::string& take) {
+fs::path chapterPath(const fs::path &like, int chapter, const std::string &take)
+{
     char name[16];
     std::snprintf(name, sizeof name, "%.2s%02d%s", like.stem().string().c_str(), chapter,
                   take.c_str());
@@ -277,7 +293,8 @@ fs::path chapterPath(const fs::path& like, int chapter, const std::string& take)
 }
 
 // The serial in the maker note of `path`, "" when it has none.
-std::string serialOf(const std::string& path) {
+std::string serialOf(const std::string &path)
+{
     const Bytes head = readHead(path, 65536);
     const size_t mark = findMaker(head);
     return mark == std::string::npos ? std::string() : printableBefore(head, mark);
@@ -295,8 +312,9 @@ std::string serialOf(const std::string& path) {
 // chapter's name when this file is a later one and the first isn't beside it
 // (`missingFirst`, the clip starts here), and the next chapter's name when
 // the last is as long as the camera writes one (`mayContinueIn`).
-void findChapters(ClipMetadata& out, const orbiscore::InsvStreamInfo& s0,
-                  const orbiscore::GoproMode& mode) {
+void findChapters(ClipMetadata &out, const orbiscore::InsvStreamInfo &s0,
+                  const orbiscore::GoproMode &mode)
+{
     const fs::path self(out.path);
     const auto ch = chapterOf(self);
     if (!ch)
@@ -327,8 +345,8 @@ void findChapters(ClipMetadata& out, const orbiscore::InsvStreamInfo& s0,
         }
         orbiscore::LensDemuxer demux;
         std::string err;
-        if (!demux.open(np, [](const auto*, const auto*, auto*, std::string&) { return true; },
-                        err) ||
+        if (!demux.open(
+                np, [](const auto *, const auto *, auto *, std::string &) { return true; }, err) ||
             demux.lensCount() != 2 || demux.lens(0).width != s0.width ||
             demux.lens(0).height != s0.height || std::abs(demux.lens(0).fps - s0.fps) > 1e-3) {
             orbiscore::Warn("[camera] %s continues %s but its video isn't like it%s%s; the "
@@ -348,7 +366,7 @@ void findChapters(ClipMetadata& out, const orbiscore::InsvStreamInfo& s0,
                 break;
             }
         }
-        const Part& prev = out.parts.back();
+        const Part &prev = out.parts.back();
         Part part{np, {{np, 0}, {np, 1}}, prev.startUs + prev.durationUs, durUs, {}};
         const int64_t onUs = stmp - prevStmp;
         const int64_t slackUs = 100000;
@@ -359,8 +377,8 @@ void findChapters(ClipMetadata& out, const orbiscore::InsvStreamInfo& s0,
             break;
         }
         if (onUs > prev.durationUs + slackUs && s0.fps > 0.0) {
-            part.startUs = prev.startUs +
-                           std::llround(std::round(onUs * 1e-6 * s0.fps) * 1e6 / s0.fps);
+            part.startUs =
+                prev.startUs + std::llround(std::round(onUs * 1e-6 * s0.fps) * 1e6 / s0.fps);
             orbiscore::Warn("[camera] %s starts %.3f s after %s, not %.3f: a gap in the "
                             "clip\n",
                             np.c_str(), onUs * 1e-6, prev.path.c_str(), prev.durationUs * 1e-6);
@@ -375,12 +393,12 @@ void findChapters(ClipMetadata& out, const orbiscore::InsvStreamInfo& s0,
     // 1.04 s at 25 fps), and has ended one a packet early (481.52 s, its
     // neighbours 482.56 s); within two seconds of the length counts as full.
     constexpr double kFullChapterSlackSec = 2.0;
-    if (const Part& last = out.parts.back();
+    if (const Part &last = out.parts.back();
         mode.chapterSec > 0.0 && lastChapter < 99 &&
         static_cast<double>(last.durationUs) * 1e-6 >= mode.chapterSec - kFullChapterSlackSec)
         out.mayContinueIn = chapterPath(self, lastChapter + 1, ch->take).filename().string();
     if (out.parts.size() > 1) {
-        const Part& last = out.parts.back();
+        const Part &last = out.parts.back();
         out.durationMs = (last.startUs + last.durationUs) / 1000;
         orbiscore::Warn("[camera] %s: a take in %zu chapters, %.3f s\n", out.path.c_str(),
                         out.parts.size(),
@@ -390,12 +408,13 @@ void findChapters(ClipMetadata& out, const orbiscore::InsvStreamInfo& s0,
 
 // The file beside `path` with the same stem and extension `ext` (either
 // case), "" when there is none.
-std::string sibling(const fs::path& path, const std::string& ext) {
+std::string sibling(const fs::path &path, const std::string &ext)
+{
     std::error_code ec;
     std::string up = ext;
     std::transform(up.begin(), up.end(), up.begin(),
                    [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-    for (const std::string& e : {up, lower(ext)}) {
+    for (const std::string &e : {up, lower(ext)}) {
         const fs::path p = path.parent_path() / (path.stem().string() + e);
         if (fs::exists(p, ec))
             return p.string();
@@ -406,7 +425,8 @@ std::string sibling(const fs::path& path, const std::string& ext) {
 // The global settings GPMF (moov/udta/GPMF), empty when the file has none
 // or can't be read. The MAX writes it at the front, in the `moov` it puts
 // before the media.
-Bytes readSettingsGpmf(const std::string& path) {
+Bytes readSettingsGpmf(const std::string &path)
+{
     std::ifstream f(path, std::ios::binary);
     if (!f)
         return {};
@@ -414,20 +434,20 @@ Bytes readSettingsGpmf(const std::string& path) {
     const uint64_t fileEnd = static_cast<uint64_t>(std::max<std::streamoff>(f.tellg(), 0));
     // The box named `type` among the boxes from `from` to `to`: its payload's
     // start and end.
-    const auto find = [&](uint64_t from, uint64_t to, const char* type, uint64_t& start,
-                          uint64_t& end) {
+    const auto find = [&](uint64_t from, uint64_t to, const char *type, uint64_t &start,
+                          uint64_t &end) {
         uint64_t at = from;
         while (at + 8 <= to) {
             uint8_t h[16];
             f.clear();
             f.seekg(static_cast<std::streamoff>(at));
-            if (!f.read(reinterpret_cast<char*>(h), 8))
+            if (!f.read(reinterpret_cast<char *>(h), 8))
                 return false;
-            uint64_t size = (uint64_t(h[0]) << 24) | (uint64_t(h[1]) << 16) |
-                            (uint64_t(h[2]) << 8) | h[3];
+            uint64_t size =
+                (uint64_t(h[0]) << 24) | (uint64_t(h[1]) << 16) | (uint64_t(h[2]) << 8) | h[3];
             uint64_t header = 8;
             if (size == 1) {
-                if (!f.read(reinterpret_cast<char*>(h + 8), 8))
+                if (!f.read(reinterpret_cast<char *>(h + 8), 8))
                     return false;
                 size = 0;
                 for (int k = 8; k < 16; ++k)
@@ -438,7 +458,7 @@ Bytes readSettingsGpmf(const std::string& path) {
             }
             if (size < header || at + size > to)
                 return false;
-            if (std::equal(type, type + 4, reinterpret_cast<const char*>(h + 4))) {
+            if (std::equal(type, type + 4, reinterpret_cast<const char *>(h + 4))) {
                 start = at + header;
                 end = at + size;
                 return true;
@@ -454,16 +474,17 @@ Bytes readSettingsGpmf(const std::string& path) {
     Bytes b(gpmfB - gpmfA);
     f.clear();
     f.seekg(static_cast<std::streamoff>(gpmfA));
-    if (!f.read(reinterpret_cast<char*>(b.data()), static_cast<std::streamsize>(b.size())))
+    if (!f.read(reinterpret_cast<char *>(b.data()), static_cast<std::streamsize>(b.size())))
         return {};
     return b;
 }
 
 // A tag's whole-number values (GPMF types b B s S l L j J, big endian);
 // empty when the settings don't have it or it holds something else.
-std::vector<int64_t> settingsInts(const Bytes& gpmf, const char* tag) {
+std::vector<int64_t> settingsInts(const Bytes &gpmf, const char *tag)
+{
     std::vector<int64_t> out;
-    orbiscore::WalkGpmf(gpmf.data(), gpmf.size(), [&](const orbiscore::GpmfEvent& e) {
+    orbiscore::WalkGpmf(gpmf.data(), gpmf.size(), [&](const orbiscore::GpmfEvent &e) {
         if (e.isStruct || e.tag != std::string_view(tag, 4))
             return true;
         const bool isSigned = std::islower(static_cast<unsigned char>(e.type));
@@ -489,11 +510,12 @@ std::vector<int64_t> settingsInts(const Bytes& gpmf, const char* tag) {
 
 // The sensor track's packets parsed, each with its video time, as
 // orbiscore's GoPro motion functions take them.
-void parseSamples(const std::vector<std::pair<int64_t, Bytes>>& packets,
-                  std::vector<orbiscore::GpmfSample>& samples, std::vector<int64_t>& ptsUs) {
+void parseSamples(const std::vector<std::pair<int64_t, Bytes>> &packets,
+                  std::vector<orbiscore::GpmfSample> &samples, std::vector<int64_t> &ptsUs)
+{
     samples.reserve(packets.size());
     ptsUs.reserve(packets.size());
-    for (const auto& [pts, bytes] : packets) {
+    for (const auto &[pts, bytes] : packets) {
         samples.push_back(orbiscore::ParseGpmfSensorSample(bytes.data(), bytes.size()));
         ptsUs.push_back(pts);
     }
@@ -501,8 +523,9 @@ void parseSamples(const std::vector<std::pair<int64_t, Bytes>>& packets,
 
 } // namespace
 
-CameraReader::Result GoproReader::read(const std::vector<orbiscore::InsvStreamInfo>& streams,
-                                       ClipMetadata& out, std::string& err) const {
+CameraReader::Result GoproReader::read(const std::vector<orbiscore::InsvStreamInfo> &streams,
+                                       ClipMetadata &out, std::string &err) const
+{
     const Bytes head = readHead(out.path, 65536);
     const size_t mark = findMaker(head);
     if (mark == std::string::npos)
@@ -517,7 +540,7 @@ CameraReader::Result GoproReader::read(const std::vector<orbiscore::InsvStreamIn
     out.serial = printableBefore(head, mark);
     out.projection = Projection::EquiAngularCube;
     bool known = false;
-    const orbiscore::GoproMode& mode =
+    const orbiscore::GoproMode &mode =
         orbiscore::FindGoproMode(out.model, out.lensWidth, out.lensHeight, &known);
     out.captureMode = mode.name;
     if (!known && orbiscore::GoproModelMeasured(out.model)) {
@@ -549,7 +572,7 @@ CameraReader::Result GoproReader::read(const std::vector<orbiscore::InsvStreamIn
         orbiscore::Warn("[camera] %s: no usable PMOD; the cube layout from the table\n",
                         out.path.c_str());
     } else {
-        orbiscore::EacLayout& l = out.cubeLayout;
+        orbiscore::EacLayout &l = out.cubeLayout;
         l.centre = out.lensHeight;
         l.side = (out.lensWidth - l.centre) / 2;
         l.overlap = 2 * (l.side - l.centre);
@@ -585,7 +608,7 @@ CameraReader::Result GoproReader::read(const std::vector<orbiscore::InsvStreamIn
     out.proxyPath = sibling(self, ".LRV");
 
     Part part{out.path, {}, 0, streams[0].durationUs, {}};
-    for (const Lens& l : out.lenses)
+    for (const Lens &l : out.lenses)
         part.lenses.push_back(l.source);
     out.parts = {std::move(part)};
     // A take the camera split into chapters: the chapters after this one,
@@ -597,7 +620,7 @@ CameraReader::Result GoproReader::read(const std::vector<orbiscore::InsvStreamIn
     // first chapter's.
     for (size_t k = 0; k < out.parts.size(); ++k) {
         const fs::path chapter(out.parts[k].path);
-        for (const std::string& f :
+        for (const std::string &f :
              {sibling(chapter, ".THM"), k > 0 ? sibling(chapter, ".LRV") : std::string()})
             if (!f.empty())
                 out.sideFiles.push_back(f);
@@ -626,10 +649,11 @@ CameraReader::Result GoproReader::read(const std::vector<orbiscore::InsvStreamIn
 // camera body axes, on the file's own clock (frameTimes from its packets),
 // mapped and timed by `mode`, the clip's row (its IMU axes and lag).
 // `stopped` is set when `progress` asked the read to stop.
-static std::optional<orbiscore::ImuTrack> imuOfFile(const std::string& path,
-                                                    const orbiscore::GoproMode& mode,
-                                                    const camera::ReadProgress& progress,
-                                                    bool& stopped) {
+static std::optional<orbiscore::ImuTrack> imuOfFile(const std::string &path,
+                                                    const orbiscore::GoproMode &mode,
+                                                    const camera::ReadProgress &progress,
+                                                    bool &stopped)
+{
     GpmdFile file;
     std::string err;
     if (!file.open(path)) {
@@ -640,8 +664,8 @@ static std::optional<orbiscore::ImuTrack> imuOfFile(const std::string& path,
     if (!file.samples(packets, err, progress, &stopped) || packets.size() < 2) {
         if (stopped)
             return std::nullopt;
-        logUnread(path, "motion", err.empty() ? "its sensor track has fewer than two samples"
-                                                   : err);
+        logUnread(path, "motion",
+                  err.empty() ? "its sensor track has fewer than two samples" : err);
         return std::nullopt;
     }
     std::vector<orbiscore::GpmfSample> samples;
@@ -653,9 +677,10 @@ static std::optional<orbiscore::ImuTrack> imuOfFile(const std::string& path,
     return track;
 }
 
-std::optional<orbiscore::ImuTrack> GoproReader::readImu(const ClipMetadata& clip,
-                                                      const ReadProgress& progress) const {
-    const orbiscore::GoproMode& mode =
+std::optional<orbiscore::ImuTrack> GoproReader::readImu(const ClipMetadata &clip,
+                                                        const ReadProgress &progress) const
+{
+    const orbiscore::GoproMode &mode =
         orbiscore::FindGoproMode(clip.model, clip.lensWidth, clip.lensHeight);
     bool stopped = false;
     if (clip.parts.size() <= 1)
@@ -665,7 +690,7 @@ std::optional<orbiscore::ImuTrack> GoproReader::readImu(const ClipMetadata& clip
     // where the one before ends), and each keeps its own frame times.
     std::vector<orbiscore::ImuTrackPart> tracks;
     for (size_t k = 0; k < clip.parts.size(); ++k) {
-        const Part& part = clip.parts[k];
+        const Part &part = clip.parts[k];
         // Each chapter's share of the whole read is its share of the take.
         camera::ReadProgress partProgress;
         if (progress && clip.durationMs > 0) {
@@ -680,8 +705,8 @@ std::optional<orbiscore::ImuTrack> GoproReader::readImu(const ClipMetadata& clip
         if (stopped)
             return std::nullopt;
         if (!track) {
-            orbiscore::Warn("[camera] no motion data in %s, chapter %zu of %s\n",
-                            part.path.c_str(), k + 1, clip.path.c_str());
+            orbiscore::Warn("[camera] no motion data in %s, chapter %zu of %s\n", part.path.c_str(),
+                            k + 1, clip.path.c_str());
             continue;
         }
         tracks.push_back({std::move(*track), static_cast<double>(part.startUs) * 1e-6,
@@ -692,7 +717,8 @@ std::optional<orbiscore::ImuTrack> GoproReader::readImu(const ClipMetadata& clip
     return orbiscore::JoinImuTracks(std::move(tracks));
 }
 
-std::optional<orbiscore::GpsTrack> GoproReader::readGps(const ClipMetadata& clip) const {
+std::optional<orbiscore::GpsTrack> GoproReader::readGps(const ClipMetadata &clip) const
+{
     // Not read yet. The MAX records GPS (GPS5) with GPS switched on; the
     // clips this reader was measured on were filmed with it off and carry
     // none, so there is nothing yet to check a reader against
@@ -701,7 +727,8 @@ std::optional<orbiscore::GpsTrack> GoproReader::readGps(const ClipMetadata& clip
     return std::nullopt;
 }
 
-std::optional<Thumbnail> GoproReader::readThumbnail(const std::string& path) const {
+std::optional<Thumbnail> GoproReader::readThumbnail(const std::string &path) const
+{
     const fs::path p(path);
     if (lower(p.extension().string()) != ".360")
         return std::nullopt;
@@ -724,7 +751,8 @@ std::optional<Thumbnail> GoproReader::readThumbnail(const std::string& path) con
     return ThumbnailFromRgb(rgb);
 }
 
-std::optional<std::string> GoproReader::clipFileFor(const std::string& path) const {
+std::optional<std::string> GoproReader::clipFileFor(const std::string &path) const
+{
     const fs::path p(path);
     const std::string ext = lower(p.extension().string());
     // The proxy and the cube file; the .THM preview belongs to the clip too,
@@ -752,7 +780,7 @@ std::optional<std::string> GoproReader::clipFileFor(const std::string& path) con
             if (!fs::exists(first, ec))
                 continue;
             if (const auto clip = ReadClipMetadata(first.string()))
-                for (const Part& part : clip->parts)
+                for (const Part &part : clip->parts)
                     if (fs::equivalent(part.path, p, ec))
                         return first.string();
         }
@@ -767,11 +795,12 @@ namespace {
 
 // A GPMF buffer's tags as a list: each with its type, size and count, and
 // its first values. GPS positions and the serial don't show.
-nlohmann::ordered_json gpmfJson(const Bytes& b, std::vector<std::string>& serials) {
+nlohmann::ordered_json gpmfJson(const Bytes &b, std::vector<std::string> &serials)
+{
     using ojson = nlohmann::ordered_json;
     ojson tags = ojson::array();
     size_t listed = 0;
-    orbiscore::WalkGpmf(b.data(), b.size(), [&](const orbiscore::GpmfEvent& e) {
+    orbiscore::WalkGpmf(b.data(), b.size(), [&](const orbiscore::GpmfEvent &e) {
         if (++listed > 400)
             return false;
         ojson t = {{"tag", std::string(e.tag)}, {"depth", e.depth}};
@@ -803,12 +832,13 @@ nlohmann::ordered_json gpmfJson(const Bytes& b, std::vector<std::string>& serial
 
 } // namespace
 
-nlohmann::ordered_json GoproReader::report(const ClipMetadata*,
-                                           const std::vector<std::string>& files) const {
+nlohmann::ordered_json GoproReader::report(const ClipMetadata *,
+                                           const std::vector<std::string> &files) const
+{
     using ojson = nlohmann::ordered_json;
     std::vector<std::string> serials;
     ojson perFile = ojson::array();
-    for (const std::string& f : files) {
+    for (const std::string &f : files) {
         ojson fj = {{"file", report::FileName(f)}};
         const Bytes head = readHead(f, 65536);
         if (const size_t mark = findMaker(head); mark != std::string::npos) {

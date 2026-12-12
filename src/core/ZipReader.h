@@ -14,8 +14,8 @@
 namespace zip {
 
 struct Entry {
-    std::string name;          // the path inside the archive, '/'-separated
-    std::uint64_t size = 0;    // uncompressed
+    std::string name;       // the path inside the archive, '/'-separated
+    std::uint64_t size = 0; // uncompressed
     bool isDirectory() const { return !name.empty() && name.back() == '/'; }
 };
 

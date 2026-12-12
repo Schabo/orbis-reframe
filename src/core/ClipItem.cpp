@@ -42,10 +42,7 @@ color::Grade ClipItem::renderGrade(std::string *lutError, std::string *lookError
     return g;
 }
 
-qint64 ClipItem::frameDurationMs() const
-{
-    return std::max<qint64>(1, std::llround(1000.0 / fps));
-}
+qint64 ClipItem::frameDurationMs() const { return std::max<qint64>(1, std::llround(1000.0 / fps)); }
 
 void ClipItem::resetEditsToFullSource()
 {
@@ -85,10 +82,7 @@ bool ClipItem::setTrimOut(qint64 positionMs)
     return setRange(trimInMs, std::max(clamped, trimInMs + kMinTrimMs));
 }
 
-bool ClipItem::clearTrim()
-{
-    return setRange(0, sourceDurationMs);
-}
+bool ClipItem::clearTrim() { return setRange(0, sourceDurationMs); }
 
 bool ClipItem::upsertReframeKey(qint64 sourceMs, const ReframePose &pose, int pane)
 {
@@ -230,19 +224,16 @@ QList<ClipItem::Mark> ClipItem::shownMarks(const QList<qint64> &cameraMarks) con
 bool ClipItem::addMark(qint64 sourceMs, const QList<qint64> &cameraMarks)
 {
     return highlight::add(marks, hiddenMarks, sourceMs, sourceDurationMs, frameDurationMs(),
-                      flat ? QList<qint64>() : cameraMarks);
+                          flat ? QList<qint64>() : cameraMarks);
 }
 
 bool ClipItem::removeMarkNear(qint64 sourceMs, const QList<qint64> &cameraMarks)
 {
     return highlight::removeNear(marks, hiddenMarks, sourceMs, trimInMs, trimOutMs,
-                             flat ? QList<qint64>() : cameraMarks);
+                                 flat ? QList<qint64>() : cameraMarks);
 }
 
-bool ClipItem::removeMark(qint64 sourceMs)
-{
-    return marks.removeOne(sourceMs);
-}
+bool ClipItem::removeMark(qint64 sourceMs) { return marks.removeOne(sourceMs); }
 
 bool ClipItem::setMarkHidden(qint64 sourceMs, bool hidden)
 {

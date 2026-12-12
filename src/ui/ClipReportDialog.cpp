@@ -335,11 +335,12 @@ void showClipReportDialog(QWidget *parent, const QStringList &paths, const QStri
             showReport();
             return;
         }
-        run([job, stage] {
-            reportx::AddMeasurements(job->report, &job->stop, stage);
-            if (job->report.json.contains("measurements"))
-                job->measured = job->report.json["measurements"];
-        },
+        run(
+            [job, stage] {
+                reportx::AddMeasurements(job->report, &job->stop, stage);
+                if (job->report.json.contains("measurements"))
+                    job->measured = job->report.json["measurements"];
+            },
             QObject::tr("Measuring…"));
     });
     QObject::connect(pictures, &QCheckBox::toggled, &dlg, [&, job, stage](bool on) {
@@ -365,14 +366,14 @@ void showClipReportDialog(QWidget *parent, const QStringList &paths, const QStri
         QApplication::clipboard()->setText(QString::fromStdString(job->report.text()));
     });
     QObject::connect(save, &QPushButton::clicked, &dlg, [&, job] {
-        const QString name = QFileInfo(paths.first()).completeBaseName() +
-                             QStringLiteral("-clip-report.json");
+        const QString name =
+            QFileInfo(paths.first()).completeBaseName() + QStringLiteral("-clip-report.json");
         QString dir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
         if (dir.isEmpty() || !QDir(dir).exists())
             dir = QDir::homePath();
-        const QString path = QFileDialog::getSaveFileName(
-            &dlg, QObject::tr("Save clip report"), QDir(dir).filePath(name),
-            QObject::tr("Clip report (*.json)"));
+        const QString path = QFileDialog::getSaveFileName(&dlg, QObject::tr("Save clip report"),
+                                                          QDir(dir).filePath(name),
+                                                          QObject::tr("Clip report (*.json)"));
         if (path.isEmpty())
             return;
         // The report, then its pictures beside it, named after it.
@@ -406,21 +407,24 @@ void showClipReportDialog(QWidget *parent, const QStringList &paths, const QStri
         showFolder->show();
         status->setText(
             job->report.pictures.empty()
-                ? QObject::tr("Saved to %1. Attach it to an "
-                              "<a href=\"https://github.com/Schabo/orbis-reframe/issues\">issue</a>.")
+                ? QObject::tr(
+                      "Saved to %1. Attach it to an "
+                      "<a href=\"https://github.com/Schabo/orbis-reframe/issues\">issue</a>.")
                       .arg(path.toHtmlEscaped())
-                : QObject::tr("Saved to %1, with %2 pictures beside it. Attach them to an "
-                              "<a href=\"https://github.com/Schabo/orbis-reframe/issues\">issue</a>.")
+                : QObject::tr(
+                      "Saved to %1, with %2 pictures beside it. Attach them to an "
+                      "<a href=\"https://github.com/Schabo/orbis-reframe/issues\">issue</a>.")
                       .arg(path.toHtmlEscaped())
                       .arg(job->report.pictures.size()));
     });
 
-    run([job, files, diag] {
-        job->report = camera::MakeClipReport(files, diag, [job](double f) {
-            job->permille = static_cast<int>(f * 1000.0);
-            return !job->stop.load();
-        });
-    },
+    run(
+        [job, files, diag] {
+            job->report = camera::MakeClipReport(files, diag, [job](double f) {
+                job->permille = static_cast<int>(f * 1000.0);
+                return !job->stop.load();
+            });
+        },
         QObject::tr("Reading the clip…"));
     dlg.exec();
     // Closed while a step still runs: ask it to stop; the thread finishes on

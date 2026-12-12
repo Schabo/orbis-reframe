@@ -32,8 +32,8 @@ class AudioDemux {
 public:
     AudioDemux() = default;
     ~AudioDemux();
-    AudioDemux(const AudioDemux&) = delete;
-    AudioDemux& operator=(const AudioDemux&) = delete;
+    AudioDemux(const AudioDemux &) = delete;
+    AudioDemux &operator=(const AudioDemux &) = delete;
 
     // Opens `path`'s audio stream and a resampler to interleaved float32 at
     // outSampleRate/outChannels. `track` is the ordinal among the file's audio
@@ -42,12 +42,12 @@ public:
     // audio stream if none is flagged). Returns false with `err` set if the
     // file has no audio stream at all -- callers should treat that as "play
     // silence for this clip", not necessarily a hard failure.
-    bool open(const std::string& path, int outSampleRate, int outChannels, std::string& err,
+    bool open(const std::string &path, int outSampleRate, int outChannels, std::string &err,
               int track = -1);
 
     // Number of audio streams in `path` (0 if none, or the file can't be
     // opened). Cheap-ish: opens the container and reads its stream info.
-    static int countAudioStreams(const std::string& path);
+    static int countAudioStreams(const std::string &path);
 
     int outSampleRate() const { return m_outRate; }
     int outChannels() const { return m_outChannels; }
@@ -59,7 +59,7 @@ public:
     // ClipAudioReader). Returns false with `err` set on failure; one that
     // leaves no decoder (at the stream's start a new one is made) closes the
     // file, and readNext() fails until the next open().
-    bool seekTo(int64_t timestampMs, std::string& err);
+    bool seekTo(int64_t timestampMs, std::string &err);
 
     // Replaces `out` with the next chunk of interleaved float32 samples (one
     // AAC frame's worth, ~21 ms at 48 kHz) and sets *ptsMs (if non-null) to
@@ -68,18 +68,18 @@ public:
     // end-of-stream, `err` set on a real error. `out` may come back empty (not
     // EOF, not an error) if a conversion produced no samples this call --
     // callers should just call again.
-    bool readNext(std::vector<float>& out, int64_t* ptsMs, std::string& err,
-                  double* ptsSec = nullptr);
+    bool readNext(std::vector<float> &out, int64_t *ptsMs, std::string &err,
+                  double *ptsSec = nullptr);
 
 private:
     void close();
-    bool openDecoder(std::string& err); // a new decoder and resampler for the stream
+    bool openDecoder(std::string &err); // a new decoder and resampler for the stream
 
-    AVFormatContext* m_fmt = nullptr;
-    AVCodecContext* m_dec = nullptr;
-    SwrContext* m_swr = nullptr;
-    AVPacket* m_pkt = nullptr;
-    AVFrame* m_frame = nullptr;
+    AVFormatContext *m_fmt = nullptr;
+    AVCodecContext *m_dec = nullptr;
+    SwrContext *m_swr = nullptr;
+    AVPacket *m_pkt = nullptr;
+    AVFrame *m_frame = nullptr;
     int m_streamIndex = -1;
     int m_outRate = 0;
     int m_outChannels = 0;

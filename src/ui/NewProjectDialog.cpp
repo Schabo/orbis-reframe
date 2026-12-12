@@ -17,7 +17,8 @@
 #include <QVBoxLayout>
 
 NewProjectDialog::NewProjectDialog(Mode mode, const QString &location, QWidget *parent)
-    : QDialog(parent), m_mode(mode)
+    : QDialog(parent)
+    , m_mode(mode)
 {
     setObjectName(QStringLiteral("newProjectDialog"));
     setWindowTitle(mode == Mode::NewProject ? tr("New project") : tr("Save project as"));
@@ -59,8 +60,8 @@ NewProjectDialog::NewProjectDialog(Mode mode, const QString &location, QWidget *
     }
 
     m_buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    m_buttons->button(QDialogButtonBox::Ok)->setText(mode == Mode::NewProject ? tr("&Create")
-                                                                             : tr("&Save"));
+    m_buttons->button(QDialogButtonBox::Ok)
+        ->setText(mode == Mode::NewProject ? tr("&Create") : tr("&Save"));
     connect(m_buttons, &QDialogButtonBox::accepted, this, &NewProjectDialog::accept);
     connect(m_buttons, &QDialogButtonBox::rejected, this, &NewProjectDialog::reject);
 
@@ -104,8 +105,9 @@ void NewProjectDialog::validate()
         m_result->setText(tr("The project gets a folder of its own, with the project file, its "
                              "cache, exports and screenshots. Clips stay where they are."));
     else
-        m_result->setText(tr("Creates %1").arg(QDir::toNativeSeparators(
-            projectfolder::projectFilePath(location(), name()))));
+        m_result->setText(
+            tr("Creates %1")
+                .arg(QDir::toNativeSeparators(projectfolder::projectFilePath(location(), name()))));
     m_result->setProperty("problem", !problem.isEmpty());
     m_result->style()->unpolish(m_result);
     m_result->style()->polish(m_result);

@@ -28,7 +28,9 @@ QToolButton *iconButton(const QString &iconName, QWidget *parent)
 // The drag handle on the sidebar's inner edge.
 class TabSidebarHandle : public QWidget {
 public:
-    explicit TabSidebarHandle(TabSidebar *bar) : QWidget(bar), m_bar(bar)
+    explicit TabSidebarHandle(TabSidebar *bar)
+        : QWidget(bar)
+        , m_bar(bar)
     {
         setFixedWidth(5);
         setCursor(Qt::SizeHorCursor);
@@ -79,7 +81,8 @@ private:
 };
 
 TabSidebar::TabSidebar(Side side, const QString &objectName, QWidget *parent)
-    : QWidget(parent), m_side(side)
+    : QWidget(parent)
+    , m_side(side)
 {
     setObjectName(objectName);
     setProperty("sidebarSide", side == Side::Left ? "left" : "right");
@@ -87,8 +90,10 @@ TabSidebar::TabSidebar(Side side, const QString &objectName, QWidget *parent)
     setAttribute(Qt::WA_StyledBackground);
 
     const bool left = side == Side::Left;
-    const QString closeIcon = left ? QStringLiteral("chevron-left") : QStringLiteral("chevron-right");
-    const QString openIcon = left ? QStringLiteral("chevron-right") : QStringLiteral("chevron-left");
+    const QString closeIcon =
+        left ? QStringLiteral("chevron-left") : QStringLiteral("chevron-right");
+    const QString openIcon =
+        left ? QStringLiteral("chevron-right") : QStringLiteral("chevron-left");
 
     // Open: the tab row over the pages.
     m_panel = new QWidget(this);

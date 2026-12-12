@@ -49,18 +49,15 @@ struct ViewPreset {
     float fisheye = 0.0f;
 };
 const ViewPreset kViewPresets[] = {
-    {"reframePresetNormal", "view-normal",
-     QT_TRANSLATE_NOOP("ReframePanel", "Normal"),
+    {"reframePresetNormal", "view-normal", QT_TRANSLATE_NOOP("ReframePanel", "Normal"),
      QT_TRANSLATE_NOOP("ReframePanel", "the default view, level, 115° with Auto "
                                        "distortion."),
      0.0, 0.0, view::kAutoDistortion, 0.0f},
-    {"reframePresetNatural", "view-natural",
-     QT_TRANSLATE_NOOP("ReframePanel", "Natural"),
+    {"reframePresetNatural", "view-natural", QT_TRANSLATE_NOOP("ReframePanel", "Natural"),
      QT_TRANSLATE_NOOP("ReframePanel", "a wide view with upright lines upright, "
                                        "level, 170° at 100 % distortion and full Natural."),
      0.0, 170.0, 1.0f, 1.0f},
-    {"reframePresetFisheye", "view-fisheye",
-     QT_TRANSLATE_NOOP("ReframePanel", "Fisheye"),
+    {"reframePresetFisheye", "view-fisheye", QT_TRANSLATE_NOOP("ReframePanel", "Fisheye"),
      QT_TRANSLATE_NOOP("ReframePanel", "a true fisheye, level, 180° at 100 % distortion "
                                        "and 100 % Fisheye."),
      0.0, 180.0, 1.0f, 0.0f, 1.0f},
@@ -74,13 +71,11 @@ const ViewPreset kViewPresets[] = {
      QT_TRANSLATE_NOOP("ReframePanel", "looking straight down, 300° at 100 % "
                                        "distortion."),
      -89.0, 300.0, 1.0f, 0.0f},
-    {"reframePresetGlobe", "view-globe",
-     QT_TRANSLATE_NOOP("ReframePanel", "Globe"),
+    {"reframePresetGlobe", "view-globe", QT_TRANSLATE_NOOP("ReframePanel", "Globe"),
      QT_TRANSLATE_NOOP("ReframePanel", "the world as a ball on black, looking straight "
                                        "down, 200° at 170 % distortion."),
      -89.0, 200.0, 1.7f, 0.0f},
-    {"reframePresetTunnel", "view-tunnel",
-     QT_TRANSLATE_NOOP("ReframePanel", "Tunnel"),
+    {"reframePresetTunnel", "view-tunnel", QT_TRANSLATE_NOOP("ReframePanel", "Tunnel"),
      QT_TRANSLATE_NOOP("ReframePanel", "the sky in the middle with the world round it, "
                                        "looking straight up, 300° at 100 % distortion."),
      89.0, 300.0, 1.0f, 0.0f},
@@ -306,16 +301,15 @@ ReframePanel::ReframePanel(QWidget *parent)
     connect(m_roll, &QDoubleSpinBox::valueChanged, this, [this](double v) {
         edited([v](ReframePose &p) { p.roll = static_cast<float>(v * kDegToRad); });
     });
-    connect(m_fov, &QDoubleSpinBox::valueChanged, this, [this](double v) {
-        edited([v](ReframePose &p) { p.fov = v * kDegToRad; });
-    });
+    connect(m_fov, &QDoubleSpinBox::valueChanged, this,
+            [this](double v) { edited([v](ReframePose &p) { p.fov = v * kDegToRad; }); });
     // Unticking Auto keeps the distortion it showed, ticking it follows the
     // field of view again.
     connect(m_distortionAuto, &QCheckBox::toggled, this, [this](bool on) {
         edited([on](ReframePose &p) {
-            p.distortion = on ? view::kAutoDistortion
-                              : static_cast<float>(std::round(view::distortionOf(p) * 100.0) /
-                                                   100.0);
+            p.distortion =
+                on ? view::kAutoDistortion
+                   : static_cast<float>(std::round(view::distortionOf(p) * 100.0) / 100.0);
         });
     });
     connect(m_distortion, &QSlider::sliderMoved, this,
@@ -332,9 +326,8 @@ ReframePanel::ReframePanel(QWidget *parent)
     connect(m_natural, &QSlider::valueChanged, this, [this](int v) {
         edited([v](ReframePose &p) { p.panini = static_cast<float>(v) / 100.0f; });
     });
-    connect(m_naturalFull, &QCheckBox::toggled, this, [this](bool on) {
-        edited([on](ReframePose &p) { p.panini = on ? 1.0f : 0.0f; });
-    });
+    connect(m_naturalFull, &QCheckBox::toggled, this,
+            [this](bool on) { edited([on](ReframePose &p) { p.panini = on ? 1.0f : 0.0f; }); });
     connect(m_fisheye, &QSlider::sliderMoved, this,
             [this](int v) { m_fisheyeValue->setText(tr("%1%").arg(v)); });
     connect(m_fisheye, &QSlider::valueChanged, this, [this](int v) {
@@ -352,10 +345,7 @@ void ReframePanel::edited(const std::function<void(ReframePose &)> &change)
     emit poseEdited(p);
 }
 
-void ReframePanel::setPose(const ReframePose &pose)
-{
-    showPose(pose);
-}
+void ReframePanel::setPose(const ReframePose &pose) { showPose(pose); }
 
 void ReframePanel::showPose(const ReframePose &pose)
 {
@@ -460,10 +450,9 @@ void ReframePanel::setClip(bool flat, bool fill)
     m_hasClip = true;
     updateBodyEnabled();
     m_flat = flat;
-    for (QWidget *w :
-         std::initializer_list<QWidget *>{m_presetRow, m_yaw, m_pitch, m_roll, m_fov,
-                                          m_distortionRow, m_naturalRow, m_fisheyeRow,
-                                          m_ease, m_keyRow, m_track})
+    for (QWidget *w : std::initializer_list<QWidget *>{m_presetRow, m_yaw, m_pitch, m_roll, m_fov,
+                                                       m_distortionRow, m_naturalRow, m_fisheyeRow,
+                                                       m_ease, m_keyRow, m_track})
         form()->setRowVisible(w, !flat);
     form()->setRowVisible(m_trackUnavailable, !flat && !m_trackUnavailableReason.isEmpty());
     form()->setRowVisible(m_trackStatus, !flat && m_trackRunning);
@@ -487,10 +476,7 @@ void ReframePanel::setNoClip()
     updateKeyframeActions();
 }
 
-void ReframePanel::updateBodyEnabled()
-{
-    setBodyEnabled(m_hasClip || m_trackRunning);
-}
+void ReframePanel::updateBodyEnabled() { setBodyEnabled(m_hasClip || m_trackRunning); }
 
 void ReframePanel::setEase(bool available, keytrack::Ease ease)
 {
@@ -514,10 +500,7 @@ void ReframePanel::setTrackEnabled(bool enabled)
     m_track->setEnabled(enabled && m_trackUnavailableReason.isEmpty());
 }
 
-void ReframePanel::setTrackSelecting(bool selecting)
-{
-    m_track->setChecked(selecting);
-}
+void ReframePanel::setTrackSelecting(bool selecting) { m_track->setChecked(selecting); }
 
 void ReframePanel::setTrackRunning(bool running)
 {
@@ -529,10 +512,9 @@ void ReframePanel::setTrackRunning(bool running)
     form()->setRowVisible(m_trackStatus, running && !m_flat); // as setTrackUnavailable
     if (!running)
         m_trackStatus->clear();
-    for (QWidget *w :
-         std::initializer_list<QWidget *>{m_presetRow, m_yaw, m_pitch, m_roll, m_fov,
-                                          m_distortionAuto, m_naturalFull, m_natural,
-                                          m_fisheye, m_pane})
+    for (QWidget *w : std::initializer_list<QWidget *>{m_presetRow, m_yaw, m_pitch, m_roll, m_fov,
+                                                       m_distortionAuto, m_naturalFull, m_natural,
+                                                       m_fisheye, m_pane})
         w->setEnabled(!running);
     m_distortion->setEnabled(!running && !m_pose.distortionIsAuto());
     m_ease->setEnabled(m_easeAvailable && !running);
@@ -551,17 +533,10 @@ void ReframePanel::updateKeyframeActions()
     const bool live = m_hasClip && !m_flat && !m_trackRunning;
     m_copyKey->setEnabled(live && m_atKeyframe);
     m_pasteKey->setText(m_copiedKeyCount > 1 ? tr("Paste keyframes (%1)").arg(m_copiedKeyCount)
-                                            : tr("Paste keyframe"));
+                                             : tr("Paste keyframe"));
     m_pasteKey->setEnabled(live && m_copiedKeyCount > 0);
 }
 
-void ReframePanel::setTrackStatus(const QString &status)
-{
-    m_trackStatus->setText(status);
-}
+void ReframePanel::setTrackStatus(const QString &status) { m_trackStatus->setText(status); }
 
-QWidget *ReframePanel::trackStopButton() const
-{
-    return m_track;
-}
-
+QWidget *ReframePanel::trackStopButton() const { return m_track; }

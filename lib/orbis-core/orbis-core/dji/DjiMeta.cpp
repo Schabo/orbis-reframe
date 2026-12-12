@@ -9,24 +9,27 @@
 
 namespace orbiscore {
 
-const DjiSchema& DjiSchemaEagle4()
+const DjiSchema &DjiSchemaEagle4()
 {
     static const DjiSchema s{"dvtm_eagle4_wa530.proto", 5};
     return s;
 }
 
-const DjiSchema& DjiSchemaOq101()
+const DjiSchema &DjiSchemaOq101()
 {
     static const DjiSchema s{"dvtm_oq101.proto", 6};
     return s;
 }
 
-const char* DjiSlotName(DjiSlot s)
+const char *DjiSlotName(DjiSlot s)
 {
     switch (s) {
-    case DjiSlot::NativeRefineFar: return "native_refine_far";
-    case DjiSlot::NativeRefine: return "native_refine";
-    case DjiSlot::Native: break;
+    case DjiSlot::NativeRefineFar:
+        return "native_refine_far";
+    case DjiSlot::NativeRefine:
+        return "native_refine";
+    case DjiSlot::Native:
+        break;
     }
     return "native";
 }
@@ -35,25 +38,25 @@ namespace {
 
 using Bytes = std::vector<uint8_t>;
 
-double floatOr(const Bytes& m, uint32_t f, double fallback = 0.0)
+double floatOr(const Bytes &m, uint32_t f, double fallback = 0.0)
 {
     const auto v = ProtobufFloat(m, f);
     return v ? *v : fallback;
 }
 
-uint64_t varintOr(const Bytes& m, uint32_t f, uint64_t fallback = 0)
+uint64_t varintOr(const Bytes &m, uint32_t f, uint64_t fallback = 0)
 {
     const auto v = ProtobufVarint(m, f);
     return v ? *v : fallback;
 }
 
-std::string stringOr(const Bytes& m, uint32_t f)
+std::string stringOr(const Bytes &m, uint32_t f)
 {
     const auto v = ProtobufString(m, f);
     return v ? *v : std::string();
 }
 
-DjiDewarp parseDewarp(const Bytes& m)
+DjiDewarp parseDewarp(const Bytes &m)
 {
     DjiDewarp d;
     d.fx = floatOr(m, 1);
@@ -85,7 +88,7 @@ DjiDewarp parseDewarp(const Bytes& m)
                                    d.imuQ[2] * d.imuQ[2] + d.imuQ[3] * d.imuQ[3]);
         d.hasImuQ = n > 0.5;
         if (d.hasImuQ)
-            for (double& c : d.imuQ)
+            for (double &c : d.imuQ)
                 c /= n;
         else
             d.imuQ[0] = 1, d.imuQ[1] = d.imuQ[2] = d.imuQ[3] = 0;
@@ -95,14 +98,14 @@ DjiDewarp parseDewarp(const Bytes& m)
 
 } // namespace
 
-std::string DjiProductName(const std::vector<uint8_t>& sample)
+std::string DjiProductName(const std::vector<uint8_t> &sample)
 {
     const auto header = ProtobufMessage(sample, {1, 1});
     return header ? stringOr(*header, 10) : std::string();
 }
 
-std::optional<DjiClipMeta> ParseDjiClipMeta(const std::vector<uint8_t>& sample,
-                                            const DjiSchema& schema)
+std::optional<DjiClipMeta> ParseDjiClipMeta(const std::vector<uint8_t> &sample,
+                                            const DjiSchema &schema)
 {
     const auto clip = ProtobufBytes(sample, 1);
     if (!clip)
@@ -153,7 +156,7 @@ std::optional<DjiClipMeta> ParseDjiClipMeta(const std::vector<uint8_t>& sample,
             DjiSlot slot;
             uint32_t slave, master;
         };
-        for (const Pair& pr : {Pair{DjiSlot::NativeRefineFar, 3, 4},
+        for (const Pair &pr : {Pair{DjiSlot::NativeRefineFar, 3, 4},
                                Pair{DjiSlot::NativeRefine, 1, 2}, Pair{DjiSlot::Native, 11, 12}}) {
             const auto s = ProtobufBytes(*pano, pr.slave);
             const auto ma = ProtobufBytes(*pano, pr.master);
@@ -175,12 +178,18 @@ std::optional<DjiClipMeta> ParseDjiClipMeta(const std::vector<uint8_t>& sample,
 std::string DjiColorModeName(uint32_t mode)
 {
     switch (mode) {
-    case 0: return "Normal";
-    case 1: return "D-Cinelike";
-    case 2: return "D-Log";
-    case 9: return "HLG";
-    case 19: return "D-Log M";
-    case 22: return "D-Log2";
+    case 0:
+        return "Normal";
+    case 1:
+        return "D-Cinelike";
+    case 2:
+        return "D-Log";
+    case 9:
+        return "HLG";
+    case 19:
+        return "D-Log M";
+    case 22:
+        return "D-Log2";
     }
     return {};
 }
@@ -188,14 +197,17 @@ std::string DjiColorModeName(uint32_t mode)
 std::string DjiLogProfile(uint32_t mode)
 {
     switch (mode) {
-    case 2: return "D-Log";
-    case 19: return "D-Log M";
-    case 22: return "D-Log2";
+    case 2:
+        return "D-Log";
+    case 19:
+        return "D-Log M";
+    case 22:
+        return "D-Log2";
     }
     return {};
 }
 
-std::optional<DjiFrameMeta> ParseDjiFrameMeta(const std::vector<uint8_t>& sample)
+std::optional<DjiFrameMeta> ParseDjiFrameMeta(const std::vector<uint8_t> &sample)
 {
     const auto frame = ProtobufBytes(sample, 3);
     if (!frame)
@@ -205,11 +217,12 @@ std::optional<DjiFrameMeta> ParseDjiFrameMeta(const std::vector<uint8_t>& sample
         f.timestampUs = varintOr(*h, 2);
     if (const auto cur = ProtobufMessage(*frame, {3, 2, 1})) {
         f.attitudeUs = varintOr(*cur, 1);
-        WalkProtobuf(*cur, [&](uint32_t field, int wire, uint64_t, const Bytes& q) {
+        WalkProtobuf(*cur, [&](uint32_t field, int wire, uint64_t, const Bytes &q) {
             if (field != 3 || wire != 2)
                 return;
-            f.attitude.push_back({static_cast<float>(floatOr(q, 1)), static_cast<float>(floatOr(q, 2)),
-                                  static_cast<float>(floatOr(q, 3)), static_cast<float>(floatOr(q, 4))});
+            f.attitude.push_back(
+                {static_cast<float>(floatOr(q, 1)), static_cast<float>(floatOr(q, 2)),
+                 static_cast<float>(floatOr(q, 3)), static_cast<float>(floatOr(q, 4))});
         });
     }
     const auto drone = ProtobufBytes(*frame, 4);
@@ -248,7 +261,7 @@ std::optional<DjiFrameMeta> ParseDjiFrameMeta(const std::vector<uint8_t>& sample
     return f;
 }
 
-std::optional<std::string> ReadDjiHeldName(const std::string& file_path)
+std::optional<std::string> ReadDjiHeldName(const std::string &file_path)
 {
     const auto box = ReadMp4UserBox(file_path, "fsid", 1024);
     if (!box)

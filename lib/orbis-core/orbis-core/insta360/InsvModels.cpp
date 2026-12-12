@@ -43,7 +43,8 @@ const LensProfile kX5LensProfiles[] = {
 // (own_sharp_band_beside 0.654 against 0.607 uncorrected; 0.718 against
 // 0.707 with seam flow).
 // One series from one camera.
-const SeamCorrection kX5PhotoLensCorrection = {{-0.06, -0.75, 0.01}, {-0.00085, -0.000065}, 0.99925};
+const SeamCorrection kX5PhotoLensCorrection = {
+    {-0.06, -0.75, 0.01}, {-0.00085, -0.000065}, 0.99925};
 
 // The guard setting (field 68) as the X5 writes it: 0 bare, 5 with either
 // of its guards (docs/formats/insta360-x5.md §5.4), so a guard but not
@@ -371,13 +372,14 @@ const InsvModel kOtherInsta360 = {
 
 std::span<const InsvModel> InsvModels() { return kModels; }
 
-void ApplyInsvModelCalibration(const InsvModel& model, CameraCalibration& calib) {
+void ApplyInsvModelCalibration(const InsvModel &model, CameraCalibration &calib)
+{
     if (calib.lensesExt.size() != 2)
         return;
     if (model.calibrationBlocksReversed) {
         std::swap(calib.lensesExt[0], calib.lensesExt[1]);
         for (int i = 0; i < 2; ++i) {
-            LensCalibExt& e = calib.lensesExt[i];
+            LensCalibExt &e = calib.lensesExt[i];
             // cx is in the side-by-side frame: the block's lens's half.
             e.cx += (i == 0 ? -0.5 : 0.5) * e.w;
             e.yaw = -e.yaw;
@@ -385,7 +387,7 @@ void ApplyInsvModelCalibration(const InsvModel& model, CameraCalibration& calib)
         }
     }
     if (model.distortionReading == InsvDistortionReading::GrowingTangential) {
-        for (LensCalibExt& e : calib.lensesExt) {
+        for (LensCalibExt &e : calib.lensesExt) {
             // idx 16-23 as the ThinPrism reading put them: p s s s s unread.
             const double i16 = e.p[0], i17 = e.p[1], i18 = e.s[0], i19 = e.s[1], i20 = e.s[2],
                          i21 = e.s[3], i22 = e.unread[0], i23 = e.unread[1];
@@ -406,15 +408,17 @@ void ApplyInsvModelCalibration(const InsvModel& model, CameraCalibration& calib)
         ExchangeRadialModels(calib.lensesExt[0], calib.lensesExt[1]);
 }
 
-const char* InsvModel::captureMode(int lensWidth) const {
-    for (const CaptureMode& m : captureModes)
+const char *InsvModel::captureMode(int lensWidth) const
+{
+    for (const CaptureMode &m : captureModes)
         if (m.name && m.lensWidth == lensWidth)
             return m.name;
     return "";
 }
 
-const InsvModel& FindInsvModel(std::string_view model, bool* known) {
-    for (const InsvModel& m : kModels) {
+const InsvModel &FindInsvModel(std::string_view model, bool *known)
+{
+    for (const InsvModel &m : kModels) {
         if (model == m.name) {
             if (known)
                 *known = true;
@@ -426,8 +430,9 @@ const InsvModel& FindInsvModel(std::string_view model, bool* known) {
     return kOtherInsta360;
 }
 
-InsvFocalReference FindInsvFocalReference(double cropDstW, const InsvModel& model,
-                                          const CameraCalibration& calib) {
+InsvFocalReference FindInsvFocalReference(double cropDstW, const InsvModel &model,
+                                          const CameraCalibration &calib)
+{
     if (cropDstW > 0)
         return {cropDstW, "field 27"};
     if (model.focalRefW > 0)
@@ -437,7 +442,8 @@ InsvFocalReference FindInsvFocalReference(double cropDstW, const InsvModel& mode
     return {};
 }
 
-double FindInsvTelemetryTickUs(const InsvModel& model, const std::string& filePath, double fps) {
+double FindInsvTelemetryTickUs(const InsvModel &model, const std::string &filePath, double fps)
+{
     if (model.telemetryTickUs > 0)
         return model.telemetryTickUs;
     return ReadInsvTelemetryTickUs(filePath, fps);

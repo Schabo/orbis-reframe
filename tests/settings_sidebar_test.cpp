@@ -63,7 +63,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -97,8 +97,8 @@ void testLayout(SettingsSidebar &bar)
 {
     CHECK(bar.objectName() == QLatin1String("settingsSidebar"));
     CHECK(bar.count() == 6);
-    const char *pages[] = {"videoSettings",   "audioSettings",      "overlaySettings",
-                           "titleSettings",   "transitionSettings", "privacySettings"};
+    const char *pages[] = {"videoSettings", "audioSettings",      "overlaySettings",
+                           "titleSettings", "transitionSettings", "privacySettings"};
     for (const char *name : pages) {
         find<QScrollArea>(&bar, name);
         find<QToolButton>(&bar, (QByteArray(name) + "Tab").constData());
@@ -110,15 +110,13 @@ void testLayout(SettingsSidebar &bar)
     }
     if (auto *video = find<QScrollArea>(&bar, "videoSettings"))
         CHECK(sectionNames(video) == QStringList({"stitchingPanel", "stabilizationPanel",
-                                                  "reframePanel", "splitScreenPanel",
-                                                  "colourPanel", "clipEffectsPanel",
-                                                  "mediaInfoPanel"}));
+                                                  "reframePanel", "splitScreenPanel", "colourPanel",
+                                                  "clipEffectsPanel", "mediaInfoPanel"}));
     if (auto *overlay = find<QScrollArea>(&bar, "overlaySettings"))
         CHECK(sectionNames(overlay) == QStringList({"overlayPanel", "overlayAnimationPanel"}));
     if (auto *title = find<QScrollArea>(&bar, "titleSettings"))
-        CHECK(sectionNames(title) ==
-              QStringList({"titleTextPanel", "titleLookPanel", "titleAnimationPanel",
-                           "titlePlacementPanel"}));
+        CHECK(sectionNames(title) == QStringList({"titleTextPanel", "titleLookPanel",
+                                                  "titleAnimationPanel", "titlePlacementPanel"}));
     // A gauge: its section in the place of Text and Look, and back.
     if (auto *title = find<QScrollArea>(&bar, "titleSettings")) {
         bar.showGaugeSections(true);
@@ -251,7 +249,7 @@ void testAudioSections(SettingsSidebar &bar)
     audio->setClips({cam, ext}, QStringLiteral("This clip"));
     settle();
     CHECK(audio->sections() == two); // not rebuilt
-    CHECK(clipEdits.size() == 1);   // and setting doesn't emit
+    CHECK(clipEdits.size() == 1);    // and setting doesn't emit
 
     // One selected audio clip: just it.
     AudioClipState music;
@@ -285,7 +283,8 @@ void testAudioSections(SettingsSidebar &bar)
     audio->setClips({}, QStringLiteral("This clip"));
     settle();
     CHECK(sectionNames(page) == QStringList({"audioPanel"}));
-    CHECK(audio->sections().value(0) && audio->sections().value(0)->scope() == QLatin1String("This clip"));
+    CHECK(audio->sections().value(0) &&
+          audio->sections().value(0)->scope() == QLatin1String("This clip"));
     CHECK(hint().startsWith(QLatin1String("No sound")));
     CHECK(audio->scope().isEmpty());
     audio->setNoClip();
@@ -347,7 +346,8 @@ void testVoiceModeUnavailable(SettingsSidebar &bar)
     if (!sliders.isEmpty())
         sliders[0]->setValue(60); // the noise strength
     CHECK(noise.size() == 1 && noise.last().at(0).toInt() == 30 &&
-          noise.last().at(1).value<orbiscore::NoiseReduction>().mode == orbiscore::NoiseMode::Voice);
+          noise.last().at(1).value<orbiscore::NoiseReduction>().mode ==
+              orbiscore::NoiseMode::Voice);
 
     // Another mode picked: no warning.
     mode->setCurrentIndex(mode->findData(int(orbiscore::NoiseMode::Wind)));
@@ -579,8 +579,7 @@ void testEasing(SettingsSidebar &bar)
     CHECK(oEase->isEnabled() && oEase->currentIndex() == 1 && oSpy.isEmpty());
     oEase->setFocus();
     QTest::keyClick(oEase, Qt::Key_Down);
-    CHECK(oSpy.count() == 1 &&
-          oSpy.at(0).at(0).value<keytrack::Ease>() == keytrack::Ease::In);
+    CHECK(oSpy.count() == 1 && oSpy.at(0).at(0).value<keytrack::Ease>() == keytrack::Ease::In);
     overlay->setNoClip();
     CHECK(!oEase->isEnabled());
 
@@ -589,8 +588,7 @@ void testEasing(SettingsSidebar &bar)
     CHECK(rEase->isEnabled() && rEase->currentIndex() == 2 && rSpy.isEmpty());
     rEase->setFocus();
     QTest::keyClick(rEase, Qt::Key_Up);
-    CHECK(rSpy.count() == 1 &&
-          rSpy.at(0).at(0).value<keytrack::Ease>() == keytrack::Ease::Out);
+    CHECK(rSpy.count() == 1 && rSpy.at(0).at(0).value<keytrack::Ease>() == keytrack::Ease::Out);
     reframe->setTrackRunning(true);
     CHECK(!rEase->isEnabled());
     reframe->setTrackRunning(false);
@@ -1116,8 +1114,7 @@ void testReframeViewPresets(SettingsSidebar &bar)
     auto *fish = find<QToolButton>(reframe, "reframePresetFisheye");
     auto *mirror = find<QToolButton>(reframe, "reframePresetMirrorBall");
     auto *fov = find<QDoubleSpinBox>(reframe, "reframeFov");
-    if (!normal || !natural || !planet || !globe || !tunnel || !crystal || !fish || !mirror ||
-        !fov)
+    if (!normal || !natural || !planet || !globe || !tunnel || !crystal || !fish || !mirror || !fov)
         return;
     bar.setCurrentIndex(SettingsSidebar::VideoTab);
     reframe->setExpanded(true);
@@ -1481,10 +1478,9 @@ void testMediaInfoPhotoSeries(SettingsSidebar &bar)
     panel->setInfo(m);
     CHECK(shows("Level per photo"));
     // As the project knows it: one photo gone.
-    const QList<RecordingPart> known = {
-        {QString::fromStdString(m.path), 0, 33, false},
-        {"/c/IMG_20260815_081118_00_004.insp", 33, 33, true},
-        {"/c/IMG_20260815_081129_00_005.insp", 66, 34, false}};
+    const QList<RecordingPart> known = {{QString::fromStdString(m.path), 0, 33, false},
+                                        {"/c/IMG_20260815_081118_00_004.insp", 33, 33, true},
+                                        {"/c/IMG_20260815_081129_00_005.insp", 66, 34, false}};
     panel->setInfo(m, false, known);
     CHECK(shows("3 photos\nIMG_20260815_081108_00_003.insp – "
                 "IMG_20260815_081129_00_005.insp\n⚠ 1 not here"));

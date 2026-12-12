@@ -21,20 +21,20 @@ constexpr double kDeg = kPi / 180.0;
 
 // --- linear algebra -------------------------------------------------------
 
-Vec3 normalize(const Vec3& v)
+Vec3 normalize(const Vec3 &v)
 {
     const double n = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
     return n > 1e-12 ? Vec3{v.x / n, v.y / n, v.z / n} : Vec3{0, 0, 1};
 }
 
-Vec3 apply(const Mat3& a, const Vec3& v)
+Vec3 apply(const Mat3 &a, const Vec3 &v)
 {
     return {a.m[0][0] * v.x + a.m[0][1] * v.y + a.m[0][2] * v.z,
             a.m[1][0] * v.x + a.m[1][1] * v.y + a.m[1][2] * v.z,
             a.m[2][0] * v.x + a.m[2][1] * v.y + a.m[2][2] * v.z};
 }
 
-Mat3 mul(const Mat3& a, const Mat3& b)
+Mat3 mul(const Mat3 &a, const Mat3 &b)
 {
     Mat3 r;
     for (int i = 0; i < 3; ++i)
@@ -43,7 +43,7 @@ Mat3 mul(const Mat3& a, const Mat3& b)
     return r;
 }
 
-Mat3 transpose(const Mat3& a)
+Mat3 transpose(const Mat3 &a)
 {
     Mat3 r;
     for (int i = 0; i < 3; ++i)
@@ -70,7 +70,7 @@ Mat3 rotZ(double a)
 
 // --- lens profiles ------------------------------------------------------
 
-bool ApplyLensProfile(StitchParams& params, const LensProfile* bare, const LensProfile* acc)
+bool ApplyLensProfile(StitchParams &params, const LensProfile *bare, const LensProfile *acc)
 {
     params.accessory = false;
     if (bare && bare->fov_deg > 0)
@@ -91,8 +91,8 @@ bool ApplyLensProfile(StitchParams& params, const LensProfile* bare, const LensP
 
 // --- FisheyeStitcher ----------------------------------------------------
 
-bool FisheyeStitcher::configure(const CameraCalibration& cal, int streamW, int streamH,
-                                const StitchParams& params)
+bool FisheyeStitcher::configure(const CameraCalibration &cal, int streamW, int streamH,
+                                const StitchParams &params)
 {
     m_ready = false;
     if (cal.lensesExt.size() != 2 || streamW <= 0 || streamH <= 0)
@@ -108,12 +108,12 @@ bool FisheyeStitcher::configure(const CameraCalibration& cal, int streamW, int s
     // x5_pipeline.py `_sensor_to_video`): fx/fy divide by the focal
     // reference window's width, cx/cy by the side of the square the video
     // shows of the lens's frame (the whole frame where it is square).
-    for (const LensCalibExt& e : cal.lensesExt)
+    for (const LensCalibExt &e : cal.lensesExt)
         if (!(e.focalRefW > 0))
             return false;
 
     for (int i = 0; i < 2; ++i) {
-        const LensCalibExt& e = cal.lensesExt[i];
+        const LensCalibExt &e = cal.lensesExt[i];
 
         // Extrinsic: the lens's mount, then yaw/pitch/roll (deg) as the
         // deviation from it, the roll counted from the camera's zero (90 on
@@ -126,7 +126,7 @@ bool FisheyeStitcher::configure(const CameraCalibration& cal, int streamW, int s
         double ay = -e.pitch * kDeg;
         double az = (e.roll - params.lensPose[i].rollZeroDeg) * kDeg;
         if (i == 1) {
-            const SeamCorrection& m = params.modelCorrection;
+            const SeamCorrection &m = params.modelCorrection;
             ax += (m.lens1RotDeg[0] + params.seam.lens1RotDeg[0]) * kDeg;
             ay += (m.lens1RotDeg[1] + params.seam.lens1RotDeg[1]) * kDeg;
             az += (m.lens1RotDeg[2] + params.seam.lens1RotDeg[2]) * kDeg;
@@ -160,10 +160,10 @@ bool FisheyeStitcher::configure(const CameraCalibration& cal, int streamW, int s
         m_lens[i].cx = cxLocal * sVideoPerSensor;
         m_lens[i].cy = cyLocal * sVideoPerSensor;
         if (i == 1) {
-            m_lens[i].cx += (params.modelCorrection.lens1Centre[0] + params.seam.lens1Centre[0]) *
-                            streamW;
-            m_lens[i].cy += (params.modelCorrection.lens1Centre[1] + params.seam.lens1Centre[1]) *
-                            streamW;
+            m_lens[i].cx +=
+                (params.modelCorrection.lens1Centre[0] + params.seam.lens1Centre[0]) * streamW;
+            m_lens[i].cy +=
+                (params.modelCorrection.lens1Centre[1] + params.seam.lens1Centre[1]) * streamW;
         }
         for (int k = 0; k < 4; ++k) {
             m_lens[i].k[k] = e.k[k];
@@ -188,9 +188,8 @@ bool FisheyeStitcher::configure(const CameraCalibration& cal, int streamW, int s
     const double halfFovDeg =
         std::min(0.5 * params.fovDeg, frameRad / kDeg + StitchParams::kSeamMarginDeg);
     m_thetaRefRad = std::max(halfFovDeg * kDeg, 1e-3);
-    const double featherDeg =
-        std::clamp(halfFovDeg - params.seamDeg - StitchParams::kSeamMarginDeg, 1.0,
-                   params.featherDeg);
+    const double featherDeg = std::clamp(halfFovDeg - params.seamDeg - StitchParams::kSeamMarginDeg,
+                                         1.0, params.featherDeg);
     m_bandRad = std::max(featherDeg * kDeg, 1e-4);
     m_thetaMaxRad = (params.seamDeg + featherDeg + 2.0) * kDeg;
 
@@ -201,16 +200,16 @@ bool FisheyeStitcher::configure(const CameraCalibration& cal, int streamW, int s
     // row of its worldToLens, against lens 1's), and a basis of the seam
     // plane with u as close to world up as the axis allows.
     {
-        const double* z0 = m_lens[0].worldToLens.m[2];
-        const double* z1 = m_lens[1].worldToLens.m[2];
+        const double *z0 = m_lens[0].worldToLens.m[2];
+        const double *z1 = m_lens[1].worldToLens.m[2];
         m_seamAxis = normalize(Vec3{z0[0] - z1[0], z0[1] - z1[1], z0[2] - z1[2]});
-        const Vec3& a = m_seamAxis;
+        const Vec3 &a = m_seamAxis;
         Vec3 ref{0, 1, 0};
         if (std::fabs(a.y) > 0.9)
             ref = Vec3{1, 0, 0};
         const double d = ref.x * a.x + ref.y * a.y + ref.z * a.z;
         m_seamU = normalize(Vec3{ref.x - d * a.x, ref.y - d * a.y, ref.z - d * a.z});
-        const Vec3& u = m_seamU;
+        const Vec3 &u = m_seamU;
         m_seamV = Vec3{a.y * u.z - a.z * u.y, a.z * u.x - a.x * u.z, a.x * u.y - a.y * u.x};
     }
     // Lens 1 sits |tz| behind lens 0 along the axis (docs/formats/insta360-x5.md,
@@ -243,7 +242,7 @@ void FisheyeStitcher::buildMaskTable()
     constexpr int kSub = 5;
     constexpr double kStepRad = 0.05 * kDeg;
     const double reach = m_thetaMaxRad - m_thetaSeamRad + 2.0 * kDeg;
-    auto masked = [&](int i, const Vec3& dir, bool& seen) {
+    auto masked = [&](int i, const Vec3 &dir, bool &seen) {
         double u, v, theta;
         seen = project(i, dir, u, v, theta);
         if (!seen || m_params.lensMask[i].empty())
@@ -279,7 +278,7 @@ void FisheyeStitcher::buildMaskTable()
     }
 }
 
-bool FisheyeStitcher::lensClear(int lens, const Vec3& dir) const
+bool FisheyeStitcher::lensClear(int lens, const Vec3 &dir) const
 {
     if (!m_hasMask)
         return true;
@@ -291,7 +290,7 @@ bool FisheyeStitcher::lensClear(int lens, const Vec3& dir) const
     return e < std::min(m_clear[i0][1], m_clear[i1][1]);
 }
 
-void FisheyeStitcher::clearFade(const Vec3& dir, double w[2]) const
+void FisheyeStitcher::clearFade(const Vec3 &dir, double w[2]) const
 {
     if (!m_hasMask)
         return;
@@ -334,7 +333,7 @@ Vec3 FisheyeStitcher::seamDir(double phi, double e) const
             ce * (cp * m_seamU.z + sp * m_seamV.z) + se * m_seamAxis.z};
 }
 
-void FisheyeStitcher::seamPosition(const Vec3& dir, double& e, int& i0, int& i1, double& t) const
+void FisheyeStitcher::seamPosition(const Vec3 &dir, double &e, int &i0, int &i1, double &t) const
 {
     const double sa = dir.x * m_seamAxis.x + dir.y * m_seamAxis.y + dir.z * m_seamAxis.z;
     e = std::asin(std::clamp(sa, -1.0, 1.0));
@@ -350,7 +349,7 @@ void FisheyeStitcher::seamPosition(const Vec3& dir, double& e, int& i0, int& i1,
     i1 = (i0 + 1) % kSeamDepthBins;
 }
 
-double FisheyeStitcher::seamQAt(const Vec3& dir, const float* seamQ) const
+double FisheyeStitcher::seamQAt(const Vec3 &dir, const float *seamQ) const
 {
     if (!m_params.depthSeam || !seamQ)
         return 0.0;
@@ -367,7 +366,7 @@ double FisheyeStitcher::seamQAt(const Vec3& dir, const float* seamQ) const
     return ramp * (seamQ[i0] * (1.0 - t) + seamQ[i1] * t);
 }
 
-Vec3 FisheyeStitcher::lensRay(int lens, const Vec3& dir, double q) const
+Vec3 FisheyeStitcher::lensRay(int lens, const Vec3 &dir, double q) const
 {
     if (q == 0.0)
         return dir;
@@ -375,7 +374,7 @@ Vec3 FisheyeStitcher::lensRay(int lens, const Vec3& dir, double q) const
     return normalize(Vec3{dir.x - q * c.x, dir.y - q * c.y, dir.z - q * c.z});
 }
 
-double FisheyeStitcher::seamFadeShare(const Vec3& dir, const SeamFlowField& f) const
+double FisheyeStitcher::seamFadeShare(const Vec3 &dir, const SeamFlowField &f) const
 {
     const int C = f.grid.cols;
     if (static_cast<int>(f.fade.size()) != C || C <= 0)
@@ -392,9 +391,9 @@ double FisheyeStitcher::seamFadeShare(const Vec3& dir, const SeamFlowField& f) c
     return f.fade[x0] * (1.0 - a) + f.fade[x1] * a;
 }
 
-Vec3 FisheyeStitcher::seamFlowRay(int lens, const Vec3& dir, const SeamFlowField& f) const
+Vec3 FisheyeStitcher::seamFlowRay(int lens, const Vec3 &dir, const SeamFlowField &f) const
 {
-    const SeamFlowGrid& g = f.grid;
+    const SeamFlowGrid &g = f.grid;
     const double sa = dir.x * m_seamAxis.x + dir.y * m_seamAxis.y + dir.z * m_seamAxis.z;
     if (f.empty() || std::fabs(sa) >= std::sin(static_cast<double>(g.reachRad)))
         return dir;
@@ -407,7 +406,7 @@ Vec3 FisheyeStitcher::seamFlowRay(int lens, const Vec3& dir, const SeamFlowField
     const double share = lens == 0 ? b : 1.0 - b;
     float v[4];
     f.at(g.xOf(phi), g.yOf(e), v);
-    const float* d = lens == 0 ? v : v + 2; // lens 0 by F10, lens 1 by F01
+    const float *d = lens == 0 ? v : v + 2; // lens 0 by F10, lens 1 by F01
     return seamDir(phi + share * d[0], e + share * d[1]);
 }
 
@@ -455,8 +454,8 @@ StitchGpuParams FisheyeStitcher::gpuParams() const
     p.fisheyeW = m_streamW;
     p.fisheyeH = m_streamH;
     p.depthActive = m_params.depthSeam ? 1 : 0;
-    const Vec3* basis[3] = {&m_seamAxis, &m_seamU, &m_seamV};
-    float* dst[3] = {p.seamAxis, p.seamU, p.seamV};
+    const Vec3 *basis[3] = {&m_seamAxis, &m_seamU, &m_seamV};
+    float *dst[3] = {p.seamAxis, p.seamU, p.seamV};
     for (int b = 0; b < 3; ++b) {
         dst[b][0] = static_cast<float>(basis[b]->x);
         dst[b][1] = static_cast<float>(basis[b]->y);
@@ -480,7 +479,7 @@ double meiRadial(double theta, double xi, const double k[4])
     const double denom = ct + xi;
     if (denom < 1e-6)
         return 1e9;
-    const double rho = st / denom;         // = sqrt(x^2 + y^2) before distortion
+    const double rho = st / denom; // = sqrt(x^2 + y^2) before distortion
     const double r2 = rho * rho, r4 = r2 * r2;
     const double radial = 1.0 + k[0] * r2 + k[1] * r4 + k[2] * r2 * r4 + k[3] * r4 * r4;
     return rho * radial;
@@ -495,7 +494,7 @@ double thetaPolyRadial(double theta, const double k[4], double k5)
 
 // The sampled radius of lens L at off-axis angle theta, before the
 // tangential terms, in units of fx.
-double lensRadial(const LensProjection& L, double theta)
+double lensRadial(const LensProjection &L, double theta)
 {
     return L.model == LensModel::ThetaPoly ? thetaPolyRadial(theta, L.k, L.k5)
                                            : meiRadial(theta, L.xi, L.k);
@@ -536,8 +535,8 @@ double FisheyeStitcher::accessoryScale(double theta) const
 {
     if (!m_accessory)
         return 1.0;
-    const double* b = m_params.barePoly;
-    const double* a = m_params.accessoryPoly;
+    const double *b = m_params.barePoly;
+    const double *a = m_params.accessoryPoly;
     const double t = std::max(theta / kDeg, 1e-3);
     double pb = 0, pa = 0;
     for (int i = 5; i >= 0; --i) {
@@ -557,7 +556,7 @@ double FisheyeStitcher::radiusForTheta(double theta) const
     return ref > 1e-9 ? lensRadial(m_lens[0], theta) * accessoryScale(theta) / ref : 0.0;
 }
 
-bool FisheyeStitcher::project(int i, const Vec3& world, double& u, double& v, double& theta) const
+bool FisheyeStitcher::project(int i, const Vec3 &world, double &u, double &v, double &theta) const
 {
     // Past the reach, out early: most of the sphere is, for each lens.
     const Vec3 d = normalize(apply(m_lens[i].worldToLens, world));
@@ -567,13 +566,13 @@ bool FisheyeStitcher::project(int i, const Vec3& world, double& u, double& v, do
     return projectUnbounded(i, world, u, v, theta);
 }
 
-bool FisheyeStitcher::projectUnbounded(int i, const Vec3& world, double& u, double& v,
-                                       double& theta) const
+bool FisheyeStitcher::projectUnbounded(int i, const Vec3 &world, double &u, double &v,
+                                       double &theta) const
 {
     const Vec3 d = normalize(apply(m_lens[i].worldToLens, world));
     theta = std::acos(std::clamp(d.z, -1.0, 1.0));
 
-    const LensProjection& L = m_lens[i];
+    const LensProjection &L = m_lens[i];
     // Calibration image axes (u right, v down): our lens frame has both
     // flipped. See LensProjection.
     double x, y, r2, radial;
@@ -593,14 +592,14 @@ bool FisheyeStitcher::projectUnbounded(int i, const Vec3& world, double& u, doub
         y = -d.y / denom;
         r2 = x * x + y * y;
         const double r4 = r2 * r2;
-        const double* k = L.k;
+        const double *k = L.k;
         radial = 1.0 + k[0] * r2 + k[1] * r4 + k[2] * r2 * r4 + k[3] * r4 * r4;
     }
     const double r4 = r2 * r2;
-    double xd = x * radial + 2 * L.p[0] * x * y + L.p[1] * (r2 + 2 * x * x) +
-                L.s[0] * r2 + L.s[1] * r4;
-    double yd = y * radial + L.p[0] * (r2 + 2 * y * y) + 2 * L.p[1] * x * y +
-                L.s[2] * r2 + L.s[3] * r4;
+    double xd =
+        x * radial + 2 * L.p[0] * x * y + L.p[1] * (r2 + 2 * x * x) + L.s[0] * r2 + L.s[1] * r4;
+    double yd =
+        y * radial + L.p[0] * (r2 + 2 * y * y) + 2 * L.p[1] * x * y + L.s[2] * r2 + L.s[3] * r4;
     if (L.pr[0] != 0 || L.pr[1] != 0) {
         xd += r2 * (2 * L.pr[0] * x * y + L.pr[1] * (r2 + 2 * x * x));
         yd += r2 * (L.pr[0] * (r2 + 2 * y * y) + 2 * L.pr[1] * x * y);
@@ -637,15 +636,15 @@ double circleEdgeWeight(double rr, double startFrac, double endFrac)
 }
 } // namespace
 
-double FisheyeStitcher::seamBlendWeight(int lens, const Vec3& dir) const
+double FisheyeStitcher::seamBlendWeight(int lens, const Vec3 &dir) const
 {
-    const double* z = m_lens[lens].worldToLens.m[2]; // the lens's optical axis
+    const double *z = m_lens[lens].worldToLens.m[2]; // the lens's optical axis
     const double c = z[0] * dir.x + z[1] * dir.y + z[2] * dir.z;
     return seamWeight(std::acos(std::clamp(c, -1.0, 1.0)), m_thetaSeamRad, m_bandRad);
 }
 
-void FisheyeStitcher::seamBlendWeights(const Vec3& dir, const SeamBlend* blend, double w[2],
-                                       const SeamFlowField* fadeField) const
+void FisheyeStitcher::seamBlendWeights(const Vec3 &dir, const SeamBlend *blend, double w[2],
+                                       const SeamFlowField *fadeField) const
 {
     double e = 0, t = 0;
     int i0 = 0, i1 = 0;
@@ -667,7 +666,7 @@ void FisheyeStitcher::seamBlendWeights(const Vec3& dir, const SeamBlend* blend, 
     w[1] = 1.0 - w[0];
 }
 
-void FisheyeStitcher::lensLogGains(const Vec3& dir, const SeamBlend* blend, double lg[2][3],
+void FisheyeStitcher::lensLogGains(const Vec3 &dir, const SeamBlend *blend, double lg[2][3],
                                    double veil[2][3]) const
 {
     for (int i = 0; i < 2; ++i)
@@ -692,9 +691,9 @@ void FisheyeStitcher::lensLogGains(const Vec3& dir, const SeamBlend* blend, doub
             const double a =
                 e > m_bandRad ? 0.5 * (1.0 + std::cos(kPi * (e - m_bandRad) / rampRad)) : 1.0;
             for (int c = 0; c < 3; ++c) {
-                L[c] = std::clamp(L[c] + a * (blend->local[i0][c] * (1.0 - t) +
-                                              blend->local[i1][c] * t),
-                                  -kLensColourMaxLog, kLensColourMaxLog);
+                L[c] = std::clamp(
+                    L[c] + a * (blend->local[i0][c] * (1.0 - t) + blend->local[i1][c] * t),
+                    -kLensColourMaxLog, kLensColourMaxLog);
                 const double v = a * (blend->veil[i0][c] * (1.0 - t) + blend->veil[i1][c] * t);
                 veil[0][c] = std::max(v, 0.0);
                 veil[1][c] = std::max(-v, 0.0);
@@ -707,7 +706,7 @@ void FisheyeStitcher::lensLogGains(const Vec3& dir, const SeamBlend* blend, doub
     }
 }
 
-void FisheyeStitcher::seamColourLog(const Vec3& dir, const float* table, double L[3]) const
+void FisheyeStitcher::seamColourLog(const Vec3 &dir, const float *table, double L[3]) const
 {
     double e, t;
     int i0, i1;
@@ -717,7 +716,7 @@ void FisheyeStitcher::seamColourLog(const Vec3& dir, const float* table, double 
         L[c] = a * (table[i0 * 3 + c] * (1.0 - t) + table[i1 * 3 + c] * t);
 }
 
-void FisheyeStitcher::seamVeil(const Vec3& dir, const float* table, double veil[2][3]) const
+void FisheyeStitcher::seamVeil(const Vec3 &dir, const float *table, double veil[2][3]) const
 {
     for (int i = 0; i < 2; ++i)
         for (int c = 0; c < 3; ++c)
@@ -742,11 +741,11 @@ double FisheyeStitcher::edgeWeight(double thetaRad) const
     return circleEdgeWeight(radiusForTheta(thetaRad), m_params.edgeStartFrac, m_params.edgeEndFrac);
 }
 
-void FisheyeStitcher::renderEquirect(const Image& lens0, const Image& lens1, Image& out,
-                                     const float* seamQ, const SeamBlend* blend,
-                                     const BlurQuadFrame* blur, int blurCount,
-                                     const float* seamColour, const SeamFlowField* flow,
-                                     const float* seamVeil) const
+void FisheyeStitcher::renderEquirect(const Image &lens0, const Image &lens1, Image &out,
+                                     const float *seamQ, const SeamBlend *blend,
+                                     const BlurQuadFrame *blur, int blurCount,
+                                     const float *seamColour, const SeamFlowField *flow,
+                                     const float *seamVeil) const
 {
     if (flow && flow->empty())
         flow = nullptr;
@@ -754,14 +753,14 @@ void FisheyeStitcher::renderEquirect(const Image& lens0, const Image& lens1, Ima
         return;
 
     const int W = out.w, H = out.h;
-    const Image* lim[2] = {&lens0, &lens1};
+    const Image *lim[2] = {&lens0, &lens1};
 
     // Lens i's sample position and blend weight for world dir `dir`: the
     // seam feather `ws` (from dir itself), the circle edge from the ray
     // actually sampled (shifted by the depth-aware seam). False = no
     // contribution.
-    auto lensSample = [&](int i, const Vec3& dir, double q, double ws, double& u, double& v,
-                          double& w) {
+    auto lensSample = [&](int i, const Vec3 &dir, double q, double ws, double &u, double &v,
+                          double &w) {
         w = ws;
         if (w <= 0.0)
             return false;
@@ -784,10 +783,10 @@ void FisheyeStitcher::renderEquirect(const Image& lens0, const Image& lens1, Ima
     SeamBlend veilFade;
     if (narrow)
         SeamVeilFade(seamVeil, m_bandRad, veilFade);
-    const SeamBlend* fade = m_params.depthSeam ? blend : narrow ? &veilFade : nullptr;
+    const SeamBlend *fade = m_params.depthSeam ? blend : narrow ? &veilFade : nullptr;
 
     // The blended lenses at stitch-world direction `dir`, [0, 255].
-    auto shade = [&](const Vec3& dir, double rgb[3]) {
+    auto shade = [&](const Vec3 &dir, double rgb[3]) {
         const double q = seamQAt(dir, seamQ);
         double ws[2], lg[2][3], veil[2][3];
         seamBlendWeights(dir, fade, ws, narrow ? flow : nullptr);
@@ -823,7 +822,8 @@ void FisheyeStitcher::renderEquirect(const Image& lens0, const Image& lens1, Ima
     // The blur's cell colours first (the stitch's pass 5): the mean of each
     // cell's taps, rendered through outRot as the quads are in the sphere
     // frame. One job per cell.
-    std::vector<double> blurCells(static_cast<size_t>(std::max(blurCount, 0)) * kBlurCellsPerQuad * 3, 0.0);
+    std::vector<double> blurCells(
+        static_cast<size_t>(std::max(blurCount, 0)) * kBlurCellsPerQuad * 3, 0.0);
     {
         std::atomic<int> nextCell{0};
         const int jobs = std::max(blurCount, 0) * kBlurCellsPerQuad;
@@ -842,7 +842,8 @@ void FisheyeStitcher::renderEquirect(const Image& lens0, const Image& lens1, Ima
                             sum[ch] += c[ch];
                     }
                 for (int ch = 0; ch < 3; ++ch)
-                    blurCells[static_cast<size_t>(j) * 3 + ch] = sum[ch] / (kBlurCellTaps * kBlurCellTaps);
+                    blurCells[static_cast<size_t>(j) * 3 + ch] =
+                        sum[ch] / (kBlurCellTaps * kBlurCellTaps);
             }
         };
         if (jobs > 0) {
@@ -850,7 +851,7 @@ void FisheyeStitcher::renderEquirect(const Image& lens0, const Image& lens1, Ima
             pool.reserve(hw);
             for (unsigned i = 0; i < hw; ++i)
                 pool.emplace_back(cellWorker);
-            for (auto& t : pool)
+            for (auto &t : pool)
                 t.join();
         }
     }
@@ -880,7 +881,8 @@ void FisheyeStitcher::renderEquirect(const Image& lens0, const Image& lens1, Ima
                     int cell[4];
                     double cw[4], mix[3] = {0, 0, 0};
                     blurCellMix(blur[k], s, t, cell, cw);
-                    const double* cells = &blurCells[static_cast<size_t>(k) * kBlurCellsPerQuad * 3];
+                    const double *cells =
+                        &blurCells[static_cast<size_t>(k) * kBlurCellsPerQuad * 3];
                     for (int n = 0; n < 4; ++n)
                         for (int ch = 0; ch < 3; ++ch)
                             mix[ch] += cw[n] * cells[cell[n] * 3 + ch];
@@ -898,7 +900,7 @@ void FisheyeStitcher::renderEquirect(const Image& lens0, const Image& lens1, Ima
                 }
                 for (int ch = 0; ch < 3; ++ch)
                     rgb[ch] += (blurRgb[ch] - rgb[ch]) * cover;
-                uint8_t* px = &out.rgb[(static_cast<std::size_t>(y) * W + x) * 3];
+                uint8_t *px = &out.rgb[(static_cast<std::size_t>(y) * W + x) * 3];
                 for (int c = 0; c < 3; ++c)
                     px[c] = static_cast<uint8_t>(std::clamp(rgb[c] + 0.5, 0.0, 255.0));
             }
@@ -909,12 +911,12 @@ void FisheyeStitcher::renderEquirect(const Image& lens0, const Image& lens1, Ima
     pool.reserve(hw);
     for (unsigned i = 0; i < hw; ++i)
         pool.emplace_back(worker);
-    for (auto& t : pool)
+    for (auto &t : pool)
         t.join();
 }
 
-Image FisheyeStitcher::renderEquirect(const Image& lens0, const Image& lens1, int width,
-                                      const float* seamQ, const SeamBlend* blend) const
+Image FisheyeStitcher::renderEquirect(const Image &lens0, const Image &lens1, int width,
+                                      const float *seamQ, const SeamBlend *blend) const
 {
     Image out;
     out.alloc(width, width / 2);

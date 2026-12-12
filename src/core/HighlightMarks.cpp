@@ -21,8 +21,8 @@ QList<Mark> shown(const QList<qint64> &own, const QList<qint64> &hidden,
     return out;
 }
 
-bool add(QList<qint64> &own, QList<qint64> &hidden, qint64 ms, qint64 durationMs,
-         qint64 frameMs, const QList<qint64> &camera)
+bool add(QList<qint64> &own, QList<qint64> &hidden, qint64 ms, qint64 durationMs, qint64 frameMs,
+         const QList<qint64> &camera)
 {
     ms = std::clamp<qint64>(ms, 0, std::max<qint64>(0, durationMs));
     for (const Mark &m : shown(own, hidden, camera))
@@ -35,8 +35,8 @@ bool add(QList<qint64> &own, QList<qint64> &hidden, qint64 ms, qint64 durationMs
     return true;
 }
 
-bool removeNear(QList<qint64> &own, QList<qint64> &hidden, qint64 ms, qint64 fromMs,
-                qint64 toMs, const QList<qint64> &camera)
+bool removeNear(QList<qint64> &own, QList<qint64> &hidden, qint64 ms, qint64 fromMs, qint64 toMs,
+                const QList<qint64> &camera)
 {
     std::optional<Mark> best;
     for (const Mark &m : shown(own, hidden, camera))

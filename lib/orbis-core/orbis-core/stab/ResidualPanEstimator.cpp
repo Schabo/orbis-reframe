@@ -38,7 +38,7 @@ V3 dirFromEquirect(double px, double py, double W, double H)
 // m^T * v. GyroStabilizer::correctionMatrix returns M such that the shader
 // forms the equirect sample direction as pose*(M*viewRay); to go the other
 // way -- an equirect direction back to the *stabilized* view ray -- apply M^T.
-V3 rot3T(const float m[3][3], const V3& v)
+V3 rot3T(const float m[3][3], const V3 &v)
 {
     return {m[0][0] * v.x + m[1][0] * v.y + m[2][0] * v.z,
             m[0][1] * v.x + m[1][1] * v.y + m[2][1] * v.z,
@@ -54,7 +54,7 @@ double wrapPi(double a)
     return a;
 }
 
-double median(std::vector<double>& v)
+double median(std::vector<double> &v)
 {
     if (v.empty())
         return 0.0;
@@ -84,18 +84,22 @@ struct ResidualPanEstimator::Impl {
     float prevGyro[3][3];
     bool have = false;
 
-    double accYaw = 0.0;   // accumulated apparent forward-view pan, radians
+    double accYaw = 0.0; // accumulated apparent forward-view pan, radians
     double accPitch = 0.0;
 
-    std::vector<double> t;       // interval end time, seconds
-    std::vector<double> panYaw;  // accYaw at t[i]
+    std::vector<double> t;      // interval end time, seconds
+    std::vector<double> panYaw; // accYaw at t[i]
     std::vector<double> panPitch;
-    std::vector<int> matches;    // features surviving in interval i
+    std::vector<int> matches; // features surviving in interval i
 };
 
-ResidualPanEstimator::ResidualPanEstimator() : ResidualPanEstimator(Params{}) {}
+ResidualPanEstimator::ResidualPanEstimator()
+    : ResidualPanEstimator(Params{})
+{
+}
 
-ResidualPanEstimator::ResidualPanEstimator(const Params& params) : d(std::make_unique<Impl>())
+ResidualPanEstimator::ResidualPanEstimator(const Params &params)
+    : d(std::make_unique<Impl>())
 {
     d->p = params;
     identity3(d->prevGyro);
@@ -103,10 +107,10 @@ ResidualPanEstimator::ResidualPanEstimator(const Params& params) : d(std::make_u
 
 ResidualPanEstimator::~ResidualPanEstimator() = default;
 
-void ResidualPanEstimator::addFrame(const uint8_t* gray, int w, int h, double tSec,
+void ResidualPanEstimator::addFrame(const uint8_t *gray, int w, int h, double tSec,
                                     const float gyro[3][3])
 {
-    const cv::Mat cur(h, w, CV_8UC1, const_cast<uint8_t*>(gray));
+    const cv::Mat cur(h, w, CV_8UC1, const_cast<uint8_t *>(gray));
 
     if (!d->have) {
         cur.copyTo(d->prevGray);
@@ -185,10 +189,7 @@ void ResidualPanEstimator::addFrame(const uint8_t* gray, int w, int h, double tS
     std::copy(&gyro[0][0], &gyro[0][0] + 9, &d->prevGyro[0][0]);
 }
 
-int ResidualPanEstimator::intervalCount() const
-{
-    return static_cast<int>(d->t.size());
-}
+int ResidualPanEstimator::intervalCount() const { return static_cast<int>(d->t.size()); }
 
 double ResidualPanEstimator::medianMatches() const
 {
@@ -198,9 +199,9 @@ double ResidualPanEstimator::medianMatches() const
     return median(m);
 }
 
-const std::vector<double>& ResidualPanEstimator::accumulatedYaw() const { return d->panYaw; }
-const std::vector<double>& ResidualPanEstimator::accumulatedPitch() const { return d->panPitch; }
-const std::vector<double>& ResidualPanEstimator::times() const { return d->t; }
+const std::vector<double> &ResidualPanEstimator::accumulatedYaw() const { return d->panYaw; }
+const std::vector<double> &ResidualPanEstimator::accumulatedPitch() const { return d->panPitch; }
+const std::vector<double> &ResidualPanEstimator::times() const { return d->t; }
 
 ResidualTrack ResidualPanEstimator::finish(float strength01, double fps) const
 {

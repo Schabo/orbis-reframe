@@ -24,10 +24,7 @@
 
 namespace {
 
-QString yesNo(bool b)
-{
-    return b ? QStringLiteral("yes") : QStringLiteral("no");
-}
+QString yesNo(bool b) { return b ? QStringLiteral("yes") : QStringLiteral("no"); }
 
 // NVIDIA packs its driver version differently from the Vulkan convention.
 QString driverVersion(const VkPhysicalDeviceProperties &p)
@@ -38,15 +35,20 @@ QString driverVersion(const VkPhysicalDeviceProperties &p)
             .arg((v >> 22) & 0x3ff)
             .arg((v >> 14) & 0xff, 2, 10, QLatin1Char('0'))
             .arg((v >> 6) & 0xff, 2, 10, QLatin1Char('0')); // 595.99.02, as nvidia-smi
-    return QStringLiteral("%1.%2.%3").arg(VK_API_VERSION_MAJOR(v)).arg(VK_API_VERSION_MINOR(v)).arg(VK_API_VERSION_PATCH(v));
+    return QStringLiteral("%1.%2.%3")
+        .arg(VK_API_VERSION_MAJOR(v))
+        .arg(VK_API_VERSION_MINOR(v))
+        .arg(VK_API_VERSION_PATCH(v));
 }
 
 QString diagnostics(EquirectViewportWindow *viewport, const QString &audioOutput)
 {
     QStringList out;
     out << QStringLiteral("orbis-reframe %1").arg(QString::fromUtf8(core::version::string()));
-    out << QStringLiteral("System: %1, kernel %2").arg(QSysInfo::prettyProductName(), QSysInfo::kernelVersion());
-    out << QStringLiteral("Qt: %1 (%2)").arg(QString::fromLatin1(qVersion()), QGuiApplication::platformName());
+    out << QStringLiteral("System: %1, kernel %2")
+               .arg(QSysInfo::prettyProductName(), QSysInfo::kernelVersion());
+    out << QStringLiteral("Qt: %1 (%2)")
+               .arg(QString::fromLatin1(qVersion()), QGuiApplication::platformName());
 
     const VkPhysicalDeviceProperties *p = viewport ? viewport->physicalDeviceProperties() : nullptr;
     if (p) {
@@ -66,7 +68,8 @@ QString diagnostics(EquirectViewportWindow *viewport, const QString &audioOutput
         out << QStringLiteral("Decode and stitch on: %1%2")
                    .arg(QString::fromStdString(core::describeGpu(*gpu)),
                         choice.overrideVariable
-                            ? QStringLiteral(", picked by %1").arg(QString::fromLatin1(choice.overrideVariable))
+                            ? QStringLiteral(", picked by %1")
+                                  .arg(QString::fromLatin1(choice.overrideVariable))
                             : QString());
         out << QStringLiteral("Vulkan video decode: H.264 %1, H.265 %2")
                    .arg(yesNo(gpu->decodeH264), yesNo(gpu->decodeH265));
@@ -92,9 +95,11 @@ QString diagnostics(EquirectViewportWindow *viewport, const QString &audioOutput
     out << QStringLiteral("Sound output: %1").arg(audioOutput);
 
     const QString cantTrack = syscheck::trackUnavailableReason();
-    out << QStringLiteral("Track subject: %1").arg(cantTrack.isEmpty() ? QStringLiteral("ready") : cantTrack);
+    out << QStringLiteral("Track subject: %1")
+               .arg(cantTrack.isEmpty() ? QStringLiteral("ready") : cantTrack);
     const QString cantScan = syscheck::plateScanUnavailableReason();
-    out << QStringLiteral("Plate scan: %1").arg(cantScan.isEmpty() ? QStringLiteral("ready") : cantScan);
+    out << QStringLiteral("Plate scan: %1")
+               .arg(cantScan.isEmpty() ? QStringLiteral("ready") : cantScan);
     std::string why;
     const bool voice = orbiscore::voiceModesReady(&why);
     out << QStringLiteral("Voice noise modes: %1")
@@ -120,21 +125,23 @@ void showAboutDialog(QWidget *parent, EquirectViewportWindow *viewport, const QS
     about->setTextFormat(Qt::RichText);
     about->setWordWrap(true);
     about->setOpenExternalLinks(true);
-    about->setText(QObject::tr(
-        "<h3>orbis-reframe %1</h3>"
-        "<p>Video editor for 360&deg; camera footage: stitching, gyro stabilization "
-        "and reframing.</p>"
-        "<p>Copyright &copy; 2026 Markku Kokko<br>"
-        "Licensed under the GNU General Public License v3.0 or later. The orbis-core library "
-        "(camera files, stitch, stabilization) is licensed under MIT OR Apache-2.0.</p>"
-        "<p>Built with Qt, Vulkan, FFmpeg, OpenCV, ncnn, ONNX Runtime and nlohmann/json; "
-        "DeepFilterNet 3, VitTrack and a YOLOv9 plate model; Lucide icons. Their licenses "
-        "are listed in THIRD_PARTY.md, installed with the documentation "
-        "(share/doc/orbis-reframe).</p>"
-        "<p><a href=\"https://github.com/Schabo/orbis-reframe\">Source code and releases</a> "
-        "&middot; <a href=\"https://github.com/Schabo/orbis-reframe/issues\">Report a problem</a></p>"
-        "<p>Not affiliated with or endorsed by Insta360.</p>")
-                       .arg(QString::fromUtf8(core::version::string()).toHtmlEscaped()));
+    about->setText(
+        QObject::tr(
+            "<h3>orbis-reframe %1</h3>"
+            "<p>Video editor for 360&deg; camera footage: stitching, gyro stabilization "
+            "and reframing.</p>"
+            "<p>Copyright &copy; 2026 Markku Kokko<br>"
+            "Licensed under the GNU General Public License v3.0 or later. The orbis-core library "
+            "(camera files, stitch, stabilization) is licensed under MIT OR Apache-2.0.</p>"
+            "<p>Built with Qt, Vulkan, FFmpeg, OpenCV, ncnn, ONNX Runtime and nlohmann/json; "
+            "DeepFilterNet 3, VitTrack and a YOLOv9 plate model; Lucide icons. Their licenses "
+            "are listed in THIRD_PARTY.md, installed with the documentation "
+            "(share/doc/orbis-reframe).</p>"
+            "<p><a href=\"https://github.com/Schabo/orbis-reframe\">Source code and releases</a> "
+            "&middot; <a href=\"https://github.com/Schabo/orbis-reframe/issues\">Report a "
+            "problem</a></p>"
+            "<p>Not affiliated with or endorsed by Insta360.</p>")
+            .arg(QString::fromUtf8(core::version::string()).toHtmlEscaped()));
     // A word-wrapped label doesn't count its wrapped height towards the
     // dialog's minimum size, so a dialog narrower or shorter than its first
     // layout cut the last lines off. Reserve the height the text needs at the
@@ -159,7 +166,8 @@ void showAboutDialog(QWidget *parent, EquirectViewportWindow *viewport, const QS
     layout->addWidget(diag);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dlg);
-    QPushButton *copy = buttons->addButton(QObject::tr("Copy diagnostics"), QDialogButtonBox::ActionRole);
+    QPushButton *copy =
+        buttons->addButton(QObject::tr("Copy diagnostics"), QDialogButtonBox::ActionRole);
     QObject::connect(copy, &QPushButton::clicked, &dlg,
                      [diag] { QGuiApplication::clipboard()->setText(diag->toPlainText()); });
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);

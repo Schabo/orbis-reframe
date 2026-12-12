@@ -23,7 +23,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -61,8 +61,8 @@ void testFormat()
     CHECK(P::parseTime(QStringLiteral(" 1:23.5 "), 30.0) == 83'500);
     CHECK(P::parseTime(QStringLiteral("12,25"), 30.0) == 12'250);
     CHECK(P::parseTime(QStringLiteral(".5"), 30.0) == 500);
-    CHECK(P::parseTime(QStringLiteral("0:0:1:5"), 0.0) == std::nullopt);    // frames need a rate
-    CHECK(P::parseTime(QStringLiteral("0:1:2.5:03"), 30.0) == std::nullopt); // decimal only in s
+    CHECK(P::parseTime(QStringLiteral("0:0:1:5"), 0.0) == std::nullopt);      // frames need a rate
+    CHECK(P::parseTime(QStringLiteral("0:1:2.5:03"), 30.0) == std::nullopt);  // decimal only in s
     CHECK(P::parseTime(QStringLiteral("00:01:23:30"), 30.0) == std::nullopt); // no frame 30
     CHECK(P::parseTime(QStringLiteral("1:60"), 30.0) == std::nullopt);
     CHECK(P::parseTime(QStringLiteral("1:60:00"), 30.0) == std::nullopt);

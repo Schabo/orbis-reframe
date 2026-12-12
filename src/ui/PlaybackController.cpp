@@ -16,29 +16,27 @@
 
 using namespace playbacktuning;
 
-
 PlaybackController::PlaybackController(QObject *parent)
-    : QObject(parent),
-      m_lender(std::make_shared<LayerLender>(
+    : QObject(parent)
+    , m_lender(std::make_shared<LayerLender>(
           [this] {
-              { std::lock_guard<std::mutex> lk(m_mx); } // not between its check and its wait
+              {
+                  std::lock_guard<std::mutex> lk(m_mx);
+              } // not between its check and its wait
               m_cv.notify_all();
           },
           [this] { m_insets.poke(); }))
 {
 }
 
-PlaybackController::~PlaybackController()
-{
-    stopDecoder();
-}
+PlaybackController::~PlaybackController() { stopDecoder(); }
 
 // ---------------------------------------------------------------------------
 // Timeline math
 // ---------------------------------------------------------------------------
 
 QList<PlaybackController::Segment> PlaybackController::cutAtGaps(const Segment &whole,
-                                                                const QList<SourceGap> &gaps)
+                                                                 const QList<SourceGap> &gaps)
 {
     QList<Segment> out;
     qint64 at = whole.inMs; // source ms the next piece starts at
@@ -533,7 +531,8 @@ void PlaybackController::setClockHeld(bool held)
 
 void PlaybackController::presentInsets(qint64 timelineMs, bool playing)
 {
-    std::vector<EquirectViewportWindow::InsetDraw> draws = m_insets.frameFor(timelineMs, playing, m_shownClipId);
+    std::vector<EquirectViewportWindow::InsetDraw> draws =
+        m_insets.frameFor(timelineMs, playing, m_shownClipId);
     auto same = [](const EquirectViewportWindow::InsetDraw &a,
                    const EquirectViewportWindow::InsetDraw &b) {
         return a.clipId == b.clipId && a.frameKey == b.frameKey && a.look == b.look &&
@@ -594,8 +593,8 @@ void PlaybackController::tick()
         hardStall = m_hardStall;
         seekPending = m_seekPending;
         queued = m_queue.size();
-        resumeFrames = std::min(kResumeFrames,
-                                m_lensQueue ? kLensQueueMax : queueCapFor(m_frameBytes));
+        resumeFrames =
+            std::min(kResumeFrames, m_lensQueue ? kLensQueueMax : queueCapFor(m_frameBytes));
         decoderEof = m_decoderEof;
     }
 
@@ -780,8 +779,9 @@ void PlaybackController::tick()
     if (playing) {
         const bool nothingAhead = queueEmpty && !eof && shownCurrent;
         const qint64 readMs = std::max(m_shownMs, refusedMs);
-        m_waitingForDecoder = nothingAhead && (m_waitingForDecoder ? readMs <= clockMs
-                                                                    : clockMs - readMs > kMaxBehindMs);
+        m_waitingForDecoder =
+            nothingAhead &&
+            (m_waitingForDecoder ? readMs <= clockMs : clockMs - readMs > kMaxBehindMs);
     }
 
     presentInsets(clockMs, playing);

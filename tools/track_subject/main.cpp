@@ -29,11 +29,11 @@
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 
-#include <orbis-core/stab/GyroStabilizer.h>     // orbiscore::GyroStabilizer, StabConfig
-#include <ClipMetadata.h>       // camera::ReadClipImu
-#include <NativeStitchSource.h> // stitch::NativeStitchSource
-#include <ProbeClip.h>          // stitch::ProbeClip
-#include <SubjectTracker.h>     // track::SubjectTracker, reduceToKeys
+#include <orbis-core/stab/GyroStabilizer.h> // orbiscore::GyroStabilizer, StabConfig
+#include <ClipMetadata.h>                   // camera::ReadClipImu
+#include <NativeStitchSource.h>             // stitch::NativeStitchSource
+#include <ProbeClip.h>                      // stitch::ProbeClip
+#include <SubjectTracker.h>                 // track::SubjectTracker, reduceToKeys
 
 #include "ReframeFlatten.h" // exportpipe::FlattenWriter
 
@@ -43,7 +43,7 @@ constexpr double kPi = std::numbers::pi;
 constexpr double kDegToRad = kPi / 180.0;
 constexpr double kRadToDeg = 180.0 / kPi;
 
-[[noreturn]] void die(const std::string& what)
+[[noreturn]] void die(const std::string &what)
 {
     std::fprintf(stderr, "error: %s\n", what.c_str());
     std::exit(1);
@@ -56,31 +56,31 @@ struct Args {
     bool haveBox = false;
     double boxYawDeg = 0, boxPitchDeg = 0, boxWDeg = 5, boxHDeg = 5;
     std::string tracker = "hybrid"; // hybrid (CSRT + VitTrack verifier) | csrt | vit | nano
-    std::string modelDir;         // "" = track::defaultModelDir()
+    std::string modelDir;           // "" = track::defaultModelDir()
     bool stab = true;
-    std::string project;          // take the stabilization from this .orp's clip of the input
-    int workW = 3840;             // analysis equirect width (2:1)
-    int crop = 512;               // tracking crop, square px
-    double fovFactor = 4.0;       // crop FOV = factor * subject angular size
+    std::string project;    // take the stabilization from this .orp's clip of the input
+    int workW = 3840;       // analysis equirect width (2:1)
+    int crop = 512;         // tracking crop, square px
+    double fovFactor = 4.0; // crop FOV = factor * subject angular size
     double minFovDeg = 20.0, maxFovDeg = 120.0;
-    double recenterFrac = 0.18;   // re-centre when the box centre is this far off (fraction of crop)
-    double lostScore = 0.4;       // tracker score below this = lost
-    int verifyCrop = 256;         // hybrid: verifier crop, square px
-    double verifyOffFrac = 0.2;   // hybrid: verifier box this far off the crop centre = disagree
-    int refLag = 5;               // hybrid: reference = the verified crop this many frames back
+    double recenterFrac = 0.18; // re-centre when the box centre is this far off (fraction of crop)
+    double lostScore = 0.4;     // tracker score below this = lost
+    int verifyCrop = 256;       // hybrid: verifier crop, square px
+    double verifyOffFrac = 0.2; // hybrid: verifier box this far off the crop centre = disagree
+    int refLag = 5;             // hybrid: reference = the verified crop this many frames back
     int64_t occludeFromMs = -1, occludeToMs = -1; // simulated occlusion (frame greyed out)
-    float smoothStrength = 0.2f;  // lean-follow strength -> smoothing window
+    float smoothStrength = 0.2f;                  // lean-follow strength -> smoothing window
     double rdpTolDeg = 0.5;
     double outFovDeg = 110.0; // diagonal
     std::string keysOut;
-    std::string pathOut;          // per-frame raw track (diagnostic)
-    std::string debugDir;         // per-frame crop JPGs with the box drawn
-    std::string dumpEquirect;     // write the stabilized equirect at t0 (with a yaw/pitch grid), exit
-    std::string render;           // follow-cam mp4
+    std::string pathOut;      // per-frame raw track (diagnostic)
+    std::string debugDir;     // per-frame crop JPGs with the box drawn
+    std::string dumpEquirect; // write the stabilized equirect at t0 (with a yaw/pitch grid), exit
+    std::string render;       // follow-cam mp4
     int outW = 1920, outH = 1080;
 };
 
-bool parseWxH(const std::string& s, int& w, int& h)
+bool parseWxH(const std::string &s, int &w, int &h)
 {
     const auto x = s.find('x');
     if (x == std::string::npos)
@@ -101,7 +101,8 @@ const char kUsage[] =
     "                        aspect; box as fractions of the view), like the app\n"
     "  --tracker T           hybrid | csrt | vit | nano (default hybrid); hybrid = CSRT\n"
     "                        tracks, VitTrack scores it (track::SubjectTracker)\n"
-    "  --model-dir D         where vittrack.onnx / nanotrack_*.onnx are (default: resources/models/vittrack)\n"
+    "  --model-dir D         where vittrack.onnx / nanotrack_*.onnx are (default: "
+    "resources/models/vittrack)\n"
     "  --stab on|off         gyro de-rotation before tracking (default on)\n"
     "  --project F.orp       de-rotate as that project's timeline clip of this file is\n"
     "                        stabilized (mode, windows, gyro sync), the frame its keys\n"
@@ -123,7 +124,7 @@ const char kUsage[] =
     "  --render F.mp4        follow-cam clip from the keys (+ gyro de-rotation)\n"
     "  --size WxH            render size (default 1920x1080)\n";
 
-Args parseArgs(int argc, char** argv)
+Args parseArgs(int argc, char **argv)
 {
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
@@ -138,7 +139,7 @@ Args parseArgs(int argc, char** argv)
     a.input = argv[1];
     for (int i = 2; i < argc; ++i) {
         const std::string k = argv[i];
-        auto next = [&](const char* what) -> std::string {
+        auto next = [&](const char *what) -> std::string {
             if (i + 1 >= argc)
                 die(std::string("missing value for ") + what);
             return argv[++i];
@@ -158,8 +159,8 @@ Args parseArgs(int argc, char** argv)
             // then x,y,w,h as fractions of the view.
             const std::string v = next("--view-box");
             double vy, vp, vf, va, x, y, w, h;
-            if (std::sscanf(v.c_str(), "%lf,%lf,%lf,%lf,%lf,%lf,%lf,%lf", &vy, &vp, &vf, &va, &x, &y,
-                            &w, &h) != 8)
+            if (std::sscanf(v.c_str(), "%lf,%lf,%lf,%lf,%lf,%lf,%lf,%lf", &vy, &vp, &vf, &va, &x,
+                            &y, &w, &h) != 8)
                 die("bad --view-box (want yaw,pitch,fov,aspect,x,y,w,h)");
             view::Pose shown;
             shown.fov = vf * kDegToRad; // automatic distortion, as the app's default
@@ -233,8 +234,8 @@ Args parseArgs(int argc, char** argv)
 // The stabilization of the first timeline clip in a project file (.orp)
 // whose source is `input`, read the way the app's project loader reads it
 // (src/core/Project.cpp: fields missing from the file keep their defaults).
-void projectStabilization(const std::string& orp, const std::string& input,
-                          orbiscore::StabConfig& cfg, double& syncMs)
+void projectStabilization(const std::string &orp, const std::string &input,
+                          orbiscore::StabConfig &cfg, double &syncMs)
 {
     namespace fs = std::filesystem;
     std::ifstream in(orp);
@@ -243,12 +244,13 @@ void projectStabilization(const std::string& orp, const std::string& input,
     nlohmann::json doc;
     try {
         doc = nlohmann::json::parse(in);
-    } catch (const std::exception& e) {
+    } catch (const std::exception &e) {
         die(orp + ": " + e.what());
     }
     const fs::path dir = fs::path(orp).parent_path();
     std::error_code ec;
-    for (const auto& jc : doc.value("timeline", nlohmann::json::object()).value("clips", nlohmann::json::array())) {
+    for (const auto &jc :
+         doc.value("timeline", nlohmann::json::object()).value("clips", nlohmann::json::array())) {
         fs::path src = jc.value("source", std::string());
         if (src.is_relative())
             src = dir / src;
@@ -277,7 +279,7 @@ void projectStabilization(const std::string& orp, const std::string& input,
     die(orp + " has no timeline clip of " + input);
 }
 
-void gyroMatrix(const orbiscore::GyroStabilizer& g, bool on, double tSec, float m[9])
+void gyroMatrix(const orbiscore::GyroStabilizer &g, bool on, double tSec, float m[9])
 {
     float mm[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
     if (on && g.ready())
@@ -287,10 +289,10 @@ void gyroMatrix(const orbiscore::GyroStabilizer& g, bool on, double tSec, float 
 
 // The stabilized equirect at the current frame, with a labelled yaw/pitch grid
 // (yaw = -longitude in this frame; see dirFromYawPitch) to read a --box off.
-void dumpStabilizedEquirect(const stitch::Frame& eq, const float stab[9], const std::string& path)
+void dumpStabilizedEquirect(const stitch::Frame &eq, const float stab[9], const std::string &path)
 {
     const int W = eq.width, H = eq.height;
-    cv::Mat src(H, W, CV_8UC4, const_cast<uint8_t*>(eq.rgba.data()));
+    cv::Mat src(H, W, CV_8UC4, const_cast<uint8_t *>(eq.rgba.data()));
     cv::Mat mapX(H, W, CV_32F), mapY(H, W, CV_32F);
     for (int y = 0; y < H; ++y) {
         const double lat = (0.5 - (y + 0.5) / H) * kPi;
@@ -312,7 +314,8 @@ void dumpStabilizedEquirect(const stitch::Frame& eq, const float stab[9], const 
     const double fs = W / 3840.0;
     for (int d = -180; d <= 180; d += 15) {
         const int x = static_cast<int>(((-d) / 360.0 + 0.5) * W);
-        cv::line(out, {x, 0}, {x, H - 1}, d % 45 ? cv::Scalar(0, 200, 255) : cv::Scalar(0, 0, 255), 1);
+        cv::line(out, {x, 0}, {x, H - 1}, d % 45 ? cv::Scalar(0, 200, 255) : cv::Scalar(0, 0, 255),
+                 1);
         cv::putText(out, "y" + std::to_string(d), {x + 3, H / 2 - 6}, cv::FONT_HERSHEY_SIMPLEX,
                     0.6 * fs, {0, 0, 255}, std::max(1, int(2 * fs)));
     }
@@ -328,7 +331,7 @@ void dumpStabilizedEquirect(const stitch::Frame& eq, const float stab[9], const 
 
 } // namespace
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
     const Args a = parseArgs(argc, argv);
 
@@ -337,7 +340,8 @@ int main(int argc, char** argv)
     if (!stitch::ProbeClip(a.input, probe, err))
         die(err);
     const double fps = probe.fps > 0.0 ? probe.fps : 30.0;
-    const int64_t t1Ms = std::min<int64_t>(a.t0Ms + static_cast<int64_t>(a.durSec * 1000.0), probe.duration_ms);
+    const int64_t t1Ms =
+        std::min<int64_t>(a.t0Ms + static_cast<int64_t>(a.durSec * 1000.0), probe.duration_ms);
     const double halfFrameMs = 500.0 / fps;
 
     // --- gyro (Lean follow, the app's default mode, or the project's) --------
@@ -415,9 +419,9 @@ int main(int argc, char** argv)
     auto writeDebug = [&](int64_t frame, int64_t tMs, double score, bool good, bool reinit) {
         if (a.debugDir.empty() || tracker.debugCrop().empty())
             return;
-        cv::Mat dbg(tp.crop, tp.crop, CV_8UC3, const_cast<uint8_t*>(tracker.debugCrop().data()));
+        cv::Mat dbg(tp.crop, tp.crop, CV_8UC3, const_cast<uint8_t *>(tracker.debugCrop().data()));
         dbg = dbg.clone();
-        const int* b = tracker.debugBox();
+        const int *b = tracker.debugBox();
         cv::rectangle(dbg, cv::Rect(b[0], b[1], b[2], b[3]),
                       good ? cv::Scalar(0, 255, 0) : cv::Scalar(0, 0, 255), 2);
         char txt[128];
@@ -462,7 +466,7 @@ int main(int argc, char** argv)
 
     // --- report -----------------------------------------------------------------
     int goodN = 0, lostSpans = 0, longestLost = 0, run = 0;
-    for (const track::TrackSample& s : path) {
+    for (const track::TrackSample &s : path) {
         if (s.good) {
             ++goodN;
             run = 0;
@@ -473,10 +477,11 @@ int main(int argc, char** argv)
         }
     }
     const int n = static_cast<int>(path.size());
-    const auto& tm = tracker.timing();
-    std::printf("\r=== %s, stab %s, %d frames (%.2f s) ===\n", a.tracker.c_str(), a.stab ? "on" : "off", n,
-                (path.back().tMs - path.front().tMs) / 1000.0);
-    std::printf("wall        %.1f fps overall; tracker %.2f ms/frame, crop %.2f ms/frame, verify %.2f ms/frame\n",
+    const auto &tm = tracker.timing();
+    std::printf("\r=== %s, stab %s, %d frames (%.2f s) ===\n", a.tracker.c_str(),
+                a.stab ? "on" : "off", n, (path.back().tMs - path.front().tMs) / 1000.0);
+    std::printf("wall        %.1f fps overall; tracker %.2f ms/frame, crop %.2f ms/frame, verify "
+                "%.2f ms/frame\n",
                 n / wallSec, tm.trackerMs / n, tm.cropMs / n, tm.verifyMs / n);
     std::printf("good        %d/%d (%.1f%%), lost spans %d, longest %d frames\n", goodN, n,
                 100.0 * goodN / n, lostSpans, longestLost);
@@ -489,7 +494,7 @@ int main(int argc, char** argv)
     std::vector<track::PathKey> smooth;
     const std::vector<track::PathKey> keys = track::reduceToKeys(path, fps, rp, &smooth);
     double lo[2] = {1e9, 1e9}, hi[2] = {-1e9, -1e9};
-    for (const track::PathKey& k : smooth) {
+    for (const track::PathKey &k : smooth) {
         lo[0] = std::min(lo[0], k.yaw);
         hi[0] = std::max(hi[0], k.yaw);
         lo[1] = std::min(lo[1], k.pitch);
@@ -500,25 +505,29 @@ int main(int argc, char** argv)
     std::printf("keys        %zu (RDP tol %.2f deg)\n", keys.size(), a.rdpTolDeg);
 
     if (!a.pathOut.empty()) {
-        FILE* fp = std::fopen(a.pathOut.c_str(), "w");
+        FILE *fp = std::fopen(a.pathOut.c_str(), "w");
         if (!fp)
             die("could not open --path-out");
-        std::fprintf(fp, "# t_ms yaw_deg pitch_deg size_deg score good reinit smooth_yaw smooth_pitch\n");
+        std::fprintf(
+            fp, "# t_ms yaw_deg pitch_deg size_deg score good reinit smooth_yaw smooth_pitch\n");
         for (int i = 0; i < n; ++i)
             std::fprintf(fp, "%lld %.3f %.3f %.3f %.3f %d %d %.3f %.3f\n", (long long)path[i].tMs,
-                         path[i].yaw * kRadToDeg, path[i].pitch * kRadToDeg, path[i].size * kRadToDeg,
-                         path[i].score, int(path[i].good), int(path[i].reinit),
-                         smooth[i].yaw * kRadToDeg, smooth[i].pitch * kRadToDeg);
+                         path[i].yaw * kRadToDeg, path[i].pitch * kRadToDeg,
+                         path[i].size * kRadToDeg, path[i].score, int(path[i].good),
+                         int(path[i].reinit), smooth[i].yaw * kRadToDeg,
+                         smooth[i].pitch * kRadToDeg);
         std::fclose(fp);
     }
     const double outFov = a.outFovDeg * kDegToRad;
     if (!a.keysOut.empty()) {
-        FILE* fk = std::fopen(a.keysOut.c_str(), "w");
+        FILE *fk = std::fopen(a.keysOut.c_str(), "w");
         if (!fk)
             die("could not open --keys-out");
-        std::fprintf(fk, "# track_subject %s: time_ms yaw_rad pitch_rad fov_rad roll_rad (fov diagonal; stabilized frame)\n",
+        std::fprintf(fk,
+                     "# track_subject %s: time_ms yaw_rad pitch_rad fov_rad roll_rad (fov "
+                     "diagonal; stabilized frame)\n",
                      a.tracker.c_str());
-        for (const track::PathKey& k : keys)
+        for (const track::PathKey &k : keys)
             std::fprintf(fk, "%lld %.6f %.6f %.6f 0\n", (long long)k.tMs, k.yaw, k.pitch, outFov);
         std::fclose(fk);
         std::printf("wrote keys -> %s\n", a.keysOut.c_str());
@@ -528,7 +537,7 @@ int main(int argc, char** argv)
         return 0;
 
     // --- follow-cam render from the reduced keys (linear, like ReframeTrack) ----
-    auto keyPose = [&](int64_t tMs, float& yaw, float& pitch) {
+    auto keyPose = [&](int64_t tMs, float &yaw, float &pitch) {
         if (tMs <= keys.front().tMs) {
             yaw = float(keys.front().yaw);
             pitch = float(keys.front().pitch);
@@ -536,7 +545,8 @@ int main(int argc, char** argv)
         }
         for (size_t k = 1; k < keys.size(); ++k) {
             if (tMs <= keys[k].tMs) {
-                const double f = double(tMs - keys[k - 1].tMs) / double(keys[k].tMs - keys[k - 1].tMs);
+                const double f =
+                    double(tMs - keys[k - 1].tMs) / double(keys[k].tMs - keys[k - 1].tMs);
                 yaw = float(keys[k - 1].yaw + (keys[k].yaw - keys[k - 1].yaw) * f);
                 pitch = float(keys[k - 1].pitch + (keys[k].pitch - keys[k - 1].pitch) * f);
                 return;

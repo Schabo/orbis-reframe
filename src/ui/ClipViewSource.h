@@ -66,7 +66,7 @@ private:
     std::unique_ptr<stitch::NativeStitchSource> m_src;
     double m_fps = 30.0;
     int m_w = 1280, m_h = 720;
-    exportpipe::VideoFrame m_cur;  // what frameAtUs() handed out last
+    exportpipe::VideoFrame m_cur; // what frameAtUs() handed out last
     bool m_haveCur = false;
     exportpipe::VideoFrame m_next; // read ahead of it, not handed out yet
     bool m_haveNext = false;

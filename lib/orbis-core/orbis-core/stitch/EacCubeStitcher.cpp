@@ -21,12 +21,17 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kFourOverPi = 4.0 / kPi;
 
-enum Region { kRegionLeft = 0, kRegionCenter = 1, kRegionRight = 2 };
+enum Region {
+    kRegionLeft = 0,
+    kRegionCenter = 1,
+    kRegionRight = 2
+};
 
 } // namespace
 
-bool EacCubeStitcher::configure(int streamW, int streamH, const EacLayout& layout, int outW,
-                                int outH) {
+bool EacCubeStitcher::configure(int streamW, int streamH, const EacLayout &layout, int outW,
+                                int outH)
+{
     if (streamH <= 0 || outW < 2 || outH < 2 || !layout.fits(streamW))
         return false;
     stream_w_ = streamW;
@@ -62,19 +67,46 @@ bool EacCubeStitcher::configure(int streamW, int streamH, const EacLayout& layou
             double u, v;
             if (ax >= std::max(ay, az)) {
                 stream = 0;
-                if (px > 0) { face = kRight; region = kRegionRight; u = -ey; v = -ez; }
-                else        { face = kLeft;  region = kRegionLeft;  u = ey;  v = -ez; }
+                if (px > 0) {
+                    face = kRight;
+                    region = kRegionRight;
+                    u = -ey;
+                    v = -ez;
+                } else {
+                    face = kLeft;
+                    region = kRegionLeft;
+                    u = ey;
+                    v = -ez;
+                }
             } else if (ay >= az) {
                 region = kRegionCenter;
-                if (py > 0) { face = kFront; stream = 0; u = ex; v = -ez; }
-                else        { face = kBack;  stream = 1; u = ez; v = -ex; }
+                if (py > 0) {
+                    face = kFront;
+                    stream = 0;
+                    u = ex;
+                    v = -ez;
+                } else {
+                    face = kBack;
+                    stream = 1;
+                    u = ez;
+                    v = -ex;
+                }
             } else {
                 stream = 1;
-                if (pz > 0) { face = kTop;  region = kRegionRight; u = ey;  v = -ex; }
-                else        { face = kDown; region = kRegionLeft;  u = -ey; v = -ex; }
+                if (pz > 0) {
+                    face = kTop;
+                    region = kRegionRight;
+                    u = ey;
+                    v = -ex;
+                } else {
+                    face = kDown;
+                    region = kRegionLeft;
+                    u = -ey;
+                    v = -ex;
+                }
             }
 
-            Pixel& o = px_[static_cast<size_t>(y) * outW + x];
+            Pixel &o = px_[static_cast<size_t>(y) * outW + x];
             o.stream = static_cast<uint8_t>(stream);
             o.face = static_cast<uint8_t>(face);
             o.y = static_cast<float>((v + 1.0) * 0.5 * stream_h_ - 0.5);
@@ -103,14 +135,15 @@ bool EacCubeStitcher::configure(int streamW, int streamH, const EacLayout& layou
     return true;
 }
 
-void EacCubeStitcher::renderEquirect(const Image& a, const Image& b, Image& out, int16_t* owner,
-                                     bool blend) const {
-    const Image* streams[2] = {&a, &b};
+void EacCubeStitcher::renderEquirect(const Image &a, const Image &b, Image &out, int16_t *owner,
+                                     bool blend) const
+{
+    const Image *streams[2] = {&a, &b};
     out.alloc(out_w_, out_h_);
     const size_t n = static_cast<size_t>(out_w_) * out_h_;
     for (size_t i = 0; i < n; ++i) {
-        const Pixel& p = px_[i];
-        const Image& s = *streams[p.stream];
+        const Pixel &p = px_[i];
+        const Image &s = *streams[p.stream];
         std::array<float, 3> c;
         if (p.alpha >= 1.0f) {
             c = s.sample(p.x1, p.y);
@@ -124,7 +157,7 @@ void EacCubeStitcher::renderEquirect(const Image& a, const Image& b, Image& out,
             for (int k = 0; k < 3; ++k)
                 c[k] = c1[k] * w + c2[k] * (1.0f - w);
         }
-        uint8_t* o = &out.rgb[i * 3];
+        uint8_t *o = &out.rgb[i * 3];
         for (int k = 0; k < 3; ++k)
             o[k] = static_cast<uint8_t>(std::min(255.0f, std::max(0.0f, c[k] + 0.5f)));
         if (owner)
@@ -132,7 +165,8 @@ void EacCubeStitcher::renderEquirect(const Image& a, const Image& b, Image& out,
     }
 }
 
-double EacCubeStitcher::SeamRatio(const Image& a, const Image& b, const EacLayout& layout) {
+double EacCubeStitcher::SeamRatio(const Image &a, const Image &b, const EacLayout &layout)
+{
     EacCubeStitcher st;
     if (!st.configure(a.w, a.h, layout, 512, 256) || b.w != a.w || b.h != a.h)
         return std::nan("");
@@ -142,7 +176,7 @@ double EacCubeStitcher::SeamRatio(const Image& a, const Image& b, const EacLayou
 
     const int W = st.outWidth(), H = st.outHeight();
     auto grey = [&](int x, int y) {
-        const uint8_t* p = &eq.rgb[(static_cast<size_t>(y) * W + x) * 3];
+        const uint8_t *p = &eq.rgb[(static_cast<size_t>(y) * W + x) * 3];
         return 0.299f * p[0] + 0.587f * p[1] + 0.114f * p[2];
     };
     std::vector<float> seam, inside;

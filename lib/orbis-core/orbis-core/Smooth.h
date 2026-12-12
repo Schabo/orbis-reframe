@@ -12,7 +12,7 @@ namespace orbiscore {
 // centred on each sample (zero phase: a change shows when it happens, not
 // later). NaN samples are left out of their neighbours and stay NaN.
 template <typename T>
-std::vector<T> GaussianSmooth(const std::vector<T>& x, double stepSec, double sigmaSec)
+std::vector<T> GaussianSmooth(const std::vector<T> &x, double stepSec, double sigmaSec)
 {
     const long r = static_cast<long>(3.0 * sigmaSec / stepSec);
     if (r < 1)

@@ -45,7 +45,7 @@ inline int finish(const char *name)
 
 } // namespace modeltest
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \

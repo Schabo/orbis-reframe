@@ -24,7 +24,7 @@ int wrapIndex(int v, int n)
 }
 
 // Bilinear RGBA fetch: U wraps, V clamps. `out[4]` receives the sample.
-void sampleEquirect(const uint8_t* eq, int w, int h, float u, float v, float out[4])
+void sampleEquirect(const uint8_t *eq, int w, int h, float u, float v, float out[4])
 {
     const float fx = u * static_cast<float>(w) - 0.5f;
     const float fy = v * static_cast<float>(h) - 0.5f;
@@ -63,21 +63,25 @@ constexpr float kGradeWhite = 255.0f;
 // A grade's factors, worked out once per picture rather than per pixel.
 struct Grade {
     float t, ef, cf, sf;
-    const color::Lut3D* lut; // nullptr = none
+    const color::Lut3D *lut; // nullptr = none
     float lutMix;
-    const color::Lut3D* look; // nullptr = none
+    const color::Lut3D *look; // nullptr = none
     float lookMix;
-    explicit Grade(const color::Grade& g)
-        : t(g.adjust[3] / 100.0f), ef(std::pow(2.0f, g.adjust[0])),
-          cf(1.0f + g.adjust[1] / 100.0f), sf(1.0f + g.adjust[2] / 100.0f),
-          lut(g.hasLut() ? g.lut.get() : nullptr), lutMix(std::min(g.lutMix, 1.0f)),
-          look(g.hasLook() ? g.look.get() : nullptr), lookMix(std::min(g.lookMix, 1.0f))
+    explicit Grade(const color::Grade &g)
+        : t(g.adjust[3] / 100.0f)
+        , ef(std::pow(2.0f, g.adjust[0]))
+        , cf(1.0f + g.adjust[1] / 100.0f)
+        , sf(1.0f + g.adjust[2] / 100.0f)
+        , lut(g.hasLut() ? g.lut.get() : nullptr)
+        , lutMix(std::min(g.lutMix, 1.0f))
+        , look(g.hasLook() ? g.look.get() : nullptr)
+        , lookMix(std::min(g.lookMix, 1.0f))
     {
     }
 };
 
 // `lut`'s output for rgb in [0, kGradeWhite], mixed in by `mix`.
-inline void applyLut(float rgb[3], const color::Lut3D& lut, float mix)
+inline void applyLut(float rgb[3], const color::Lut3D &lut, float mix)
 {
     float in[3], out[3];
     for (int c = 0; c < 3; ++c)
@@ -120,18 +124,16 @@ inline void gradeRgb(float rgba[4], const Grade &g)
 
 // Runs fn(rowBegin, rowEnd) over h rows across the cores; small pictures
 // on this thread alone.
-template <typename Fn>
-void acrossRows(int h, size_t pixels, Fn fn)
+template <typename Fn> void acrossRows(int h, size_t pixels, Fn fn)
 {
     const unsigned hw = std::thread::hardware_concurrency();
-    const int workers =
-        pixels < 64 * 1024 ? 1 : std::min(h, int(std::max(1u, hw == 0 ? 4u : hw)));
+    const int workers = pixels < 64 * 1024 ? 1 : std::min(h, int(std::max(1u, hw == 0 ? 4u : hw)));
     const int band = (h + workers - 1) / workers;
     std::vector<std::thread> pool;
     for (int b = band; b < h; b += band)
         pool.emplace_back(fn, b, std::min(b + band, h));
     fn(0, std::min(band, h));
-    for (std::thread& t : pool)
+    for (std::thread &t : pool)
         t.join();
 }
 
@@ -139,9 +141,9 @@ void acrossRows(int h, size_t pixels, Fn fn)
 // `graded` (w x h, 4 floats a pixel) into `out`. A pixel without a picture
 // (label 0) as it is. The pixel (col, row)'s centre in the frame is
 // (x0 + (col + 0.5) * sx, y0 + (row + 0.5) * sy).
-void finishSharpened(const std::vector<float>& graded, const uint8_t* labels, uint8_t* out,
-                     int w, int h, const fx::Render& effects, float x0, float y0, float sx,
-                     float sy, float frameW, float frameH)
+void finishSharpened(const std::vector<float> &graded, const uint8_t *labels, uint8_t *out, int w,
+                     int h, const fx::Render &effects, float x0, float y0, float sx, float sy,
+                     float frameW, float frameH)
 {
     acrossRows(h, size_t(w) * h, [&](int rowBegin, int rowEnd) {
         for (int row = rowBegin; row < rowEnd; ++row)
@@ -163,12 +165,12 @@ void finishSharpened(const std::vector<float>& graded, const uint8_t* labels, ui
 // graded there for the sharpen -- the look on, the other effects not yet,
 // a pixel's label 1 where the picture is, 0 outside a globe's disc -- and
 // `out` isn't written.
-void renderRows(const uint8_t* eq, int eqW, int eqH, uint8_t* out, int outW, int outH,
-                const ReframeView& view, int rowBegin, int rowEnd, float* graded = nullptr,
-                uint8_t* labels = nullptr)
+void renderRows(const uint8_t *eq, int eqW, int eqH, uint8_t *out, int outW, int outH,
+                const ReframeView &view, int rowBegin, int rowEnd, float *graded = nullptr,
+                uint8_t *labels = nullptr)
 {
     const Grade grade(view.colorGrade);
-    const fx::Render& effects = view.colorGrade.effects;
+    const fx::Render &effects = view.colorGrade.effects;
     const bool hasEffects = effects.perPixel() && !graded;
     const bool ownFrame = view.frame[2] <= 0.0f;
     const float frameX = ownFrame ? 0.0f : view.frame[0];
@@ -201,7 +203,7 @@ void renderRows(const uint8_t* eq, int eqW, int eqH, uint8_t* out, int outW, int
                     graded[at * 4 + 3] = 255.0f;
                     labels[at] = 0;
                 } else {
-                    uint8_t* dst = out + at * 4;
+                    uint8_t *dst = out + at * 4;
                     dst[0] = dst[1] = dst[2] = 0;
                     dst[3] = 255;
                 }
@@ -219,12 +221,12 @@ void renderRows(const uint8_t* eq, int eqW, int eqH, uint8_t* out, int outW, int
             const float qy = py_;
             const float qz = -px_ * sinY + pz_ * cosY;
             // Stabilization in the sphere frame, after the pose.
-            const float* m = view.stab;
+            const float *m = view.stab;
             const float wx = m[0] * qx + m[1] * qy + m[2] * qz;
             const float wy = m[3] * qx + m[4] * qy + m[5] * qz;
             const float wz = m[6] * qx + m[7] * qy + m[8] * qz;
 
-            const float longitude = std::atan2(wx, -wz);          // [-pi, pi]
+            const float longitude = std::atan2(wx, -wz);                   // [-pi, pi]
             const float latitude = std::asin(std::clamp(wy, -1.0f, 1.0f)); // [-pi/2, pi/2]
             const float u = longitude / (2.0f * kPi) + 0.5f;
             const float v = 0.5f - latitude / kPi;
@@ -238,10 +240,10 @@ void renderRows(const uint8_t* eq, int eqW, int eqH, uint8_t* out, int outW, int
                 continue;
             }
             if (hasEffects)
-                fx::applyEffects(rgba, float(px) + 0.5f - frameX, float(py) + 0.5f - frameY,
-                                 frameW, frameH, effects, kGradeWhite);
+                fx::applyEffects(rgba, float(px) + 0.5f - frameX, float(py) + 0.5f - frameY, frameW,
+                                 frameH, effects, kGradeWhite);
 
-            uint8_t* dst = out + at * 4;
+            uint8_t *dst = out + at * 4;
             for (int c = 0; c < 4; ++c)
                 dst[c] = static_cast<uint8_t>(std::clamp(rgba[c] + 0.5f, 0.0f, 255.0f));
         }
@@ -250,13 +252,13 @@ void renderRows(const uint8_t* eq, int eqW, int eqH, uint8_t* out, int outW, int
 
 } // namespace
 
-void RenderRectilinear(const uint8_t* eqRgba, int eqW, int eqH, uint8_t* outRgba, int outW, int outH,
-                       const ReframeView& view)
+void RenderRectilinear(const uint8_t *eqRgba, int eqW, int eqH, uint8_t *outRgba, int outW,
+                       int outH, const ReframeView &view)
 {
     if (eqW <= 0 || eqH <= 0 || outW <= 0 || outH <= 0)
         return;
 
-    const fx::Render& effects = view.colorGrade.effects;
+    const fx::Render &effects = view.colorGrade.effects;
     if (effects.sharpens()) {
         // Graded first, the whole picture, as the sharpen needs its
         // neighbours; then the per-pixel effects on the sharpened picture.
@@ -264,16 +266,16 @@ void RenderRectilinear(const uint8_t* eqRgba, int eqW, int eqH, uint8_t* outRgba
         std::vector<float> graded(pixels * 4);
         std::vector<uint8_t> labels(pixels);
         acrossRows(outH, pixels, [&](int rowBegin, int rowEnd) {
-            renderRows(eqRgba, eqW, eqH, outRgba, outW, outH, view, rowBegin, rowEnd,
-                       graded.data(), labels.data());
+            renderRows(eqRgba, eqW, eqH, outRgba, outW, outH, view, rowBegin, rowEnd, graded.data(),
+                       labels.data());
         });
         const bool ownFrame = view.frame[2] <= 0.0f;
         const float frameW = ownFrame ? float(outW) : view.frame[2];
         const float frameH = ownFrame ? float(outH) : view.frame[3];
         fx::sharpen(graded.data(), 4, labels.data(), outW, outH, frameH, effects, kGradeWhite);
         finishSharpened(graded, labels.data(), outRgba, outW, outH, effects,
-                        ownFrame ? 0.0f : -view.frame[0], ownFrame ? 0.0f : -view.frame[1],
-                        1.0f, 1.0f, frameW, frameH);
+                        ownFrame ? 0.0f : -view.frame[0], ownFrame ? 0.0f : -view.frame[1], 1.0f,
+                        1.0f, frameW, frameH);
         return;
     }
 
@@ -304,20 +306,20 @@ void RenderRectilinear(const uint8_t* eqRgba, int eqW, int eqH, uint8_t* outRgba
                               nullptr, nullptr);
         }
     }
-    for (auto& t : pool)
+    for (auto &t : pool)
         t.join();
 }
 
-void RenderRectilinearPanes(const uint8_t* eqRgba, int eqW, int eqH, uint8_t* outRgba, int outW,
-                            int outH, const std::vector<PaneView>& panes, uint32_t fillRgba,
-                            const ReframeView& view)
+void RenderRectilinearPanes(const uint8_t *eqRgba, int eqW, int eqH, uint8_t *outRgba, int outW,
+                            int outH, const std::vector<PaneView> &panes, uint32_t fillRgba,
+                            const ReframeView &view)
 {
     if (outW <= 0 || outH <= 0)
         return;
-    uint32_t* px = reinterpret_cast<uint32_t*>(outRgba);
+    uint32_t *px = reinterpret_cast<uint32_t *>(outRgba);
     std::fill(px, px + static_cast<size_t>(outW) * outH, fillRgba); // little-endian: R first
     std::vector<uint8_t> pane;
-    for (const PaneView& p : panes) {
+    for (const PaneView &p : panes) {
         const int x0 = std::clamp(p.x, 0, outW), y0 = std::clamp(p.y, 0, outH);
         const int w = std::min(p.w, outW - x0), h = std::min(p.h, outH - y0);
         if (w <= 0 || h <= 0)
@@ -339,14 +341,14 @@ void RenderRectilinearPanes(const uint8_t* eqRgba, int eqW, int eqH, uint8_t* ou
     }
 }
 
-void GradeRgba(uint8_t* rgba, size_t pixels, const color::Grade& grade)
+void GradeRgba(uint8_t *rgba, size_t pixels, const color::Grade &grade)
 {
     if (grade.isNeutral())
         return;
     const Grade g(grade);
     auto run = [rgba, &g](size_t begin, size_t end) {
         for (size_t i = begin; i < end; ++i) {
-            uint8_t* p = rgba + i * 4;
+            uint8_t *p = rgba + i * 4;
             float c[4] = {float(p[0]), float(p[1]), float(p[2]), float(p[3])};
             gradeRgb(c, g);
             // lround(), exactly (graded values are >= 0), without the call.
@@ -362,11 +364,11 @@ void GradeRgba(uint8_t* rgba, size_t pixels, const color::Grade& grade)
     for (size_t b = band; b < pixels; b += band)
         pool.emplace_back(run, b, std::min(b + band, pixels));
     run(0, std::min(band, pixels));
-    for (std::thread& t : pool)
+    for (std::thread &t : pool)
         t.join();
 }
 
-void GradeRgba(uint8_t* rgba, int w, int h, const color::Grade& grade, const float rect[4],
+void GradeRgba(uint8_t *rgba, int w, int h, const color::Grade &grade, const float rect[4],
                int frameW, int frameH)
 {
     if (!grade.hasEffects()) {
@@ -376,7 +378,7 @@ void GradeRgba(uint8_t* rgba, int w, int h, const color::Grade& grade, const flo
     if (w <= 0 || h <= 0 || frameW <= 0 || frameH <= 0)
         return;
     const Grade g(grade);
-    const fx::Render& effects = grade.effects;
+    const fx::Render &effects = grade.effects;
     // A picture pixel's centre in the frame: the rect scaled to the picture.
     const float sx = rect[2] / float(w), sy = rect[3] / float(h);
     if (effects.sharpens()) {
@@ -386,7 +388,7 @@ void GradeRgba(uint8_t* rgba, int w, int h, const color::Grade& grade, const flo
         std::vector<float> graded(pixels * 4);
         acrossRows(h, pixels, [&](int rowBegin, int rowEnd) {
             for (size_t i = size_t(rowBegin) * w; i < size_t(rowEnd) * w; ++i) {
-                float* c = &graded[i * 4];
+                float *c = &graded[i * 4];
                 for (int k = 0; k < 4; ++k)
                     c[k] = float(rgba[i * 4 + k]);
                 gradeRgb(c, g);
@@ -401,7 +403,7 @@ void GradeRgba(uint8_t* rgba, int w, int h, const color::Grade& grade, const flo
         for (int row = rowBegin; row < rowEnd; ++row) {
             const float fy = rect[1] + (float(row) + 0.5f) * sy;
             for (int col = 0; col < w; ++col) {
-                uint8_t* p = rgba + (size_t(row) * w + col) * 4;
+                uint8_t *p = rgba + (size_t(row) * w + col) * 4;
                 float c[4] = {float(p[0]), float(p[1]), float(p[2]), float(p[3])};
                 gradeRgb(c, g);
                 fx::applyEffects(c, rect[0] + (float(col) + 0.5f) * sx, fy, float(frameW),
@@ -418,7 +420,7 @@ void GradeRgba(uint8_t* rgba, int w, int h, const color::Grade& grade, const flo
     for (int b = band; b < h; b += band)
         pool.emplace_back(run, b, std::min(b + band, h));
     run(0, std::min(band, h));
-    for (std::thread& t : pool)
+    for (std::thread &t : pool)
         t.join();
 }
 

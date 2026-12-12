@@ -12,7 +12,11 @@
 // with ==. Thread-safe.
 template <class Key, class Picture> class PictureCache {
 public:
-    PictureCache(size_t maxCount, size_t maxBytes) : m_maxCount(maxCount), m_maxBytes(maxBytes) {}
+    PictureCache(size_t maxCount, size_t maxBytes)
+        : m_maxCount(maxCount)
+        , m_maxBytes(maxBytes)
+    {
+    }
 
     // The picture kept for `key`, now the most recent; else an empty one.
     Picture find(const Key &key)

@@ -30,14 +30,14 @@ public:
 
     GeneralWindReducer(int sampleRate, int channels);
     ~GeneralWindReducer() override;
-    GeneralWindReducer(const GeneralWindReducer&) = delete;
-    GeneralWindReducer& operator=(const GeneralWindReducer&) = delete;
+    GeneralWindReducer(const GeneralWindReducer &) = delete;
+    GeneralWindReducer &operator=(const GeneralWindReducer &) = delete;
 
     void setStrength(float strength) override;
     float strength() const { return m_strength; }
     void reset() override;
     int latency() const override;
-    void process(const float* in, float* out, int frames) override;
+    void process(const float *in, float *out, int frames) override;
 
     // How wind-like the last frame was, 0..1 (tests, diagnostics).
     float lastWindConfidence() const;

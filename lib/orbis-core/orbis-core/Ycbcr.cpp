@@ -3,7 +3,7 @@
 
 namespace orbiscore {
 
-void YcbcrToRgbRows(const YcbcrCoding& coding, int bitDepth, float rows[3][4])
+void YcbcrToRgbRows(const YcbcrCoding &coding, int bitDepth, float rows[3][4])
 {
     // Luma weights (ITU-R BT.601, BT.709, BT.2020).
     double kr = 0.2126, kb = 0.0722;

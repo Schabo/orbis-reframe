@@ -47,13 +47,13 @@ constexpr int kRate = 48000;
 
 // ---------------------------------------------------------------- WAV I/O
 
-bool writeWav(const std::string& path, const std::vector<float>& mono)
+bool writeWav(const std::string &path, const std::vector<float> &mono)
 {
     std::ofstream f(path, std::ios::binary);
     if (!f)
         return false;
-    auto u32 = [&](uint32_t v) { f.write(reinterpret_cast<const char*>(&v), 4); };
-    auto u16 = [&](uint16_t v) { f.write(reinterpret_cast<const char*>(&v), 2); };
+    auto u32 = [&](uint32_t v) { f.write(reinterpret_cast<const char *>(&v), 4); };
+    auto u16 = [&](uint16_t v) { f.write(reinterpret_cast<const char *>(&v), 2); };
     const uint32_t dataBytes = uint32_t(mono.size() * 4);
     f.write("RIFF", 4);
     u32(36 + dataBytes);
@@ -67,12 +67,12 @@ bool writeWav(const std::string& path, const std::vector<float>& mono)
     u16(32);
     f.write("data", 4);
     u32(dataBytes);
-    f.write(reinterpret_cast<const char*>(mono.data()), dataBytes);
+    f.write(reinterpret_cast<const char *>(mono.data()), dataBytes);
     return bool(f);
 }
 
 // Reads PCM16 / float32 WAV, any channel count; returns channel 0.
-bool readWav(const std::string& path, std::vector<float>& mono, int& rate)
+bool readWav(const std::string &path, std::vector<float> &mono, int &rate)
 {
     std::ifstream f(path, std::ios::binary);
     if (!f)
@@ -80,13 +80,13 @@ bool readWav(const std::string& path, std::vector<float>& mono, int& rate)
     char id[4];
     uint32_t size = 0;
     f.read(id, 4);
-    f.read(reinterpret_cast<char*>(&size), 4);
+    f.read(reinterpret_cast<char *>(&size), 4);
     f.read(id, 4);
     if (std::memcmp(id, "WAVE", 4) != 0)
         return false;
     uint16_t fmt = 0, channels = 0, bits = 0;
     uint32_t r = 0;
-    while (f.read(id, 4) && f.read(reinterpret_cast<char*>(&size), 4)) {
+    while (f.read(id, 4) && f.read(reinterpret_cast<char *>(&size), 4)) {
         if (std::memcmp(id, "fmt ", 4) == 0) {
             std::vector<char> b(size);
             f.read(b.data(), size);
@@ -105,7 +105,7 @@ bool readWav(const std::string& path, std::vector<float>& mono, int& rate)
             const size_t n = size / frameBytes;
             mono.resize(n);
             for (size_t i = 0; i < n; ++i) {
-                const char* p = &b[i * frameBytes];
+                const char *p = &b[i * frameBytes];
                 if (fmt == 3 && bits == 32) {
                     std::memcpy(&mono[i], p, 4);
                 } else if (fmt == 1 && bits == 16) {
@@ -128,7 +128,7 @@ bool readWav(const std::string& path, std::vector<float>& mono, int& rate)
 // ---------------------------------------------------------------- STFT
 
 // Power spectra of all frames (hop = n/4).
-std::vector<std::vector<float>> powerFrames(const std::vector<float>& x, int n)
+std::vector<std::vector<float>> powerFrames(const std::vector<float> &x, int n)
 {
     const int hop = n / 4;
     orbiscore::Rdft tx(n, false);
@@ -156,10 +156,14 @@ struct F0Tracker {
     float binHz;
     float prevF0 = 0.0f;
 
-    F0Tracker(int fftSize) : n(fftSize), binHz(float(kRate) / fftSize) {}
+    F0Tracker(int fftSize)
+        : n(fftSize)
+        , binHz(float(kRate) / fftSize)
+    {
+    }
 
     // Returns f0 (0 = none) and confidence 0..1.
-    std::pair<float, float> track(const std::vector<float>& p)
+    std::pair<float, float> track(const std::vector<float> &p)
     {
         const int nb = int(p.size());
         std::vector<float> lp(nb), env(nb);
@@ -213,11 +217,10 @@ struct F0Tracker {
             prevF0 = prevF0 > 0.0f ? 0.5f * prevF0 + 0.5f * bestF : bestF;
         return {conf > 0.2f ? bestF : 0.0f, conf};
     }
-
 };
 
 // Protection 0..1 per bin: Gaussian around each harmonic of f0.
-void protection(float f0, float conf, float binHz, std::vector<float>& out)
+void protection(float f0, float conf, float binHz, std::vector<float> &out)
 {
     std::fill(out.begin(), out.end(), 0.0f);
     if (f0 <= 0.0f)
@@ -254,7 +257,7 @@ struct TrackSpectrum {
     std::vector<float> win = orbiscore::sqrtHann(kTrackFft);
     std::vector<float> p = std::vector<float>(kTrackFft / 2 + 1);
 
-    const std::vector<float>& at(const std::vector<float>& x, long centre)
+    const std::vector<float> &at(const std::vector<float> &x, long centre)
     {
         const long start = centre - kTrackFft / 2;
         for (int i = 0; i < kTrackFft; ++i) {
@@ -279,14 +282,14 @@ struct Report {
     int frames = 0, confFrames = 0;
 };
 
-Report analyze(const std::vector<std::vector<float>>& frames, const std::vector<float>& f0s,
-               const std::vector<float>& confs, int n)
+Report analyze(const std::vector<std::vector<float>> &frames, const std::vector<float> &f0s,
+               const std::vector<float> &confs, int n)
 {
     const float binHz = float(kRate) / n;
     Report r;
     std::vector<float> prot(n / 2 + 1);
     for (size_t t = 0; t < frames.size(); ++t) {
-        const auto& p = frames[t];
+        const auto &p = frames[t];
         for (int k = 1; k < int(p.size()); ++k) {
             const float hz = k * binHz;
             for (int b = 0; b < kNumBands; ++b)
@@ -313,13 +316,14 @@ Report analyze(const std::vector<std::vector<float>>& frames, const std::vector<
 
 double db(double v) { return 10.0 * std::log10(v + 1e-20); }
 
-void printCompare(const Report& ref, const Report& test)
+void printCompare(const Report &ref, const Report &test)
 {
     std::printf("band (Hz)        ref dB   test dB   change\n");
     for (int b = 0; b < kNumBands; ++b) {
         const double a = db(ref.band[b] / std::max(1, ref.frames));
         const double c = db(test.band[b] / std::max(1, test.frames));
-        std::printf("%5.0f-%-6.0f   %7.1f  %7.1f   %+6.1f\n", kBands[b], kBands[b + 1], a, c, c - a);
+        std::printf("%5.0f-%-6.0f   %7.1f  %7.1f   %+6.1f\n", kBands[b], kBands[b + 1], a, c,
+                    c - a);
     }
     std::printf("engine harmonics (<3 kHz, %d/%d confident frames): %+6.1f dB\n", ref.confFrames,
                 ref.frames, db(test.harm) - db(ref.harm));
@@ -328,7 +332,8 @@ void printCompare(const Report& ref, const Report& test)
 }
 
 // f0 track over the reference, so any output is scored on the same bins.
-void trackAll(const std::vector<float>& x, int n, std::vector<float>& f0s, std::vector<float>& confs)
+void trackAll(const std::vector<float> &x, int n, std::vector<float> &f0s,
+              std::vector<float> &confs)
 {
     F0Tracker tr(kTrackFft);
     TrackSpectrum ts;
@@ -357,7 +362,7 @@ int usage()
 
 } // namespace
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
@@ -377,7 +382,7 @@ int main(int argc, char** argv)
     float strength = 0.7f;
     for (int i = 4; i + 1 < argc; i += 2) {
         const std::string a = argv[i];
-        const char* v = argv[i + 1];
+        const char *v = argv[i + 1];
         if (a == "--stream")
             stream = std::atoi(v);
         else if (a == "--start")
@@ -401,7 +406,7 @@ int main(int argc, char** argv)
         std::vector<float> seg(x.begin() + a, x.begin() + b);
         const auto frames = powerFrames(seg, fft);
         std::vector<float> avg(fft / 2 + 1, 0.0f);
-        for (const auto& p : frames)
+        for (const auto &p : frames)
             for (size_t k = 0; k < p.size(); ++k)
                 avg[k] += p[k];
         const float binHz = float(kRate) / fft;
@@ -420,7 +425,8 @@ int main(int argc, char** argv)
     if (cmd == "analyze") {
         std::vector<float> ref, test;
         int r1 = 0, r2 = 0;
-        if (!readWav(argv[2], ref, r1) || !readWav(argv[3], test, r2) || r1 != kRate || r2 != kRate) {
+        if (!readWav(argv[2], ref, r1) || !readWav(argv[3], test, r2) || r1 != kRate ||
+            r2 != kRate) {
             std::fprintf(stderr, "can't read both WAVs as %d Hz\n", kRate);
             return 1;
         }
@@ -433,7 +439,8 @@ int main(int argc, char** argv)
         printCompare(analyze(fr, f0s, confs, fft), analyze(ft, f0s, confs, fft));
         return 0;
     }
-    if (cmd == "general" || cmd == "hiss" || cmd == "voice" || cmd == "voiceamb") { // the app's filter on a WAV
+    if (cmd == "general" || cmd == "hiss" || cmd == "voice" ||
+        cmd == "voiceamb") { // the app's filter on a WAV
         std::vector<float> x;
         int r = 0;
         if (!readWav(argv[2], x, r) || r != kRate) {
@@ -444,15 +451,17 @@ int main(int argc, char** argv)
         orbiscore::HissHumReducer h(kRate, 1);
         std::unique_ptr<orbiscore::NoiseFilter> v;
         if (cmd == "voice" || cmd == "voiceamb") {
-            v = orbiscore::makeNoiseFilter(cmd == "voice" ? orbiscore::NoiseMode::Voice : orbiscore::NoiseMode::VoiceAmbience,
+            v = orbiscore::makeNoiseFilter(cmd == "voice" ? orbiscore::NoiseMode::Voice
+                                                          : orbiscore::NoiseMode::VoiceAmbience,
                                            kRate, 1);
             if (!v) {
                 std::fprintf(stderr, "built without the voice modes\n");
                 return 1;
             }
         }
-        orbiscore::NoiseFilter& f =
-            v ? *v : cmd == "hiss" ? static_cast<orbiscore::NoiseFilter&>(h) : g;
+        orbiscore::NoiseFilter &f = v               ? *v
+                                    : cmd == "hiss" ? static_cast<orbiscore::NoiseFilter &>(h)
+                                                    : g;
         f.setStrength(strength);
         const int lat = f.latency();
         std::vector<float> in(x), out(x.size() + lat);
@@ -481,7 +490,9 @@ int main(int argc, char** argv)
         if (!writeWav(argv[3], out))
             return 1;
         const int per2s = std::max(1, int(2.0 * kRate / kBlock));
-        std::printf(v ? "" : cmd == "hiss" ? "hum Hz (confidence) every 2 s:" : "wind confidence every 2 s:");
+        std::printf(v               ? ""
+                    : cmd == "hiss" ? "hum Hz (confidence) every 2 s:"
+                                    : "wind confidence every 2 s:");
         for (size_t i = 0; i < notes.size(); i += per2s)
             std::printf("%s", notes[i].c_str());
         std::printf("\n");
@@ -531,9 +542,10 @@ int main(int argc, char** argv)
             mono.push_back(l);
         }
     }
-    std::printf("stream %d: %.1f s from %.1f s; peak %.1f dBFS, %zu clipped samples, max |L-R| %.2g%s\n",
-                stream, mono.size() / double(kRate), startS, 20 * std::log10(peak + 1e-12f), clipped,
-                maxLR, maxLR < 1e-4 ? " (dual mono)" : "");
+    std::printf(
+        "stream %d: %.1f s from %.1f s; peak %.1f dBFS, %zu clipped samples, max |L-R| %.2g%s\n",
+        stream, mono.size() / double(kRate), startS, 20 * std::log10(peak + 1e-12f), clipped, maxLR,
+        maxLR < 1e-4 ? " (dual mono)" : "");
 
     const std::string tag = "s" + std::to_string(stream < 0 ? 0 : stream);
     const std::string rawPath = outDir + "/raw_" + tag + ".wav";

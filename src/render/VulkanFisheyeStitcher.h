@@ -4,9 +4,9 @@
 #include <orbis-core/stitch/SeamCut.h>           // orbiscore::SeamCutStats
 #include <orbis-core/stitch/SeamDepth.h>         // orbiscore::SeamCosts
 #include <orbis-core/stitch/SeamFlow.h>          // orbiscore::SeamFlowStrips, SeamFlowField
-#include <orbis-core/Ycbcr.h>             // orbiscore::YcbcrCoding
+#include <orbis-core/Ycbcr.h>                    // orbiscore::YcbcrCoding
 
-#include "ColorLut.h" // color::Grade
+#include "ColorLut.h"       // color::Grade
 #include "ViewProjection.h" // view::Pose
 #include "LensFrame.h"
 
@@ -91,12 +91,12 @@ public:
     VulkanFisheyeStitcher();
     ~VulkanFisheyeStitcher();
 
-    VulkanFisheyeStitcher(const VulkanFisheyeStitcher&) = delete;
-    VulkanFisheyeStitcher& operator=(const VulkanFisheyeStitcher&) = delete;
+    VulkanFisheyeStitcher(const VulkanFisheyeStitcher &) = delete;
+    VulkanFisheyeStitcher &operator=(const VulkanFisheyeStitcher &) = delete;
 
     // Own compute-only device; use with stitch(). False (err set) if no usable
     // Vulkan device is present.
-    bool init(std::string& err);
+    bool init(std::string &err);
 
     // Adopt FFmpeg's Vulkan device; builds the NV12/ycbcr pipeline; use with
     // stitchVk(). `queueFlags` is AVVulkanDeviceContext::queue_flags -- the
@@ -116,8 +116,8 @@ public:
     // setup's own uploads included.
     bool initAdopt(VkInstance inst, VkPhysicalDevice phys, VkDevice dev,
                    uint32_t computeQueueFamily, VkDeviceQueueCreateFlags queueFlags,
-                   AdoptedQueue queue, std::string& err, VkFormat lensFormat,
-                   const orbiscore::YcbcrCoding& ycbcr);
+                   AdoptedQueue queue, std::string &err, VkFormat lensFormat,
+                   const orbiscore::YcbcrCoding &ycbcr);
 
     bool ready() const { return m_ready; }
 
@@ -130,38 +130,38 @@ public:
     // With `measureSeamFlow`, the pair's seam flow is measured into the
     // window first (as measureSeamFlowVk), in the same submission, and the
     // stitch uses it (params.seamFlowGpu needn't be set).
-    bool stitch(const uint8_t* rgb0, const uint8_t* rgb1, const orbiscore::StitchGpuParams& params,
-                int eqW, int eqH, std::vector<uint8_t>& outRgba, std::string& err,
+    bool stitch(const uint8_t *rgb0, const uint8_t *rgb1, const orbiscore::StitchGpuParams &params,
+                int eqW, int eqH, std::vector<uint8_t> &outRgba, std::string &err,
                 bool measureSeamFlow = false);
     // stage 1's seam flow alone: the pair's flow measured into the window,
     // no stitch (a seek's pre-roll). Blocking.
-    bool measureSeamFlow(const uint8_t* rgb0, const uint8_t* rgb1,
-                         const orbiscore::StitchGpuParams& params, std::string& err);
+    bool measureSeamFlow(const uint8_t *rgb0, const uint8_t *rgb1,
+                         const orbiscore::StitchGpuParams &params, std::string &err);
 
     // stage 2: reproject a decoder-owned NV12 fisheye pair straight from VRAM.
     // Waits on each frame's timeline semaphore at semWaitValue and signals it
     // forward; *r0 / *r1 get the signalled value + left layout for the caller
     // to write back into the AVVkFrame. Blocking.
-    bool stitchVk(const VulkanLensInput& f0, const VulkanLensInput& f1,
-                  const orbiscore::StitchGpuParams& params, int eqW, int eqH,
-                  std::vector<uint8_t>& outRgba, VulkanLensOutcome* r0, VulkanLensOutcome* r1,
-                  std::string& err);
+    bool stitchVk(const VulkanLensInput &f0, const VulkanLensInput &f1,
+                  const orbiscore::StitchGpuParams &params, int eqW, int eqH,
+                  std::vector<uint8_t> &outRgba, VulkanLensOutcome *r0, VulkanLensOutcome *r1,
+                  std::string &err);
 
     // stage 2 + export: stitch the NV12 fisheye pair to an eqW x eqH equirect
     // (kept GPU-resident), then reproject it to an outW x outH rectilinear
-    // frame against `pose` (nullptr => the forward view), emitting tightly-packed BT.709 full-range NV12 into `outNv12`
-    // (Y plane outW*outH, then interleaved UV outW*outH/2). outW must be a
+    // frame against `pose` (nullptr => the forward view), emitting tightly-packed BT.709 full-range
+    // NV12 into `outNv12` (Y plane outW*outH, then interleaved UV outW*outH/2). outW must be a
     // multiple of 4 and outH a multiple of 2. No CPU reproject / swscale.
     // Requires reframeReady(). Same semaphore handshake as stitchVk().
     // `stab` (row-major 3x3, nullptr => identity) is the frame's gyro
     // de-rotation in the sphere frame, applied after `pose`. `colorGrade`
-    // (nullptr => neutral) is the Colour panel grade, its LUT included, applied to the equirect sample before it's
-    // reprojected.
-    bool stitchAndReframeVk(const VulkanLensInput& f0, const VulkanLensInput& f1,
-                            const orbiscore::StitchGpuParams& params, int eqW, int eqH, int outW, int outH,
-                            const view::Pose* pose, const float stab[9],
-                            const color::Grade* colorGrade, std::vector<uint8_t>& outNv12,
-                            VulkanLensOutcome* r0, VulkanLensOutcome* r1, std::string& err);
+    // (nullptr => neutral) is the Colour panel grade, its LUT included, applied to the equirect
+    // sample before it's reprojected.
+    bool stitchAndReframeVk(const VulkanLensInput &f0, const VulkanLensInput &f1,
+                            const orbiscore::StitchGpuParams &params, int eqW, int eqH, int outW,
+                            int outH, const view::Pose *pose, const float stab[9],
+                            const color::Grade *colorGrade, std::vector<uint8_t> &outNv12,
+                            VulkanLensOutcome *r0, VulkanLensOutcome *r1, std::string &err);
 
     // A view's rectangle in a canvas of views, and its pose; its aspect is
     // the rectangle's.
@@ -174,12 +174,12 @@ public:
     // canvasW x canvasH NV12 frame (the split screen's panes), filled with
     // `fillRgba` (R in the low byte) where no view goes. Each view's x and w
     // multiples of 4, y and h of 2. Same stab and grade for all.
-    bool stitchAndReframeViewsVk(const VulkanLensInput& f0, const VulkanLensInput& f1,
-                                 const orbiscore::StitchGpuParams& params, int eqW, int eqH,
-                                 int canvasW, int canvasH, const std::vector<ViewRect>& views,
-                                 const float stab[9], const color::Grade* colorGrade,
-                                 uint32_t fillRgba, std::vector<uint8_t>& outNv12,
-                                 VulkanLensOutcome* r0, VulkanLensOutcome* r1, std::string& err);
+    bool stitchAndReframeViewsVk(const VulkanLensInput &f0, const VulkanLensInput &f1,
+                                 const orbiscore::StitchGpuParams &params, int eqW, int eqH,
+                                 int canvasW, int canvasH, const std::vector<ViewRect> &views,
+                                 const float stab[9], const color::Grade *colorGrade,
+                                 uint32_t fillRgba, std::vector<uint8_t> &outNv12,
+                                 VulkanLensOutcome *r0, VulkanLensOutcome *r1, std::string &err);
 
     // Depth-aware seam: measure the seam cost volume of a decoder-owned NV12
     // pair (pass 2 of the stitch shaders -- per azimuth bin and candidate
@@ -189,18 +189,18 @@ public:
     // the next call's semWaitValue / layout. Blocking. With `cutOut`, the
     // same submission also measures the seam cut's statistics (pass 3, with
     // params.seamQ -- the table the frame before) into it.
-    bool measureSeamVk(const VulkanLensInput& f0, const VulkanLensInput& f1,
-                       const orbiscore::StitchGpuParams& params, orbiscore::SeamCosts& out,
-                       orbiscore::SeamCutStats* cutOut, VulkanLensOutcome* r0,
-                       VulkanLensOutcome* r1, std::string& err);
+    bool measureSeamVk(const VulkanLensInput &f0, const VulkanLensInput &f1,
+                       const orbiscore::StitchGpuParams &params, orbiscore::SeamCosts &out,
+                       orbiscore::SeamCutStats *cutOut, VulkanLensOutcome *r0,
+                       VulkanLensOutcome *r1, std::string &err);
 
     // measureSeamVk's pass 3 alone: the seam cut's statistics (with
     // params.seamQ; all 0 or depth off = the template's geometry) into
     // `out`, no cost volume. The new stitcher's seam colour blend measures
     // the lenses' colour from them. Same handshake, blocking.
-    bool measureSeamCutVk(const VulkanLensInput& f0, const VulkanLensInput& f1,
-                          const orbiscore::StitchGpuParams& params, orbiscore::SeamCutStats& out,
-                          VulkanLensOutcome* r0, VulkanLensOutcome* r1, std::string& err);
+    bool measureSeamCutVk(const VulkanLensInput &f0, const VulkanLensInput &f1,
+                          const orbiscore::StitchGpuParams &params, orbiscore::SeamCutStats &out,
+                          VulkanLensOutcome *r0, VulkanLensOutcome *r1, std::string &err);
     // The new stitcher's seam flow, all on the GPU: both lenses unwrapped
     // over the overlap (pass 4, on params' seam flow grid;
     // orbiscore::MeasureSeamFlowStrips with the capture-time correction), the
@@ -211,10 +211,10 @@ public:
     // params.seamFlowGpu stitches with. With `cutOut` the cut statistics
     // (pass 3, as measureSeamCutVk) in the same submission. Same handshake,
     // blocking.
-    bool measureSeamFlowVk(const VulkanLensInput& f0, const VulkanLensInput& f1,
-                           const orbiscore::StitchGpuParams& params,
-                           orbiscore::SeamCutStats* cutOut, VulkanLensOutcome* r0,
-                           VulkanLensOutcome* r1, std::string& err);
+    bool measureSeamFlowVk(const VulkanLensInput &f0, const VulkanLensInput &f1,
+                           const orbiscore::StitchGpuParams &params,
+                           orbiscore::SeamCutStats *cutOut, VulkanLensOutcome *r0,
+                           VulkanLensOutcome *r1, std::string &err);
     // The seam flow window emptied (a seek): the next measured frame starts
     // it again. The texture keeps the last field until then.
     void resetSeamFlow();
@@ -223,21 +223,25 @@ public:
     // The flow of strips measured elsewhere (`s`, on its own grid) added to
     // the window, as measureSeamFlowVk does with its own; for tests and
     // tools. Blocking.
-    bool estimateSeamFlow(const orbiscore::SeamFlowStrips& s, std::string& err);
+    bool estimateSeamFlow(const orbiscore::SeamFlowStrips &s, std::string &err);
     // The flow texture read back (the window's mean; the field the GPU
     // stitch samples, at half precision; and the fade's row as the last
     // stitch left it). For tests and tools.
-    bool readSeamFlow(orbiscore::SeamFlowField& out, std::string& err);
+    bool readSeamFlow(orbiscore::SeamFlowField &out, std::string &err);
     // The fade's row solved from the window with `params`' seam colour
     // blend (its seamColour), as a stitch with the GPU's own field does
     // before it samples the texture; for tests and tools. Blocking.
-    bool solveSeamFade(const orbiscore::StitchGpuParams& params, std::string& err);
+    bool solveSeamFade(const orbiscore::StitchGpuParams &params, std::string &err);
 
     // Whether renderViewVk() is usable (the fused view pipeline built -- needs
     // initAdopt(); fisheye_view_nv12.comp).
     bool viewReady() const { return m_viewReady; }
 
-    enum class ViewFormat { Nv12, Rgba, P010 };
+    enum class ViewFormat {
+        Nv12,
+        Rgba,
+        P010
+    };
 
     // Fused render: the outW x outH rectilinear view straight from the
     // NV12 fisheye pair -- no equirect. Each output pixel's view ray (`pose`,
@@ -248,11 +252,11 @@ public:
     // code in the high bits (outW*outH*3 bytes); Rgba = RGBA8 (outW*outH*4).
     // outW must be a multiple of 4, outH of 2. Same semaphore handshake as
     // stitchVk(). Requires viewReady().
-    bool renderViewVk(const VulkanLensInput& f0, const VulkanLensInput& f1,
-                      const orbiscore::StitchGpuParams& params, int outW,
-                      int outH, const view::Pose* pose, const float stab[9],
-                      const color::Grade* colorGrade, ViewFormat fmt, std::vector<uint8_t>& out,
-                      VulkanLensOutcome* r0, VulkanLensOutcome* r1, std::string& err);
+    bool renderViewVk(const VulkanLensInput &f0, const VulkanLensInput &f1,
+                      const orbiscore::StitchGpuParams &params, int outW, int outH,
+                      const view::Pose *pose, const float stab[9], const color::Grade *colorGrade,
+                      ViewFormat fmt, std::vector<uint8_t> &out, VulkanLensOutcome *r0,
+                      VulkanLensOutcome *r1, std::string &err);
 
     // Several RGBA views of one pair in one submission, into one
     // canvasW x canvasH RGBA8 buffer (rows canvasW pixels long), cleared to
@@ -260,21 +264,21 @@ public:
     // rectangle in the canvas (x and w multiples of 4, h of 2); the aspect is
     // the rectangle's. Same stab for all, no colour grade. For the privacy
     // blur's plate scan: the detector's tiles and the quad tracker's views.
-    bool renderViewsVk(const VulkanLensInput& f0, const VulkanLensInput& f1,
-                       const orbiscore::StitchGpuParams& params,
-                       int canvasW, int canvasH, const std::vector<ViewRect>& views,
-                       const float stab[9], uint32_t clearRgba, std::vector<uint8_t>& out,
-                       VulkanLensOutcome* r0, VulkanLensOutcome* r1, std::string& err);
+    bool renderViewsVk(const VulkanLensInput &f0, const VulkanLensInput &f1,
+                       const orbiscore::StitchGpuParams &params, int canvasW, int canvasH,
+                       const std::vector<ViewRect> &views, const float stab[9], uint32_t clearRgba,
+                       std::vector<uint8_t> &out, VulkanLensOutcome *r0, VulkanLensOutcome *r1,
+                       std::string &err);
     // The same in any ViewFormat with a colour grade, filled with `fillRgba`
     // where no view goes (the split screen's panes: NV12 / P010 for the
     // export, RGBA for a transition's layer). For NV12 / P010 each view's y
     // is even too.
-    bool renderViewsVk(const VulkanLensInput& f0, const VulkanLensInput& f1,
-                       const orbiscore::StitchGpuParams& params,
-                       int canvasW, int canvasH, const std::vector<ViewRect>& views,
-                       const float stab[9], const color::Grade* colorGrade, ViewFormat fmt,
-                       uint32_t fillRgba, std::vector<uint8_t>& out, VulkanLensOutcome* r0,
-                       VulkanLensOutcome* r1, std::string& err);
+    bool renderViewsVk(const VulkanLensInput &f0, const VulkanLensInput &f1,
+                       const orbiscore::StitchGpuParams &params, int canvasW, int canvasH,
+                       const std::vector<ViewRect> &views, const float stab[9],
+                       const color::Grade *colorGrade, ViewFormat fmt, uint32_t fillRgba,
+                       std::vector<uint8_t> &out, VulkanLensOutcome *r0, VulkanLensOutcome *r1,
+                       std::string &err);
 
     // Whether fillLensFrameVk() is usable -- exportable memory on this
     // device.
@@ -288,52 +292,52 @@ public:
     // the ring grows a little rather than deadlock). Same semaphore handshake
     // as stitchVk(). Requires lensExportReady() and a decoder image with
     // TRANSFER_SRC usage.
-    bool fillLensFrameVk(const VulkanLensInput& f0, const VulkanLensInput& f1,
-                         const orbiscore::StitchGpuParams& params, LensFrame& out,
-                         VulkanLensOutcome* r0, VulkanLensOutcome* r1, std::string& err);
+    bool fillLensFrameVk(const VulkanLensInput &f0, const VulkanLensInput &f1,
+                         const orbiscore::StitchGpuParams &params, LensFrame &out,
+                         VulkanLensOutcome *r0, VulkanLensOutcome *r1, std::string &err);
 
     // Free the ring slots nobody holds (a source going idle).
     void trimLensRing();
 
-    const StitchTiming& lastTiming() const;
+    const StitchTiming &lastTiming() const;
 
 private:
-    bool bringUp(bool nv12Mode, std::string& err);
-    bool buildReframePipeline(std::string& err);
-    bool buildViewPipeline(std::string& err);
+    bool bringUp(bool nv12Mode, std::string &err);
+    bool buildReframePipeline(std::string &err);
+    bool buildViewPipeline(std::string &err);
     // stitchAndReframeVk / stitchAndReframeViewsVk: `views` of one stitched
     // equirect into one NV12 buffer (canvas 0 x 0 = the single view); `fill`
     // fills it first.
-    bool stitchAndReframeImpl(const VulkanLensInput& f0, const VulkanLensInput& f1,
-                              const orbiscore::StitchGpuParams& params, int eqW, int eqH,
-                              int canvasW, int canvasH, const std::vector<ViewRect>& views,
-                              const float stab[9], const color::Grade* colorGrade,
-                              const uint32_t* fill, std::vector<uint8_t>& outNv12,
-                              VulkanLensOutcome* r0, VulkanLensOutcome* r1, std::string& err);
+    bool stitchAndReframeImpl(const VulkanLensInput &f0, const VulkanLensInput &f1,
+                              const orbiscore::StitchGpuParams &params, int eqW, int eqH,
+                              int canvasW, int canvasH, const std::vector<ViewRect> &views,
+                              const float stab[9], const color::Grade *colorGrade,
+                              const uint32_t *fill, std::vector<uint8_t> &outNv12,
+                              VulkanLensOutcome *r0, VulkanLensOutcome *r1, std::string &err);
     // renderViewVk / renderViewsVk: `views` into one buffer (canvas 0 x 0 =
     // the single view, NV12 or RGBA as `fmt`); `clear` fills it first.
-    bool renderViewsImpl(const VulkanLensInput& f0, const VulkanLensInput& f1,
-                         const orbiscore::StitchGpuParams& params,
-                         int canvasW, int canvasH, const std::vector<ViewRect>& views,
-                         const float stab[9], const color::Grade* colorGrade, ViewFormat fmt,
-                         const uint32_t* clear, std::vector<uint8_t>& out, VulkanLensOutcome* r0,
-                         VulkanLensOutcome* r1, std::string& err);
+    bool renderViewsImpl(const VulkanLensInput &f0, const VulkanLensInput &f1,
+                         const orbiscore::StitchGpuParams &params, int canvasW, int canvasH,
+                         const std::vector<ViewRect> &views, const float stab[9],
+                         const color::Grade *colorGrade, ViewFormat fmt, const uint32_t *clear,
+                         std::vector<uint8_t> &out, VulkanLensOutcome *r0, VulkanLensOutcome *r1,
+                         std::string &err);
 
     // measureSeamVk / measureSeamCutVk / measureSeamFlowVk: pass 2 into
     // `out`, pass 3 into `cutOut` (each: null = not run), with `flow` pass
     // 4 and the seam flow.
-    bool measureSeamImpl(const VulkanLensInput& f0, const VulkanLensInput& f1,
-                         const orbiscore::StitchGpuParams& params, orbiscore::SeamCosts* out,
-                         orbiscore::SeamCutStats* cutOut, bool flow, VulkanLensOutcome* r0,
-                         VulkanLensOutcome* r1, std::string& err);
+    bool measureSeamImpl(const VulkanLensInput &f0, const VulkanLensInput &f1,
+                         const orbiscore::StitchGpuParams &params, orbiscore::SeamCosts *out,
+                         orbiscore::SeamCutStats *cutOut, bool flow, VulkanLensOutcome *r0,
+                         VulkanLensOutcome *r1, std::string &err);
     // stitch / measureSeamFlow: the RGB pair uploaded; with `measureFlow`
     // the seam flow measured from it; with eqW > 0 stitched into outRgba.
-    bool stitchRgbImpl(const uint8_t* rgb0, const uint8_t* rgb1, const orbiscore::StitchGpuParams& params,
-                       int eqW, int eqH, std::vector<uint8_t>* outRgba, bool measureFlow,
-                       std::string& err);
+    bool stitchRgbImpl(const uint8_t *rgb0, const uint8_t *rgb1,
+                       const orbiscore::StitchGpuParams &params, int eqW, int eqH,
+                       std::vector<uint8_t> *outRgba, bool measureFlow, std::string &err);
 
     struct Impl;
-    Impl* d = nullptr;
+    Impl *d = nullptr;
     bool m_ready = false;
     bool m_reframeReady = false;
     bool m_viewReady = false;

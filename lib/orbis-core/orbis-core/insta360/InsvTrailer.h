@@ -7,8 +7,8 @@
 #include <string>
 #include <vector>
 
-#include <orbis-core/metadata/Imu.h>   // orbiscore::ImuSample
-#include <orbis-core/Ycbcr.h> // orbiscore::YcbcrCoding
+#include <orbis-core/metadata/Imu.h> // orbiscore::ImuSample
+#include <orbis-core/Ycbcr.h>        // orbiscore::YcbcrCoding
 #include <orbis-core/stitch/LensProfile.h>
 
 namespace orbiscore {
@@ -76,7 +76,7 @@ struct InsvMakerNotes {
 constexpr uint64_t kInsvGroupIntervalPhotos = 5;
 
 // The profile named `name` in `notes`, or nullptr.
-const LensProfile* FindLensProfile(const InsvMakerNotes& notes, const std::string& name);
+const LensProfile *FindLensProfile(const InsvMakerNotes &notes, const std::string &name);
 
 // The trailer's 0x300 record holds one orbiscore::ImuSample (Imu.h) per IMU
 // reading; its raw timestamp is ExifTool's "Time Code" * 1000, ~1000 apart at
@@ -87,8 +87,8 @@ const LensProfile* FindLensProfile(const InsvMakerNotes& notes, const std::strin
 // exposure time in effect at `timestamp` (needed to model motion blur / CMOS
 // readout skew when de-rotating with the gyro).
 struct ExposureSample {
-    uint64_t timestamp = 0;    // same clock as ImuSample::timestamp
-    double exposure_time = 0;  // seconds
+    uint64_t timestamp = 0;   // same clock as ImuSample::timestamp
+    double exposure_time = 0; // seconds
 };
 
 // One sample of the flight controller's attitude from the trailer's 0x2500
@@ -198,7 +198,7 @@ struct InsvTelemetry {
 //
 // Returns std::nullopt if the file has no recognizable trailer (magic number
 // mismatch) or the maker-notes record isn't found.
-std::optional<InsvMakerNotes> ReadInsvMakerNotes(const std::string& file_path);
+std::optional<InsvMakerNotes> ReadInsvMakerNotes(const std::string &file_path);
 
 // Recovers the *extended* fisheye calibration string (the Mei/MEI model Insta360
 // Studio stitches with -- see orbiscore::LensCalibExt). Unlike the short "p2_" string
@@ -210,7 +210,7 @@ std::optional<InsvMakerNotes> ReadInsvMakerNotes(const std::string& file_path);
 // no trailer or no extended string is present (older firmware / spliced
 // calibration-only trailers) -- callers fall back to the short "p2_" form.
 // Hand the result to orbiscore::ParseExtendedCalibrationString.
-std::optional<std::string> ReadInsvExtendedCalibrationString(const std::string& file_path);
+std::optional<std::string> ReadInsvExtendedCalibrationString(const std::string &file_path);
 
 // The camera's own preview picture from the trailer's 0x200 record, in
 // either of two layouts: the X5's (docs/formats/insta360-x5.md §4.3), an
@@ -228,7 +228,7 @@ struct InsvThumbnail {
     YcbcrCoding coding{YcbcrMatrix::Bt601, false};
     std::vector<uint8_t> nv12; // width * height * 3 / 2 bytes
 };
-std::optional<InsvThumbnail> ReadInsvThumbnail(const std::string& file_path);
+std::optional<InsvThumbnail> ReadInsvThumbnail(const std::string &file_path);
 
 // Every record of the trailer in the order the walk finds them (from the
 // file's end; the locator table included), with the footer's trailer size
@@ -236,21 +236,21 @@ std::optional<InsvThumbnail> ReadInsvThumbnail(const std::string& file_path);
 // what a clip report lists. Reads no payload but the locator table's.
 // nullopt when the file has no Insta360 trailer.
 struct InsvRecordInfo {
-    uint16_t id = 0;     // as ReadInsvRecord takes it: type << 8 | format
-    uint32_t size = 0;   // payload bytes
-    int64_t offset = 0;  // of the payload, from the file's start
+    uint16_t id = 0;    // as ReadInsvRecord takes it: type << 8 | format
+    uint32_t size = 0;  // payload bytes
+    int64_t offset = 0; // of the payload, from the file's start
 };
 struct InsvTrailerInfo {
     uint32_t trailer_size = 0;
     uint32_t version = 0;
     std::vector<InsvRecordInfo> records;
 };
-std::optional<InsvTrailerInfo> ListInsvRecords(const std::string& file_path);
+std::optional<InsvTrailerInfo> ListInsvRecords(const std::string &file_path);
 
 // The payload of the trailer's record `id` (e.g. 0x500, the ONE X2's lens-1
 // first frame, docs/formats/insta360-one-x2.md §4), only that record read;
 // std::nullopt when the file has no trailer or no such record.
-std::optional<std::vector<uint8_t>> ReadInsvRecord(const std::string& file_path, uint16_t id);
+std::optional<std::vector<uint8_t>> ReadInsvRecord(const std::string &file_path, uint16_t id);
 
 // Record 128 (TimeMap), written by Insta360 software into a file it
 // re-wrote: each frame's time in the original recording.
@@ -269,7 +269,7 @@ struct InsvTimeMap {
 };
 // The file's time map, only that record read; nothing for a file as the
 // camera wrote it.
-std::optional<InsvTimeMap> ReadInsvTimeMap(const std::string& file_path);
+std::optional<InsvTimeMap> ReadInsvTimeMap(const std::string &file_path);
 
 // Parses the trailer's timed-telemetry records (0x300 IMU, 0x400 exposure,
 // 0x2500 attitude, 0x600 frame times, 0x1800 timelapse orientation; 0x700
@@ -286,7 +286,7 @@ std::optional<InsvTimeMap> ReadInsvTimeMap(const std::string& file_path);
 // (InsvModel::telemetryTickUs): the IMU, exposure, attitude, frame and
 // field-24 timestamps are handed out in microseconds, the unit ImuSample
 // promises (record 0x1800 gives seconds, so it needs no tick).
-std::optional<InsvTelemetry> ReadInsvTelemetry(const std::string& file_path,
+std::optional<InsvTelemetry> ReadInsvTelemetry(const std::string &file_path,
                                                std::size_t max_imu_samples = 0,
                                                double tick_us = 1.0);
 
@@ -300,7 +300,7 @@ std::optional<InsvTelemetry> ReadInsvTelemetry(const std::string& file_path,
 // its firmware (InsvModel::telemetryTickUs 0): the ONE R's stamps are
 // milliseconds on firmware 1.x and microseconds from 2.0
 // (docs/formats/insta360-one-r.md).
-double ReadInsvTelemetryTickUs(const std::string& file_path, double fps);
+double ReadInsvTelemetryTickUs(const std::string &file_path, double fps);
 
 // Seconds of the camera's clock per second of the clip's video: 1 for a
 // normal clip; a timelapse's frame interval times the stored rate (60 for
@@ -310,19 +310,19 @@ double ReadInsvTelemetryTickUs(const std::string& file_path, double fps);
 // where the file has no field 196. The IMU, exposure, GPS and attitude
 // records run on the camera's clock, so this turns video time into theirs
 // (docs/formats/antigravity-a1.md, *Slow motion and timelapse*).
-double CaptureScale(const InsvTelemetry& tele, double fps);
+double CaptureScale(const InsvTelemetry &tele, double fps);
 
 // The log profile a field 22 value is, by Insta360's name ("I-Log" for
 // "I_Log", "LOG" for the ONE R's "log"); "" when it isn't one.
-std::string InsvLogProfile(const std::string& gamma_mode);
+std::string InsvLogProfile(const std::string &gamma_mode);
 
 // One GPS fix from the trailer's 0x700 record (docs/formats/insta360-x5.md §8).
 struct InsvGpsFix {
-    int64_t unix_ms = 0;      // when the fix was taken, Unix time (UTC)
-    double latitude = 0;      // degrees, north positive
-    double longitude = 0;     // degrees, east positive
-    double speed_mps = 0;     // over ground
-    double heading_deg = 0;   // course over ground, clockwise from north; -1 standing still
+    int64_t unix_ms = 0;    // when the fix was taken, Unix time (UTC)
+    double latitude = 0;    // degrees, north positive
+    double longitude = 0;   // degrees, east positive
+    double speed_mps = 0;   // over ground
+    double heading_deg = 0; // course over ground, clockwise from north; -1 standing still
     double altitude_m = 0;
 };
 
@@ -351,7 +351,7 @@ struct InsvGps {
 };
 
 // Decodes the 0x700 payload `payload` into fixes (as InsvGps::fixes).
-std::vector<InsvGpsFix> ParseInsvGps(const std::vector<uint8_t>& payload);
+std::vector<InsvGpsFix> ParseInsvGps(const std::vector<uint8_t> &payload);
 
 // The clip's GPS track; only records 0x101, 0x700, 0x600 and, to line it
 // up without field 98, 0x2500 and 0x8000 are read. `tick_us` as for
@@ -360,7 +360,7 @@ std::vector<InsvGpsFix> ParseInsvGps(const std::vector<uint8_t>& payload);
 // time).
 // nullopt when the file has no trailer; empty fixes when it has no GPS
 // record.
-std::optional<InsvGps> ReadInsvGps(const std::string& file_path, double tick_us = 1.0,
+std::optional<InsvGps> ReadInsvGps(const std::string &file_path, double tick_us = 1.0,
                                    double capture_scale = 1.0);
 
 // One list of the trailer's 0xa00 record, the camera's `anchors`
@@ -377,7 +377,7 @@ constexpr uint8_t kAnchorHighlights = 1;
 // Decodes the 0xa00 payload: back-to-back {u8 type, u32 count, count x u64}
 // lists. Stops at the first list that runs past the end, keeping those
 // before it.
-std::vector<InsvAnchorList> ParseInsvAnchors(const std::vector<uint8_t>& payload);
+std::vector<InsvAnchorList> ParseInsvAnchors(const std::vector<uint8_t> &payload);
 
 // The clip's highlight marks, with what lines them up with the video; only
 // records 0x101, 0xa00, 0x600 and 0x8000 are read.
@@ -392,7 +392,7 @@ struct InsvHighlights {
 };
 // nullopt when the file has no trailer; no marks when it has no 0xa00
 // record, no type-1 list or no field 24 to time them by.
-std::optional<InsvHighlights> ReadInsvHighlights(const std::string& file_path,
+std::optional<InsvHighlights> ReadInsvHighlights(const std::string &file_path,
                                                  double tick_us = 1.0);
 
 // Returns the raw bytes of the trailer itself -- everything from the end of
@@ -410,7 +410,7 @@ std::optional<InsvHighlights> ReadInsvHighlights(const std::string& file_path,
 // ANY file makes that file's calibration parseable exactly as if it were the
 // original. ReadInsvExtendedCalibrationString scans it for the extended
 // calibration string.
-std::vector<uint8_t> ExtractRawTrailer(const std::string& file_path);
+std::vector<uint8_t> ExtractRawTrailer(const std::string &file_path);
 
 // The file's own name as the camera gave it, from the card path it writes
 // into the MP4 header (`moov` / `udta` / `free`, `C:\DCIM\…\VID_….insv`;
@@ -419,6 +419,6 @@ std::vector<uint8_t> ExtractRawTrailer(const std::string& file_path);
 // name, without the folders. It survives the file being renamed, so it gives
 // a renamed clip its recording time and its proxy back. std::nullopt when
 // the file holds none.
-std::optional<std::string> ReadInsvHeldName(const std::string& file_path);
+std::optional<std::string> ReadInsvHeldName(const std::string &file_path);
 
 } // namespace orbiscore

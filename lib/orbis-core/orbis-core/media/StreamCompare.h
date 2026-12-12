@@ -23,13 +23,13 @@ struct StreamDifference {
 // Every field in which `other` is coded unlike `first`: codec, size, pixel
 // format, time base and the codec header (its size, or else the first byte
 // that differs, with both bytes). Empty when they match.
-std::vector<StreamDifference> CompareLensStreams(const AVStream* first, const AVStream* other);
+std::vector<StreamDifference> CompareLensStreams(const AVStream *first, const AVStream *other);
 // The same for a decoded picture (size and pixel format) against the first
 // photo of a series, as its stream describes it.
 std::vector<StreamDifference> ComparePicture(int firstWidth, int firstHeight, int firstFormat,
-                                             const AVFrame* other);
+                                             const AVFrame *other);
 
 // "size 3840x3840 against 2880x2880; codec header ..." for an error message.
-std::string DescribeDifferences(const std::vector<StreamDifference>& diffs);
+std::string DescribeDifferences(const std::vector<StreamDifference> &diffs);
 
 } // namespace orbiscore

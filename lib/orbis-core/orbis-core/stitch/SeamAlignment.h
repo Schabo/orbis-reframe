@@ -74,20 +74,20 @@ struct SeamFrame {
 int64_t SnapToKeyframeMs(int64_t ms, double fps);
 
 // Converts a decoded lens pair (full-res RGB) to a SeamFrame.
-SeamFrame MakeSeamFrame(const Image& lens0, const Image& lens1);
+SeamFrame MakeSeamFrame(const Image &lens0, const Image &lens1);
 
 // `cal` / `params` / `streamW` / `streamH` are what the stitch is configured
 // with (params.seam is ignored -- the fit starts from none). Needs the
 // extended MEI calibration. `cancel` (optional) is polled between steps.
-SeamAlignmentResult EstimateSeamAlignment(const CameraCalibration& cal, const StitchParams& params,
+SeamAlignmentResult EstimateSeamAlignment(const CameraCalibration &cal, const StitchParams &params,
                                           int streamW, int streamH,
-                                          const std::vector<SeamFrame>& frames,
-                                          const std::atomic<bool>* cancel = nullptr);
+                                          const std::vector<SeamFrame> &frames,
+                                          const std::atomic<bool> *cancel = nullptr);
 
 // The RMS offset between the lenses (as SeamAlignmentResult::offsetAfterDeg)
 // with the stitch as `params` has it, params.seam included; < 0 when no block
 // has enough detail. For checking a correction on other frames.
-double MeasureSeamOffset(const CameraCalibration& cal, const StitchParams& params, int streamW,
-                         int streamH, const std::vector<SeamFrame>& frames);
+double MeasureSeamOffset(const CameraCalibration &cal, const StitchParams &params, int streamW,
+                         int streamH, const std::vector<SeamFrame> &frames);
 
 } // namespace orbiscore

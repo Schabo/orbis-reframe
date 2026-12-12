@@ -38,19 +38,19 @@ class FisheyeDemux {
 public:
     FisheyeDemux() = default;
     ~FisheyeDemux();
-    FisheyeDemux(const FisheyeDemux&) = delete;
-    FisheyeDemux& operator=(const FisheyeDemux&) = delete;
+    FisheyeDemux(const FisheyeDemux &) = delete;
+    FisheyeDemux &operator=(const FisheyeDemux &) = delete;
 
     // Opens `path`, inventories its video streams, and spins up a persistent
     // decoder per lens. Returns false with `err` set on failure.
-    bool open(const std::string& path, std::string& err);
+    bool open(const std::string &path, std::string &err);
     // The same for lenses that may come from several files (LensDemuxer::open).
-    bool open(const std::vector<LensSource>& lenses, std::string& err);
+    bool open(const std::vector<LensSource> &lenses, std::string &err);
     // A clip in parts, played back to back (LensDemuxer::open).
-    bool open(const std::vector<ClipPart>& parts, std::string& err);
+    bool open(const std::vector<ClipPart> &parts, std::string &err);
 
     int lensCount() const { return m_demux.lensCount(); }
-    const InsvStreamInfo& lens(int i) const { return m_demux.lens(i); }
+    const InsvStreamInfo &lens(int i) const { return m_demux.lens(i); }
     // Lens `i`'s picture, as a read gives it: its part of the stream's frame
     // (LensSource::rect), the whole frame for a lens with a stream of its
     // own. Smaller than lens(i)'s size where lenses share a frame (a photo
@@ -62,16 +62,16 @@ public:
     // + decode forward to the first frame at or after the timestamp. Moves the
     // sequential playhead. Returns false with `err` set on
     // failure.
-    bool readFrameAt(int lens, int64_t timestampMs, Image& out, std::string& err);
+    bool readFrameAt(int lens, int64_t timestampMs, Image &out, std::string &err);
 
     // Positions the shared playhead so the next readNextPair() returns the first
     // fully-decoded frame pair at or after `timestampMs`. A target a little
     // ahead, with no keyframe since the last pair read, decodes forward from
     // there instead of from the keyframe again (LensDemuxer). Returns false
     // with `err` set on failure.
-    bool seekTo(int64_t timestampMs, std::string& err);
+    bool seekTo(int64_t timestampMs, std::string &err);
     // See LensDemuxer::seekToUs.
-    bool seekToUs(int64_t fromUs, std::string& err);
+    bool seekToUs(int64_t fromUs, std::string &err);
 
     // The keyframe nearest `timestampMs` (lens 0's index), in ms as a read
     // reports its frame (MsOfUs), so seekTo() of it lands on that keyframe
@@ -79,7 +79,7 @@ public:
     // unavailable. For scrubbing.
     int64_t nearestKeyframeMs(int64_t timestampMs) const;
     // See orbiscore::KeyframesAroundMs.
-    void keyframesAroundMs(int64_t timestampMs, int64_t& before, int64_t& after) const;
+    void keyframesAroundMs(int64_t timestampMs, int64_t &before, int64_t &after) const;
 
     // Returns the next lens-0 / lens-1 fisheye frame pair (RGB24) in play order,
     // each lens its part of its frame (LensSource::rect: a camera's proxy holds
@@ -89,20 +89,20 @@ public:
     // Returns false with `err` empty at end-of-stream, or `err` set on error.
     // A pair that fails to convert is an error and is gone: the next call
     // returns the pair after it. Requires exactly 2 lens streams.
-    bool readNextPair(Image& out0, Image& out1, FramePts* pts, std::string& err);
+    bool readNextPair(Image &out0, Image &out1, FramePts *pts, std::string &err);
 
 private:
     void close();
     // `frm` as RGB24 into `out`; false with `err` set if swscale can't.
-    bool convert(const AVFrame* frm, const InsvStreamInfo& stream, Image& out, std::string& err);
+    bool convert(const AVFrame *frm, const InsvStreamInfo &stream, Image &out, std::string &err);
     // Cuts lens `lens`'s part (m_rect) out of `img`; a whole frame stays.
-    void crop(int lens, Image& img) const;
+    void crop(int lens, Image &img) const;
     // Lens `lens`'s part of `from` into `out` (`from` itself: a whole frame).
-    void cropInto(int lens, const Image& from, Image& out) const;
+    void cropInto(int lens, const Image &from, Image &out) const;
 
     LensDemuxer m_demux;
     Image m_frame; // both lenses' frame converted, kept for the next (readNextPair)
-    SwsContext* m_sws = nullptr;
+    SwsContext *m_sws = nullptr;
     int m_swsSrcFullRange = -1; // last range fed to sws_setColorspaceDetails (-1 = unset)
     int m_swsCoefId = -1;       // last SWS_CS_* matrix id set
     LensRect m_rect[2];         // each lens's part of its frame, the first part's

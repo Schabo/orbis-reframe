@@ -13,7 +13,7 @@
 
 #include <orbis-core/metadata/Imu.h>        // orbiscore::ImuTrack
 #include <orbis-core/stab/GyroStabilizer.h> // orbiscore::GyroStabilizer / StabConfig
-#include <IStitchSource.h>  // stitch::CaptureTiming
+#include <IStitchSource.h>                  // stitch::CaptureTiming
 
 #include "PlaybackController.h" // PlaybackController::StabProvider
 

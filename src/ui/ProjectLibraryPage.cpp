@@ -154,7 +154,8 @@ public:
 
 } // namespace
 
-ProjectCardList::ProjectCardList(QWidget *parent) : QListWidget(parent)
+ProjectCardList::ProjectCardList(QWidget *parent)
+    : QListWidget(parent)
 {
     setObjectName(QStringLiteral("projectList"));
     setViewMode(QListView::IconMode);
@@ -180,10 +181,7 @@ QSize ProjectCardList::thumbnailSize() const
     return {int(std::lround(kThumbW * m_scale)), int(std::lround(kThumbH * m_scale))};
 }
 
-void ProjectCardList::applyGridSize()
-{
-    setGridSize(cardSize() + QSize(spacing(), spacing()));
-}
+void ProjectCardList::applyGridSize() { setGridSize(cardSize() + QSize(spacing(), spacing())); }
 
 void ProjectCardList::setScale(double scale)
 {
@@ -211,7 +209,8 @@ void ProjectCardList::wheelEvent(QWheelEvent *e)
 }
 
 ProjectLibraryPage::ProjectLibraryPage(ProjectLibrary *library, QWidget *parent)
-    : QWidget(parent), m_library(library)
+    : QWidget(parent)
+    , m_library(library)
 {
     setObjectName(QStringLiteral("projectLibrary"));
     // A QWidget subclass paints its stylesheet background only when asked.
@@ -219,12 +218,12 @@ ProjectLibraryPage::ProjectLibraryPage(ProjectLibrary *library, QWidget *parent)
 
     auto *title = new QLabel(tr("Projects"), this);
     title->setObjectName(QStringLiteral("projectLibraryTitle"));
-    auto *openOther = new QPushButton(theme::icon(QStringLiteral("folder-open")),
-                                      tr("&Open other…"), this);
+    auto *openOther =
+        new QPushButton(theme::icon(QStringLiteral("folder-open")), tr("&Open other…"), this);
     openOther->setObjectName(QStringLiteral("openOtherButton"));
     openOther->setToolTip(tr("Open a project file that isn't in this list"));
-    auto *newProject = new QPushButton(theme::icon(QStringLiteral("file-plus-2")),
-                                       tr("&New project…"), this);
+    auto *newProject =
+        new QPushButton(theme::icon(QStringLiteral("file-plus-2")), tr("&New project…"), this);
     newProject->setObjectName(QStringLiteral("newProjectButton"));
     newProject->setDefault(true);
     connect(openOther, &QPushButton::clicked, this, &ProjectLibraryPage::openOtherRequested);
@@ -246,9 +245,8 @@ ProjectLibraryPage::ProjectLibraryPage(ProjectLibrary *library, QWidget *parent)
         emit cardScaleChanged(scale);
         m_thumbTimer->start();
     });
-    connect(m_list, &QListWidget::itemActivated, this, [this](QListWidgetItem *item) {
-        emit openRequested(item->data(PathRole).toString());
-    });
+    connect(m_list, &QListWidget::itemActivated, this,
+            [this](QListWidgetItem *item) { emit openRequested(item->data(PathRole).toString()); });
     connect(m_list, &QListWidget::itemSelectionChanged, this, &ProjectLibraryPage::updateActions);
 
     // Per card: the context menu, and the keys while the list has focus.
@@ -271,9 +269,9 @@ ProjectLibraryPage::ProjectLibraryPage(ProjectLibrary *library, QWidget *parent)
     connect(m_duplicateAction, &QAction::triggered, this, &ProjectLibraryPage::duplicateSelected);
     m_showAction = new QAction(tr("Show in &file manager"), m_list);
     m_showAction->setObjectName(QStringLiteral("showProjectFolderAction"));
-    connect(m_showAction, &QAction::triggered, this, &ProjectLibraryPage::showSelectedInFileManager);
-    m_removeAction = new QAction(theme::icon(QStringLiteral("x")), tr("&Remove from list"),
-                                 m_list);
+    connect(m_showAction, &QAction::triggered, this,
+            &ProjectLibraryPage::showSelectedInFileManager);
+    m_removeAction = new QAction(theme::icon(QStringLiteral("x")), tr("&Remove from list"), m_list);
     m_removeAction->setObjectName(QStringLiteral("removeProjectAction"));
     m_removeAction->setToolTip(tr("Remove the project from this list. Its files are not deleted."));
     m_removeAction->setShortcuts({QKeySequence(Qt::Key_Delete), QKeySequence(Qt::Key_Backspace)});
@@ -281,8 +279,8 @@ ProjectLibraryPage::ProjectLibraryPage(ProjectLibrary *library, QWidget *parent)
     connect(m_removeAction, &QAction::triggered, this, &ProjectLibraryPage::removeSelected);
     auto *separator = new QAction(m_list);
     separator->setSeparator(true);
-    m_list->addActions({m_openAction, m_renameAction, m_duplicateAction, separator, m_showAction,
-                        m_removeAction});
+    m_list->addActions(
+        {m_openAction, m_renameAction, m_duplicateAction, separator, m_showAction, m_removeAction});
     m_list->setContextMenuPolicy(Qt::ActionsContextMenu);
 
     auto *empty = new QLabel(tr("No projects yet.\n\nNew project… starts one in its own folder. "
@@ -332,8 +330,8 @@ void ProjectLibraryPage::refresh()
     summaryPool().clear(); // an older refresh's queued reads
     m_list->clear();
     m_library->load();
-    m_folderLabel->setText(tr("Projects folder: %1")
-                               .arg(QDir::toNativeSeparators(m_library->projectsFolder())));
+    m_folderLabel->setText(
+        tr("Projects folder: %1").arg(QDir::toNativeSeparators(m_library->projectsFolder())));
 
     const auto entries = m_library->entries();
     const QSize thumbSize = m_list->thumbnailSize() * devicePixelRatio();
@@ -343,24 +341,23 @@ void ProjectLibraryPage::refresh()
         auto *item = new QListWidgetItem(QFileInfo(e.path).completeBaseName(), m_list);
         item->setData(PathRole, e.path);
         item->setData(SummaryReadRole, false);
-        item->setData(WhenRole, e.lastOpened.isValid()
-                                    ? tr("Opened %1").arg(whenText(e.lastOpened))
-                                    : tr("Saved %1").arg(whenText(e.sortTime)));
+        item->setData(WhenRole, e.lastOpened.isValid() ? tr("Opened %1").arg(whenText(e.lastOpened))
+                                                       : tr("Saved %1").arg(whenText(e.sortTime)));
         item->setData(DetailsRole, tr("Reading…"));
         item->setToolTip(QDir::toNativeSeparators(e.path));
 
         summaryPool().start(
             [this, generation, path = e.path, flatThumbnail = m_flatThumbnail, thumbSize] {
-            const ProjectSummary s = ProjectSummary::read(path);
-            QImage thumb;
-            if (s.firstClipFlat && flatThumbnail)
-                thumb = flatThumbnail(s.firstClip, thumbSize);
-            else if (!s.firstClip.isEmpty() && !s.firstClipFlat)
-                thumb = clipThumbnail(s.firstClip, thumbSize);
-            QMetaObject::invokeMethod(
-                this, [this, generation, s, thumb] { applySummary(generation, s, thumb); },
-                Qt::QueuedConnection);
-        });
+                const ProjectSummary s = ProjectSummary::read(path);
+                QImage thumb;
+                if (s.firstClipFlat && flatThumbnail)
+                    thumb = flatThumbnail(s.firstClip, thumbSize);
+                else if (!s.firstClip.isEmpty() && !s.firstClipFlat)
+                    thumb = clipThumbnail(s.firstClip, thumbSize);
+                QMetaObject::invokeMethod(
+                    this, [this, generation, s, thumb] { applySummary(generation, s, thumb); },
+                    Qt::QueuedConnection);
+            });
     }
     m_body->setCurrentIndex(entries.isEmpty() ? 1 : 0);
     if (m_list->count() > 0)
@@ -379,10 +376,11 @@ void ProjectLibraryPage::applySummary(int generation, const ProjectSummary &s, c
         if (item->data(PathRole).toString() != s.path)
             continue;
         item->setData(SummaryReadRole, true);
-        QString details = s.clipCount == 0 ? tr("Empty")
-                          : s.clipCount == 1
-                              ? tr("1 clip · %1").arg(durationText(s.durationMs))
-                              : tr("%1 clips · %2").arg(s.clipCount).arg(durationText(s.durationMs));
+        QString details =
+            s.clipCount == 0 ? tr("Empty")
+            : s.clipCount == 1
+                ? tr("1 clip · %1").arg(durationText(s.durationMs))
+                : tr("%1 clips · %2").arg(s.clipCount).arg(durationText(s.durationMs));
         QString problem;
         if (s.fileMissing)
             problem = tr("Project file not found");
@@ -433,30 +431,30 @@ void ProjectLibraryPage::rethumbnails()
             continue;
         const bool flat = item->data(FlatClipRole).toBool();
         const QString path = item->data(PathRole).toString();
-        summaryPool().start([this, generation, path, clip, flat, size,
-                             flatThumbnail = m_flatThumbnail] {
-            QImage thumb;
-            if (flat && flatThumbnail)
-                thumb = flatThumbnail(clip, size);
-            else if (!flat)
-                thumb = clipThumbnail(clip, size);
-            QMetaObject::invokeMethod(
-                this,
-                [this, generation, path, thumb] {
-                    if (generation != m_generation || thumb.isNull())
-                        return;
-                    for (int i = 0; i < m_list->count(); ++i) {
-                        QListWidgetItem *item = m_list->item(i);
-                        if (item->data(PathRole).toString() != path)
-                            continue;
-                        QImage t = thumb;
-                        t.setDevicePixelRatio(devicePixelRatio());
-                        item->setData(ThumbnailRole, t);
-                        break;
-                    }
-                },
-                Qt::QueuedConnection);
-        });
+        summaryPool().start(
+            [this, generation, path, clip, flat, size, flatThumbnail = m_flatThumbnail] {
+                QImage thumb;
+                if (flat && flatThumbnail)
+                    thumb = flatThumbnail(clip, size);
+                else if (!flat)
+                    thumb = clipThumbnail(clip, size);
+                QMetaObject::invokeMethod(
+                    this,
+                    [this, generation, path, thumb] {
+                        if (generation != m_generation || thumb.isNull())
+                            return;
+                        for (int i = 0; i < m_list->count(); ++i) {
+                            QListWidgetItem *item = m_list->item(i);
+                            if (item->data(PathRole).toString() != path)
+                                continue;
+                            QImage t = thumb;
+                            t.setDevicePixelRatio(devicePixelRatio());
+                            item->setData(ThumbnailRole, t);
+                            break;
+                        }
+                    },
+                    Qt::QueuedConnection);
+            });
     }
 }
 
@@ -508,8 +506,8 @@ QString ProjectLibraryPage::askName(const QString &title, const QString &text)
     if (m_namePrompt)
         return m_namePrompt(title, text);
     bool ok = false;
-    const QString name = QInputDialog::getText(this, title, tr("Project name:"), QLineEdit::Normal,
-                                               text, &ok);
+    const QString name =
+        QInputDialog::getText(this, title, tr("Project name:"), QLineEdit::Normal, text, &ok);
     return ok ? name : QString();
 }
 
@@ -570,8 +568,8 @@ void ProjectLibraryPage::showSelectedInFileManager()
 
 void ProjectLibraryPage::chooseProjectsFolder()
 {
-    const QString dir = QFileDialog::getExistingDirectory(this, tr("Projects folder"),
-                                                          m_library->projectsFolder());
+    const QString dir =
+        QFileDialog::getExistingDirectory(this, tr("Projects folder"), m_library->projectsFolder());
     if (dir.isEmpty())
         return;
     QString error;

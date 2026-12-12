@@ -33,7 +33,9 @@
 #include <cstdio>
 
 SmokeTest::SmokeTest(MainWindow *window, const QString &scriptPath, QObject *parent)
-    : QObject(parent), m_window(window), m_timer(new QTimer(this))
+    : QObject(parent)
+    , m_window(window)
+    , m_timer(new QTimer(this))
 {
     // Qt's own file dialog, whose name field the save-as step types into.
     QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
@@ -73,7 +75,8 @@ SmokeTest::SmokeTest(MainWindow *window, const QString &scriptPath, QObject *par
                     ++m_scan.ended;
                     m_scan.count = r ? int(r->scan.frames.size()) : 0;
                     m_scan.plates = r ? r->scan.plates : 0;
-                    m_scan.error = r ? QString::fromStdString(r->error) : QStringLiteral("no result");
+                    m_scan.error =
+                        r ? QString::fromStdString(r->error) : QStringLiteral("no result");
                 });
 #endif
 
@@ -235,7 +238,8 @@ void SmokeTest::tick()
         for (int y = 0; y < img.height(); y += 4) {
             const auto *row = reinterpret_cast<const QRgb *>(img.constScanLine(y));
             for (int x = 0; x < img.width(); x += 4) {
-                const double l = 0.299 * qRed(row[x]) + 0.587 * qGreen(row[x]) + 0.114 * qBlue(row[x]);
+                const double l =
+                    0.299 * qRed(row[x]) + 0.587 * qGreen(row[x]) + 0.114 * qBlue(row[x]);
                 sum += l;
                 sum2 += l * l;
                 ++n;
@@ -271,10 +275,13 @@ void SmokeTest::tick()
             fail(QStringLiteral("no viewport"));
             return;
         }
-        const QPointF a(arg(1).toDouble() * viewport->width(), arg(2).toDouble() * viewport->height());
-        const QPointF b(arg(3).toDouble() * viewport->width(), arg(4).toDouble() * viewport->height());
+        const QPointF a(arg(1).toDouble() * viewport->width(),
+                        arg(2).toDouble() * viewport->height());
+        const QPointF b(arg(3).toDouble() * viewport->width(),
+                        arg(4).toDouble() * viewport->height());
         auto send = [&](QEvent::Type type, QPointF at, Qt::MouseButtons buttons) {
-            QMouseEvent e(type, at, viewport->mapToGlobal(at), Qt::LeftButton, buttons, Qt::NoModifier);
+            QMouseEvent e(type, at, viewport->mapToGlobal(at), Qt::LeftButton, buttons,
+                          Qt::NoModifier);
             QCoreApplication::sendEvent(viewport, &e);
         };
         send(QEvent::MouseButtonPress, a, Qt::LeftButton);

@@ -34,7 +34,7 @@ public:
     virtual double warmupSeconds() const { return 0.5; }
     // `frames` interleaved frames in, the same number out (`in` == `out` is
     // allowed).
-    virtual void process(const float* in, float* out, int frames) = 0;
+    virtual void process(const float *in, float *out, int frames) = 0;
 };
 
 // The filter for `mode`; null for NoiseMode::Off (and for the voice modes
@@ -43,9 +43,9 @@ std::unique_ptr<NoiseFilter> makeNoiseFilter(NoiseMode mode, int sampleRate, int
 
 // Whether the voice modes can run: built with ONNX Runtime and the
 // DeepFilterNet model files found. Cheap (doesn't load the model).
-bool voiceModesAvailable(std::string* why = nullptr);
+bool voiceModesAvailable(std::string *why = nullptr);
 // voiceModesAvailable(), and ONNX Runtime and the model really load (loads
 // them now if needed; VoiceIsolator::ready). For diagnostics.
-bool voiceModesReady(std::string* why = nullptr);
+bool voiceModesReady(std::string *why = nullptr);
 
 } // namespace orbiscore

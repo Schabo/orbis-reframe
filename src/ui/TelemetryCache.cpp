@@ -71,8 +71,8 @@ struct TelemetryCache::Core {
     // `path` waits ahead of the others. `mx` held.
     void first(const QString &path)
     {
-        const auto it = std::find_if(queue.begin(), queue.end(),
-                                     [&](const Job &j) { return j.path == path; });
+        const auto it =
+            std::find_if(queue.begin(), queue.end(), [&](const Job &j) { return j.path == path; });
         if (it != queue.end() && it != queue.begin()) {
             Job j = std::move(*it);
             queue.erase(it);
@@ -109,7 +109,8 @@ struct TelemetryCache::Core {
 };
 
 TelemetryCache::TelemetryCache(ReadFn read, QObject *parent)
-    : QObject(parent), m_core(std::make_shared<Core>())
+    : QObject(parent)
+    , m_core(std::make_shared<Core>())
 {
     m_core->read = read ? std::move(read)
                         : ReadFn([](const std::string &path, const camera::ReadProgress &progress,
@@ -256,8 +257,8 @@ std::shared_ptr<const orbiscore::ImuTrack> TelemetryCache::track(const QString &
 
 TelemetryCache::TrackWait TelemetryCache::trackWait(const QString &path) const
 {
-    return [weak = std::weak_ptr<Core>(m_core),
-            path](const camera::ReadProgress &progress) -> std::shared_ptr<const orbiscore::ImuTrack> {
+    return [weak = std::weak_ptr<Core>(m_core), path](
+               const camera::ReadProgress &progress) -> std::shared_ptr<const orbiscore::ImuTrack> {
         const std::shared_ptr<Core> core = weak.lock();
         if (!core || path.isEmpty())
             return nullptr;

@@ -5,7 +5,7 @@
 
 namespace render {
 
-bool VulkanEffectsRing::init(const Device& dev, VkShaderStageFlags stages, std::string& err)
+bool VulkanEffectsRing::init(const Device &dev, VkShaderStageFlags stages, std::string &err)
 {
     destroy();
     m_dev = dev;
@@ -26,8 +26,8 @@ bool VulkanEffectsRing::init(const Device& dev, VkShaderStageFlags stages, std::
 
     VkPhysicalDeviceProperties props{};
     vkGetPhysicalDeviceProperties(dev.phys, &props);
-    const VkDeviceSize align = std::max<VkDeviceSize>(
-        1, props.limits.minUniformBufferOffsetAlignment);
+    const VkDeviceSize align =
+        std::max<VkDeviceSize>(1, props.limits.minUniformBufferOffsetAlignment);
     m_stride = (sizeof(Block) + align - 1) / align * align;
 
     VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
@@ -52,7 +52,7 @@ bool VulkanEffectsRing::init(const Device& dev, VkShaderStageFlags stages, std::
     VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
     ai.allocationSize = req.size;
     ai.memoryTypeIndex = type;
-    void* map = nullptr;
+    void *map = nullptr;
     if (type == UINT32_MAX || vkAllocateMemory(dev.device, &ai, nullptr, &m_mem) != VK_SUCCESS ||
         vkBindBufferMemory(dev.device, m_buf, m_mem, 0) != VK_SUCCESS ||
         vkMapMemory(dev.device, m_mem, 0, VK_WHOLE_SIZE, 0, &map) != VK_SUCCESS) {
@@ -60,7 +60,7 @@ bool VulkanEffectsRing::init(const Device& dev, VkShaderStageFlags stages, std::
         destroy();
         return false;
     }
-    m_map = static_cast<uint8_t*>(map);
+    m_map = static_cast<uint8_t *>(map);
 
     VkDescriptorPoolSize ps{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1};
     VkDescriptorPoolCreateInfo pi{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
@@ -112,7 +112,7 @@ void VulkanEffectsRing::destroy()
 
 void VulkanEffectsRing::bind(VkCommandBuffer cmd, VkPipelineBindPoint bindPoint,
                              VkPipelineLayout pipelineLayout, uint32_t set,
-                             const fx::Render& effects, const float frame[4],
+                             const fx::Render &effects, const float frame[4],
                              VkDescriptorSet lookSet, float canvasLabel)
 {
     const uint32_t slot = m_next.fetch_add(1, std::memory_order_relaxed) % kSlots;

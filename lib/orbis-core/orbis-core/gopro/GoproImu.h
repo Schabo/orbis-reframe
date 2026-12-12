@@ -16,7 +16,7 @@ namespace orbiscore {
 // its per-sample dTSMP / dSTMP (801.589 Hz on a MAX gyro that calls itself
 // 800). 0 when the samples carry no usable gyroscope. `ptsUs` is each
 // sample's packet time in the video, one per sample.
-double GoproGyroRateHz(const std::vector<GpmfSample>& samples, const std::vector<int64_t>& ptsUs);
+double GoproGyroRateHz(const std::vector<GpmfSample> &samples, const std::vector<int64_t> &ptsUs);
 
 // One file's motion as the stabilizer's ImuTrack: its gyro rows with the
 // nearest accelerometer row, in camera body axes (each stream's MTRX
@@ -25,8 +25,8 @@ double GoproGyroRateHz(const std::vector<GpmfSample>& samples, const std::vector
 // by `mode`'s IMU axes and picture lag (docs/formats/gopro-max.md,
 // *Telemetry*, *Gyro axes*). nullopt, with `err` saying why, when the
 // samples carry no usable gyroscope.
-std::optional<ImuTrack> MakeGoproImuTrack(const std::vector<GpmfSample>& samples,
-                                          const std::vector<int64_t>& ptsUs,
-                                          const GoproMode& mode, std::string& err);
+std::optional<ImuTrack> MakeGoproImuTrack(const std::vector<GpmfSample> &samples,
+                                          const std::vector<int64_t> &ptsUs, const GoproMode &mode,
+                                          std::string &err);
 
 } // namespace orbiscore

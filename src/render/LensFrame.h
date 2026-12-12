@@ -36,15 +36,15 @@ struct LensSlot {
     static constexpr int kBlurCellsW = 200;
     static constexpr int kBlurCellsH = 256;
     int fd[kImages] = {-1, -1, -1, -1, -1, -1}; // exporter keeps these; importers dup()
-    uint64_t memSize[kImages] = {};     // allocation size of each image
-    int lensW = 0;                      // Y extent; CbCr is (lensW/2, lensH/2)
+    uint64_t memSize[kImages] = {};             // allocation size of each image
+    int lensW = 0;                              // Y extent; CbCr is (lensW/2, lensH/2)
     int lensH = 0;
-    int bitDepth = 8;                   // 8 (R8 / R8G8 planes) or 10 (R16 / R16G16)
-    int flowW = 1;                      // the seam flow image's extent
+    int bitDepth = 8; // 8 (R8 / R8G8 planes) or 10 (R16 / R16G16)
+    int flowW = 1;    // the seam flow image's extent
     int flowH = 1;
-    uint64_t id = 0;                    // process-unique, the importer's cache key
-    uint8_t deviceUuid[16] = {};        // exporter's VkPhysicalDeviceIDProperties::deviceUUID;
-                                        // an importer on another GPU can't use the FDs
+    uint64_t id = 0;             // process-unique, the importer's cache key
+    uint8_t deviceUuid[16] = {}; // exporter's VkPhysicalDeviceIDProperties::deviceUUID;
+                                 // an importer on another GPU can't use the FDs
 };
 
 // One decoded frame, ready to draw. Holding it keeps its slot reserved: the

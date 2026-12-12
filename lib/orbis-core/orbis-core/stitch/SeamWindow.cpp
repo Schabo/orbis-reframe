@@ -73,9 +73,9 @@ float HalfToFloat(uint16_t h)
     return f;
 }
 
-void QuantiseSeamState(SeamState& s)
+void QuantiseSeamState(SeamState &s)
 {
-    auto q = [](float& v) { v = HalfToFloat(FloatToHalf(v)); };
+    auto q = [](float &v) { v = HalfToFloat(FloatToHalf(v)); };
     for (int b = 0; b < kSeamDepthBins; ++b) {
         q(s.q[b]);
         q(s.blend.cut[b]);
@@ -85,7 +85,7 @@ void QuantiseSeamState(SeamState& s)
             q(s.blend.veil[b][k]);
         }
     }
-    for (float& v : s.blend.colour)
+    for (float &v : s.blend.colour)
         q(v);
     q(s.depthConf);
 }
@@ -97,28 +97,25 @@ void SeamWindow::configure(double baselineM, double bandRad)
     reset();
 }
 
-void SeamWindow::setLensColour(const LensColour& c)
+void SeamWindow::setLensColour(const LensColour &c)
 {
     if (c == m_colour)
         return;
     m_colour = c;
-    for (Frame& f : m_frames)
+    for (Frame &f : m_frames)
         f.residualOk = SeamFrameResidual(*f.stats, m_bandRad, m_colour, f.residual);
 }
 
-void SeamWindow::reset()
-{
-    m_frames.clear();
-}
+void SeamWindow::reset() { m_frames.clear(); }
 
-void SeamWindow::measureTable(int64_t ptsMs, float* q) const
+void SeamWindow::measureTable(int64_t ptsMs, float *q) const
 {
     constexpr size_t BK = static_cast<size_t>(kSeamDepthBins) * kSeamDepthCands;
     std::vector<double> sum(BK, 0.0);
     int n = 0;
-    for (const Frame& f : m_frames)
+    for (const Frame &f : m_frames)
         if (f.pts < ptsMs && Within(f.pts, ptsMs, tuning.depthHalfMs)) {
-            const float* d = &f.depth->data[0][0];
+            const float *d = &f.depth->data[0][0];
             for (size_t i = 0; i < BK; ++i)
                 sum[i] += d[i];
             ++n;
@@ -135,7 +132,7 @@ void SeamWindow::measureTable(int64_t ptsMs, float* q) const
         q[b] = HalfToFloat(FloatToHalf(q[b]));
 }
 
-void SeamWindow::add(int64_t ptsMs, const SeamCosts& costs, const SeamCutStats& stats)
+void SeamWindow::add(int64_t ptsMs, const SeamCosts &costs, const SeamCutStats &stats)
 {
     if (!m_frames.empty() && ptsMs <= m_frames.back().pts)
         reset();
@@ -160,9 +157,9 @@ void SeamWindow::dropBefore(int64_t ptsMs)
 
 int64_t SeamWindow::lookAheadMs() const
 {
-    const SeamWindowTuning& T = tuning;
-    return static_cast<int64_t>(std::ceil(
-               std::max({T.depthHalfMs, T.cutHalfMs, T.localHalfMs, T.colourHalfMs}))) +
+    const SeamWindowTuning &T = tuning;
+    return static_cast<int64_t>(
+               std::ceil(std::max({T.depthHalfMs, T.cutHalfMs, T.localHalfMs, T.colourHalfMs}))) +
            1;
 }
 
@@ -173,10 +170,10 @@ int64_t SeamWindow::lookBackMs() const
     return lookAheadMs() + static_cast<int64_t>(std::ceil(tuning.depthHalfMs)) + 1;
 }
 
-bool SeamWindow::solve(int64_t ptsMs, SeamState& out) const
+bool SeamWindow::solve(int64_t ptsMs, SeamState &out) const
 {
     constexpr int B = kSeamDepthBins, K = kSeamDepthCands, R = kSeamCutRows;
-    const SeamWindowTuning& T = tuning;
+    const SeamWindowTuning &T = tuning;
     out = SeamState{};
 
     // The depth table.
@@ -184,9 +181,9 @@ bool SeamWindow::solve(int64_t ptsMs, SeamState& out) const
         std::vector<double> sum(static_cast<size_t>(B) * K, 0.0);
         double conf = 0;
         int n = 0;
-        for (const Frame& f : m_frames)
+        for (const Frame &f : m_frames)
             if (Within(f.pts, ptsMs, T.depthHalfMs)) {
-                const float* d = &f.depth->data[0][0];
+                const float *d = &f.depth->data[0][0];
                 for (size_t i = 0; i < sum.size(); ++i)
                     sum[i] += d[i];
                 conf += f.depth->meanConf;
@@ -207,7 +204,7 @@ bool SeamWindow::solve(int64_t ptsMs, SeamState& out) const
     {
         std::vector<double> sum(static_cast<size_t>(B) * R, 0.0);
         int n = 0;
-        for (const Frame& f : m_frames)
+        for (const Frame &f : m_frames)
             if (Within(f.pts, ptsMs, T.cutHalfMs)) {
                 for (size_t i = 0; i < sum.size(); ++i)
                     sum[i] += f.dis[i];
@@ -225,7 +222,7 @@ bool SeamWindow::solve(int64_t ptsMs, SeamState& out) const
     {
         std::vector<double> sum(B * 3, 0.0);
         int n = 0;
-        for (const Frame& f : m_frames)
+        for (const Frame &f : m_frames)
             if (Within(f.pts, ptsMs, T.localHalfMs)) {
                 for (int i = 0; i < B * 3; ++i)
                     sum[i] += f.veil[i];
@@ -239,7 +236,7 @@ bool SeamWindow::solve(int64_t ptsMs, SeamState& out) const
     {
         double sum[3] = {0, 0, 0};
         int n = 0;
-        for (const Frame& f : m_frames)
+        for (const Frame &f : m_frames)
             if (f.residualOk && Within(f.pts, ptsMs, T.colourHalfMs)) {
                 for (int k = 0; k < 3; ++k)
                     sum[k] += f.residual[k];
@@ -260,7 +257,7 @@ bool SeamWindow::solve(int64_t ptsMs, SeamState& out) const
         std::vector<float> local(B * 3);
         auto clean = std::make_unique<SeamCutStats>();
         int n = 0;
-        for (const Frame& f : m_frames)
+        for (const Frame &f : m_frames)
             if (Within(f.pts, ptsMs, T.localHalfMs)) {
                 *clean = *f.stats;
                 RemoveLensVeil(*clean, &out.blend.veil[0][0]);

@@ -27,7 +27,12 @@ namespace privacy {
 // What a region is, for the debug overlay and the stats: detected this frame;
 // filled in between / around detections; followed by the quad tracker,
 // verified against the plate or not.
-enum class RegionKind : uint8_t { Detected = 0, Filled = 1, Tracked = 2, Unverified = 3 };
+enum class RegionKind : uint8_t {
+    Detected = 0,
+    Filled = 1,
+    Tracked = 2,
+    Unverified = 3
+};
 
 struct BlurRegion {
     orbiscore::BlurQuad quad;
@@ -48,16 +53,16 @@ struct RemovedSpan {
 using RemovedSpans = std::vector<RemovedSpan>;
 
 // Whether `dir` (a unit direction in the sphere frame) lies inside the quad.
-bool quadContains(const orbiscore::BlurQuad& q, const float dir[3]);
+bool quadContains(const orbiscore::BlurQuad &q, const float dir[3]);
 
 // Hand-added blurs (BlurAddition.h): the frame of `a` nearest `ptsMs` within
 // half a frame at `fps`, else null.
-const BlurAddition::Frame* addedFrameAt(const BlurAddition& a, int64_t ptsMs, double fps);
+const BlurAddition::Frame *addedFrameAt(const BlurAddition &a, int64_t ptsMs, double fps);
 // Appends every addition's quad at `ptsMs`.
-void addedQuadsAt(const std::vector<BlurAddition>& adds, int64_t ptsMs, double fps,
-                  std::vector<orbiscore::BlurQuad>& out);
+void addedQuadsAt(const std::vector<BlurAddition> &adds, int64_t ptsMs, double fps,
+                  std::vector<orbiscore::BlurQuad> &out);
 // The last addition whose region at `ptsMs` contains `dir`, or -1.
-int addedAt(const std::vector<BlurAddition>& adds, int64_t ptsMs, double fps, const float dir[3]);
+int addedAt(const std::vector<BlurAddition> &adds, int64_t ptsMs, double fps, const float dir[3]);
 
 struct ScanFrame {
     int64_t tMs = 0; // source time of the decoded frame
@@ -75,19 +80,20 @@ struct PlateScan {
     };
     std::vector<Span> spans; // time order, disjoint
     double fps = 30.0;
-    int plates = 0; // tracks kept, summed over the spans
+    int plates = 0;    // tracks kept, summed over the spans
     std::string model; // the detector model's file name, for the record
     // Every scanned frame, in time order (empty regions included).
     std::vector<ScanFrame> frames;
 
     bool empty() const { return frames.empty(); }
     // The frame nearest `ptsMs` within half a frame, else null.
-    const ScanFrame* frameAt(int64_t ptsMs) const;
+    const ScanFrame *frameAt(int64_t ptsMs) const;
     // Appends the quads for the frame at `ptsMs` (none outside the scan),
     // leaving out those `removed` covers.
-    void quadsAt(int64_t ptsMs, std::vector<orbiscore::BlurQuad>& out, const RemovedSpans* removed = nullptr) const;
+    void quadsAt(int64_t ptsMs, std::vector<orbiscore::BlurQuad> &out,
+                 const RemovedSpans *removed = nullptr) const;
     // Whether `removed` covers region `r` of the frame at `tMs`.
-    static bool isRemoved(const BlurRegion& r, int64_t tMs, const RemovedSpans* removed);
+    static bool isRemoved(const BlurRegion &r, int64_t tMs, const RemovedSpans *removed);
 
     // Manual removal (BlurRemoval.h). The removal of `track` from `fromMs`
     // to its last region (fromMs <= its first region's time = all of it);
@@ -98,10 +104,10 @@ struct PlateScan {
     // removal's path over most of the samples this scan has frames for. A
     // removal that matches no track (rescanned away, or scanned elsewhere)
     // resolves to nothing.
-    RemovedSpans resolveRemovals(const std::vector<BlurRemoval>& removals) const;
+    RemovedSpans resolveRemovals(const std::vector<BlurRemoval> &removals) const;
     // The topmost region at `ptsMs` containing `dir` (sphere frame); its
     // track in *track. False when none does.
-    bool regionAt(int64_t ptsMs, const float dir[3], int32_t* track) const;
+    bool regionAt(int64_t ptsMs, const float dir[3], int32_t *track) const;
     // The scanned spans reach over [fromMs, toMs] (to within a frame).
     bool covers(int64_t fromMs, int64_t toMs) const;
     // Whether a span overlapping [fromMs, toMs] was scanned in a stitch other
@@ -111,13 +117,13 @@ struct PlateScan {
     // Fold in a newer scan of (part of) the same source: its span replaces
     // whatever this one had there; spans that touch join when scanned in the
     // same stitch.
-    void merge(const PlateScan& newer);
+    void merge(const PlateScan &newer);
 };
 
 // The cache file (binary, versioned). False with `err` on failure; a file of
 // another version (v1, or newer) reads as an error, so a stale cache is
 // rescanned. A v2 file reads with every span Corrected (how v2 scanned).
-bool savePlateScan(const PlateScan& scan, const std::string& path, std::string& err);
-bool loadPlateScan(const std::string& path, PlateScan& scan, std::string& err);
+bool savePlateScan(const PlateScan &scan, const std::string &path, std::string &err);
+bool loadPlateScan(const std::string &path, PlateScan &scan, std::string &err);
 
 } // namespace privacy

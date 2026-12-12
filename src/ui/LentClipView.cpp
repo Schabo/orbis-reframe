@@ -10,8 +10,12 @@
 
 LentClipView::LentClipView(ClipViewSource::Spec spec, std::shared_ptr<LayerLender> lender,
                            int clipId, int64_t startMs, int64_t endMs, bool leadIn)
-    : m_view(std::make_shared<ClipViewSource>(std::move(spec))), m_lender(std::move(lender)),
-      m_clipId(clipId), m_startMs(startMs), m_endMs(endMs), m_leadIn(leadIn)
+    : m_view(std::make_shared<ClipViewSource>(std::move(spec)))
+    , m_lender(std::move(lender))
+    , m_clipId(clipId)
+    , m_startMs(startMs)
+    , m_endMs(endMs)
+    , m_leadIn(leadIn)
 {
 }
 
@@ -33,10 +37,7 @@ bool LentClipView::open(std::string &, const std::atomic<bool> *)
     return true;
 }
 
-const std::string &LentClipView::lastError() const
-{
-    return m_own ? m_view->lastError() : m_error;
-}
+const std::string &LentClipView::lastError() const { return m_own ? m_view->lastError() : m_error; }
 
 void LentClipView::ask(int64_t fromMs)
 {
@@ -46,11 +47,11 @@ void LentClipView::ask(int64_t fromMs)
     m_lastUs = -1;
     m_error.clear(); // a new lease: an earlier failure to read its own is past
     // Playback lends only a NativeStitchSource (one with the fused view pass).
-    m_lease = m_lender->ask(m_clipId, std::max<int64_t>(0, fromMs), m_endMs, m_leadIn,
-                            [view = m_view](stitch::IStitchSource &src, exportpipe::VideoFrame &out) {
-                                return view->readFrom(static_cast<stitch::NativeStitchSource &>(src),
-                                                      out);
-                            });
+    m_lease = m_lender->ask(
+        m_clipId, std::max<int64_t>(0, fromMs), m_endMs, m_leadIn,
+        [view = m_view](stitch::IStitchSource &src, exportpipe::VideoFrame &out) {
+            return view->readFrom(static_cast<stitch::NativeStitchSource &>(src), out);
+        });
 }
 
 const exportpipe::VideoFrame *LentClipView::fallBack(int64_t us)
@@ -66,7 +67,8 @@ const exportpipe::VideoFrame *LentClipView::fallBack(int64_t us)
     // (the next one, at the cut). Else on the processor.
     const core::GpuMemory mem = core::sharedDeviceMemory();
     const uint64_t clip = core::clipGpuBytes();
-    const bool cpuDecode = mem.known && clip > 0 && mem.headroom() < core::gpuMargin(mem) + 2 * clip;
+    const bool cpuDecode =
+        mem.known && clip > 0 && mem.headroom() < core::gpuMargin(mem) + 2 * clip;
     core::log::Info("[inset] a crossfade's layer opens its own stitch of clip %d at %lld ms%s\n",
                     m_clipId, static_cast<long long>(us / 1000),
                     cpuDecode ? ", decoded on the processor: the graphics card keeps its room for "
@@ -96,8 +98,7 @@ const exportpipe::VideoFrame *LentClipView::frameAtUs(int64_t us)
     // anchors here, reads on there, and anchors again when it falls
     // behind). Asked from the file's start at the earliest, as ask() does:
     // a layer starting on the file's first frame isn't behind its lease.
-    const int64_t from =
-        std::max<int64_t>(0, int64_t(std::floor((us - halfFrameUs) / 1000.0)));
+    const int64_t from = std::max<int64_t>(0, int64_t(std::floor((us - halfFrameUs) / 1000.0)));
     const int64_t readUs = m_haveCur ? m_cur.ptsUs : m_lastUs;
     const bool jump = readUs >= 0 ? (us + halfFrameUs < readUs || us > readUs + 1000000)
                                   : (m_lease && from + 1 < m_lease->fromMs());

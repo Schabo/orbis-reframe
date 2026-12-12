@@ -64,7 +64,7 @@ struct LensCalibExt {
     // idx 22-23 as the string has them, which the X5's reading has no
     // term for; a model that reads them places them (InsvModels.h).
     double unread[2] = {0, 0};
-    double w = 0, h = 0;        // combined-frame dims the cx/cy live in (VideoWindowOf)
+    double w = 0, h = 0; // combined-frame dims the cx/cy live in (VideoWindowOf)
     int type = 0;
     // Not in the string: the width of the sensor window fx/fy are given in
     // (on Insta360 files the trailer's field 27, InsvMakerNotes::crop_dst_w).
@@ -86,7 +86,7 @@ struct LensVideoWindow {
     double side = 0;
 };
 
-inline LensVideoWindow VideoWindowOf(const LensCalibExt& e, int lens)
+inline LensVideoWindow VideoWindowOf(const LensCalibExt &e, int lens)
 {
     const double halfW = e.w * 0.5;
     const double side = e.h > 0 ? std::min(halfW, e.h) : halfW;
@@ -146,7 +146,7 @@ struct LensMask {
 // Exchanges the two lenses' radial models: focal length (fx, fy) and
 // radial distortion (k1-k4). What a camera whose strings carry each lens's
 // in the other's place needs (orbiscore::InsvModel::radialModelsExchanged).
-inline void ExchangeRadialModels(LensCalibExt& a, LensCalibExt& b)
+inline void ExchangeRadialModels(LensCalibExt &a, LensCalibExt &b)
 {
     std::swap(a.fx, b.fx);
     std::swap(a.fy, b.fy);

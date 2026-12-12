@@ -11,8 +11,8 @@
 // --render de-rotate2d bakes gyro + residual into the pose and writes a flat
 // clip through the GPU reproject path (exportpipe::FlattenWriter) to eyeball.
 //
-// --diagnose adds a measure-only stabilization diagnostic: the camera is on a ~1 m stick, not a rigid mount, so the
-// shake is a stick swing -- largely *rotational* for far scene content and in
+// --diagnose adds a measure-only stabilization diagnostic: the camera is on a ~1 m stick, not a
+// rigid mount, so the shake is a stick swing -- largely *rotational* for far scene content and in
 // principle gyro-visible. This mode reports (1) the raw IMU gyro/accel spectra
 // (where is the stick resonance? what is the IMU's usable bandwidth?),
 // (2) what orbiscore::GyroStabilizer actually removes vs. the raw rotation, sweeping
@@ -34,13 +34,13 @@
 #include <string>
 #include <vector>
 
-#include <orbis-core/stab/GyroStabilizer.h>       // orbiscore::GyroStabilizer, StabConfig, MatrixToYawPitchRoll
-#include <ClipMetadata.h>         // camera::ReadClipImu
-#include <orbis-core/insta360/InsvModels.h>           // orbiscore::FindInsvModel (the telemetry clock tick)
-#include <orbis-core/insta360/InsvTrailer.h>          // orbiscore::ReadInsvTelemetry (the exposure record)
-#include <NativeStitchSource.h>   // stitch::NativeStitchSource, stitch::Frame
-#include <ProbeClip.h>            // stitch::ProbeClip
-#include <ClipSync.h>             // stitch::MeasureClipSync
+#include <orbis-core/stab/GyroStabilizer.h> // orbiscore::GyroStabilizer, StabConfig, MatrixToYawPitchRoll
+#include <ClipMetadata.h>                   // camera::ReadClipImu
+#include <orbis-core/insta360/InsvModels.h>  // orbiscore::FindInsvModel (the telemetry clock tick)
+#include <orbis-core/insta360/InsvTrailer.h> // orbiscore::ReadInsvTelemetry (the exposure record)
+#include <NativeStitchSource.h>              // stitch::NativeStitchSource, stitch::Frame
+#include <ProbeClip.h>                       // stitch::ProbeClip
+#include <ClipSync.h>                        // stitch::MeasureClipSync
 #include <orbis-core/stab/ResidualPanEstimator.h> // orbiscore::ResidualPanEstimator, ResidualTrack
 
 #include "ReframeFlatten.h" // exportpipe::FlattenWriter
@@ -52,7 +52,7 @@ constexpr double kPi = std::numbers::pi;
 constexpr double kDegToRad = kPi / 180.0;
 constexpr double kRadToDeg = 180.0 / kPi;
 
-[[noreturn]] void die(const std::string& what)
+[[noreturn]] void die(const std::string &what)
 {
     std::fprintf(stderr, "error: %s\n", what.c_str());
     std::exit(1);
@@ -63,28 +63,29 @@ struct Args {
     std::string output; // required when --render != off
     int64_t trimInMs = 0;
     int64_t trimOutMs = -1;
-    int workW = 1280;                       // analysis equirect width (2:1)
-    float residStrength = 0.5f;             // 0..1 -> high-pass window
-    std::string stabMode = "leanFollow";    // gyro: off | leanFollow | custom | horizonLock
-    float stabStrength = 0.5f;              // Lean-follow Strength for the gyro part
-    float directionMs = 0.0f;               // directionLock: the held heading's video time
-    float horizonGain = 1.0f;               // accel-fusion gain (horizonLock / any mode)
-    float accelLowPassHz = -1.0f;          // LP the accel before Mahony fusion (<0 = keep preset)
-    std::string gyroAxes;                   // "" = StabConfig default
-    float timeOffsetMs = 0.0f;              // explicit video->IMU offset (0 = derive from trailer)
-    float rsStitchMs[2] = {0.0f, 0.0f};     // per-lens row readout in the stitch (0 = off)
-    bool rsCols = false;                    // ... scanning fisheye columns instead of rows
-    std::string render = "off";             // off | none | derotate | derotate2d
+    int workW = 1280;                    // analysis equirect width (2:1)
+    float residStrength = 0.5f;          // 0..1 -> high-pass window
+    std::string stabMode = "leanFollow"; // gyro: off | leanFollow | custom | horizonLock
+    float stabStrength = 0.5f;           // Lean-follow Strength for the gyro part
+    float directionMs = 0.0f;            // directionLock: the held heading's video time
+    float horizonGain = 1.0f;            // accel-fusion gain (horizonLock / any mode)
+    float accelLowPassHz = -1.0f;        // LP the accel before Mahony fusion (<0 = keep preset)
+    std::string gyroAxes;                // "" = StabConfig default
+    float timeOffsetMs = 0.0f;           // explicit video->IMU offset (0 = derive from trailer)
+    float rsStitchMs[2] = {0.0f, 0.0f};  // per-lens row readout in the stitch (0 = off)
+    bool rsCols = false;                 // ... scanning fisheye columns instead of rows
+    std::string render = "off";          // off | none | derotate | derotate2d
     int outW = 1920, outH = 1080;
     int renderEqW = 0; // 0 => auto max(3840, 2*outW)
     double fovDeg = 90.0;
-    double baseYawDeg = 0.0, basePitchDeg = 0.0, baseRollDeg = 0.0; // static pose added to the render
+    double baseYawDeg = 0.0, basePitchDeg = 0.0,
+           baseRollDeg = 0.0; // static pose added to the render
     bool h265 = true;
     int64_t bitrateKbps = 40000;
-    bool diagnose = false;           // measure-only stabilization diagnostic
-    bool noAutoSync = false;         // don't derive timeOffsetSec from the 0x400 record
-    bool noUpRef = false;            // ignore ImuTrack::orientation
-    double stickLoHz = 1.0;          // shake / stick-resonance band of interest
+    bool diagnose = false;   // measure-only stabilization diagnostic
+    bool noAutoSync = false; // don't derive timeOffsetSec from the 0x400 record
+    bool noUpRef = false;    // ignore ImuTrack::orientation
+    double stickLoHz = 1.0;  // shake / stick-resonance band of interest
     double stickHiHz = 12.0;
     std::string diagCsv;             // optional: write per-frame diagnostic tracks here
     std::string dumpTrack;           // write the raw orientation track (video time) here
@@ -96,7 +97,7 @@ struct Args {
     bool haveLensOffset = false;
 };
 
-bool parseWxH(const std::string& s, int& w, int& h)
+bool parseWxH(const std::string &s, int &w, int &h)
 {
     const auto x = s.find('x');
     if (x == std::string::npos)
@@ -143,7 +144,7 @@ const char kUsage[] =
     "  --stab-in PATH     per-output-frame stab matrices (9 floats/line, row-major)\n"
     "                     instead of the gyro's (render only)\n";
 
-Args parseArgs(int argc, char** argv)
+Args parseArgs(int argc, char **argv)
 {
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
@@ -163,7 +164,7 @@ Args parseArgs(int argc, char** argv)
     }
     for (; i < argc; ++i) {
         const std::string k = argv[i];
-        auto next = [&](const char* name) -> std::string {
+        auto next = [&](const char *name) -> std::string {
             if (i + 1 >= argc)
                 die(std::string("missing value for ") + name);
             return argv[++i];
@@ -248,8 +249,7 @@ Args parseArgs(int argc, char** argv)
             if (const auto c = v.find(','); c != std::string::npos)
                 a.lensOffsetMs[1] = std::atof(v.c_str() + c + 1);
             a.haveLensOffset = true;
-        }
-        else if (k == "--stab-in")
+        } else if (k == "--stab-in")
             a.stabIn = next("--stab-in");
         else if (k == "--diag-csv")
             a.diagCsv = next("--diag-csv");
@@ -267,7 +267,7 @@ Args parseArgs(int argc, char** argv)
     return a;
 }
 
-orbiscore::StabConfig gyroConfig(const Args& a)
+orbiscore::StabConfig gyroConfig(const Args &a)
 {
     orbiscore::StabConfig c;
     if (a.stabMode == "off")
@@ -301,7 +301,7 @@ void identity3(float m[3][3])
 }
 
 // interleaved RGBA -> 8-bit luma (BT.601-ish, fast integer).
-void rgbaToGray(const uint8_t* rgba, uint8_t* gray, int n)
+void rgbaToGray(const uint8_t *rgba, uint8_t *gray, int n)
 {
     for (int i = 0; i < n; ++i) {
         const int r = rgba[i * 4 + 0], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2];
@@ -309,7 +309,7 @@ void rgbaToGray(const uint8_t* rgba, uint8_t* gray, int n)
     }
 }
 
-double rmsFirstDiff(const std::vector<double>& v)
+double rmsFirstDiff(const std::vector<double> &v)
 {
     if (v.size() < 2)
         return 0.0;
@@ -321,7 +321,7 @@ double rmsFirstDiff(const std::vector<double>& v)
     return std::sqrt(s / (v.size() - 1));
 }
 
-double rms(const std::vector<float>& v)
+double rms(const std::vector<float> &v)
 {
     if (v.empty())
         return 0.0;
@@ -331,7 +331,7 @@ double rms(const std::vector<float>& v)
     return std::sqrt(s / v.size());
 }
 
-float maxAbs(const std::vector<float>& v)
+float maxAbs(const std::vector<float> &v)
 {
     float m = 0.0f;
     for (float x : v)
@@ -352,7 +352,7 @@ struct SlicedImu {
     double srHz = 0.0;                        // sample rate from the median timestep
 };
 
-SlicedImu sliceImu(const std::vector<orbiscore::ImuSample>& s, double t0Sec, double t1Sec)
+SlicedImu sliceImu(const std::vector<orbiscore::ImuSample> &s, double t0Sec, double t1Sec)
 {
     SlicedImu o;
     if (s.size() < 2)
@@ -382,14 +382,14 @@ struct AxisMap {
     double sgn[3] = {1, 1, 1};
 };
 
-AxisMap parseAxisMap(const std::string& s)
+AxisMap parseAxisMap(const std::string &s)
 {
     AxisMap m;
     size_t start = 0;
     for (int k = 0; k < 3; ++k) {
         const size_t comma = s.find(',', start);
-        std::string tok = s.substr(start, comma == std::string::npos ? std::string::npos
-                                                                     : comma - start);
+        std::string tok =
+            s.substr(start, comma == std::string::npos ? std::string::npos : comma - start);
         start = comma == std::string::npos ? s.size() : comma + 1;
         while (!tok.empty() && (tok.front() == ' ' || tok.front() == '\t'))
             tok.erase(tok.begin());
@@ -406,7 +406,7 @@ AxisMap parseAxisMap(const std::string& s)
     return m;
 }
 
-std::array<double, 3> applyAxisMap(const AxisMap& m, const std::array<double, 3>& v)
+std::array<double, 3> applyAxisMap(const AxisMap &m, const std::array<double, 3> &v)
 {
     return {m.sgn[0] * v[m.idx[0]], m.sgn[1] * v[m.idx[1]], m.sgn[2] * v[m.idx[2]]};
 }
@@ -445,7 +445,7 @@ std::vector<std::string> properRotationAxisMaps()
 }
 
 // Cumulative trapezoidal integral of y(t) -> same length as t (starts at 0).
-std::vector<double> cumTrapz(const std::vector<double>& t, const std::vector<double>& y)
+std::vector<double> cumTrapz(const std::vector<double> &t, const std::vector<double> &y)
 {
     std::vector<double> o(t.size(), 0.0);
     for (size_t i = 1; i < t.size(); ++i)
@@ -459,19 +459,21 @@ double matRotationAngleDeg(const float m[3][3])
     return std::acos(std::clamp((tr - 1.0) / 2.0, -1.0, 1.0)) * kRadToDeg;
 }
 
-void printSpectrumLine(const char* label, const diag::Spectrum& sp, double loHz, double hiHz)
+void printSpectrumLine(const char *label, const diag::Spectrum &sp, double loHz, double hiHz)
 {
     if (sp.amp.empty()) {
         std::printf("  %-10s (no spectrum -- too few samples)\n", label);
         return;
     }
     const double bandHi = std::min(hiHz, sp.sampleRateHz * 0.5);
-    const diag::Peak pk = diag::dominantPeak(sp, loHz, bandHi); // peak *within* the band of interest
+    const diag::Peak pk =
+        diag::dominantPeak(sp, loHz, bandHi); // peak *within* the band of interest
     const double floor = diag::noiseFloor(sp);
     const double knee = diag::bandwidthKnee(sp, floor);
     std::printf("  %-10s in-band peak %6.2f Hz @ %.4g | band[%.1f-%.1f] RMS %.4g | "
                 "floor %.3g | bw-knee %5.0f Hz\n",
-                label, pk.freqHz, pk.amp, loHz, bandHi, diag::bandRms(sp, loHz, bandHi), floor, knee);
+                label, pk.freqHz, pk.amp, loHz, bandHi, diag::bandRms(sp, loHz, bandHi), floor,
+                knee);
 }
 
 // --- Block 0: exposure / motion-blur budget ---------------------------------
@@ -480,12 +482,12 @@ void printSpectrumLine(const char* label, const diag::Spectrum& sp, double loHz,
 // exposure -- motion blur that no geometric (per-frame or per-row) de-rotation
 // can remove. Long-shutter (low-light) footage of a high-frequency mount
 // resonance is blur-limited, not correction-limited.
-void diagExposureBlur(const std::vector<orbiscore::ExposureSample>& exp, const SlicedImu& s,
-                      double trimIn, double trimOut, int outH, double fovDeg, const Args& a)
+void diagExposureBlur(const std::vector<orbiscore::ExposureSample> &exp, const SlicedImu &s,
+                      double trimIn, double trimOut, int outH, double fovDeg, const Args &a)
 {
     std::printf("\n=== [0] exposure / motion-blur budget ===\n");
     std::vector<double> et;
-    for (const auto& e : exp) {
+    for (const auto &e : exp) {
         const double t = (static_cast<double>(e.timestamp) -
                           (exp.empty() ? 0.0 : static_cast<double>(exp.front().timestamp))) *
                          kImuTScale;
@@ -512,8 +514,8 @@ void diagExposureBlur(const std::vector<orbiscore::ExposureSample>& exp, const S
     const double rateRms = n ? std::sqrt(sq / n) * kRadToDeg : 0.0;
     const double blurDeg = rateRms * med;
     const double blurPx = outH > 0 && fovDeg > 0 ? blurDeg / fovDeg * outH : 0.0;
-    std::printf("  shutter (0x400)   median %.1f ms  [%.1f, %.1f]  (1/%.0f s)\n", med * 1e3, mn * 1e3,
-                mx * 1e3, med > 0 ? 1.0 / med : 0.0);
+    std::printf("  shutter (0x400)   median %.1f ms  [%.1f, %.1f]  (1/%.0f s)\n", med * 1e3,
+                mn * 1e3, mx * 1e3, med > 0 ? 1.0 / med : 0.0);
     std::printf("  gyro rate |w|     %.1f deg/s RMS (broadband)\n", rateRms);
     std::printf("  => intra-frame blur ~%.2f deg  (~%.1f px at %dp / %.0f deg FOV)\n", blurDeg,
                 blurPx, outH, fovDeg);
@@ -523,7 +525,7 @@ void diagExposureBlur(const std::vector<orbiscore::ExposureSample>& exp, const S
 }
 
 // --- Block 1: raw IMU gyro/accel spectra --------------------------------------
-void diagImuSpectra(const SlicedImu& s, const Args& a)
+void diagImuSpectra(const SlicedImu &s, const Args &a)
 {
     std::printf("\n=== [1] raw IMU spectra  (%zu samples over %.2f s, ~%.0f Hz) ===\n", s.t.size(),
                 s.t.empty() ? 0.0 : s.t.back() - s.t.front(), s.srHz);
@@ -531,8 +533,8 @@ void diagImuSpectra(const SlicedImu& s, const Args& a)
         std::printf("  (insufficient IMU samples in range)\n");
         return;
     }
-    const char* gl[3] = {"gyro.x", "gyro.y", "gyro.z"};
-    const char* al[3] = {"accel.x", "accel.y", "accel.z"};
+    const char *gl[3] = {"gyro.x", "gyro.y", "gyro.z"};
+    const char *al[3] = {"accel.x", "accel.y", "accel.z"};
     double gyroBandSq = 0.0, gyroKneeMax = 0.0;
     for (int k = 0; k < 3; ++k) {
         std::vector<double> col(s.t.size());
@@ -568,8 +570,9 @@ void diagImuSpectra(const SlicedImu& s, const Args& a)
 // track is level and any visible tilt comes from the IMU->sphere mapping.
 // A clip that records its own up (ImuTrack::orientation's up, a drone's attitude; `ref`,
 // kept with --no-up-ref) is compared against that too, on every sample.
-void diagHorizonVsGravity(const orbiscore::ImuTrack& imu, const std::vector<orbiscore::OrientationSample>& ref,
-                          double t0Sec, double t1Sec, const Args& a)
+void diagHorizonVsGravity(const orbiscore::ImuTrack &imu,
+                          const std::vector<orbiscore::OrientationSample> &ref, double t0Sec,
+                          double t1Sec, const Args &a)
 {
     orbiscore::StabConfig hc = orbiscore::StabConfig::preset(orbiscore::StabMode::HorizonLock);
     hc.gyroAxes = a.gyroAxes.empty() ? imu.axisMap : a.gyroAxes;
@@ -590,7 +593,7 @@ void diagHorizonVsGravity(const orbiscore::ImuTrack& imu, const std::vector<orbi
         return;
     }
     std::vector<orbiscore::ImuSample> s = imu.samples;
-    std::sort(s.begin(), s.end(), [](const orbiscore::ImuSample& x, const orbiscore::ImuSample& y) {
+    std::sort(s.begin(), s.end(), [](const orbiscore::ImuSample &x, const orbiscore::ImuSample &y) {
         return x.timestamp < y.timestamp;
     });
     const AxisMap am = parseAxisMap(hc.gyroAxes);
@@ -612,8 +615,9 @@ void diagHorizonVsGravity(const orbiscore::ImuTrack& imu, const std::vector<orbi
     std::vector<Acc> bins;
     for (size_t i = 1; i < s.size(); ++i) {
         const double tg = (static_cast<double>(s[i].timestamp) - ts0) * kImuTScale;
-        const double dt = (static_cast<double>(s[i].timestamp) -
-                           static_cast<double>(s[i - 1].timestamp)) * kImuTScale;
+        const double dt =
+            (static_cast<double>(s[i].timestamp) - static_cast<double>(s[i - 1].timestamp)) *
+            kImuTScale;
         const std::array<double, 3> ac =
             applyAxisMap(am, {s[i].accel[0], s[i].accel[1], s[i].accel[2]});
         if (!init) {
@@ -628,9 +632,10 @@ void diagHorizonVsGravity(const orbiscore::ImuTrack& imu, const std::vector<orbi
         const double tv = hl.videoTime(tg);
         const auto q = hl.rawOrientation(tv);
         const double w = q[0], x = q[1], y = q[2], z = q[3];
-        const double R[3][3] = {{1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)},
-                                {2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)},
-                                {2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)}};
+        const double R[3][3] = {
+            {1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)},
+            {2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)},
+            {2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)}};
         const std::array<double, 3> g =
             applyAxisMap(am, {s[i].gyro[0], s[i].gyro[1], s[i].gyro[2]});
         const double worldYaw = R[1][0] * g[0] + R[1][1] * g[1] + R[1][2] * g[2];
@@ -651,7 +656,7 @@ void diagHorizonVsGravity(const orbiscore::ImuTrack& imu, const std::vector<orbi
         fx /= fn;
         fz /= fn;
         // Roll / pitch of a body-frame up `v` (unit) carried into the world.
-        auto tilt = [&](const std::array<double, 3>& v, double& rollDeg, double& pitchDeg) {
+        auto tilt = [&](const std::array<double, 3> &v, double &rollDeg, double &pitchDeg) {
             double u[3];
             for (int r = 0; r < 3; ++r)
                 u[r] = R[r][0] * v[0] + R[r][1] * v[1] + R[r][2] * v[2];
@@ -662,23 +667,26 @@ void diagHorizonVsGravity(const orbiscore::ImuTrack& imu, const std::vector<orbi
             s[i].timestamp <= ref.back().timestamp) {
             while (j + 2 < ref.size() && ref[j + 1].timestamp <= s[i].timestamp)
                 ++j;
-            const orbiscore::OrientationSample& u0 = ref[j];
-            const orbiscore::OrientationSample& u1 = ref[j + 1];
-            const double span = static_cast<double>(u1.timestamp) - static_cast<double>(u0.timestamp);
+            const orbiscore::OrientationSample &u0 = ref[j];
+            const orbiscore::OrientationSample &u1 = ref[j + 1];
+            const double span =
+                static_cast<double>(u1.timestamp) - static_cast<double>(u0.timestamp);
             const double f =
-                span > 0.0 ? (static_cast<double>(s[i].timestamp) - static_cast<double>(u0.timestamp)) / span
-                           : 0.0;
+                span > 0.0
+                    ? (static_cast<double>(s[i].timestamp) - static_cast<double>(u0.timestamp)) /
+                          span
+                    : 0.0;
             std::array<double, 3> raw;
             for (int k = 0; k < 3; ++k)
                 raw[k] = u0.up[k] + f * (u1.up[k] - u0.up[k]);
             std::array<double, 3> v = applyAxisMap(am, raw);
             const double vn = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
             if (vn > 0.5) {
-                for (double& c : v)
+                for (double &c : v)
                     c /= vn;
                 double rollDeg, pitchDeg;
                 tilt(v, rollDeg, pitchDeg);
-                for (Acc* acc : {&total, &bins[b]}) {
+                for (Acc *acc : {&total, &bins[b]}) {
                     acc->rr += rollDeg;
                     acc->rp += pitchDeg;
                     ++acc->rn;
@@ -690,7 +698,7 @@ void diagHorizonVsGravity(const orbiscore::ImuTrack& imu, const std::vector<orbi
             continue;
         double rollDeg, pitchDeg;
         tilt({aLP[0] / m, aLP[1] / m, aLP[2] / m}, rollDeg, pitchDeg);
-        for (Acc* acc : {&total, &bins[b]}) {
+        for (Acc *acc : {&total, &bins[b]}) {
             acc->r += rollDeg;
             acc->p += pitchDeg;
             ++acc->n;
@@ -698,14 +706,15 @@ void diagHorizonVsGravity(const orbiscore::ImuTrack& imu, const std::vector<orbi
     }
     std::printf("  tilt of measured gravity vs. the track's up, in the forward view\n"
                 "  (roll: + = gravity leans right; pitch: + = gravity leans forward)%s\n",
-                haveRef ? "\n  accel on the quiet samples; ref = the track's own up, every sample" : "");
-    auto row = [&](const char* label, const Acc& acc) {
+                haveRef ? "\n  accel on the quiet samples; ref = the track's own up, every sample"
+                        : "");
+    auto row = [&](const char *label, const Acc &acc) {
         std::printf("  %8s", label);
         if (acc.n == 0)
             std::printf(" %7.0f%% %9s %9s", 0.0, "-", "-");
         else
-            std::printf(" %7.0f%% %9.2f %9.2f", 100.0 * acc.n / std::max(1L, acc.all), acc.r / acc.n,
-                        acc.p / acc.n);
+            std::printf(" %7.0f%% %9.2f %9.2f", 100.0 * acc.n / std::max(1L, acc.all),
+                        acc.r / acc.n, acc.p / acc.n);
         if (haveRef) {
             if (acc.rn == 0)
                 std::printf(" %9s %9s", "-", "-");
@@ -726,8 +735,8 @@ void diagHorizonVsGravity(const orbiscore::ImuTrack& imu, const std::vector<orbi
 }
 
 // --- Block 2: what GyroStabilizer removes vs. the raw rotation ---------------
-void diagIntegratedVsApplied(const SlicedImu& s, const orbiscore::GyroStabilizer& gyro,
-                             const orbiscore::StabConfig& gcfg, const Args& a)
+void diagIntegratedVsApplied(const SlicedImu &s, const orbiscore::GyroStabilizer &gyro,
+                             const orbiscore::StabConfig &gcfg, const Args &a)
 {
     std::printf("\n=== [2] raw rotation vs. applied correction  (map '%s', scale %.2f) ===\n",
                 gcfg.gyroAxes.c_str(), gcfg.gyroScale);
@@ -765,8 +774,8 @@ void diagIntegratedVsApplied(const SlicedImu& s, const orbiscore::GyroStabilizer
         appAngle[i] = matRotationAngleDeg(m);
     }
 
-    const char* rl[3] = {"raw.wx", "raw.wy", "raw.wz"};
-    const char* pl[3] = {"corr.yaw", "corr.pitch", "corr.roll"};
+    const char *rl[3] = {"raw.wx", "raw.wy", "raw.wz"};
+    const char *pl[3] = {"corr.yaw", "corr.pitch", "corr.roll"};
     for (int k = 0; k < 3; ++k) {
         std::vector<double> deg(s.t.size());
         for (size_t i = 0; i < s.t.size(); ++i)
@@ -786,23 +795,25 @@ void diagIntegratedVsApplied(const SlicedImu& s, const orbiscore::GyroStabilizer
         std::vector<double> deg(s.t.size());
         for (size_t i = 0; i < s.t.size(); ++i)
             deg[i] = rawAngle[k][i] * kRadToDeg;
-        const double b = diag::bandRms(diag::amplitudeSpectrum(deg, s.srHz), a.stickLoHz, a.stickHiHz);
+        const double b =
+            diag::bandRms(diag::amplitudeSpectrum(deg, s.srHz), a.stickLoHz, a.stickHiHz);
         rawBand += b * b;
     }
     rawBand = std::sqrt(rawBand);
     double appBand = 0.0;
     for (int k = 0; k < 3; ++k) {
-        const double b = diag::bandRms(diag::amplitudeSpectrum(appYpr[k], s.srHz), a.stickLoHz,
-                                       a.stickHiHz);
+        const double b =
+            diag::bandRms(diag::amplitudeSpectrum(appYpr[k], s.srHz), a.stickLoHz, a.stickHiHz);
         appBand += b * b;
     }
     appBand = std::sqrt(appBand);
     std::printf("  --> stick-band [%.1f-%.1f Hz]: raw rotation %.4g deg RMS, "
                 "applied correction %.4g deg RMS  (ratio %.2f)\n",
-                a.stickLoHz, a.stickHiHz, rawBand, appBand, rawBand > 1e-9 ? appBand / rawBand : 0.0);
+                a.stickLoHz, a.stickHiHz, rawBand, appBand,
+                rawBand > 1e-9 ? appBand / rawBand : 0.0);
 
     if (!a.diagCsv.empty()) {
-        FILE* f = std::fopen(a.diagCsv.c_str(), "w");
+        FILE *f = std::fopen(a.diagCsv.c_str(), "w");
         if (!f) {
             std::printf("  (could not open --diag-csv '%s')\n", a.diagCsv.c_str());
         } else {
@@ -823,12 +834,11 @@ void diagIntegratedVsApplied(const SlicedImu& s, const orbiscore::GyroStabilizer
 // Uses the estimator's already-collected forward-view pan path (accumulatedYaw/
 // Pitch, one entry per analysed frame interval) and the full IMU track (to
 // rebuild candidate gyro configs cheaply -- no re-stitch).
-void diagImageVsGyro(const orbiscore::ResidualPanEstimator& est,
-                     const orbiscore::ImuTrack& imu, const orbiscore::StabConfig& baseCfg,
-                     double fps, const Args& a)
+void diagImageVsGyro(const orbiscore::ResidualPanEstimator &est, const orbiscore::ImuTrack &imu,
+                     const orbiscore::StabConfig &baseCfg, double fps, const Args &a)
 {
     std::printf("\n=== [3] image-derived pan vs. gyro ===\n");
-    const std::vector<double>& it = est.times();
+    const std::vector<double> &it = est.times();
     if (it.size() < 16) {
         std::printf("  (too few analysed intervals: %zu)\n", it.size());
         return;
@@ -840,7 +850,7 @@ void diagImageVsGyro(const orbiscore::ResidualPanEstimator& est,
     const double imgSr = dts[dts.size() / 2] > 1e-9 ? 1.0 / dts[dts.size() / 2] : fps;
 
     // Image pan path (position, radians -> deg) and its spectrum.
-    auto toDeg = [](const std::vector<double>& v) {
+    auto toDeg = [](const std::vector<double> &v) {
         std::vector<double> o(v.size());
         for (size_t i = 0; i < v.size(); ++i)
             o[i] = v[i] * kRadToDeg;
@@ -854,14 +864,14 @@ void diagImageVsGyro(const orbiscore::ResidualPanEstimator& est,
     printSpectrumLine("img.yaw", imgYawSp, a.stickLoHz, std::min(a.stickHiHz, imgSr * 0.5));
     printSpectrumLine("img.pitch", imgPitchSp, a.stickLoHz, std::min(a.stickHiHz, imgSr * 0.5));
 
-    const double imgBand =
-        std::sqrt(std::pow(diag::bandRms(imgYawSp, a.stickLoHz, std::min(a.stickHiHz, imgSr * 0.5)), 2) +
-                  std::pow(diag::bandRms(imgPitchSp, a.stickLoHz, std::min(a.stickHiHz, imgSr * 0.5)), 2));
+    const double imgBand = std::sqrt(
+        std::pow(diag::bandRms(imgYawSp, a.stickLoHz, std::min(a.stickHiHz, imgSr * 0.5)), 2) +
+        std::pow(diag::bandRms(imgPitchSp, a.stickLoHz, std::min(a.stickHiHz, imgSr * 0.5)), 2));
 
     // Candidate sweep: axis map x scale x time-offset, scored against the image
     // pan-rate. Cheap: build() re-integrates ~1 kHz for the clip (few ms),
     // correctionMatrix() sampled only at the interval times.
-    auto imgRate = [](const std::vector<double>& pos) {
+    auto imgRate = [](const std::vector<double> &pos) {
         std::vector<double> r(pos.size(), 0.0);
         for (size_t i = 1; i < pos.size(); ++i)
             r[i] = pos[i] - pos[i - 1];
@@ -876,13 +886,14 @@ void diagImageVsGyro(const orbiscore::ResidualPanEstimator& est,
     struct Cand {
         std::string map;
         double scale = 1.0;
-        double lagSec = 0.0; // image lag vs. applied gyro at best correlation (sign not yet confirmed)
+        double lagSec =
+            0.0; // image lag vs. applied gyro at best correlation (sign not yet confirmed)
         double score = -2.0; // |corr(app yaw-rate, img yaw-rate)| + pitch, best over the shift
         double bandRatio = 0.0;
     };
     std::vector<Cand> ranked;
     orbiscore::GyroStabilizer g;
-    for (const std::string& mp : maps) {
+    for (const std::string &mp : maps) {
         for (double sc : scales) {
             orbiscore::StabConfig c = baseCfg;
             c.gyroAxes = mp;
@@ -914,7 +925,7 @@ void diagImageVsGyro(const orbiscore::ResidualPanEstimator& est,
             const int maxShift =
                 std::max(1, std::min<int>(8, static_cast<int>(std::lround(0.1 * imgSr))));
             for (int sh = -maxShift; sh <= maxShift; ++sh) {
-                auto shifted = [&](const std::vector<double>& v) {
+                auto shifted = [&](const std::vector<double> &v) {
                     std::vector<double> o(v.size(), 0.0);
                     for (int i = 0; i < static_cast<int>(v.size()); ++i) {
                         const int j = i + sh;
@@ -944,7 +955,7 @@ void diagImageVsGyro(const orbiscore::ResidualPanEstimator& est,
         }
     }
     std::sort(ranked.begin(), ranked.end(),
-              [](const Cand& x, const Cand& y) { return x.score > y.score; });
+              [](const Cand &x, const Cand &y) { return x.score > y.score; });
 
     std::printf("  image in-band pan  %.4g deg RMS  (yaw+pitch, [%.1f-%.1f Hz])\n", imgBand,
                 a.stickLoHz, std::min(a.stickHiHz, imgSr * 0.5));
@@ -989,10 +1000,10 @@ void diagImageVsGyro(const orbiscore::ResidualPanEstimator& est,
 // from video frame 0 -- no image analysis needed. Cross-check: a lock-in
 // between the raw forward-view image motion (`estRaw`, fed IDENTITY
 // de-rotation) and the axis-mapped gyro, demodulated at the stick resonance.
-void diagVideoImuSync(const orbiscore::ResidualPanEstimator& estRaw,
-                      const std::vector<orbiscore::ImuSample>& imu,
-                      const std::vector<orbiscore::ExposureSample>& exposure, double fps,
-                      const orbiscore::StabConfig& cfg, const Args& a)
+void diagVideoImuSync(const orbiscore::ResidualPanEstimator &estRaw,
+                      const std::vector<orbiscore::ImuSample> &imu,
+                      const std::vector<orbiscore::ExposureSample> &exposure, double fps,
+                      const orbiscore::StabConfig &cfg, const Args &a)
 {
     std::printf("\n=== [5] video<->IMU time sync  (map '%s', scale %.2f) ===\n",
                 cfg.gyroAxes.c_str(), cfg.gyroScale);
@@ -1021,8 +1032,8 @@ void diagVideoImuSync(const orbiscore::ResidualPanEstimator& estRaw,
         std::vector<double> so = off;
         std::nth_element(so.begin(), so.begin() + so.size() / 2, so.end());
         const double med = so[so.size() / 2];
-        std::printf("  exposure record: %zu frames, dt %.3f ms (video frame %.3f ms) => %s\n",
-                    N, (frameDt + slope) * 1e3, frameDt * 1e3,
+        std::printf("  exposure record: %zu frames, dt %.3f ms (video frame %.3f ms) => %s\n", N,
+                    (frameDt + slope) * 1e3, frameDt * 1e3,
                     std::fabs(slope) * 1e3 < 0.05 ? "frame-locked" : "NOT frame-locked (drift)");
         std::printf("  --> timeOffsetSec = %+.4f  (%.1f ms; median %+.1f ms, spread %.1f ms)\n",
                     icept, icept * 1e3, med * 1e3, (so.back() - so.front()) * 1e3);
@@ -1035,9 +1046,9 @@ void diagVideoImuSync(const orbiscore::ResidualPanEstimator& estRaw,
     }
 
     std::printf("  -- cross-check: image/gyro lock-in --\n");
-    const std::vector<double>& t = estRaw.times();
-    const std::vector<double>& iy = estRaw.accumulatedYaw();
-    const std::vector<double>& ip = estRaw.accumulatedPitch();
+    const std::vector<double> &t = estRaw.times();
+    const std::vector<double> &iy = estRaw.accumulatedYaw();
+    const std::vector<double> &ip = estRaw.accumulatedPitch();
     if (t.size() < 32 || iy.size() != t.size()) {
         std::printf("  (too few raw-image intervals: %zu)\n", t.size());
         return;
@@ -1060,7 +1071,7 @@ void diagVideoImuSync(const orbiscore::ResidualPanEstimator& estRaw,
     std::vector<std::array<double, 3>> gw;
     gt.reserve(imu.size());
     gw.reserve(imu.size());
-    for (const auto& s : imu) {
+    for (const auto &s : imu) {
         const double tt = (static_cast<double>(s.timestamp) - ts0) * kImuTScale;
         if (tt < t.front() + off0 - 0.15 || tt > t.back() + off0 + 0.15)
             continue;
@@ -1092,7 +1103,7 @@ void diagVideoImuSync(const orbiscore::ResidualPanEstimator& estRaw,
         return acc;
     };
     // World Y -> yaw, world X -> pitch (small-angle; sign folds into the phase).
-    auto gyroInc = [&](double d, std::vector<double>& gy, std::vector<double>& gp) {
+    auto gyroInc = [&](double d, std::vector<double> &gy, std::vector<double> &gp) {
         gy.assign(M, 0.0);
         gp.assign(M, 0.0);
         for (size_t i = 0; i < M; ++i) {
@@ -1104,13 +1115,14 @@ void diagVideoImuSync(const orbiscore::ResidualPanEstimator& estRaw,
     std::vector<double> gy0, gp0;
     gyroInc(0.0, gy0, gp0);
     const double hiHz = std::min(a.stickHiHz, imgSr * 0.5 - 0.5);
-    const diag::Peak pk = diag::dominantPeak(diag::amplitudeSpectrum(gy0, imgSr), a.stickLoHz, hiHz);
+    const diag::Peak pk =
+        diag::dominantPeak(diag::amplitudeSpectrum(gy0, imgSr), a.stickLoHz, hiHz);
     const double fpk = pk.freqHz > 0.5 ? pk.freqHz : 0.5 * (a.stickLoHz + hiHz);
     std::printf("  image sampled ~%.1f Hz; sync resonance f = %.2f Hz\n", imgSr, fpk);
 
     // Lock-in: x(t - tau) has FT phase -2*pi*f*tau, so
     // tau = -arg(Z_img * conj(Z_gyro)) / (2*pi*f).
-    auto demod = [&](const std::vector<double>& v) {
+    auto demod = [&](const std::vector<double> &v) {
         std::complex<double> z{0.0, 0.0};
         for (size_t i = 0; i < M; ++i)
             z += v[i] * std::exp(std::complex<double>(0.0, -2.0 * diag::kPi * fpk * tm[i]));
@@ -1135,7 +1147,7 @@ void diagVideoImuSync(const orbiscore::ResidualPanEstimator& estRaw,
 
     // Coarse sweep with a band-emphasising high-pass (kills the slow drift the
     // raw increments carry, leaves the resonance the sync rides on).
-    auto hp = [](const std::vector<double>& x) {
+    auto hp = [](const std::vector<double> &x) {
         constexpr int w = 3;
         std::vector<double> o(x.size(), 0.0);
         for (size_t i = 0; i < x.size(); ++i) {
@@ -1185,11 +1197,11 @@ void diagVideoImuSync(const orbiscore::ResidualPanEstimator& estRaw,
 
 } // namespace
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
     Args a = parseArgs(argc, argv);
     if (!a.stabIn.empty()) { // fail before any decoder/GPU thread exists
-        FILE* f = std::fopen(a.stabIn.c_str(), "r");
+        FILE *f = std::fopen(a.stabIn.c_str(), "r");
         if (!f)
             die("could not open --stab-in");
         std::fclose(f);
@@ -1201,8 +1213,8 @@ int main(int argc, char** argv)
         die(err);
     const double fps = probe.fps > 0.0 ? probe.fps : 30.0;
     const int64_t trimIn = std::max<int64_t>(0, a.trimInMs);
-    const int64_t trimOut = a.trimOutMs < 0 ? probe.duration_ms
-                                            : std::min<int64_t>(a.trimOutMs, probe.duration_ms);
+    const int64_t trimOut =
+        a.trimOutMs < 0 ? probe.duration_ms : std::min<int64_t>(a.trimOutMs, probe.duration_ms);
     if (trimOut - trimIn < 200)
         die("analysed range shorter than 200 ms");
 
@@ -1220,7 +1232,8 @@ int main(int argc, char** argv)
     // The camera's track, lined up with the video as the app does; the
     // exposure record only for the diagnostics that read it (Insta360 files).
     std::optional<orbiscore::ImuTrack> imu;
-    std::vector<orbiscore::OrientationSample> upRef; // the clip's own orientation, kept for [6] under --no-up-ref
+    std::vector<orbiscore::OrientationSample>
+        upRef; // the clip's own orientation, kept for [6] under --no-up-ref
     std::vector<orbiscore::ExposureSample> exposure;
     // The configs the diagnostics print and re-map with: the track's own axis
     // map unless --gyro-axes overrides it.
@@ -1260,17 +1273,17 @@ int main(int argc, char** argv)
                 gyro.build(imu->samples, bc);
             else
                 gyro.build(*imu, bc, a.syncAdjustMs / 1000.0);
-            std::printf("video<->IMU offset: %+.1f ms, capture scale %g, frame clock %+.1f ppm %s\n",
-                        gyro.effectiveTimeOffsetSec() * 1e3, gyro.captureScale(),
-                        gyro.clockRatePpm(),
-                        a.noAutoSync ? "(--no-auto-sync)" : "(the file's timing)");
+            std::printf(
+                "video<->IMU offset: %+.1f ms, capture scale %g, frame clock %+.1f ppm %s\n",
+                gyro.effectiveTimeOffsetSec() * 1e3, gyro.captureScale(), gyro.clockRatePpm(),
+                a.noAutoSync ? "(--no-auto-sync)" : "(the file's timing)");
         } else {
             std::printf("note: no usable IMU track -- residual runs against the raw image\n");
         }
     }
     std::printf("gyro:   %s\n", gyro.ready() ? "built" : "off / unavailable");
     if (!a.dumpTrack.empty() && gyro.ready()) {
-        FILE* f = std::fopen(a.dumpTrack.c_str(), "w");
+        FILE *f = std::fopen(a.dumpTrack.c_str(), "w");
         if (!f)
             die("could not open --dump-track");
         for (double t = trimIn / 1000.0 - 5.0; t <= trimOut / 1000.0 + 5.0; t += 0.001) {
@@ -1287,9 +1300,9 @@ int main(int argc, char** argv)
         const auto onImu = [&gyro](double videoSec) {
             return gyro.ready() ? gyro.trackTime(videoSec) : videoSec;
         };
-        const SlicedImu sImu = sliceImu(imu->samples, onImu(trimIn / 1000.0), onImu(trimOut / 1000.0));
-        diagExposureBlur(exposure, sImu, trimIn / 1000.0, trimOut / 1000.0, a.outH, a.fovDeg,
-                         a);
+        const SlicedImu sImu =
+            sliceImu(imu->samples, onImu(trimIn / 1000.0), onImu(trimOut / 1000.0));
+        diagExposureBlur(exposure, sImu, trimIn / 1000.0, trimOut / 1000.0, a.outH, a.fovDeg, a);
         diagImuSpectra(sImu, a);
         if (gyro.ready()) {
             const orbiscore::StabConfig used =
@@ -1377,8 +1390,8 @@ int main(int argc, char** argv)
     const double rawYawRms = rmsFirstDiff(est.accumulatedYaw()) * kRadToDeg;
     const double rawPitchRms = rmsFirstDiff(est.accumulatedPitch()) * kRadToDeg;
     std::printf("\n=== residual forward-view pan ===\n");
-    std::printf("intervals            %d   median matches/interval %.0f\n",
-                est.intervalCount(), est.medianMatches());
+    std::printf("intervals            %d   median matches/interval %.0f\n", est.intervalCount(),
+                est.medianMatches());
     std::printf("raw pan RMS          %.4f / %.4f deg/frame (yaw/pitch)\n", rawYawRms, rawPitchRms);
     std::printf("correction RMS       %.4f / %.4f deg  (strength %.2f, window %.2f s half)\n",
                 rms(track.dyaw) * kRadToDeg, rms(track.dpitch) * kRadToDeg, a.residStrength,
@@ -1398,7 +1411,7 @@ int main(int argc, char** argv)
             corrRoll.push_back(r);
             corrPitch.push_back(p);
         }
-        auto meanFirstLast = [](const std::vector<float>& v, int k, bool last) {
+        auto meanFirstLast = [](const std::vector<float> &v, int k, bool last) {
             double s = 0;
             int n = 0;
             for (int i = 0; i < k && i < (int)v.size(); ++i) {
@@ -1411,7 +1424,8 @@ int main(int argc, char** argv)
         const double driftRoll =
             (meanFirstLast(corrRoll, k, true) - meanFirstLast(corrRoll, k, false)) * kRadToDeg;
         std::printf("\n=== gyro correction (%s) ===\n", a.stabMode.c_str());
-        std::printf("roll  RMS %.3f  range [%.2f, %.2f]  drift %.3f deg\n", rms(corrRoll) * kRadToDeg,
+        std::printf("roll  RMS %.3f  range [%.2f, %.2f]  drift %.3f deg\n",
+                    rms(corrRoll) * kRadToDeg,
                     *std::min_element(corrRoll.begin(), corrRoll.end()) * kRadToDeg,
                     *std::max_element(corrRoll.begin(), corrRoll.end()) * kRadToDeg, driftRoll);
         std::printf("pitch RMS %.3f  range [%.2f, %.2f] deg\n", rms(corrPitch) * kRadToDeg,
@@ -1493,10 +1507,16 @@ int main(int argc, char** argv)
         }
         // Per-row readout: --rs-stitch, else the stabilizer's model (the app's).
         const bool rsGiven = a.rsStitchMs[0] != 0.0f || a.rsStitchMs[1] != 0.0f;
-        ct.readoutSec[0] = rsGiven ? a.rsStitchMs[0] / 1000.0 : a.noCaptureTiming ? 0.0 : rsGyro.readoutSec();
-        ct.readoutSec[1] = rsGiven ? a.rsStitchMs[1] / 1000.0 : a.noCaptureTiming ? 0.0 : rsGyro.readoutSec();
+        ct.readoutSec[0] = rsGiven             ? a.rsStitchMs[0] / 1000.0
+                           : a.noCaptureTiming ? 0.0
+                                               : rsGyro.readoutSec();
+        ct.readoutSec[1] = rsGiven             ? a.rsStitchMs[1] / 1000.0
+                           : a.noCaptureTiming ? 0.0
+                                               : rsGyro.readoutSec();
         ct.scanColumns = a.rsCols;
-        ct.rotationAt = [&rsGyro](double t, double dt, float r[3]) { rsGyro.bodyRotation(t, dt, r); };
+        ct.rotationAt = [&rsGyro](double t, double dt, float r[3]) {
+            rsGyro.bodyRotation(t, dt, r);
+        };
         rsrc->SetCaptureTiming(ct);
         std::printf("stitch capture timing: lens offsets %.2f / %.2f ms, readout %.2f / %.2f ms "
                     "along fisheye %s\n",
@@ -1524,7 +1544,8 @@ int main(int argc, char** argv)
     // see NativeStitchSource::ReadFlatFrame), plus the residual yaw/pitch for
     // derotate2d. The gyro de-rotation rides as a sphere-frame matrix applied
     // after the pose, as the app composes it.
-    const int64_t frameCount = static_cast<int64_t>(std::llround((trimOut - trimIn) / 1000.0 * fps));
+    const int64_t frameCount =
+        static_cast<int64_t>(std::llround((trimOut - trimIn) / 1000.0 * fps));
     float base[3][3];
     orbiscore::YawPitchRollToMatrix(static_cast<float>(a.baseYawDeg * kDegToRad),
                                     static_cast<float>(a.basePitchDeg * kDegToRad),
@@ -1533,13 +1554,13 @@ int main(int argc, char** argv)
     std::vector<double> stabInT;
     std::vector<std::array<float, 9>> stabInM;
     if (!a.stabIn.empty()) {
-        FILE* f = std::fopen(a.stabIn.c_str(), "r");
+        FILE *f = std::fopen(a.stabIn.c_str(), "r");
         if (!f)
             die("could not open --stab-in");
         double t;
         std::array<float, 9> m;
         while (std::fscanf(f, "%lf", &t) == 1) {
-            for (float& v : m)
+            for (float &v : m)
                 if (std::fscanf(f, "%f", &v) != 1)
                     die("--stab-in: short line");
             stabInT.push_back(t);
@@ -1553,7 +1574,8 @@ int main(int argc, char** argv)
         const double tSec = pts.sec();
         float corr[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
         if (!stabInT.empty()) {
-            const size_t k = std::lower_bound(stabInT.begin(), stabInT.end(), tSec) - stabInT.begin();
+            const size_t k =
+                std::lower_bound(stabInT.begin(), stabInT.end(), tSec) - stabInT.begin();
             size_t best = std::min(k, stabInT.size() - 1);
             if (k > 0 && std::fabs(stabInT[k - 1] - tSec) < std::fabs(stabInT[best] - tSec))
                 best = k - 1;
@@ -1603,7 +1625,8 @@ int main(int argc, char** argv)
             view::Pose pose;
             float stab[9];
             poseAt({eq.timestamp_ms, eq.timestamp_us}, pose, stab);
-            if (!writer.addEquirectFrame(eq.rgba.data(), eq.width, eq.height, &pose, stab, nullptr, err))
+            if (!writer.addEquirectFrame(eq.rgba.data(), eq.width, eq.height, &pose, stab, nullptr,
+                                         err))
                 die(err);
         }
         ++written;

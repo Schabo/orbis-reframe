@@ -18,9 +18,9 @@
 // frames in the kSeamColourWindowMs before a frame are pooled
 // (SeamColourWindow) and smoothed round the seam: one frame's cells are
 // too few to hold the correction still. The rows of the overlap count by
-// how near they lie to the seam circle (SeamColourTuning::seamReachDeg). Each lens is moved half of it,
-// fully near the seam, fading out by kSeamColourEndDeg from it, so neither
-// lens's picture changes further away -- no whole-lens shift.
+// how near they lie to the seam circle (SeamColourTuning::seamReachDeg). Each lens is moved half of
+// it, fully near the seam, fading out by kSeamColourEndDeg from it, so neither lens's picture
+// changes further away -- no whole-lens shift.
 //
 // Measured on Insta360 Studio's own seam colour correction (2026-11-02, X5
 // clips, every 10th frame against its uncorrected stitch): per 10 degrees
@@ -77,21 +77,21 @@ constexpr int kSeamColourWindowMs = 250;
 constexpr int kSeamVeilWindowMs = 40;
 
 struct SeamColourTuning {
-    double smoothDeg = 2.0;     // Gaussian sigma round the seam, degrees
+    double smoothDeg = 2.0; // Gaussian sigma round the seam, degrees
     // Each row of the overlap weighted by how near it lies to the seam
     // circle: a Gaussian of this sigma across the band, degrees. That is
     // where the lenses meet and a difference shows; rows further out see
     // each lens's rim, whose colour falls off differently.
     double seamReachDeg = 2.0;
-    double minSamples = 128.0;  // a bin's unclipped samples for a measurement of its own
-    double spreadFactor = 3.0;  // a bin whose cells disagree this many times the frame's typical
-    double spreadFloor = 0.02;  // ... (and by more than this, log) is left out
+    double minSamples = 128.0; // a bin's unclipped samples for a measurement of its own
+    double spreadFactor = 3.0; // a bin whose cells disagree this many times the frame's typical
+    double spreadFloor = 0.02; // ... (and by more than this, log) is left out
 };
 
 // The fade between the lenses per bin from the veiling light (solve's
 // `veil` layout): into blend.fade (radians), SeamFadeRad of SeamVeilShare,
 // centred on the seam circle (blend.cut 0); the rest of `blend` untouched.
-void SeamVeilFade(const float* veil, double bandRad, SeamBlend& blend);
+void SeamVeilFade(const float *veil, double bandRad, SeamBlend &blend);
 
 // One frame's measurement per bin and channel: the log ratio lens 0 / lens 1
 // (`value`) and how much it stands on (`weight`, unclipped samples; 0 = left
@@ -101,8 +101,8 @@ struct SeamColourBins {
     float value[kSeamDepthBins][3] = {};
     float weight[kSeamDepthBins][3] = {};
 };
-void MeasureSeamColourBins(const SeamCutStats& stats, double bandRad, const SeamColourTuning& tuning,
-                           SeamColourBins& out);
+void MeasureSeamColourBins(const SeamCutStats &stats, double bandRad,
+                           const SeamColourTuning &tuning, SeamColourBins &out);
 
 // The table from pooled measurements -- per bin and channel the sum of
 // weight x value (`wv`) and of weight (`w`), bin-major RGB -- into
@@ -110,12 +110,12 @@ void MeasureSeamColourBins(const SeamCutStats& stats, double bandRad, const Seam
 // stretch with none near taking the nearest measured bins' either side,
 // interpolated, none at all 0; bounded by kSeamColourMaxLog. False when no
 // bin had data.
-bool SolveSeamColour(const double* wv, const double* w, const SeamColourTuning& tuning,
-                     float* table);
+bool SolveSeamColour(const double *wv, const double *w, const SeamColourTuning &tuning,
+                     float *table);
 
 // One frame alone: MeasureSeamColourBins then SolveSeamColour.
-bool MeasureSeamColour(const SeamCutStats& stats, double bandRad, const SeamColourTuning& tuning,
-                       float* table);
+bool MeasureSeamColour(const SeamCutStats &stats, double bandRad, const SeamColourTuning &tuning,
+                       float *table);
 
 // The frames measured up to a frame, pooled: each frame's bins weighted by
 // 1 - dt / (kSeamColourWindowMs + 50) for the frames dt ms before it, within
@@ -123,7 +123,10 @@ bool MeasureSeamColour(const SeamCutStats& stats, double bandRad, const SeamColo
 // once and the newest count most.
 class SeamColourWindow {
 public:
-    explicit SeamColourWindow(SeamColourTuning tuning = {}) : m_tuning(tuning) {}
+    explicit SeamColourWindow(SeamColourTuning tuning = {})
+        : m_tuning(tuning)
+    {
+    }
 
     void reset() { m_frames.clear(); }
     bool empty() const { return m_frames.empty(); }
@@ -133,13 +136,13 @@ public:
     // A frame's measurement (frames in time order; an earlier one than the
     // last starts afresh): its veiling light, and its colour with that taken
     // out.
-    void add(int64_t ptsMs, const SeamCutStats& stats, double bandRad);
+    void add(int64_t ptsMs, const SeamCutStats &stats, double bandRad);
     // The table for the frame at ptsMs from it and the frames before it
     // within the window. False (table all 0) when none had data. With
     // `veil`, also the veiling light there (LensVeilPerBin's layout: per bin
     // R G B, linear, lens 0 less lens 1): the mean of the frames within
     // kSeamVeilWindowMs, 0 where there is none.
-    bool solve(int64_t ptsMs, float* table, float* veil = nullptr) const;
+    bool solve(int64_t ptsMs, float *table, float *veil = nullptr) const;
     void dropBefore(int64_t ptsMs);
 
 private:

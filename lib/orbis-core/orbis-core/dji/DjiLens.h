@@ -16,7 +16,7 @@ namespace orbiscore {
 // frame is the image's turned half a turn about the optical axis, so lens ->
 // rig is that turn on both sides of the transposed rotation. The whole pose
 // goes into the mount; the calibration's own angles stay 0.
-LensPose DjiLensPose(const DjiDewarp& d);
+LensPose DjiLensPose(const DjiDewarp &d);
 
 // One lens of a DJI calibration as the stitch takes it: the
 // theta-polynomial in the calibration's fields, its frame as lens `index`'s
@@ -27,6 +27,6 @@ struct DjiLens {
     double k5 = 0;
     LensPose pose;
 };
-DjiLens MakeDjiLens(const DjiDewarp& d, int index);
+DjiLens MakeDjiLens(const DjiDewarp &d, int index);
 
 } // namespace orbiscore

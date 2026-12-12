@@ -7,10 +7,10 @@
 #include <PlateScanner.h>
 #include <StitchFrameSource.h>
 
-#include <orbis-core/stab/GyroStabilizer.h>     // orbiscore::GyroStabilizer, StabConfig
-#include <ClipMetadata.h>       // camera::ReadClipImu
-#include <NativeStitchSource.h> // stitch::NativeStitchSource
-#include <ProbeClip.h>          // stitch::ProbeClip
+#include <orbis-core/stab/GyroStabilizer.h> // orbiscore::GyroStabilizer, StabConfig
+#include <ClipMetadata.h>                   // camera::ReadClipImu
+#include <NativeStitchSource.h>             // stitch::NativeStitchSource
+#include <ProbeClip.h>                      // stitch::ProbeClip
 
 #include <algorithm>
 #include <chrono>
@@ -27,15 +27,15 @@ namespace {
 
 constexpr double kPi = std::numbers::pi;
 
-[[noreturn]] void die(const std::string& what)
+[[noreturn]] void die(const std::string &what)
 {
     std::fprintf(stderr, "error: %s\n", what.c_str());
     std::exit(1);
 }
 
-bool writePpm(const std::string& path, const uint8_t* rgba, int w, int h)
+bool writePpm(const std::string &path, const uint8_t *rgba, int w, int h)
 {
-    FILE* f = std::fopen(path.c_str(), "wb");
+    FILE *f = std::fopen(path.c_str(), "wb");
     if (!f)
         return false;
     std::fprintf(f, "P6\n%d %d\n255\n", w, h);
@@ -79,7 +79,7 @@ const char kUsage[] =
 
 } // namespace
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
@@ -124,8 +124,8 @@ int main(int argc, char** argv)
         else if (a == "--no-blur")
             noBlur = true;
         else if (a == "--follow") {
-            if (std::sscanf(next().c_str(), "%lf,%lf,%lf,%lf", &followBox[0], &followBox[1], &followBox[2],
-                            &followBox[3]) != 4)
+            if (std::sscanf(next().c_str(), "%lf,%lf,%lf,%lf", &followBox[0], &followBox[1],
+                            &followBox[2], &followBox[3]) != 4)
                 die("--follow L,A,W,H");
             follow = true;
         } else if (a == "--view") {
@@ -148,8 +148,9 @@ int main(int argc, char** argv)
         die(err);
     const double fps = probe.fps > 0.0 ? probe.fps : 30.0;
     const int64_t t1Ms =
-        durSec > 0 ? std::min<int64_t>(t0Ms + static_cast<int64_t>(durSec * 1000.0), probe.duration_ms)
-                   : probe.duration_ms;
+        durSec > 0
+            ? std::min<int64_t>(t0Ms + static_cast<int64_t>(durSec * 1000.0), probe.duration_ms)
+            : probe.duration_ms;
 
     // Horizon lock levels the detector's tiles; its gyro track also drives the
     // stitch's capture-time correction, as in the app (PlateScanJob), so the
@@ -162,7 +163,9 @@ int main(int argc, char** argv)
         stitch::CaptureTiming t;
         if (level->ready()) {
             t.readoutSec[0] = t.readoutSec[1] = level->readoutSec();
-            t.rotationAt = [level](double tSec, double dtSec, float r[3]) { level->bodyRotation(tSec, dtSec, r); };
+            t.rotationAt = [level](double tSec, double dtSec, float r[3]) {
+                level->bodyRotation(tSec, dtSec, r);
+            };
         }
         return t;
     };
@@ -172,7 +175,8 @@ int main(int argc, char** argv)
         if (!privacy::loadPlateScan(scanIn, scan, err))
             die(err);
         std::printf("loaded %s: %zu frames, %zu span(s) from %lld ms, %d plates\n", scanIn.c_str(),
-                    scan.frames.size(), scan.spans.size(), (long long)scan.frames.front().tMs, scan.plates);
+                    scan.frames.size(), scan.spans.size(), (long long)scan.frames.front().tMs,
+                    scan.plates);
     } else if (follow) {
         privacy::PlateScanner scanner;
         privacy::ScanParams sp;
@@ -186,18 +190,20 @@ int main(int argc, char** argv)
         if (!src.Open(input, sc) || !src.SeekTo(t0Ms))
             die(src.GetLastError());
         src.SetCaptureTiming(captureTiming());
-        const char* chunkEnv = std::getenv("BACK_CHUNK");
+        const char *chunkEnv = std::getenv("BACK_CHUNK");
         std::unique_ptr<privacy::FrameSource> framesPtr;
         if (backMs >= 0)
-            framesPtr = std::make_unique<privacy::ReverseStitchFrameSource>(src, backMs, t0Ms, fps, level,
-                                                                            chunkEnv ? std::atoi(chunkEnv) : 0);
+            framesPtr = std::make_unique<privacy::ReverseStitchFrameSource>(
+                src, backMs, t0Ms, fps, level, chunkEnv ? std::atoi(chunkEnv) : 0);
         else
             framesPtr = std::make_unique<privacy::StitchFrameSource>(src, t0Ms, t1Ms, fps, level);
-        privacy::FrameSource& frames = *framesPtr;
+        privacy::FrameSource &frames = *framesPtr;
         // The box as a gnomonic rectangle around its centre.
         const double d2r = kPi / 180, lon = followBox[0] * d2r, lat = followBox[1] * d2r;
-        const double tx = std::tan(0.5 * followBox[2] * d2r), ty = std::tan(0.5 * followBox[3] * d2r);
-        const double fw[3] = {std::cos(lat) * std::sin(lon), std::sin(lat), -std::cos(lat) * std::cos(lon)};
+        const double tx = std::tan(0.5 * followBox[2] * d2r),
+                     ty = std::tan(0.5 * followBox[3] * d2r);
+        const double fw[3] = {std::cos(lat) * std::sin(lon), std::sin(lat),
+                              -std::cos(lat) * std::cos(lon)};
         const double rt[3] = {std::cos(lon), 0.0, std::sin(lon)};
         const double up[3] = {rt[1] * fw[2] - rt[2] * fw[1], rt[2] * fw[0] - rt[0] * fw[2],
                               rt[0] * fw[1] - rt[1] * fw[0]};
@@ -213,30 +219,35 @@ int main(int argc, char** argv)
                 seed.corner[k][i] = static_cast<float>(v[i] / std::sqrt(n));
         }
         privacy::FollowParams fp;
-        if (const char* e = std::getenv("FOLLOW_PLATE_PX"))
+        if (const char *e = std::getenv("FOLLOW_PLATE_PX"))
             fp.platePx = std::atof(e);
-        if (const char* e = std::getenv("FOLLOW_CONF"))
+        if (const char *e = std::getenv("FOLLOW_CONF"))
             fp.conf = static_cast<float>(std::atof(e));
-        if (const char* e = std::getenv("FOLLOW_MIN_FOV"))
+        if (const char *e = std::getenv("FOLLOW_MIN_FOV"))
             fp.minTileFovDeg = std::atof(e);
         privacy::FollowResult fr;
         int nDet = 0;
         const auto wall0 = std::chrono::steady_clock::now();
-        if (!scanner.follow(frames, seed, fp, nullptr,
-                            [&](int64_t tMs, bool det) {
-                                nDet += det;
-                                std::printf("%c", det ? 'D' : '.');
-                                if (fr.frames.size() % 100 == 99)
-                                    std::printf(" %lld\n", (long long)tMs);
-                                std::fflush(stdout);
-                            },
-                            fr, err))
+        if (!scanner.follow(
+                frames, seed, fp, nullptr,
+                [&](int64_t tMs, bool det) {
+                    nDet += det;
+                    std::printf("%c", det ? 'D' : '.');
+                    if (fr.frames.size() % 100 == 99)
+                        std::printf(" %lld\n", (long long)tMs);
+                    std::fflush(stdout);
+                },
+                fr, err))
             die(err);
-        const double wallS = std::chrono::duration<double>(std::chrono::steady_clock::now() - wall0).count();
-        std::printf("\nfollowed %zu frames (%.2f s of video) in %.1f s = %.1f fps; %d detected; %s\n",
-                    fr.frames.size(),
-                    fr.frames.empty() ? 0.0 : std::abs(fr.frames.back().tMs - fr.frames.front().tMs) / 1000.0, wallS,
-                    fr.frames.size() / std::max(wallS, 1e-3), fr.detections, fr.lost ? "lost" : "range ended");
+        const double wallS =
+            std::chrono::duration<double>(std::chrono::steady_clock::now() - wall0).count();
+        std::printf(
+            "\nfollowed %zu frames (%.2f s of video) in %.1f s = %.1f fps; %d detected; %s\n",
+            fr.frames.size(),
+            fr.frames.empty() ? 0.0
+                              : std::abs(fr.frames.back().tMs - fr.frames.front().tMs) / 1000.0,
+            wallS, fr.frames.size() / std::max(wallS, 1e-3), fr.detections,
+            fr.lost ? "lost" : "range ended");
         if (backMs >= 0)
             std::reverse(fr.frames.begin(), fr.frames.end()); // into time order
         scan.fps = fps;
@@ -267,40 +278,45 @@ int main(int argc, char** argv)
             die(src.GetLastError());
         src.SetCaptureTiming(captureTiming());
         privacy::StitchFrameSource frames(src, t0Ms, t1Ms, fps, level);
-        std::printf("views: %s\n", frames.gpu() ? "GPU, from the lenses" : "CPU, from the equirect");
+        std::printf("views: %s\n",
+                    frames.gpu() ? "GPU, from the lenses" : "CPU, from the equirect");
         const auto wall0 = std::chrono::steady_clock::now();
         int n = 0;
-        if (!scanner.run(frames, nullptr,
-                         [&](int64_t) {
-                             if (++n % 30 == 0) {
-                                 const double s = std::chrono::duration<double>(
-                                                      std::chrono::steady_clock::now() - wall0)
-                                                      .count();
-                                 std::printf("\r  %d frames  %.1f fps", n, n / s);
-                                 std::fflush(stdout);
-                             }
-                         },
-                         err))
+        if (!scanner.run(
+                frames, nullptr,
+                [&](int64_t) {
+                    if (++n % 30 == 0) {
+                        const double s =
+                            std::chrono::duration<double>(std::chrono::steady_clock::now() - wall0)
+                                .count();
+                        std::printf("\r  %d frames  %.1f fps", n, n / s);
+                        std::fflush(stdout);
+                    }
+                },
+                err))
             die(err);
-        const double wallS = std::chrono::duration<double>(std::chrono::steady_clock::now() - wall0).count();
+        const double wallS =
+            std::chrono::duration<double>(std::chrono::steady_clock::now() - wall0).count();
         scan = scanner.finish(fps);
-        const auto& st = scanner.stats();
-        std::printf("\rscanned %d frames in %.1f s = %.1f fps (%.2fx real time)\n", st.frames, wallS,
-                    st.frames / wallS, st.frames / wallS / fps);
+        const auto &st = scanner.stats();
+        std::printf("\rscanned %d frames in %.1f s = %.1f fps (%.2fx real time)\n", st.frames,
+                    wallS, st.frames / wallS, st.frames / wallS / fps);
         std::printf("per frame: render %.1f ms, detect %.1f ms (waited %.1f), quads %.1f ms\n",
                     st.renderMs / st.frames, st.detectMs / st.frames, st.waitMs / st.frames,
                     st.quadMs / st.frames);
-        std::printf("detections %d, tracks %d, plates kept %d\n", st.detections, st.tracks, scan.plates);
+        std::printf("detections %d, tracks %d, plates kept %d\n", st.detections, st.tracks,
+                    scan.plates);
         int kinds[4] = {0, 0, 0, 0}, framesWith = 0, maxPer = 0;
-        for (const auto& fr : scan.frames) {
-            for (const auto& r : fr.regions)
+        for (const auto &fr : scan.frames) {
+            for (const auto &r : fr.regions)
                 ++kinds[static_cast<int>(r.kind)];
             framesWith += fr.regions.empty() ? 0 : 1;
             maxPer = std::max(maxPer, static_cast<int>(fr.regions.size()));
         }
-        std::printf("regions: %d detected, %d filled, %d tracked, %d unverified; on %d/%zu frames, max %d"
-                    " per frame\n",
-                    kinds[0], kinds[1], kinds[2], kinds[3], framesWith, scan.frames.size(), maxPer);
+        std::printf(
+            "regions: %d detected, %d filled, %d tracked, %d unverified; on %d/%zu frames, max %d"
+            " per frame\n",
+            kinds[0], kinds[1], kinds[2], kinds[3], framesWith, scan.frames.size(), maxPer);
         if (!scanOut.empty()) {
             if (!privacy::savePlateScan(scan, scanOut, err))
                 die(err);
@@ -308,17 +324,21 @@ int main(int argc, char** argv)
         }
     }
 
-    auto blurFn = [&scan](int64_t ptsMs, std::vector<orbiscore::BlurQuad>& out) { scan.quadsAt(ptsMs, out); };
+    auto blurFn = [&scan](int64_t ptsMs, std::vector<orbiscore::BlurQuad> &out) {
+        scan.quadsAt(ptsMs, out);
+    };
     for (const int64_t at : stills) {
         // Aim the view at the frame's first region.
         // The still is 1280x720, rectilinear, FOV its vertical angle.
         const auto fovOf = [](double fovYDeg) {
-            return view::fovFor<double>(static_cast<float>(fovYDeg * kPi / 180), 0.0, 1280.0 / 720.0);
+            return view::fovFor<double>(static_cast<float>(fovYDeg * kPi / 180), 0.0,
+                                        1280.0 / 720.0);
         };
-        view::Pose pose{float(view[0] * kPi / 180), float(view[1] * kPi / 180), 0.0f, fovOf(view[2]), 0.0f};
+        view::Pose pose{float(view[0] * kPi / 180), float(view[1] * kPi / 180), 0.0f,
+                        fovOf(view[2]), 0.0f};
         if (!haveView)
-            if (const privacy::ScanFrame* fr = scan.frameAt(at); fr && !fr->regions.empty()) {
-                const auto& c = fr->regions.front().quad.corner;
+            if (const privacy::ScanFrame *fr = scan.frameAt(at); fr && !fr->regions.empty()) {
+                const auto &c = fr->regions.front().quad.corner;
                 double d[3] = {0, 0, 0};
                 for (int k = 0; k < 4; ++k)
                     for (int i = 0; i < 3; ++i)
@@ -351,20 +371,21 @@ int main(int argc, char** argv)
                     std::printf("fused view unavailable\n");
                     continue;
                 }
-                const stitch::Frame f = src.ReadViewFrame(1280, 720, [&](const orbiscore::FramePts&, view::Pose& p, float[9]) {
-                    p = pose;
-                });
+                const stitch::Frame f = src.ReadViewFrame(
+                    1280, 720,
+                    [&](const orbiscore::FramePts &, view::Pose &p, float[9]) { p = pose; });
                 if (f.rgba.empty())
                     die(src.GetLastError());
-                std::printf("view at %lld ms (yaw %.1f pitch %.1f fov %.1f)\n", (long long)f.timestamp_ms,
-                            pose.yaw * 180 / kPi, pose.pitch * 180 / kPi,
+                std::printf("view at %lld ms (yaw %.1f pitch %.1f fov %.1f)\n",
+                            (long long)f.timestamp_ms, pose.yaw * 180 / kPi, pose.pitch * 180 / kPi,
                             view::lens(pose, 1280.0 / 720.0).fovY * 180 / kPi);
                 writePpm(base + "_view.ppm", f.rgba.data(), f.width, f.height);
             } else {
                 const stitch::Frame f = src.ReadFrame();
                 if (f.rgba.empty())
                     die(src.GetLastError());
-                writePpm(base + (path == 0 ? "_equirect.ppm" : "_cpu.ppm"), f.rgba.data(), f.width, f.height);
+                writePpm(base + (path == 0 ? "_equirect.ppm" : "_cpu.ppm"), f.rgba.data(), f.width,
+                         f.height);
             }
             if (path == 2) {
                 unsetenv("ORBIS_NO_GPU_DECODE");

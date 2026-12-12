@@ -7,20 +7,18 @@
 namespace orbiscore {
 
 namespace {
-thread_local LogCapture* t_capture = nullptr;
+thread_local LogCapture *t_capture = nullptr;
 } // namespace
 
-LogCapture::LogCapture() : m_outer(t_capture)
+LogCapture::LogCapture()
+    : m_outer(t_capture)
 {
     t_capture = this;
 }
 
-LogCapture::~LogCapture()
-{
-    t_capture = m_outer;
-}
+LogCapture::~LogCapture() { t_capture = m_outer; }
 
-void Warn(const char* fmt, ...)
+void Warn(const char *fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);

@@ -64,12 +64,12 @@ struct Cell {
     int bin;
 };
 
-std::vector<Cell> usableCells(const SeamCutStats& s, double bandRad)
+std::vector<Cell> usableCells(const SeamCutStats &s, double bandRad)
 {
     std::vector<Cell> out;
     for (int b = 0; b < kSeamDepthBins; ++b)
         for (int r = 0; r < kSeamCutRows; ++r) {
-            const SeamCutStats::Cell& c = s.cell[b][r];
+            const SeamCutStats::Cell &c = s.cell[b][r];
             if (c.n < kCutSamples / 2 || c.zsad / (c.texture + 4.0) > kMaxDisagreement)
                 continue;
             // A dark channel in either lens says nothing in any (noise); a
@@ -99,16 +99,16 @@ std::vector<Cell> usableCells(const SeamCutStats& s, double bandRad)
     return out;
 }
 
-double weightedMedian(std::vector<std::pair<double, double>>& v)
+double weightedMedian(std::vector<std::pair<double, double>> &v)
 {
     if (v.empty())
         return 0.0;
     std::sort(v.begin(), v.end());
     double half = 0;
-    for (const auto& [x, w] : v)
+    for (const auto &[x, w] : v)
         half += w;
     half *= 0.5;
-    for (const auto& [x, w] : v)
+    for (const auto &[x, w] : v)
         if ((half -= w) <= 0)
             return x;
     return v.back().first;
@@ -117,7 +117,7 @@ double weightedMedian(std::vector<std::pair<double, double>>& v)
 // The frame's median log ratio per channel (cells' L less `model` at their
 // row, null = none) and the share of its cells far off it in any channel
 // they have.
-double frameSpread(const std::vector<Cell>& cells, const LensColour* model, double bandRad,
+double frameSpread(const std::vector<Cell> &cells, const LensColour *model, double bandRad,
                    double median[3])
 {
     std::vector<std::pair<double, double>> v[3];
@@ -145,19 +145,16 @@ double frameSpread(const std::vector<Cell>& cells, const LensColour* model, doub
     return cells.empty() ? 1.0 : static_cast<double>(far) / cells.size();
 }
 
-double linear(double v)
-{
-    return std::pow(std::clamp(v / 255.0, 0.0, 1.0), kLensVeilGamma);
-}
+double linear(double v) { return std::pow(std::clamp(v / 255.0, 0.0, 1.0), kLensVeilGamma); }
 
-double median(std::vector<double>& v)
+double median(std::vector<double> &v)
 {
     std::nth_element(v.begin(), v.begin() + v.size() / 2, v.end());
     return v[v.size() / 2];
 }
 } // namespace
 
-void LensColourLog(const LensColour& c, double eRad, double bandRad, const double* residual,
+void LensColourLog(const LensColour &c, double eRad, double bandRad, const double *residual,
                    double out[3])
 {
     const double e = std::clamp(eRad, -bandRad, bandRad) / kDeg;
@@ -173,12 +170,12 @@ double LensColourGain(double lg, double v)
     return std::exp(lg * (1.0 - t * t * (3.0 - 2.0 * t)));
 }
 
-LensColourFit FitLensColour(const std::vector<const SeamCutStats*>& frames, double bandRad)
+LensColourFit FitLensColour(const std::vector<const SeamCutStats *> &frames, double bandRad)
 {
     LensColourFit out;
     std::vector<std::vector<Cell>> cells;
     std::vector<double> far;
-    for (const SeamCutStats* s : frames) {
+    for (const SeamCutStats *s : frames) {
         if (!s)
             continue;
         std::vector<Cell> c = usableCells(*s, bandRad);
@@ -200,7 +197,7 @@ LensColourFit FitLensColour(const std::vector<const SeamCutStats*>& frames, doub
             continue;
         }
         ++out.frames;
-        for (const Cell& c : cells[f]) {
+        for (const Cell &c : cells[f]) {
             for (int k = 0; k < 3; ++k)
                 if (c.w[k] > 0)
                     rows[c.row][c.bin * kSectors / kSeamDepthBins][k].emplace_back(c.L[k], c.w[k]);
@@ -254,7 +251,7 @@ LensColourFit FitLensColour(const std::vector<const SeamCutStats*>& frames, doub
     }
     out.colour.spread = spread;
     out.ok = true;
-    const LensColour& c = out.colour;
+    const LensColour &c = out.colour;
     std::snprintf(buf, sizeof buf,
                   "lens 0 / 1 R %+.1f %% G %+.1f %% B %+.1f %%, across the band %+.2f / %+.2f / "
                   "%+.2f %%/deg; %d frames (%d with flare left out), %d cells, spread %.0f %%",
@@ -265,9 +262,9 @@ LensColourFit FitLensColour(const std::vector<const SeamCutStats*>& frames, doub
     return out;
 }
 
-void LensColourPerBin(const SeamCutStats& stats, double bandRad, const LensColour& c,
-                      const double residual[3], const float* meetRad, const float* reachRad,
-                      float* value, float* weight, float* spread)
+void LensColourPerBin(const SeamCutStats &stats, double bandRad, const LensColour &c,
+                      const double residual[3], const float *meetRad, const float *reachRad,
+                      float *value, float *weight, float *spread)
 {
     // Per bin, each cell weighted by how near it lies to where the lenses
     // meet (meetRad, reachRad: a Gaussian across the band; null = all rows
@@ -279,7 +276,7 @@ void LensColourPerBin(const SeamCutStats& stats, double bandRad, const LensColou
     const std::vector<Cell> cells = usableCells(stats, bandRad);
     std::vector<std::pair<double, double>> all[kSeamDepthBins][3], some[kSeamDepthBins][3];
     double wAll[kSeamDepthBins] = {}, wSome[kSeamDepthBins] = {};
-    for (const Cell& x : cells) {
+    for (const Cell &x : cells) {
         double m[3];
         LensColourLog(c, x.eDeg * kDeg, bandRad, residual, m);
         double near = 1.0;
@@ -296,15 +293,15 @@ void LensColourPerBin(const SeamCutStats& stats, double bandRad, const LensColou
     for (int b = 0; b < kSeamDepthBins; ++b) {
         const bool useAll = wAll[b] > 0 && wAll[b] >= wSome[b];
         for (int k = 0; k < 3; ++k) {
-            auto& v = useAll ? all[b][k] : some[b][k];
+            auto &v = useAll ? all[b][k] : some[b][k];
             double w = 0;
-            for (const auto& [d, wt] : v)
+            for (const auto &[d, wt] : v)
                 w += wt;
             weight[b * 3 + k] = static_cast<float>(w);
             const double med = weightedMedian(v);
             value[b * 3 + k] = static_cast<float>(med);
             if (spread) {
-                for (auto& [d, wt] : v)
+                for (auto &[d, wt] : v)
                     d = std::fabs(d - med);
                 spread[b * 3 + k] = v.size() >= 2 ? static_cast<float>(weightedMedian(v)) : 0.0f;
             }
@@ -312,7 +309,7 @@ void LensColourPerBin(const SeamCutStats& stats, double bandRad, const LensColou
     }
 }
 
-bool LensColourResidual(const SeamCutStats& stats, double bandRad, const LensColour& c,
+bool LensColourResidual(const SeamCutStats &stats, double bandRad, const LensColour &c,
                         double out[3])
 {
     const std::vector<Cell> cells = usableCells(stats, bandRad);
@@ -337,7 +334,7 @@ double LensVeilRemove(double v, double veil)
     return 255.0 * std::pow(out, 1.0 / kLensVeilGamma);
 }
 
-void LensVeilPerBin(const SeamCutStats& stats, float* veil)
+void LensVeilPerBin(const SeamCutStats &stats, float *veil)
 {
     constexpr int B = kSeamDepthBins;
     // Per cell the linear means of both lenses; NaN where a channel isn't
@@ -349,7 +346,7 @@ void LensVeilPerBin(const SeamCutStats& stats, float* veil)
     std::vector<std::vector<V>> perBin(B);
     for (int b = 0; b < B; ++b)
         for (int r = 0; r < kSeamCutRows; ++r) {
-            const SeamCutStats::Cell& c = stats.cell[b][r];
+            const SeamCutStats::Cell &c = stats.cell[b][r];
             if (c.n < kCutSamples / 2 || c.zsad / (c.texture + 4.0) > kMaxDisagreement)
                 continue;
             V x;
@@ -372,13 +369,13 @@ void LensVeilPerBin(const SeamCutStats& stats, float* veil)
     for (int b = 0; b < B; ++b) {
         cells.clear();
         for (int d = -kLensVeilPoolBins; d <= kLensVeilPoolBins; ++d) {
-            const std::vector<V>& q = perBin[(b + d + B) % B];
+            const std::vector<V> &q = perBin[(b + d + B) % B];
             cells.insert(cells.end(), q.begin(), q.end());
         }
         if (static_cast<int>(cells.size()) < kLensVeilMinCells)
             continue;
         std::sort(cells.begin(), cells.end(),
-                  [](const V& a, const V& c) { return a.level < c.level; });
+                  [](const V &a, const V &c) { return a.level < c.level; });
         const size_t third = cells.size() / 3;
         // Per channel through the darker and the brighter third: lens 1 =
         // gain * lens 0 + offset. The offset is light one lens adds; the
@@ -454,15 +451,14 @@ void LensVeilPerBin(const SeamCutStats& stats, float* veil)
                 if (!std::isnan(e))
                     w.push_back(e);
             }
-            veil[b * 3 + k] = w.size() < 3 ? 0.0f
-                                           : static_cast<float>(std::clamp(median(w), -kLensVeilMax,
-                                                                           kLensVeilMax));
+            veil[b * 3 + k] =
+                w.size() < 3
+                    ? 0.0f
+                    : static_cast<float>(std::clamp(median(w), -kLensVeilMax, kLensVeilMax));
         }
 }
 
-
-
-void RemoveLensVeil(SeamCutStats& stats, const float* veil)
+void RemoveLensVeil(SeamCutStats &stats, const float *veil)
 {
     for (int b = 0; b < kSeamDepthBins; ++b)
         for (int k = 0; k < 3; ++k) {
@@ -471,7 +467,7 @@ void RemoveLensVeil(SeamCutStats& stats, const float* veil)
                 continue;
             const int i = v > 0 ? 0 : 1;
             for (int r = 0; r < kSeamCutRows; ++r) {
-                float& m = stats.cell[b][r].mean[i][k];
+                float &m = stats.cell[b][r].mean[i][k];
                 m = static_cast<float>(LensVeilRemove(m, std::fabs(v)));
             }
         }

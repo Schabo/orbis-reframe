@@ -43,7 +43,8 @@ AudioPlayer::AudioPlayer(QObject *parent)
     // sound server and its watchers (pavucontrol opens a level meter per
     // stream), and rapid churn has exhausted pipewire-pulse's file
     // descriptors, which takes sound away from the whole desktop.
-    m_out = std::make_unique<AudioOutput>([this](float *out, uint32_t frames) { pullFrames(out, frames); });
+    m_out = std::make_unique<AudioOutput>(
+        [this](float *out, uint32_t frames) { pullFrames(out, frames); });
     if (m_out->ok())
         startDecoder();
 }
@@ -54,15 +55,9 @@ AudioPlayer::~AudioPlayer()
     stopDecoder();
 }
 
-bool AudioPlayer::hasOutput() const
-{
-    return m_out->ok();
-}
+bool AudioPlayer::hasOutput() const { return m_out->ok(); }
 
-std::string AudioPlayer::outputDescription() const
-{
-    return m_out->description();
-}
+std::string AudioPlayer::outputDescription() const { return m_out->description(); }
 
 void AudioPlayer::startDecoder()
 {
@@ -265,8 +260,8 @@ void AudioPlayer::notePlaybackPosition(qint64 timelineMs, qint64 atNs)
                 requestSeekLocked(std::llround(videoMs), played);
                 resynced = true;
             } else {
-                m_driftEmaMs = m_haveDrift ? m_driftEmaMs + kDriftAlpha * (driftMs - m_driftEmaMs)
-                                           : driftMs;
+                m_driftEmaMs =
+                    m_haveDrift ? m_driftEmaMs + kDriftAlpha * (driftMs - m_driftEmaMs) : driftMs;
                 m_haveDrift = true;
                 if (std::abs(m_driftEmaMs) > kJumpMs) {
                     // Splice (pullFrames): fade out, skip (> 0, audio behind)

@@ -77,7 +77,10 @@ public:
     void setOutputSize(int width, int height);
     // What the frames handed out hold (Rgba by default): VideoFrame::rgba or
     // ::nv12. Takes effect from the next frame converted.
-    enum class Format { Rgba, Nv12 };
+    enum class Format {
+        Rgba,
+        Nv12
+    };
     void setOutputFormat(Format format);
 
     // Position so the next readNext() returns the frame showing at `ms` (the

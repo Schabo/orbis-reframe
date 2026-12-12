@@ -39,27 +39,27 @@ public:
 
     VoiceIsolator(int sampleRate, int channels, Kind kind);
     ~VoiceIsolator() override;
-    VoiceIsolator(const VoiceIsolator&) = delete;
-    VoiceIsolator& operator=(const VoiceIsolator&) = delete;
+    VoiceIsolator(const VoiceIsolator &) = delete;
+    VoiceIsolator &operator=(const VoiceIsolator &) = delete;
 
     // Built with ONNX Runtime and the model files are there. Cheap: doesn't
     // load the model (that happens on first use, once per process).
-    static bool available(std::string* why = nullptr);
+    static bool available(std::string *why = nullptr);
     // Whether the voice modes really run: available(), and ONNX Runtime and
     // the model load. Loads them if that hasn't happened yet (once per
     // process, ~0.5 s) -- for diagnostics (Help > About), not the UI's
     // cheap checks.
-    static bool ready(std::string* why = nullptr);
+    static bool ready(std::string *why = nullptr);
     // Where enc.onnx, erb_dec.onnx and df_dec.onnx are. Unset: the
     // ORBIS_DFN_MODEL_DIR environment variable, else none (not available).
     // The app sets its bundled models/deepfilternet3. Before first use.
-    static void setModelDirectory(const std::string& dir);
+    static void setModelDirectory(const std::string &dir);
 
     void setStrength(float strength) override;
     void reset() override;
     int latency() const override;
     double warmupSeconds() const override { return 2.0; }
-    void process(const float* in, float* out, int frames) override;
+    void process(const float *in, float *out, int frames) override;
 
     // The attenuation limit the strength gives, dB (tests, UI).
     float attenuationDb() const;

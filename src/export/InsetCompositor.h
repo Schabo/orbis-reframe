@@ -34,7 +34,7 @@ class FlatVideoReader;
 
 struct InsetClipJob {
     std::string path;
-    int64_t startMs = 0; // timeline position
+    int64_t startMs = 0;  // timeline position
     int64_t trimInMs = 0; // source time
     int64_t trimOutMs = 0;
     double speed = 1.0;
@@ -66,7 +66,10 @@ struct InsetClipJob {
     // grade.
     PictureSource::Factory picture;
 
-    int64_t spanMs() const { return static_cast<int64_t>(std::llround((trimOutMs - trimInMs) / speed)); }
+    int64_t spanMs() const
+    {
+        return static_cast<int64_t>(std::llround((trimOutMs - trimInMs) / speed));
+    }
     int64_t endMs() const { return startMs + spanMs(); }
 };
 
@@ -122,12 +125,12 @@ public:
     // at `rect` with `opacity`.
     // Exposed for tests.
     static void blendNv12(const uint8_t *rgba, int picW, int picH, const inset::Rect &rect,
-                          float opacity, uint32_t borderRgb, uint8_t *y, int yStride,
-                          uint8_t *uv, int uvStride, int outW, int outH);
+                          float opacity, uint32_t borderRgb, uint8_t *y, int yStride, uint8_t *uv,
+                          int uvStride, int outW, int outH);
     // The same into P010 (strides in bytes).
     static void blendP010(const uint8_t *rgba, int picW, int picH, const inset::Rect &rect,
-                          float opacity, uint32_t borderRgb, uint8_t *y, int yStride,
-                          uint8_t *uv, int uvStride, int outW, int outH);
+                          float opacity, uint32_t borderRgb, uint8_t *y, int yStride, uint8_t *uv,
+                          int uvStride, int outW, int outH);
 
     static void blendRgb(const uint8_t *rgba, int picW, int picH, const inset::Rect &rect,
                          float opacity, uint32_t borderRgb, uint8_t *rgb, int stride,

@@ -16,39 +16,37 @@ cv::Vec3d dirOf(double lon, double lat)
     return {std::cos(lat) * std::sin(lon), std::sin(lat), -std::cos(lat) * std::cos(lon)};
 }
 
-void lonLatOf(const cv::Vec3d& d, double& lon, double& lat)
+void lonLatOf(const cv::Vec3d &d, double &lon, double &lat)
 {
     lon = std::atan2(d[0], -d[2]);
     lat = std::asin(std::clamp(d[1], -1.0, 1.0));
 }
 
-void basisAt(double lon, double lat, cv::Vec3d& fwd, cv::Vec3d& right, cv::Vec3d& up)
+void basisAt(double lon, double lat, cv::Vec3d &fwd, cv::Vec3d &right, cv::Vec3d &up)
 {
     fwd = dirOf(lon, lat);
     right = cv::Vec3d(std::cos(lon), 0.0, std::sin(lon));
     up = right.cross(fwd);
 }
 
-double angleBetween(const SphereBox& a, const SphereBox& b)
+double angleBetween(const SphereBox &a, const SphereBox &b)
 {
     return std::acos(std::clamp(dirOf(a.lon, a.lat).dot(dirOf(b.lon, b.lat)), -1.0, 1.0));
 }
 
-Quad quadFromBox(const SphereBox& b, double dilW, double dilH)
+Quad quadFromBox(const SphereBox &b, double dilW, double dilH)
 {
     cv::Vec3d f, r, u;
     basisAt(b.lon, b.lat, f, r, u);
-    const double tx = std::tan(std::min(0.5 * b.w * dilW, 1.4)), ty = std::tan(std::min(0.5 * b.h * dilH, 1.4));
+    const double tx = std::tan(std::min(0.5 * b.w * dilW, 1.4)),
+                 ty = std::tan(std::min(0.5 * b.h * dilH, 1.4));
     return {cv::normalize(f - r * tx + u * ty), cv::normalize(f + r * tx + u * ty),
             cv::normalize(f + r * tx - u * ty), cv::normalize(f - r * tx - u * ty)};
 }
 
-cv::Vec3d centroidDir(const Quad& q)
-{
-    return cv::normalize(q[0] + q[1] + q[2] + q[3]);
-}
+cv::Vec3d centroidDir(const Quad &q) { return cv::normalize(q[0] + q[1] + q[2] + q[3]); }
 
-Quad growQuad(const Quad& q, double s)
+Quad growQuad(const Quad &q, double s)
 {
     const cv::Vec3d c = centroidDir(q);
     Quad r;
@@ -59,17 +57,14 @@ Quad growQuad(const Quad& q, double s)
     return r;
 }
 
-double angleOf(const cv::Vec3d& a, const cv::Vec3d& b)
+double angleOf(const cv::Vec3d &a, const cv::Vec3d &b)
 {
     return std::acos(std::clamp(a.dot(b), -1.0, 1.0));
 }
 
-double quadSize(const Quad& q)
-{
-    return std::max(angleOf(q[0], q[2]), angleOf(q[1], q[3]));
-}
+double quadSize(const Quad &q) { return std::max(angleOf(q[0], q[2]), angleOf(q[1], q[3])); }
 
-SphereBox lerpBox(const SphereBox& a, const SphereBox& b, double t)
+SphereBox lerpBox(const SphereBox &a, const SphereBox &b, double t)
 {
     SphereBox r;
     r.lon = a.lon + std::remainder(b.lon - a.lon, 2 * kPi) * t;
@@ -79,7 +74,7 @@ SphereBox lerpBox(const SphereBox& a, const SphereBox& b, double t)
     return r;
 }
 
-View viewForQuad(const Quad& q)
+View viewForQuad(const Quad &q)
 {
     double lon, lat;
     lonLatOf(centroidDir(q), lon, lat);
@@ -87,7 +82,7 @@ View viewForQuad(const Quad& q)
     return View::make(lon * kRadToDeg, lat * kRadToDeg, fov, kQuadPx, kQuadPx);
 }
 
-bool projectQuad(const View& v, const Quad& q, std::vector<cv::Point2f>& px)
+bool projectQuad(const View &v, const Quad &q, std::vector<cv::Point2f> &px)
 {
     px.resize(4);
     for (int i = 0; i < 4; ++i) {
@@ -98,15 +93,15 @@ bool projectQuad(const View& v, const Quad& q, std::vector<cv::Point2f>& px)
     return true;
 }
 
-bool insideImage(const std::vector<cv::Point2f>& px, int w, int h)
+bool insideImage(const std::vector<cv::Point2f> &px, int w, int h)
 {
-    for (const cv::Point2f& p : px)
+    for (const cv::Point2f &p : px)
         if (p.x < 0 || p.y < 0 || p.x > w - 1 || p.y > h - 1)
             return false;
     return true;
 }
 
-cv::Mat rectify(const cv::Mat& gray, const std::vector<cv::Point2f>& quadPx, cv::Size sz)
+cv::Mat rectify(const cv::Mat &gray, const std::vector<cv::Point2f> &quadPx, cv::Size sz)
 {
     const std::vector<cv::Point2f> dst{
         {0, 0}, {float(sz.width), 0}, {float(sz.width), float(sz.height)}, {0, float(sz.height)}};
@@ -116,9 +111,10 @@ cv::Mat rectify(const cv::Mat& gray, const std::vector<cv::Point2f>& quadPx, cv:
     return out;
 }
 
-bool warpView(const cv::Mat& img, const View& a, const View& b, cv::Mat& out)
+bool warpView(const cv::Mat &img, const View &a, const View &b, cv::Mat &out)
 {
-    const std::vector<cv::Point2f> dst{{0, 0}, {float(b.w - 1), 0}, {float(b.w - 1), float(b.h - 1)}, {0, float(b.h - 1)}};
+    const std::vector<cv::Point2f> dst{
+        {0, 0}, {float(b.w - 1), 0}, {float(b.w - 1), float(b.h - 1)}, {0, float(b.h - 1)}};
     std::vector<cv::Point2f> src(4);
     for (int i = 0; i < 4; ++i) {
         if (!a.project(b.ray(dst[i].x + 0.5, dst[i].y + 0.5), src[i]))
@@ -130,7 +126,7 @@ bool warpView(const cv::Mat& img, const View& a, const View& b, cv::Mat& out)
     return true;
 }
 
-double nccInner(const cv::Mat& a, const cv::Mat& b)
+double nccInner(const cv::Mat &a, const cv::Mat &b)
 {
     const cv::Rect in(a.cols / 10, a.rows / 10, a.cols * 8 / 10, a.rows * 8 / 10);
     cv::Mat r;
@@ -138,7 +134,7 @@ double nccInner(const cv::Mat& a, const cv::Mat& b)
     return r.at<float>(0, 0);
 }
 
-bool anchorQuad(QuadTracker& t, const Quad& q, double hOverW, const View& v, const cv::Mat& gray)
+bool anchorQuad(QuadTracker &t, const Quad &q, double hOverW, const View &v, const cv::Mat &gray)
 {
     std::vector<cv::Point2f> px;
     if (!projectQuad(v, q, px) || !insideImage(px, v.w, v.h))
@@ -153,12 +149,12 @@ bool anchorQuad(QuadTracker& t, const Quad& q, double hOverW, const View& v, con
     return true;
 }
 
-bool anchorQuad(QuadTracker& t, const SphereBox& b, const View& v, const cv::Mat& gray)
+bool anchorQuad(QuadTracker &t, const SphereBox &b, const View &v, const cv::Mat &gray)
 {
     return anchorQuad(t, quadFromBox(b), b.h / std::max(b.w, 1e-6), v, gray);
 }
 
-SphereBox boxOfQuad(const Quad& q)
+SphereBox boxOfQuad(const Quad &q)
 {
     SphereBox b;
     lonLatOf(centroidDir(q), b.lon, b.lat);
@@ -167,7 +163,7 @@ SphereBox boxOfQuad(const Quad& q)
     return b;
 }
 
-Quad rotateQuad(const Quad& q, const cv::Vec3d& a, const cv::Vec3d& b, double scale,
+Quad rotateQuad(const Quad &q, const cv::Vec3d &a, const cv::Vec3d &b, double scale,
                 double maxAngle)
 {
     cv::Vec3d axis = a.cross(b);
@@ -183,7 +179,7 @@ Quad rotateQuad(const Quad& q, const cv::Vec3d& a, const cv::Vec3d& b, double sc
     return r;
 }
 
-void stepQuad(QuadTracker& t, const View& v, const cv::Mat& cur)
+void stepQuad(QuadTracker &t, const View &v, const cv::Mat &cur)
 {
     t.stepOk = false;
     cv::Mat prev;
@@ -195,7 +191,7 @@ void stepQuad(QuadTracker& t, const View& v, const cv::Mat& cur)
     cv::Mat mask = cv::Mat::zeros(prev.size(), CV_8U);
     const cv::Point2f c = (qp[0] + qp[1] + qp[2] + qp[3]) * 0.25f;
     std::vector<cv::Point> mp;
-    for (const auto& p : qp)
+    for (const auto &p : qp)
         mp.emplace_back(c + (p - c) * 1.15f); // the plate and its frame
     cv::fillConvexPoly(mask, mp, cv::Scalar(255));
     std::vector<cv::Point2f> p0;
@@ -232,7 +228,8 @@ void stepQuad(QuadTracker& t, const View& v, const cv::Mat& cur)
     std::vector<cv::Point2f> q1;
     cv::perspectiveTransform(qp, q1, H);
     const double area0 = cv::contourArea(qp), area1 = cv::contourArea(q1);
-    if (!cv::isContourConvex(q1) || area1 < 0.5 * area0 || area1 > 2.0 * area0 || !insideImage(q1, v.w, v.h))
+    if (!cv::isContourConvex(q1) || area1 < 0.5 * area0 || area1 > 2.0 * area0 ||
+        !insideImage(q1, v.w, v.h))
         return;
     for (int i = 0; i < 4; ++i)
         t.stepQ[i] = v.ray(q1[i].x + 0.5, q1[i].y + 0.5);

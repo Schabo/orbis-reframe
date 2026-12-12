@@ -14,7 +14,7 @@
 class SourceTimeMap {
 public:
     struct Span {
-        qint64 startMs = 0;  // timeline
+        qint64 startMs = 0; // timeline
         qint64 endMs = 0;
         QString path;        // the clip's file
         qint64 trimInMs = 0; // source time at startMs
@@ -23,7 +23,10 @@ public:
 
     SourceTimeMap() = default;
     // `spans` in timeline order, back to back from 0.
-    explicit SourceTimeMap(std::vector<Span> spans) : m_spans(std::move(spans)) {}
+    explicit SourceTimeMap(std::vector<Span> spans)
+        : m_spans(std::move(spans))
+    {
+    }
 
     bool isEmpty() const { return m_spans.empty(); }
     const std::vector<Span> &spans() const { return m_spans; }

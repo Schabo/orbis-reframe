@@ -25,11 +25,11 @@ namespace {
 int g_failures = 0;
 
 #define CHECK(cond)                                                                                \
-    do {                                                                                          \
-        if (!(cond)) {                                                                            \
-            std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                          \
-            ++g_failures;                                                                         \
-        }                                                                                         \
+    do {                                                                                           \
+        if (!(cond)) {                                                                             \
+            std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
+            ++g_failures;                                                                          \
+        }                                                                                          \
     } while (0)
 
 constexpr double kDeg = std::numbers::pi / 180;
@@ -80,7 +80,7 @@ camera::ClipMetadata Clip(int lensSize)
 }
 
 // The true camera: the file's, changed as the chart finds real ones are.
-orbiscore::CameraCalibration TrueCalibration(const camera::ClipMetadata& clip)
+orbiscore::CameraCalibration TrueCalibration(const camera::ClipMetadata &clip)
 {
     orbiscore::CameraCalibration cal;
     cal.lensesExt = {clip.lenses[0].calibration, clip.lenses[1].calibration};
@@ -91,13 +91,16 @@ orbiscore::CameraCalibration TrueCalibration(const camera::ClipMetadata& clip)
     return cal;
 }
 
-orbiscore::Vec3 Axis(const orbiscore::FisheyeStitcher& st, int lens)
+orbiscore::Vec3 Axis(const orbiscore::FisheyeStitcher &st, int lens)
 {
-    const orbiscore::Mat3& w = st.lensProjection(lens).worldToLens;
+    const orbiscore::Mat3 &w = st.lensProjection(lens).worldToLens;
     return {w.m[2][0], w.m[2][1], w.m[2][2]};
 }
 
-orbiscore::Vec3 Add(orbiscore::Vec3 a, orbiscore::Vec3 b, double s = 1) { return {a.x + s * b.x, a.y + s * b.y, a.z + s * b.z}; }
+orbiscore::Vec3 Add(orbiscore::Vec3 a, orbiscore::Vec3 b, double s = 1)
+{
+    return {a.x + s * b.x, a.y + s * b.y, a.z + s * b.z};
+}
 orbiscore::Vec3 Cross(orbiscore::Vec3 a, orbiscore::Vec3 b)
 {
     return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
@@ -126,10 +129,12 @@ Board MakeBoard(orbiscore::Vec3 dir, double dist, double tiltDeg, double spinDeg
     orbiscore::Vec3 u = orbiscore::normalize(Cross(up, dir)), v = Cross(dir, u);
     // Spin in the plane, then tilt the normal away from the camera axis.
     const double s = spinDeg * kDeg, t = tiltDeg * kDeg, a = tiltAzDeg * kDeg;
-    orbiscore::Vec3 ex = Add(orbiscore::Vec3{u.x * std::cos(s), u.y * std::cos(s), u.z * std::cos(s)}, v, std::sin(s));
+    orbiscore::Vec3 ex = Add(
+        orbiscore::Vec3{u.x * std::cos(s), u.y * std::cos(s), u.z * std::cos(s)}, v, std::sin(s));
     orbiscore::Vec3 ey = Cross(dir, ex);
-    const orbiscore::Vec3 tiltAxis = Add(orbiscore::Vec3{ex.x * std::cos(a), ex.y * std::cos(a), ex.z * std::cos(a)},
-                                         ey, std::sin(a));
+    const orbiscore::Vec3 tiltAxis =
+        Add(orbiscore::Vec3{ex.x * std::cos(a), ex.y * std::cos(a), ex.z * std::cos(a)}, ey,
+            std::sin(a));
     auto rot = [&](orbiscore::Vec3 p) { // Rodrigues about tiltAxis by t
         const orbiscore::Vec3 k = tiltAxis, kxp = Cross(k, p);
         const double kp = k.x * p.x + k.y * p.y + k.z * p.z;
@@ -169,11 +174,13 @@ void testFit()
         orbiscore::Vec3 up{0, 1, 0};
         const orbiscore::Vec3 u = orbiscore::normalize(Cross(up, axis)), v = Cross(axis, u);
         const double th = std::sqrt(uni(rng)) * 98 * kDeg, ph = uni(rng) * 2 * std::numbers::pi;
-        const orbiscore::Vec3 dir = Add(Add(orbiscore::Vec3{axis.x * std::cos(th), axis.y * std::cos(th), axis.z * std::cos(th)},
-                                            u, std::sin(th) * std::cos(ph)),
-                                        v, std::sin(th) * std::sin(ph));
-        const Board b = MakeBoard(dir, 550 + 350 * uni(rng), 35 * uni(rng), 360 * uni(rng),
-                                  360 * uni(rng));
+        const orbiscore::Vec3 dir =
+            Add(Add(orbiscore::Vec3{axis.x * std::cos(th), axis.y * std::cos(th),
+                                    axis.z * std::cos(th)},
+                    u, std::sin(th) * std::cos(ph)),
+                v, std::sin(th) * std::sin(ph));
+        const Board b =
+            MakeBoard(dir, 550 + 350 * uni(rng), 35 * uni(rng), 360 * uni(rng), 360 * uni(rng));
         calib::ChartView view[2];
         for (int l = 0; l < 2; ++l) {
             for (int id = 0; id < calib::kChartCorners; ++id) {
@@ -232,12 +239,11 @@ void testFit()
         const orbiscore::Vec3 v = Cross(axis, u);
         for (int th = 0; th <= 95; th += 5)
             for (int ph = 0; ph < 360; ph += 10) {
-                const orbiscore::Vec3 d =
-                    Add(Add(orbiscore::Vec3{axis.x * std::cos(th * kDeg),
-                                            axis.y * std::cos(th * kDeg),
-                                            axis.z * std::cos(th * kDeg)},
-                            u, std::sin(th * kDeg) * std::cos(ph * kDeg)),
-                        v, std::sin(th * kDeg) * std::sin(ph * kDeg));
+                const orbiscore::Vec3 d = Add(
+                    Add(orbiscore::Vec3{axis.x * std::cos(th * kDeg), axis.y * std::cos(th * kDeg),
+                                        axis.z * std::cos(th * kDeg)},
+                        u, std::sin(th * kDeg) * std::cos(ph * kDeg)),
+                    v, std::sin(th * kDeg) * std::sin(ph * kDeg));
                 double x0, y0, x1, y1, t0, t1;
                 if (!st.project(l, d, x0, y0, t0) || !sf.project(l, d, x1, y1, t1))
                     continue;
@@ -276,13 +282,14 @@ void testDetect()
     const orbiscore::Vec3 a0 = Axis(st, 0);
     // 50 deg off the axis, 0.7 m away, tilted.
     const orbiscore::Vec3 u = orbiscore::normalize(Cross(orbiscore::Vec3{0, 1, 0}, a0));
-    const orbiscore::Vec3 dir = Add(orbiscore::Vec3{a0.x * std::cos(50 * kDeg),
-                                                    a0.y * std::cos(50 * kDeg),
-                                                    a0.z * std::cos(50 * kDeg)},
-                                    u, std::sin(50 * kDeg));
+    const orbiscore::Vec3 dir =
+        Add(orbiscore::Vec3{a0.x * std::cos(50 * kDeg), a0.y * std::cos(50 * kDeg),
+                            a0.z * std::cos(50 * kDeg)},
+            u, std::sin(50 * kDeg));
     const Board b = MakeBoard(dir, 700, 20, 15, 40);
     const calib::ChartImage chart = calib::MakeChartImage(13 * 80 + 160, 7 * 80 + 160);
-    const int bx0 = (chart.width - 13 * chart.squarePx) / 2, by0 = (chart.height - 7 * chart.squarePx) / 2;
+    const int bx0 = (chart.width - 13 * chart.squarePx) / 2,
+              by0 = (chart.height - 7 * chart.squarePx) / 2;
 
     // The board's corners' pixels, and a box around them to render.
     std::vector<calib::ChartCorner> truth;
@@ -328,13 +335,14 @@ void testDetect()
             const double bxs = (p.x * b.ex.x + p.y * b.ex.y + p.z * b.ex.z) / kSquareMm + 6.5;
             const double bys = (p.x * b.ey.x + p.y * b.ey.y + p.z * b.ey.z) / kSquareMm + 3.5;
             const double cx = bx0 + bxs * chart.squarePx, cy = by0 + bys * chart.squarePx;
-            const int ix = std::clamp(int(cx), 0, chart.width - 1), iy = std::clamp(int(cy), 0, chart.height - 1);
+            const int ix = std::clamp(int(cx), 0, chart.width - 1),
+                      iy = std::clamp(int(cy), 0, chart.height - 1);
             img[size_t(py) * S + px] = chart.grey[size_t(iy) * chart.width + ix];
         }
     const std::vector<calib::ChartCorner> found = calib::DetectChartInPicture(img.data(), S, S);
     CHECK(found.size() >= 60);
     double meanDu = 0, meanDv = 0;
-    for (const calib::ChartCorner& f : found) {
+    for (const calib::ChartCorner &f : found) {
         meanDu += f.u - truth[f.id].u;
         meanDv += f.v - truth[f.id].v;
     }
@@ -342,7 +350,7 @@ void testDetect()
     meanDv /= double(found.size());
     std::vector<double> err;
     err.reserve(found.size());
-    for (const calib::ChartCorner& f : found)
+    for (const calib::ChartCorner &f : found)
         err.push_back(std::hypot(f.u - truth[f.id].u - meanDu, f.v - truth[f.id].v - meanDv));
     std::sort(err.begin(), err.end());
     const double bias = std::hypot(meanDu, meanDv);
@@ -368,7 +376,7 @@ void testChartImage()
     const int bx0 = (img.width - calib::kChartSquaresX * img.squarePx) / 2;
     const int by0 = (img.height - calib::kChartSquaresY * img.squarePx) / 2;
     double worst = 0;
-    for (const calib::ChartCorner& f : found) {
+    for (const calib::ChartCorner &f : found) {
         double x, y;
         calib::ChartCornerPosition(f.id, x, y);
         worst = std::max(worst, std::hypot(f.u - (bx0 + x * img.squarePx - 0.5),

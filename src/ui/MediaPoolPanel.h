@@ -161,8 +161,15 @@ public:
         CountRole,                   // int: a folder's file count (list only)
         PreviewRole,                 // int: Preview, the file previewed (setPreview)
     };
-    enum class Preview { None, Paused, Playing };
-    enum class ViewMode { List, Grid };
+    enum class Preview {
+        None,
+        Paused,
+        Playing
+    };
+    enum class ViewMode {
+        List,
+        Grid
+    };
 
     using ThumbnailProvider = std::function<QImage(const MediaItem &, const QSize &)>;
     // A 360 clip's recording mode as its camera names it ("5.7K"); empty when
@@ -268,14 +275,14 @@ private:
     QSet<QString> m_inUse;
     QString m_previewPath;
     Preview m_preview = Preview::None;
-    QSet<QString> m_collapsed; // folders closed by the user
+    QSet<QString> m_collapsed;           // folders closed by the user
     QHash<QString, QImage> m_thumbnails; // by path; null = none (yet) to be had
     // The size thumbnails are read at (device pixels). It only grows: the
     // views draw a bigger picture smaller, so zooming out reads nothing.
     QSize m_thumbnailReadSize;
-    int m_thumbnailGeneration = 0; // bumped by each re-read at a new size
+    int m_thumbnailGeneration = 0;      // bumped by each re-read at a new size
     QTimer *m_thumbnailTimer = nullptr; // the wheel settling
-    QHash<QString, QString> m_modes;      // by path; empty = none to be had
+    QHash<QString, QString> m_modes;    // by path; empty = none to be had
     // Bumped by forgetFiles(): a picture or mode read before is of the old
     // file, and is dropped when it comes in.
     QHash<QString, int> m_fileReads;

@@ -87,11 +87,12 @@ constexpr double kDeg = kPi / 180.0;
 const char kUsage[] =
     "usage: seam_regress LIST --out DIR [--baseline DIR] [--only TEXT] [--width N]\n"
     "       [--warmup S] [--eq-width N] [--no-cpu] [--no-images] [--live]\n"
-    "  LIST: name<TAB>clip<TAB>seconds[<TAB>guard=..|method=..|seam=..|colour=..|ref=..|refrot=..]...\n"
+    "  LIST: "
+    "name<TAB>clip<TAB>seconds[<TAB>guard=..|method=..|seam=..|colour=..|ref=..|refrot=..]...\n"
     "        [# note]\n";
 
 // Runs fn(i) for i in [0, n) on all cores.
-void ParallelFor(int n, const std::function<void(int)>& fn)
+void ParallelFor(int n, const std::function<void(int)> &fn)
 {
     const int threads = std::max(1, std::min<int>(n, std::thread::hardware_concurrency()));
     std::atomic<int> next{0};
@@ -101,7 +102,7 @@ void ParallelFor(int n, const std::function<void(int)>& fn)
             for (int i = next++; i < n; i = next++)
                 fn(i);
         });
-    for (auto& t : pool)
+    for (auto &t : pool)
         t.join();
 }
 
@@ -116,7 +117,7 @@ struct Entry {
     double refRotDeg[3] = {0, 0, 0}; // z, y, x
 };
 
-bool ParseList(const std::string& path, std::vector<Entry>& out, std::string& err)
+bool ParseList(const std::string &path, std::vector<Entry> &out, std::string &err)
 {
     std::ifstream in(path);
     if (!in) {
@@ -154,7 +155,8 @@ bool ParseList(const std::string& path, std::vector<Entry>& out, std::string& er
         e.timeMs = std::llround(std::atof(f[2].c_str()) * 1000.0);
         for (size_t k = 3; k < f.size(); ++k) {
             const auto eq = f[k].find('=');
-            const std::string key = f[k].substr(0, eq), v = eq == std::string::npos ? "" : f[k].substr(eq + 1);
+            const std::string key = f[k].substr(0, eq),
+                              v = eq == std::string::npos ? "" : f[k].substr(eq + 1);
             if (key == "guard") {
                 using G = stitch::PreviewStitchConfig::LensGuard;
                 e.guard = v == "none" ? G::None : v == "standard" ? G::Standard : G::Premium;
@@ -221,11 +223,11 @@ struct Rgb {
         h = H;
         px.assign(size_t(W) * H * 3, 0);
     }
-    uint8_t* at(int x, int y) { return &px[(size_t(y) * w + x) * 3]; }
-    const uint8_t* at(int x, int y) const { return &px[(size_t(y) * w + x) * 3]; }
+    uint8_t *at(int x, int y) { return &px[(size_t(y) * w + x) * 3]; }
+    const uint8_t *at(int x, int y) const { return &px[(size_t(y) * w + x) * 3]; }
 };
 
-Rgb FromFrame(const stitch::Frame& f)
+Rgb FromFrame(const stitch::Frame &f)
 {
     Rgb r;
     r.alloc(f.width, f.height);
@@ -234,9 +236,9 @@ Rgb FromFrame(const stitch::Frame& f)
     return r;
 }
 
-bool WritePpm(const std::string& path, const Rgb& im)
+bool WritePpm(const std::string &path, const Rgb &im)
 {
-    std::FILE* f = std::fopen(path.c_str(), "wb");
+    std::FILE *f = std::fopen(path.c_str(), "wb");
     if (!f)
         return false;
     std::fprintf(f, "P6\n%d %d\n255\n", im.w, im.h);
@@ -245,7 +247,7 @@ bool WritePpm(const std::string& path, const Rgb& im)
     return true;
 }
 
-bool ReadPpm(const std::string& path, Rgb& im, std::string& err)
+bool ReadPpm(const std::string &path, Rgb &im, std::string &err)
 {
     std::ifstream in(path, std::ios::binary);
     std::string magic;
@@ -257,7 +259,7 @@ bool ReadPpm(const std::string& path, Rgb& im, std::string& err)
         return false;
     }
     im.alloc(w, h);
-    in.read(reinterpret_cast<char*>(im.px.data()), std::streamsize(im.px.size()));
+    in.read(reinterpret_cast<char *>(im.px.data()), std::streamsize(im.px.size()));
     if (!in) {
         err = path + ": short read";
         return false;
@@ -267,7 +269,7 @@ bool ReadPpm(const std::string& path, Rgb& im, std::string& err)
 
 // Bilinear sample of an equirect at longitude / latitude (radians, the
 // stitch's convention: x = 0 at -pi, y = 0 at +pi/2), wrapping in x.
-void SampleEquirect(const Rgb& im, double lon, double lat, double out[3])
+void SampleEquirect(const Rgb &im, double lon, double lat, double out[3])
 {
     const double fx = (lon / (2 * kPi) + 0.5) * im.w - 0.5;
     const double fy = (0.5 - lat / kPi) * im.h - 0.5;
@@ -290,14 +292,14 @@ orbiscore::Vec3 PixelSphere(int x, int y, int W, int H)
     return {std::cos(lat) * std::sin(lon), std::sin(lat), -std::cos(lat) * std::cos(lon)};
 }
 
-void SphereLonLat(const orbiscore::Vec3& s, double& lon, double& lat)
+void SphereLonLat(const orbiscore::Vec3 &s, double &lon, double &lat)
 {
     lon = std::atan2(s.x, -s.z);
     lat = std::asin(std::clamp(s.y, -1.0, 1.0));
 }
 
 // Area average down by an integer factor, else bilinear.
-Rgb Downscale(const Rgb& im, int outW)
+Rgb Downscale(const Rgb &im, int outW)
 {
     if (outW <= 0 || outW >= im.w)
         return im;
@@ -340,9 +342,9 @@ struct Geometry {
     orbiscore::FisheyeStitcher st;
     double bandRad = 0;
 
-    orbiscore::Vec3 toSphere(const orbiscore::Vec3& world) const
+    orbiscore::Vec3 toSphere(const orbiscore::Vec3 &world) const
     {
-        const orbiscore::Mat3& R = st.outRotation(); // world = R * sphere
+        const orbiscore::Mat3 &R = st.outRotation(); // world = R * sphere
         return {R.m[0][0] * world.x + R.m[1][0] * world.y + R.m[2][0] * world.z,
                 R.m[0][1] * world.x + R.m[1][1] * world.y + R.m[2][1] * world.z,
                 R.m[0][2] * world.x + R.m[1][2] * world.y + R.m[2][2] * world.z};
@@ -355,7 +357,7 @@ struct Geometry {
         st.seamPosition(orbiscore::apply(st.outRotation(), PixelSphere(x, y, W, H)), e, i0, i1, t);
         return e;
     }
-    void sampleWorld(const Rgb& eq, const orbiscore::Vec3& world, double out[3]) const
+    void sampleWorld(const Rgb &eq, const orbiscore::Vec3 &world, double out[3]) const
     {
         double lon, lat;
         SphereLonLat(toSphere(world), lon, lat);
@@ -365,7 +367,7 @@ struct Geometry {
 
 // PSNR of b against a over the whole frame and over the band (|e| <= the
 // blend's half-width). Same size.
-void ComparePsnr(const Geometry& g, const Rgb& a, const Rgb& b, double& whole, double& band)
+void ComparePsnr(const Geometry &g, const Rgb &a, const Rgb &b, double &whole, double &band)
 {
     std::vector<double> sw(a.h, 0), sb(a.h, 0), nb(a.h, 0);
     ParallelFor(a.h, [&](int y) {
@@ -404,13 +406,13 @@ constexpr double kStripElDeg = 12.0;
 // cut. The new stitcher: its seam colour blend's table and veiling light on
 // the seam circle, at the template's geometry.
 struct Treatment {
-    const orbiscore::FisheyeStitcher* st = nullptr;
-    const orbiscore::SeamBlend* blend = nullptr; // the depth-aware seam's
-    const float* seamColour = nullptr;           // the new stitcher's (StitchGpuParams::seamColour)
-    const float* seamVeil = nullptr;             // ... and its veiling light (StitchGpuParams::seamVeil)
-    const float* q = nullptr;
+    const orbiscore::FisheyeStitcher *st = nullptr;
+    const orbiscore::SeamBlend *blend = nullptr; // the depth-aware seam's
+    const float *seamColour = nullptr;           // the new stitcher's (StitchGpuParams::seamColour)
+    const float *seamVeil = nullptr; // ... and its veiling light (StitchGpuParams::seamVeil)
+    const float *q = nullptr;
 
-    void gains(const orbiscore::Vec3& d, double lg[2][3], double veil[2][3]) const
+    void gains(const orbiscore::Vec3 &d, double lg[2][3], double veil[2][3]) const
     {
         st->lensLogGains(d, blend, lg, veil);
         if (seamVeil)
@@ -433,7 +435,7 @@ struct LensStrips {
     std::vector<float> treated[2]; // after the veiling light and colour correction
 };
 
-LensStrips MakeLensStrips(const Geometry& g, const orbiscore::Image (&lens)[2], const Treatment& tr)
+LensStrips MakeLensStrips(const Geometry &g, const orbiscore::Image (&lens)[2], const Treatment &tr)
 {
     LensStrips s;
     s.W = int(360 * kStripPxDeg);
@@ -469,7 +471,7 @@ LensStrips MakeLensStrips(const Geometry& g, const orbiscore::Image (&lens)[2], 
 }
 
 // The equirect resampled on the strip's grid.
-std::vector<float> EquirectStrip(const Geometry& g, const Rgb& eq, int W, int H, double pxDeg,
+std::vector<float> EquirectStrip(const Geometry &g, const Rgb &eq, int W, int H, double pxDeg,
                                  double elDeg)
 {
     std::vector<float> out(size_t(W) * H * 3);
@@ -492,7 +494,7 @@ struct Block {
 
 // Per 5 deg block inside the band: the shift of lens 1 against lens 0 (after
 // the depth table) with the best NCC of their grey, searched +-1 deg.
-std::vector<Block> MeasureOffsets(const LensStrips& s, double bandDeg, const float* q)
+std::vector<Block> MeasureOffsets(const LensStrips &s, double bandDeg, const float *q)
 {
     const int W = s.W, H = s.H;
     std::vector<float> grey[2];
@@ -510,7 +512,7 @@ std::vector<Block> MeasureOffsets(const LensStrips& s, double bandDeg, const flo
     std::vector<Block> blocks(W / blk);
     ParallelFor(int(blocks.size()), [&](int bi) {
         const int b0 = bi * blk;
-        auto ncc = [&](int sx, int sy, double* tex) {
+        auto ncc = [&](int sx, int sy, double *tex) {
             double a = 0, bb = 0, aa = 0, b2 = 0, ab = 0, n = 0;
             for (int y = y0; y < y1; ++y) {
                 const int yy = y + sy;
@@ -536,7 +538,7 @@ std::vector<Block> MeasureOffsets(const LensStrips& s, double bandDeg, const flo
                 *tex = std::sqrt(std::max(0.0, std::min(va, vb)));
             return (va > 1e-6 && vb > 1e-6) ? (ab / n - ma * mb) / std::sqrt(va * vb) : 0.0;
         };
-        Block& B = blocks[bi];
+        Block &B = blocks[bi];
         B.phiDeg = (b0 + blk / 2.0) / kStripPxDeg;
         B.q = q[std::min(orbiscore::kSeamDepthBins - 1,
                          int(B.phiDeg / 360.0 * orbiscore::kSeamDepthBins))];
@@ -592,8 +594,8 @@ struct ColourBin {
     double raw[3] = {0, 0, 0}, treated[3] = {0, 0, 0};
 };
 
-std::vector<ColourBin> MeasureColour(const Geometry& g, const orbiscore::Image (&lens)[2],
-                                     const Treatment& tr)
+std::vector<ColourBin> MeasureColour(const Geometry &g, const orbiscore::Image (&lens)[2],
+                                     const Treatment &tr)
 {
     std::vector<ColourBin> bins(orbiscore::kSeamDepthBins);
     const double binRad = 2 * kPi / orbiscore::kSeamDepthBins;
@@ -602,9 +604,8 @@ std::vector<ColourBin> MeasureColour(const Geometry& g, const orbiscore::Image (
         for (int ei = 0; ei < orbiscore::kSeamCutPatchEl; ++ei)
             for (int ai = 0; ai < orbiscore::kSeamCutPatchAz; ++ai) {
                 const double phi = (b + (ai + 0.5) / orbiscore::kSeamCutPatchAz) * binRad;
-                const double e = tr.cutRad(b) +
-                                 ((ei + 0.5) / orbiscore::kSeamCutPatchEl - 0.5) * 2 *
-                                     orbiscore::kSeamCutPatchElDeg * kDeg;
+                const double e = tr.cutRad(b) + ((ei + 0.5) / orbiscore::kSeamCutPatchEl - 0.5) *
+                                                    2 * orbiscore::kSeamCutPatchElDeg * kDeg;
                 const orbiscore::Vec3 d = g.st.seamDir(phi, e);
                 const double qq = g.st.seamQAt(d, tr.q);
                 double lg[2][3], veil[2][3];
@@ -660,7 +661,7 @@ double Percentile(std::vector<double> v, double p)
 struct Json {
     std::ostringstream s;
     bool first = true;
-    void key(const std::string& k)
+    void key(const std::string &k)
     {
         s << (first ? "\n" : ",\n") << "  \"" << k << "\": ";
         first = false;
@@ -673,7 +674,7 @@ struct Json {
         std::snprintf(b, sizeof(b), "%.6g", v);
         return b;
     }
-    static std::string str(const std::string& v)
+    static std::string str(const std::string &v)
     {
         std::string o = "\"";
         for (char c : v) {
@@ -696,15 +697,16 @@ struct Json {
 // without a JSON library.
 using Summary = std::vector<std::pair<std::string, double>>;
 
-std::string SummaryJson(const Summary& s)
+std::string SummaryJson(const Summary &s)
 {
     std::string o = "{\n";
     for (size_t i = 0; i < s.size(); ++i)
-        o += "    \"" + s[i].first + "\": " + Json::num(s[i].second) + (i + 1 < s.size() ? ",\n" : "\n");
+        o += "    \"" + s[i].first + "\": " + Json::num(s[i].second) +
+             (i + 1 < s.size() ? ",\n" : "\n");
     return o + "  }";
 }
 
-std::map<std::string, double> ReadSummary(const std::string& path)
+std::map<std::string, double> ReadSummary(const std::string &path)
 {
     std::map<std::string, double> out;
     std::ifstream in(path);
@@ -725,7 +727,7 @@ std::map<std::string, double> ReadSummary(const std::string& path)
     return out;
 }
 
-const char* GuardName(stitch::PreviewStitchConfig::LensGuard g)
+const char *GuardName(stitch::PreviewStitchConfig::LensGuard g)
 {
     using G = stitch::PreviewStitchConfig::LensGuard;
     return g == G::None ? "none" : g == G::Standard ? "standard" : "premium";
@@ -746,7 +748,7 @@ struct FlickerStep {
     double band = 0, outside = 0, q = 0, cut = 0, fade = 0, local = 0;
 };
 
-bool RunEntry(const Entry& e, const Options& opt, std::string& err)
+bool RunEntry(const Entry &e, const Options &opt, std::string &err)
 {
     std::printf("== %s: %s at %.3f s%s%s\n", e.name.c_str(), e.clip.c_str(), e.timeMs / 1000.0,
                 e.note.empty() ? "" : " -- ", e.note.c_str());
@@ -783,7 +785,8 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
     } else if (e.colour) {
         colour = *e.colour;
     } else {
-        const auto r = stitch::MeasureClipLensColour(e.clip, 0, meta->durationMs, e.guard, nullptr, seam);
+        const auto r =
+            stitch::MeasureClipLensColour(e.clip, 0, meta->durationMs, e.guard, nullptr, seam);
         colourFrom = r.ok ? "measured" : "none (" + r.message + ")";
         if (r.ok)
             colour = r.colour;
@@ -817,7 +820,7 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
     config.lensGuard = e.guard;
     config.method = e.newStitcher ? stitch::PreviewStitchConfig::Method::New
                                   : stitch::PreviewStitchConfig::Method::DepthSeam;
-    auto open = [&](stitch::NativeStitchSource& src) {
+    auto open = [&](stitch::NativeStitchSource &src) {
         if (!src.Open(e.clip, config)) {
             err = "open: " + src.GetLastError();
             return false;
@@ -833,8 +836,9 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
     double analysisSec = 0;
     if (!opt.live && !e.newStitcher) {
         const auto t0 = std::chrono::steady_clock::now();
-        const stitch::SeamAnalysisResult r = stitch::AnalyseClipSeam(
-            {e.clip, e.guard, seam, colour}, std::max<int64_t>(0, e.timeMs - opt.warmupMs), e.timeMs);
+        const stitch::SeamAnalysisResult r =
+            stitch::AnalyseClipSeam({e.clip, e.guard, seam, colour},
+                                    std::max<int64_t>(0, e.timeMs - opt.warmupMs), e.timeMs);
         analysisSec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
         std::printf("  seam analysis: %s\n", r.message.c_str());
         if (!r.ok) {
@@ -855,7 +859,8 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         return false;
     }
     const double frameMs = meta->fps > 0 ? 1000.0 / meta->fps : 33.3;
-    const int sW = int(360 * 5), sH = int(2 * (bandDeg + 11) * 5); // 5 px/deg, the band and beside it
+    const int sW = int(360 * 5),
+              sH = int(2 * (bandDeg + 11) * 5); // 5 px/deg, the band and beside it
     std::vector<float> prevStrip;
     std::vector<float> prevQ;
     orbiscore::SeamBlend prevBlend;
@@ -874,9 +879,9 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         if (f.timestamp_ms >= e.timeMs - 1000 - frameMs / 2) {
             const Rgb eq = FromFrame(f);
             std::vector<float> strip = EquirectStrip(g, eq, sW, sH, 5.0, bandDeg + 11);
-            const float* q = gpu.SeamDepthTable();
-            const orbiscore::SeamBlend& bl = gpu.SeamBlendState();
-            const float* sc = gpu.SeamColourTable();
+            const float *q = gpu.SeamDepthTable();
+            const orbiscore::SeamBlend &bl = gpu.SeamBlendState();
+            const float *sc = gpu.SeamColourTable();
             if (!prevStrip.empty()) {
                 FlickerStep st;
                 double nb = 0, no = 0;
@@ -927,7 +932,8 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
     const std::vector<float> veilPlayed(gpu.SeamVeilTable(),
                                         gpu.SeamVeilTable() + orbiscore::kSeamDepthBins * 3);
     const double confPlayed = gpu.SeamDepthConfidence();
-    std::printf("  frame %lld ms, played in over %d frames\n", static_cast<long long>(pts), runFrames);
+    std::printf("  frame %lld ms, played in over %d frames\n", static_cast<long long>(pts),
+                runFrames);
 
     // Seeked to cold, on the same source.
     const stitch::Frame cold = gpu.GetFrame(e.timeMs);
@@ -936,7 +942,8 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         return false;
     }
     if (cold.timestamp_ms != pts)
-        std::printf("  note: the cold frame is at %lld ms\n", static_cast<long long>(cold.timestamp_ms));
+        std::printf("  note: the cold frame is at %lld ms\n",
+                    static_cast<long long>(cold.timestamp_ms));
     std::vector<float> qCold(gpu.SeamDepthTable(),
                              gpu.SeamDepthTable() + orbiscore::kSeamDepthBins);
     const orbiscore::SeamBlend blendCold = gpu.SeamBlendState();
@@ -994,14 +1001,14 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
     sum.emplace_back("frame_ms", double(pts));
     {
         std::vector<double> far, all;
-        for (const Block& b : blocks)
+        for (const Block &b : blocks)
             if (b.textured) {
                 const double o = std::hypot(b.dphi, b.de);
                 all.push_back(o);
                 if (b.q < 0.05)
                     far.push_back(o);
             }
-        auto mean = [](const std::vector<double>& v) {
+        auto mean = [](const std::vector<double> &v) {
             double s = 0;
             for (double x : v)
                 s += x;
@@ -1031,14 +1038,14 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         sum.emplace_back("fade_mean_deg", fade / orbiscore::kSeamDepthBins);
     }
     {
-        const char* ch = "rgb";
+        const char *ch = "rgb";
         int nBins = 0;
-        for (const ColourBin& b : colourBins)
+        for (const ColourBin &b : colourBins)
             nBins += b.ok[0] && b.ok[1] && b.ok[2];
         sum.emplace_back("colour_bins", nBins);
         for (int k = 0; k < 3; ++k) {
             std::vector<double> t, ta, ra;
-            for (const ColourBin& b : colourBins)
+            for (const ColourBin &b : colourBins)
                 if (b.ok[k]) {
                     t.push_back(b.treated[k]);
                     ta.push_back(std::fabs(b.treated[k]));
@@ -1051,8 +1058,8 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
             sum.emplace_back("raw_colour_" + c + "_abs_median_pct", Percentile(ra, 0.5));
         }
     }
-    auto tableDiff = [&](const std::vector<float>& a, const std::vector<float>& b,
-                         const std::string& prefix) {
+    auto tableDiff = [&](const std::vector<float> &a, const std::vector<float> &b,
+                         const std::string &prefix) {
         double s = 0, m = 0;
         int n = 0;
         for (int i = 0; i < orbiscore::kSeamDepthBins; ++i) {
@@ -1083,7 +1090,7 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
     }
     {
         FlickerStep m;
-        for (const FlickerStep& f : flicker) {
+        for (const FlickerStep &f : flicker) {
             m.band += f.band;
             m.outside += f.outside;
             m.q += f.q;
@@ -1109,7 +1116,8 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         // (refrot's z, y, x angles) in the frame x at the image centre
         // (longitude 0), y at longitude +90 (half way to the right edge), z
         // up.
-        const double a = e.refRotDeg[0] * kDeg, b = e.refRotDeg[1] * kDeg, c = e.refRotDeg[2] * kDeg;
+        const double a = e.refRotDeg[0] * kDeg, b = e.refRotDeg[1] * kDeg,
+                     c = e.refRotDeg[2] * kDeg;
         const double ca = std::cos(a), sa = std::sin(a), cb = std::cos(b), sb = std::sin(b),
                      cc = std::cos(c), sc = std::sin(c);
         const double R[3][3] = {{ca * cb, ca * sb * sc - sa * cc, ca * sb * cc + sa * sc},
@@ -1145,7 +1153,7 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         Rgb strip;
         strip.alloc(W, 5 * H + 4 * gap);
         std::fill(strip.px.begin(), strip.px.end(), uint8_t(96));
-        auto put = [&](int row, const std::function<void(int, int, double[3])>& px) {
+        auto put = [&](int row, const std::function<void(int, int, double[3])> &px) {
             ParallelFor(H, [&](int y) {
                 for (int x = 0; x < W; ++x) {
                     double c[3] = {0, 0, 0};
@@ -1215,7 +1223,7 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
     j.s << Json::num(bandDeg);
     j.key("summary");
     j.s << SummaryJson(sum);
-    auto table = [](const std::vector<float>& q) {
+    auto table = [](const std::vector<float> &q) {
         return Json::arr(int(q.size()), [&](int i) { return Json::num(q[i]); });
     };
     j.key("q_played");
@@ -1227,18 +1235,22 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         j.s << table(qCpu);
     }
     j.key("cut_deg");
-    j.s << Json::arr(orbiscore::kSeamDepthBins, [&](int i) { return Json::num(blendPlayed.cut[i] / kDeg); });
+    j.s << Json::arr(orbiscore::kSeamDepthBins,
+                     [&](int i) { return Json::num(blendPlayed.cut[i] / kDeg); });
     j.key("fade_deg");
-    j.s << Json::arr(orbiscore::kSeamDepthBins, [&](int i) { return Json::num(blendPlayed.fade[i] / kDeg); });
+    j.s << Json::arr(orbiscore::kSeamDepthBins,
+                     [&](int i) { return Json::num(blendPlayed.fade[i] / kDeg); });
     j.key("residual_pct");
     j.s << Json::arr(3, [&](int k) { return Json::num(std::expm1(blendPlayed.colour[k]) * 100); });
     j.key("local_pct");
     j.s << Json::arr(orbiscore::kSeamDepthBins, [&](int i) {
-        return Json::arr(3, [&](int k) { return Json::num(std::expm1(blendPlayed.local[i][k]) * 100); });
+        return Json::arr(
+            3, [&](int k) { return Json::num(std::expm1(blendPlayed.local[i][k]) * 100); });
     });
     j.key("seam_colour_pct");
     j.s << Json::arr(orbiscore::kSeamDepthBins, [&](int i) {
-        return Json::arr(3, [&](int k) { return Json::num(std::expm1(colourPlayed[i * 3 + k]) * 100); });
+        return Json::arr(
+            3, [&](int k) { return Json::num(std::expm1(colourPlayed[i * 3 + k]) * 100); });
     });
     j.key("veil");
     j.s << Json::arr(orbiscore::kSeamDepthBins, [&](int i) {
@@ -1247,31 +1259,34 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         });
     });
     j.key("cold_cut_deg");
-    j.s << Json::arr(orbiscore::kSeamDepthBins, [&](int i) { return Json::num(blendCold.cut[i] / kDeg); });
+    j.s << Json::arr(orbiscore::kSeamDepthBins,
+                     [&](int i) { return Json::num(blendCold.cut[i] / kDeg); });
     j.key("blocks");
     j.s << Json::arr(int(blocks.size()), [&](int i) {
-        const Block& b = blocks[i];
+        const Block &b = blocks[i];
         return "{\"phi\": " + Json::num(b.phiDeg) + ", \"tex\": " + Json::num(b.tex) +
                ", \"ncc0\": " + Json::num(b.ncc0) + ", \"ncc\": " + Json::num(b.best) +
                ", \"dphi\": " + Json::num(b.dphi) + ", \"de\": " + Json::num(b.de) +
-               ", \"q\": " + Json::num(b.q) + ", \"textured\": " + (b.textured ? "true" : "false") + "}";
+               ", \"q\": " + Json::num(b.q) + ", \"textured\": " + (b.textured ? "true" : "false") +
+               "}";
     });
     j.key("colour_pct");
     j.s << Json::arr(orbiscore::kSeamDepthBins, [&](int i) {
-        const ColourBin& b = colourBins[i];
+        const ColourBin &b = colourBins[i];
         return Json::arr(3, [&](int k) { return b.ok[k] ? Json::num(b.treated[k]) : "null"; });
     });
     j.key("raw_colour_pct");
     j.s << Json::arr(orbiscore::kSeamDepthBins, [&](int i) {
-        const ColourBin& b = colourBins[i];
+        const ColourBin &b = colourBins[i];
         return Json::arr(3, [&](int k) { return b.ok[k] ? Json::num(b.raw[k]) : "null"; });
     });
     j.key("flicker");
     j.s << Json::arr(int(flicker.size()), [&](int i) {
-        const FlickerStep& f = flicker[i];
+        const FlickerStep &f = flicker[i];
         return "{\"band\": " + Json::num(f.band) + ", \"beside\": " + Json::num(f.outside) +
                ", \"q\": " + Json::num(f.q) + ", \"cut_deg\": " + Json::num(f.cut) +
-               ", \"fade_deg\": " + Json::num(f.fade) + ", \"local_pct\": " + Json::num(f.local) + "}";
+               ", \"fade_deg\": " + Json::num(f.fade) + ", \"local_pct\": " + Json::num(f.local) +
+               "}";
     });
     const std::string jsonPath = opt.outDir + "/" + e.name + ".json";
     {
@@ -1285,7 +1300,7 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         base = ReadSummary(opt.baseline + "/" + e.name + ".json");
     if (!opt.baseline.empty() && base.empty())
         std::printf("  (no baseline for %s)\n", e.name.c_str());
-    for (const auto& [k, v] : sum) {
+    for (const auto &[k, v] : sum) {
         const auto it = base.find(k);
         const std::string now = Json::num(v);
         if (it == base.end()) {
@@ -1304,7 +1319,7 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
 
 } // namespace
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
     Options opt;
     std::string list;
@@ -1361,7 +1376,7 @@ int main(int argc, char** argv)
         return 1;
     }
     int failed = 0, ran = 0;
-    for (const Entry& e : entries) {
+    for (const Entry &e : entries) {
         if (!opt.only.empty() && e.name.find(opt.only) == std::string::npos)
             continue;
         ++ran;

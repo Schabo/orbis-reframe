@@ -27,12 +27,12 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
-    do {                                                                                            \
-        if (!(cond)) {                                                                              \
+#define CHECK(cond)                                                                                \
+    do {                                                                                           \
+        if (!(cond)) {                                                                             \
             std::fprintf(stderr, "%s:%d: CHECK(%s) failed\n", __FILE__, __LINE__, #cond);          \
-            ++g_failures;                                                                           \
-        }                                                                                           \
+            ++g_failures;                                                                          \
+        }                                                                                          \
     } while (0)
 
 constexpr double kFps = 25.0;
@@ -46,7 +46,10 @@ std::vector<std::pair<qint64, qint64>> g_reads;
 
 class SlowSource : public BlankClipSource {
 public:
-    SlowSource() : BlankClipSource(kFps, kDurationMs, false) {}
+    SlowSource()
+        : BlankClipSource(kFps, kDurationMs, false)
+    {
+    }
     stitch::Frame ReadFrame() override
     {
         std::this_thread::sleep_for(std::chrono::milliseconds(4));
@@ -73,7 +76,10 @@ constexpr qint64 kRefusedToMs = 5000;
 
 class RefusingSource : public BlankClipSource {
 public:
-    RefusingSource() : BlankClipSource(kFps, kDurationMs, false) {}
+    RefusingSource()
+        : BlankClipSource(kFps, kDurationMs, false)
+    {
+    }
     stitch::Frame ReadFrame() override
     {
         std::this_thread::sleep_for(std::chrono::milliseconds(30));

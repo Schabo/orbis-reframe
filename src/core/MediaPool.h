@@ -93,11 +93,10 @@ struct MediaItem {
 
     bool operator==(const MediaItem &o) const
     {
-        return path == o.path && kind == o.kind && durationMs == o.durationMs &&
-               width == o.width && height == o.height && fps == o.fps &&
-               companions == o.companions && parts == o.parts && missing == o.missing &&
-               marks == o.marks && hiddenMarks == o.hiddenMarks && stitch == o.stitch &&
-               settings == o.settings;
+        return path == o.path && kind == o.kind && durationMs == o.durationMs && width == o.width &&
+               height == o.height && fps == o.fps && companions == o.companions &&
+               parts == o.parts && missing == o.missing && marks == o.marks &&
+               hiddenMarks == o.hiddenMarks && stitch == o.stitch && settings == o.settings;
     }
 };
 

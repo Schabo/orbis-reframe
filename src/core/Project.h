@@ -16,7 +16,7 @@
 #include <QStringList>
 #include <QTimer>
 
-#include <IStitchSource.h>  // stitch::PreviewStitchConfig (POD; no FFmpeg)
+#include <IStitchSource.h> // stitch::PreviewStitchConfig (POD; no FFmpeg)
 
 #include "OutputSettings.h"
 #include "SourceStitch.h"
@@ -68,21 +68,21 @@ public:
     //     fps (0 = match the first clip); optional: bitDepth (10; absent =
     //     8)},
     //   "timeline": {clips: [...], tracks: [...]},
-//   "media": [{source, kind: "360" | "video" | "audio", durationMs, width,
-//     height, fps; optional: files, parts, marks, hiddenMarks}] -- the media
-//     pool (absent => only what the timeline uses). files: a take's other
-//     files, stored like source (a ONE X2 clip's lens-1 file; absent => the
-//     clip is one file). parts: see version 22 below. marks and
-//     hiddenMarks: the file's highlight marks set in the Media tab's preview
-//     (MediaItem::marks), as a clip's ([source ms, ...], sorted; a flat
-//     video has only marks, an audio file neither).
+    //   "media": [{source, kind: "360" | "video" | "audio", durationMs, width,
+    //     height, fps; optional: files, parts, marks, hiddenMarks}] -- the media
+    //     pool (absent => only what the timeline uses). files: a take's other
+    //     files, stored like source (a ONE X2 clip's lens-1 file; absent => the
+    //     clip is one file). parts: see version 22 below. marks and
+    //     hiddenMarks: the file's highlight marks set in the Media tab's preview
+    //     (MediaItem::marks), as a clip's ([source ms, ...], sorted; a flat
+    //     video has only marks, an audio file neither).
     // A main-track clip: source, trimInMs, trimOutMs, sourceDurationMs, fps,
     //   sourceWidth, sourceHeight, reframe {keys: [{tMs, yaw, pitch, roll,
     //   diag, distortion, panini, ease}]} (diag: the field of view, radians
     //   corner to corner; distortion: 0..2, past 1 the globe, absent =>
     //   automatic; panini: Natural, 0..1, absent => 0; ease: "easeOut" |
-    //   "easeIn", the move to the next key; absent => linear), color {exposureEv, contrast, saturation, temperature;
-    //   optional: lut (a .cube file, stored like source), lutStrength},
+    //   "easeIn", the move to the next key; absent => linear), color {exposureEv, contrast,
+    //   saturation, temperature; optional: lut (a .cube file, stored like source), lutStrength},
     //   speed, stabilization {mode, windowYawSec, windowPitchSec,
     //   windowRollSec, horizonLockAmount, horizonGain, accelLowPassHz,
     //   pitchOffsetRad, rollOffsetRad, autoLevel (absent => true); optional:
@@ -119,11 +119,10 @@ public:
     //   An audio clip: source, stream, sourceDurationMs, startMs, trimInMs,
     //   trimOutMs, speed, gainDb, muted, fadeInMs, fadeOutMs; optional: noise
     //   {mode: "wind" (motorcycle) | "windGeneral" | "hiss" | "voice" |
-    //   "voiceAmbience", strength}, and when linked "linkedClip" (main-track index) or "linkedOverlay"
-    //   [track index, clip index], + syncOffsetMs.
-    //   A video (overlay) clip: the audio clip's timing fields + sourceWidth,
-    //   sourceHeight, inset {centerX, centerY, width, opacity, cornerRadius,
-    //   borderWidth, borderColor "#rrggbb"}, insetKeys [{tMs, centerX,
+    //   "voiceAmbience", strength}, and when linked "linkedClip" (main-track index) or
+    //   "linkedOverlay" [track index, clip index], + syncOffsetMs. A video (overlay) clip: the
+    //   audio clip's timing fields + sourceWidth, sourceHeight, inset {centerX, centerY, width,
+    //   opacity, cornerRadius, borderWidth, borderColor "#rrggbb"}, insetKeys [{tMs, centerX,
     //   centerY, width, opacity, ease}]; optional: motion {in, out}, each
     //   {kind: "slide" | "pop" | "type", ms, side: "left" | "right" | "top" |
     //   "bottom" (a slide's)} (inset::Motion; a part written only when it
@@ -374,8 +373,7 @@ public slots:
     // load(projectFile), but from the recovery file's contents and modified.
     // A measured value in the project file that the recovery file doesn't
     // have yet (written just before the app stopped) is taken from the file.
-    bool recover(const QString &autosaveFile, const QString &projectFile,
-                 QString *error = nullptr);
+    bool recover(const QString &autosaveFile, const QString &projectFile, QString *error = nullptr);
 
     // Parse `path` and rebuild the timeline from it. The existing timeline is
     // left untouched if the file is malformed. On success records `path` and
@@ -495,8 +493,8 @@ private:
 
     // --- undo/redo (see the .cpp's top-of-file comment) -------------------
     // Connected to every Timeline signal that's a real edit (the same set
-    // onTimelineEdited() watches) plus previewStitchChanged/outputChanged. Starts/restarts the coalescing timer; on the
-    // first edit of a new burst, snapshots canUndo/canRedo state (redo
+    // onTimelineEdited() watches) plus previewStitchChanged/outputChanged. Starts/restarts the
+    // coalescing timer; on the first edit of a new burst, snapshots canUndo/canRedo state (redo
     // history dies the moment a new edit happens).
     void onUndoableEdited();
     // Current live state, serialised the same way save() does but with

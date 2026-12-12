@@ -99,7 +99,7 @@ void testInFront()
     const double side[3] = {1.0, 0.0, 0.0}; // 90 degrees off the axis
     CHECK(!view::pointToPlane(side, 0.0, x, y));
     CHECK(view::pointToPlane(side, 0.5, x, y) && near(x, 3.0)); // (1 + d) / d
-    const double behind[3] = {0.0, 0.6, 0.8}; // ~143 degrees off the axis
+    const double behind[3] = {0.0, 0.6, 0.8};                   // ~143 degrees off the axis
     CHECK(!view::pointToPlane(behind, 0.5, x, y));
     CHECK(view::pointToPlane(behind, 1.0, x, y));
     // `near` keeps a margin in front of the centre.
@@ -301,7 +301,8 @@ void testGlobe()
 double segmentDistance(double x, double y, const double a[2], const double b[2])
 {
     const double ex = b[0] - a[0], ey = b[1] - a[1];
-    const double t = std::clamp(((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey), 0.0, 1.0);
+    const double t =
+        std::clamp(((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey), 0.0, 1.0);
     return std::hypot(x - a[0] - t * ex, y - a[1] - t * ey);
 }
 
@@ -549,11 +550,13 @@ void testFisheye()
                     double a[3], b[3];
                     if (view::planeToRay(x, y, d, a, p, 1.0)) {
                         view::planeToRay(x, y, d, b, p, 1.0 - 1e-9);
-                        CHECK(near(a[0], b[0], 1e-6) && near(a[1], b[1], 1e-6) && near(a[2], b[2], 1e-6));
+                        CHECK(near(a[0], b[0], 1e-6) && near(a[1], b[1], 1e-6) &&
+                              near(a[2], b[2], 1e-6));
                     }
                     if (view::planeToRay(x, y, d, a, p)) {
                         CHECK(view::planeToRay(x, y, d, b, p, 1e-9));
-                        CHECK(near(a[0], b[0], 1e-6) && near(a[1], b[1], 1e-6) && near(a[2], b[2], 1e-6));
+                        CHECK(near(a[0], b[0], 1e-6) && near(a[1], b[1], 1e-6) &&
+                              near(a[2], b[2], 1e-6));
                     }
                 }
 
@@ -624,7 +627,8 @@ void testFisheye()
 
     // The outline: f = 0 as before; with f its points are rayToPlane's of
     // the arc's, and one round the back of a mirror ball is cut at the rim.
-    const double quad[4][3] = {{-0.3, 0.2, -1.0}, {0.3, 0.2, -1.0}, {0.3, -0.2, -1.0}, {-0.3, -0.2, -1.0}};
+    const double quad[4][3] = {
+        {-0.3, 0.2, -1.0}, {0.3, 0.2, -1.0}, {0.3, -0.2, -1.0}, {-0.3, -0.2, -1.0}};
     double a[2 * view::kOutlineMaxPoints], b[2 * view::kOutlineMaxPoints];
     const int na = view::outlineToPlane(quad, 0.4, 0.3, a);
     const int nb = view::outlineToPlane(quad, 0.4, 0.3, 0.0, b);
@@ -637,7 +641,8 @@ void testFisheye()
     CHECK(view::rayToPlane(quad[0], 0.4, 0.3, 0.7, cx, cy));
     CHECK(near(b[0], cx, 1e-12) && near(b[1], cy, 1e-12));
     // A globe half under Fisheye: the outline crossing its black is cut.
-    const double wide[4][3] = {{-3.0, 0.5, -1.0}, {3.0, 0.5, 1.0}, {3.0, -0.5, 1.0}, {-3.0, -0.5, -1.0}};
+    const double wide[4][3] = {
+        {-3.0, 0.5, -1.0}, {3.0, 0.5, 1.0}, {3.0, -0.5, 1.0}, {-3.0, -0.5, -1.0}};
     const int ng = view::outlineToPlane(wide, 1.9, 0.0, 0.2, b);
     CHECK(ng >= 3);
     for (int i = 0; i < ng; ++i) {

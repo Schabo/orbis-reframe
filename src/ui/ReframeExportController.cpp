@@ -7,11 +7,11 @@
 #include "ReframeRenderer.h" // exportpipe::RenderRectilinear
 #include "../core/Log.h"
 
-#include <ClipMetadata.h>       // camera::ReadClipImu
-#include <ClipSeamAnalysis.h>   // stitch::AnalyseClipSeam
+#include <ClipMetadata.h>     // camera::ReadClipImu
+#include <ClipSeamAnalysis.h> // stitch::AnalyseClipSeam
 #include <NativeStitchSource.h> // stitch::NativeStitchSource, stitch::Frame, stitch::PreviewStitchConfig
 #include <VulkanHwDevice.h> // core::waitForGpuRoom
-#include <ProbeClip.h>          // stitch::ProbeClip
+#include <ProbeClip.h>      // stitch::ProbeClip
 
 #include <QFileInfo>
 
@@ -82,12 +82,13 @@ void ReframeExportController::applyPanes(stitch::NativeStitchSource &src, const 
     if (c.split.isSplit())
         for (const pane::Rect &r : pane::rects(c.split, outW, outH))
             panes.push_back({r.x, r.y, r.w, r.h});
-    src.SetViewPanes(std::move(panes),
-                     [fn = c.panePoseAt](int64_t ptsMs, int i, view::Pose &pose) {
-                         if (fn)
-                             fn(ptsMs, i, pose);
-                     },
-                     fillRgba(c.split));
+    src.SetViewPanes(
+        std::move(panes),
+        [fn = c.panePoseAt](int64_t ptsMs, int i, view::Pose &pose) {
+            if (fn)
+                fn(ptsMs, i, pose);
+        },
+        fillRgba(c.split));
 }
 
 std::vector<exportpipe::PaneView> ReframeExportController::paneViews(const ClipJob &c, int outW,
@@ -120,8 +121,7 @@ bool ReframeExportController::analyseSeam(const ClipJob &c, qint64 inMs, qint64 
         return true;
     const stitch::SeamAnalysisResult r = stitch::AnalyseClipSeam(
         {c.clipPath.toStdString(), c.lensGuard, c.seamCorrection, c.lensColour, c.lensCalibration},
-        inMs, outMs, cancel,
-        progress);
+        inMs, outMs, cancel, progress);
     if (!r.ok && !r.cancelled) // the stitch measures the seam as it goes instead
         core::log::Info("[seam analysis] %s: %s\n", qPrintable(c.clipPath), r.message.c_str());
     return !r.cancelled;
@@ -212,8 +212,7 @@ QImage ReframeExportController::renderStill(const ClipJob &c, qint64 sourceMs,
     view.colorGrade = c.colorGrade;
 
     QImage img(outW, outH, QImage::Format_RGBA8888);
-    const std::vector<exportpipe::PaneView> panes =
-        paneViews(c, outW, outH, eq.timestamp_ms, pose);
+    const std::vector<exportpipe::PaneView> panes = paneViews(c, outW, outH, eq.timestamp_ms, pose);
     if (panes.empty())
         exportpipe::RenderRectilinear(eq.rgba.data(), eq.width, eq.height, img.bits(), outW, outH,
                                       view);
@@ -293,7 +292,6 @@ void ReframeExportController::run(const Request &req)
         emit progress(std::clamp(static_cast<int>(std::lround(pct)), 0, 100), label);
     };
 
-
     exportpipe::FlattenConfig cfg;
     cfg.out_path = req.outPath.toStdString();
     cfg.out_w = req.outWidth;
@@ -364,11 +362,10 @@ void ReframeExportController::run(const Request &req)
                                                                 req.outHeight, req.fps);
     insets->setCancel(&m_cancel);
     if (!insets->empty())
-        writer->setFrameHook([insets, fps = req.fps, k0](int64_t k, uint8_t *y, int ys,
-                                                         uint8_t *uv, int uvs, bool p010,
-                                                         std::string &e) {
-            return insets->composite(exportpipe::TimelineTime::ofFrame(k0 + k, fps), y, ys, uv,
-                                     uvs, e, p010);
+        writer->setFrameHook([insets, fps = req.fps, k0](int64_t k, uint8_t *y, int ys, uint8_t *uv,
+                                                         int uvs, bool p010, std::string &e) {
+            return insets->composite(exportpipe::TimelineTime::ofFrame(k0 + k, fps), y, ys, uv, uvs,
+                                     e, p010);
         });
     // Said in the "Export complete" message: a 10-bit export that is 8-bit
     // after all, or has 360 clips that only got 8 bits (no fused GPU pass).
@@ -516,13 +513,15 @@ void ReframeExportController::run(const Request &req)
         // frame's are dropped, as any the output doesn't take).
         const bool part = skip[i] > 0 || limit[i] < frames[i];
         const qint64 readFromMs =
-            skip[i] > 0 ? std::max<qint64>(c.trimInMs,
-                                          qint64(std::floor(targetSrcUs(skip[i]) / 1000.0 - srcHalfMs)))
-                        : c.trimInMs;
+            skip[i] > 0
+                ? std::max<qint64>(c.trimInMs,
+                                   qint64(std::floor(targetSrcUs(skip[i]) / 1000.0 - srcHalfMs)))
+                : c.trimInMs;
         const qint64 readToMs =
             limit[i] < frames[i]
-                ? std::min<qint64>(c.trimOutMs,
-                                   qint64(std::ceil(targetSrcUs(limit[i] - 1) / 1000.0 + srcHalfMs)))
+                ? std::min<qint64>(
+                      c.trimOutMs,
+                      qint64(std::ceil(targetSrcUs(limit[i] - 1) / 1000.0 + srcHalfMs)))
                 : c.trimOutMs;
 
         // The clip's seam as playback has it: its analysis, made here for the
@@ -530,8 +529,7 @@ void ReframeExportController::run(const Request &req)
         const QString seamLabel =
             tr("Analysing the seam, clip %1 of %2…").arg(ordinal).arg(rendered);
         if (!analyseSeam(c, part ? readFromMs : c.trimInMs, part ? readToMs : c.trimOutMs,
-                         &m_cancel,
-                         [&](double) { emitPct(base, seamLabel); })) {
+                         &m_cancel, [&](double) { emitPct(base, seamLabel); })) {
             cancelled = true;
             break;
         }
@@ -569,8 +567,8 @@ void ReframeExportController::run(const Request &req)
         // all-GPU stitch path is active (no CPU equirect->rectilinear pass,
         // no RGBA->YUV swscale).
         // Needs outW % 4 == 0 and outH % 2 == 0.
-        const bool gpuFlat = src->GpuReframeAvailable() && (req.outWidth % 4) == 0 &&
-                             (req.outHeight % 2) == 0;
+        const bool gpuFlat =
+            src->GpuReframeAvailable() && (req.outWidth % 4) == 0 && (req.outHeight % 2) == 0;
 
         // Pose + stab for a decoded frame, at that frame's source time (the
         // stab at the exact time).
@@ -618,25 +616,28 @@ void ReframeExportController::run(const Request &req)
                 std::copy(std::begin(kIdentity), std::end(kIdentity), lastStab);
                 lastPose = view::Pose{};
                 poseAt({lastEq.timestamp_ms, lastEq.timestamp_us}, lastPose, lastStab);
-                lastPanes = paneViews(c, req.outWidth, req.outHeight, lastEq.timestamp_ms, lastPose);
+                lastPanes =
+                    paneViews(c, req.outWidth, req.outHeight, lastEq.timestamp_ms, lastPose);
                 lastPosed = true;
             }
             for (int64_t r = 0; r < reps; ++r) {
                 ++outFrames;
                 bool added;
                 if (gpuFlat)
-                    added = lastFlat.p010 ? writer->addP010Frame(lastFlat.data.data(), lastFlat.width,
-                                                                 lastFlat.height, err)
-                                          : writer->addNv12Frame(lastFlat.data.data(), lastFlat.width,
-                                                                 lastFlat.height, err);
+                    added = lastFlat.p010
+                                ? writer->addP010Frame(lastFlat.data.data(), lastFlat.width,
+                                                       lastFlat.height, err)
+                                : writer->addNv12Frame(lastFlat.data.data(), lastFlat.width,
+                                                       lastFlat.height, err);
                 else
-                    added = lastPanes.empty()
-                                ? writer->addEquirectFrame(lastEq.rgba.data(), lastEq.width,
-                                                           lastEq.height, c.poseAt ? &lastPose : nullptr,
-                                                           c.stab ? lastStab : nullptr, gradeNext(), err)
-                                : writer->addEquirectPanes(lastEq.rgba.data(), lastEq.width,
-                                                           lastEq.height, lastPanes, fillRgba(c.split),
-                                                           c.stab ? lastStab : nullptr, gradeNext(), err);
+                    added = lastPanes.empty() ? writer->addEquirectFrame(
+                                                    lastEq.rgba.data(), lastEq.width, lastEq.height,
+                                                    c.poseAt ? &lastPose : nullptr,
+                                                    c.stab ? lastStab : nullptr, gradeNext(), err)
+                                              : writer->addEquirectPanes(
+                                                    lastEq.rgba.data(), lastEq.width, lastEq.height,
+                                                    lastPanes, fillRgba(c.split),
+                                                    c.stab ? lastStab : nullptr, gradeNext(), err);
                 if (!added || !feedAudio()) {
                     failClip(QString::fromStdString(err));
                     return false;
@@ -683,7 +684,8 @@ void ReframeExportController::run(const Request &req)
                     continue;
                 lastEq = std::move(eq);
                 lastPtsUs = lastEq.timestamp_us;
-                lastPosed = false; // posed only when written: a dropped frame skips the CPU reproject
+                lastPosed =
+                    false; // posed only when written: a dropped frame skips the CPU reproject
             }
             if (!putLast(repeatsFor(lastPtsUs)))
                 return;

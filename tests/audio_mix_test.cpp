@@ -44,7 +44,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -57,14 +57,14 @@ constexpr int kCh = 2;
 
 // A 16-bit stereo WAV at 48 kHz. `sample(i)` gives frame i's value (both
 // channels).
-void writeWav(const std::string& path, int frames, const std::function<double(int)>& sample)
+void writeWav(const std::string &path, int frames, const std::function<double(int)> &sample)
 {
     testmedia::writeWav(path, frames, sample);
 }
 
 bool near(float a, float b, float tol = 1e-4f) { return std::abs(a - b) <= tol; }
 
-void testDemuxDuration(const std::string& dc)
+void testDemuxDuration(const std::string &dc)
 {
     orbiscore::AudioDemux d;
     std::string err;
@@ -72,7 +72,7 @@ void testDemuxDuration(const std::string& dc)
     CHECK(d.durationMs() == 1000);
 }
 
-void testPlacementGainFades(const std::string& dc)
+void testPlacementGainFades(const std::string &dc)
 {
     // DC 0.25 for 1 s. Clip: timeline frames [4800, 4800 + 24000), gain 0.5,
     // 480-frame fade in, 960-frame fade out.
@@ -92,14 +92,14 @@ void testPlacementGainFades(const std::string& dc)
     std::vector<float> one(total * kCh, 0.0f);
     mix.mixInto(one.data(), 0, total);
     auto at = [&](int64_t f) { return one[f * kCh]; };
-    CHECK(at(0) == 0.0f && at(4799) == 0.0f);          // before the clip
-    CHECK(at(4800) == 0.0f);                            // fade-in starts at silence
-    CHECK(near(at(4800 + 240), 0.125f * 0.5f));         // half-way up
-    CHECK(near(at(4800 + 480), 0.125f));                // full level: 0.25 * 0.5
+    CHECK(at(0) == 0.0f && at(4799) == 0.0f);   // before the clip
+    CHECK(at(4800) == 0.0f);                    // fade-in starts at silence
+    CHECK(near(at(4800 + 240), 0.125f * 0.5f)); // half-way up
+    CHECK(near(at(4800 + 480), 0.125f));        // full level: 0.25 * 0.5
     CHECK(near(at(15000), 0.125f) && near(one[15000 * kCh + 1], 0.125f));
-    CHECK(near(at(4800 + 24000 - 961), 0.125f));        // just before the fade-out
-    CHECK(near(at(4800 + 24000 - 481), 0.0625f));       // half-way down
-    CHECK(at(4800 + 24000 - 1) == 0.0f);                // last frame: silent
+    CHECK(near(at(4800 + 24000 - 961), 0.125f));              // just before the fade-out
+    CHECK(near(at(4800 + 24000 - 481), 0.0625f));             // half-way down
+    CHECK(at(4800 + 24000 - 1) == 0.0f);                      // last frame: silent
     CHECK(at(4800 + 24000) == 0.0f && at(total - 1) == 0.0f); // after the clip
 
     // Adding, not overwriting: the same mix over a 0.1 floor.
@@ -126,7 +126,7 @@ void testPlacementGainFades(const std::string& dc)
 }
 
 // The samples to the end, or -1 on an error.
-int64_t readAll(orbiscore::AudioDemux& d)
+int64_t readAll(orbiscore::AudioDemux &d)
 {
     int64_t frames = 0;
     std::vector<float> chunk;
@@ -136,11 +136,12 @@ int64_t readAll(orbiscore::AudioDemux& d)
     return err.empty() ? frames : -1;
 }
 
-void testDemuxAllocErrors(const std::string& dc)
+void testDemuxAllocErrors(const std::string &dc)
 {
     using ffmpegfaults::Call;
     std::printf("  no memory for the decoder, its parameters, packet or frame: open fails\n");
-    for (Call call : {Call::AllocContext, Call::ParamsToContext, Call::PacketAlloc, Call::FrameAlloc}) {
+    for (Call call :
+         {Call::AllocContext, Call::ParamsToContext, Call::PacketAlloc, Call::FrameAlloc}) {
         orbiscore::AudioDemux d;
         ffmpegfaults::reset();
         ffmpegfaults::arm(call, 0, AVERROR(ENOMEM));
@@ -173,7 +174,7 @@ void testDemuxAllocErrors(const std::string& dc)
     ffmpegfaults::reset();
 }
 
-void testSeekAndSource(const std::string& ramp)
+void testSeekAndSource(const std::string &ramp)
 {
     // A ramp: frame i of the source holds i / 32768 (exact in 16 bits). The
     // clip starts at timeline 1000 with in-point 500, so timeline frame t
@@ -203,7 +204,7 @@ void testSeekAndSource(const std::string& ramp)
     CHECK(near(buf[0], expect(5000), 1e-5f));
 }
 
-void testMissingAndMuted(const std::string& dc)
+void testMissingAndMuted(const std::string &dc)
 {
     orbiscore::AudioMixer mix(kRate, kCh);
     orbiscore::MixClip gone;
@@ -229,7 +230,7 @@ void testLimiter()
     CHECK(s[6] > s[4] && s[6] <= 1.0f && s[7] >= s[6] && s[7] <= 1.0f);
 }
 
-void testPeaks(const std::string& burst)
+void testPeaks(const std::string &burst)
 {
     // 1 s: silence, then a 0.5 sine from 0.4 s to 0.6 s, then DC 0.1.
     const orbiscore::AudioPeaks p = orbiscore::ComputeAudioPeaks({{burst, 0}}, -1);
@@ -249,7 +250,7 @@ void testPeaks(const std::string& burst)
 // of 0.1) from 0.8 s, so the first runs 0.2 s past the join as the camera's
 // does by a few tens of ms. The reader plays the first up to the join, then
 // the second, crossfading over kJoinFadeMs; the waveform cuts at the join.
-void testSplitRecording(const std::string& dc, const std::string& tail)
+void testSplitRecording(const std::string &dc, const std::string &tail)
 {
     const std::vector<orbiscore::AudioPart> parts = {{dc, 0}, {tail, 800000}};
     const int64_t join = kRate * 8 / 10;
@@ -260,7 +261,7 @@ void testSplitRecording(const std::string& dc, const std::string& tail)
     r.read(all.data(), 2 * kRate);
     auto at = [&](int64_t f) { return all[static_cast<size_t>(f) * kCh]; };
     CHECK(near(at(0), 0.25f) && near(at(join - 1), 0.25f)); // the first part up to the join
-    CHECK(at(join) > 0.24f);                                  // fading from it ...
+    CHECK(at(join) > 0.24f);                                // fading from it ...
     CHECK(near(at(join + fade / 2), 0.25f * 0.70711f + 0.1f * 0.70711f, 1e-3f));
     CHECK(near(at(join + fade), 0.1f) && near(at(join + kRate / 2), 0.1f)); // ... to the second
     CHECK(near(at(join + 6 * kRate / 10 - 1), 0.1f));
@@ -299,10 +300,9 @@ void testSplitRecording(const std::string& dc, const std::string& tail)
               near(p.peaks[85], 0.1f, 0.02f) && near(p.peaks[130], 0.1f, 0.02f));
 }
 
-
 // --- WindReducer -----------------------------------------------------------
 
-std::vector<float> interleave(const std::vector<float>& mono)
+std::vector<float> interleave(const std::vector<float> &mono)
 {
     std::vector<float> v(mono.size() * kCh);
     for (size_t i = 0; i < mono.size(); ++i)
@@ -312,7 +312,7 @@ std::vector<float> interleave(const std::vector<float>& mono)
 }
 
 template <typename Filter = orbiscore::WindReducer>
-std::vector<float> runWind(const std::vector<float>& pcm, float strength, int block)
+std::vector<float> runWind(const std::vector<float> &pcm, float strength, int block)
 {
     Filter w(kRate, kCh);
     w.setStrength(strength);
@@ -326,7 +326,7 @@ std::vector<float> runWind(const std::vector<float>& pcm, float strength, int bl
 }
 
 // Largest |out(t) - in(t - latency)| over frames [from, end).
-float delayedError(const std::vector<float>& in, const std::vector<float>& out, int from,
+float delayedError(const std::vector<float> &in, const std::vector<float> &out, int from,
                    int lat = orbiscore::WindReducer(kRate, kCh).latency())
 {
     float err = 0.0f;
@@ -341,7 +341,7 @@ std::vector<float> lowNoise(int frames, unsigned seed)
     std::normal_distribution<float> n(0.0f, 0.1f);
     std::vector<float> v(static_cast<size_t>(frames));
     float lp = 0.0f;
-    for (float& x : v) {
+    for (float &x : v) {
         lp += 0.05f * (n(rng) - lp); // one-pole ~400 Hz: wind-like rumble
         x = lp;
     }
@@ -349,7 +349,7 @@ std::vector<float> lowNoise(int frames, unsigned seed)
 }
 
 // Power at `hz` over mono frames [from, from + len) of interleaved `pcm`.
-double goertzel(const std::vector<float>& pcm, int from, int len, double hz)
+double goertzel(const std::vector<float> &pcm, int from, int len, double hz)
 {
     const double w = 2.0 * std::numbers::pi * hz / kRate, cw = 2.0 * std::cos(w);
     double s1 = 0.0, s2 = 0.0;
@@ -424,7 +424,8 @@ void testWindKeepsEngineCutsWind()
     std::vector<float> sig = lowNoise(3 * kRate, 3);
     for (size_t i = 0; i < sig.size(); ++i)
         for (int h = 1; h * f0 < 1000.0; ++h)
-            sig[i] += 0.02f * static_cast<float>(std::sin(i * 2.0 * std::numbers::pi * h * f0 / kRate + h));
+            sig[i] += 0.02f *
+                      static_cast<float>(std::sin(i * 2.0 * std::numbers::pi * h * f0 / kRate + h));
     const auto in = interleave(sig);
     const auto out = runWind(in, 0.7f, 2048);
     double hin = 0, hout = 0, nin = 0, nout = 0;
@@ -482,8 +483,8 @@ std::vector<float> voiceLike(int frames)
 }
 
 // Summed power (dB change, out vs in) over `hzs`, one second from 1 s in.
-double bandChangeDb(const std::vector<float>& in, const std::vector<float>& out, int lat,
-                    const std::vector<double>& hzs)
+double bandChangeDb(const std::vector<float> &in, const std::vector<float> &out, int lat,
+                    const std::vector<double> &hzs)
 {
     double pin = 0, pout = 0;
     for (double hz : hzs) {
@@ -520,7 +521,7 @@ void testGeneralWind()
     std::vector<float> hissMono(3 * kRate);
     std::mt19937 rng(5);
     std::normal_distribution<float> n(0.0f, 0.05f);
-    for (float& x : hissMono)
+    for (float &x : hissMono)
         x = n(rng);
     const auto hiss = interleave(hissMono);
     const double hissDb = bandChangeDb(hiss, runWind<GW>(hiss, 0.7f, 2048), lat, wide);
@@ -567,13 +568,13 @@ std::vector<float> whiteNoise(int frames, float sigma, unsigned seed)
     std::mt19937 rng(seed);
     std::normal_distribution<float> n(0.0f, sigma);
     std::vector<float> v(static_cast<size_t>(frames));
-    for (float& x : v)
+    for (float &x : v)
         x = n(rng);
     return v;
 }
 
 // A steady comb: `f0` and its harmonics up to `maxHz`, each `amp` / h.
-void addComb(std::vector<float>& v, double f0, double maxHz, double amp)
+void addComb(std::vector<float> &v, double f0, double maxHz, double amp)
 {
     for (size_t i = 0; i < v.size(); ++i) {
         const double t = static_cast<double>(i) / kRate;
@@ -586,8 +587,8 @@ void addComb(std::vector<float>& v, double f0, double maxHz, double amp)
 
 // dB change over `hzs`, like bandChangeDb but over the 4th second (the
 // noise estimate and the hum detection have settled by then).
-double lateChangeDb(const std::vector<float>& in, const std::vector<float>& out, int lat,
-                    const std::vector<double>& hzs)
+double lateChangeDb(const std::vector<float> &in, const std::vector<float> &out, int lat,
+                    const std::vector<double> &hzs)
 {
     double pin = 0, pout = 0;
     for (double hz : hzs) {
@@ -722,7 +723,7 @@ std::vector<float> hissHumSignal(int frames)
     return v;
 }
 
-void testHissHumAtFileStart(const std::string& wav)
+void testHissHumAtFileStart(const std::string &wav)
 {
     const int frames = 4 * kRate;
     const auto src = hissHumSignal(frames); // as written, before 16-bit rounding
@@ -738,7 +739,7 @@ void testHissHumAtFileStart(const std::string& wav)
         hum.push_back(k * 50.0);
     for (double hz = 1000.0; hz < 12000.0; hz += 97.0)
         hiss.push_back(hz);
-    auto change = [&](int from, const std::vector<double>& hzs) {
+    auto change = [&](int from, const std::vector<double> &hzs) {
         double pin = 0, pout = 0;
         for (double hz : hzs) {
             pin += goertzel(in, from, kRate / 2, hz);
@@ -784,14 +785,16 @@ void testVoice()
         std::vector<float> out(noise.size());
         for (int i = 0; i < len; i += block) {
             const int n = std::min(block, len - i);
-            v.process(noise.data() + static_cast<size_t>(i) * kCh, out.data() + static_cast<size_t>(i) * kCh, n);
+            v.process(noise.data() + static_cast<size_t>(i) * kCh,
+                      out.data() + static_cast<size_t>(i) * kCh, n);
         }
         return out;
     };
-    auto levelDb = [&](const std::vector<float>& out) { // 6-8 s, vs the input
+    auto levelDb = [&](const std::vector<float> &out) { // 6-8 s, vs the input
         double pin = 0, pout = 0;
         for (int i = 6 * kRate; i < 8 * kRate; ++i) {
-            pin += double(noise[static_cast<size_t>(i - lat) * kCh]) * noise[static_cast<size_t>(i - lat) * kCh];
+            pin += double(noise[static_cast<size_t>(i - lat) * kCh]) *
+                   noise[static_cast<size_t>(i - lat) * kCh];
             pout += double(out[static_cast<size_t>(i) * kCh]) * out[static_cast<size_t>(i) * kCh];
         }
         return 10.0 * std::log10(pout / pin);
@@ -799,8 +802,8 @@ void testVoice()
     const auto voiceOnly = run(VI::Kind::VoiceOnly, 1.0f, 4096);
     const double onlyDb = levelDb(voiceOnly);
     const double ambDb = levelDb(run(VI::Kind::VoiceAmbience, 0.5f, 4096));
-    std::printf("voice: noise alone, Voice only %+.1f dB, Voice + ambience (12 dB) %+.1f dB\n", onlyDb,
-                ambDb);
+    std::printf("voice: noise alone, Voice only %+.1f dB, Voice + ambience (12 dB) %+.1f dB\n",
+                onlyDb, ambDb);
     CHECK(onlyDb < -25.0);
     CHECK(ambDb < -10.0 && ambDb > -13.0);
     CHECK(delayedError(noise, run(VI::Kind::VoiceOnly, 0.0f, 4096), lat + kRate, lat) < 1e-4f);
@@ -812,15 +815,16 @@ void testVoice()
 }
 #endif
 
-void testReaderWithWind(const std::string& sine5k, orbiscore::NoiseMode mode, float tol = 2e-3f,
+void testReaderWithWind(const std::string &sine5k, orbiscore::NoiseMode mode, float tol = 2e-3f,
                         float strength = 0.7f)
 {
     // ClipAudioReader keeps sample alignment with the filter on: after a
     // seek, and across switching it off. (5 kHz passes the filter -- Hiss /
     // hum trims its far skirt a little, hence `tol`.)
     auto expect = [](int64_t i) {
-        return static_cast<float>(std::lround(0.5 * std::sin(i * 2.0 * std::numbers::pi * 5000.0 / kRate) * 32768.0) /
-                                  32768.0);
+        return static_cast<float>(
+            std::lround(0.5 * std::sin(i * 2.0 * std::numbers::pi * 5000.0 / kRate) * 32768.0) /
+            32768.0);
     };
     orbiscore::ClipAudioReader r(kRate, kCh);
     CHECK(r.open(sine5k, -1));
@@ -857,8 +861,9 @@ int testSwappedDecoders()
 #ifdef ORBISCORE_HAVE_VOICE
     using VI = orbiscore::VoiceIsolator;
     namespace fs = std::filesystem;
-    const char* env = std::getenv("ORBIS_DFN_MODEL_DIR");
-    const fs::path shipped = env ? fs::path(env) : fs::path(core::paths::modelDir("deepfilternet3"));
+    const char *env = std::getenv("ORBIS_DFN_MODEL_DIR");
+    const fs::path shipped =
+        env ? fs::path(env) : fs::path(core::paths::modelDir("deepfilternet3"));
     const fs::path dir = fs::temp_directory_path() / "orbis_audio_mix_test_swapped";
     fs::remove_all(dir);
     fs::create_directories(dir);
@@ -880,7 +885,7 @@ int testSwappedDecoders()
 #endif
 }
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
     if (argc > 1 && std::string(argv[1]) == "--swapped-decoders")
         return testSwappedDecoders();
@@ -906,7 +911,9 @@ int main(int argc, char** argv)
     writeWav(burst, kRate, [](int i) {
         // A 500 Hz sine for the burst (a square wave would ring in the
         // resampler and peak above its level).
-        return i < 19200 ? 0.0 : i < 28800 ? 0.5 * std::sin(i * 2.0 * std::numbers::pi * 500.0 / kRate) : 0.1;
+        return i < 19200   ? 0.0
+               : i < 28800 ? 0.5 * std::sin(i * 2.0 * std::numbers::pi * 500.0 / kRate)
+                           : 0.1;
     });
     testPeaks(burst);
     const std::string tail = (dir / "tail.wav").string();
@@ -923,14 +930,16 @@ int main(int argc, char** argv)
     testVoice();
 #endif
     const std::string sine5k = (dir / "sine5k.wav").string();
-    writeWav(sine5k, 3 * kRate / 2, [](int i) { return 0.5 * std::sin(i * 2.0 * std::numbers::pi * 5000.0 / kRate); });
+    writeWav(sine5k, 3 * kRate / 2,
+             [](int i) { return 0.5 * std::sin(i * 2.0 * std::numbers::pi * 5000.0 / kRate); });
     testReaderWithWind(sine5k, orbiscore::NoiseMode::MotorcycleWind);
     testReaderWithWind(sine5k, orbiscore::NoiseMode::Wind);
     testReaderWithWind(sine5k, orbiscore::NoiseMode::Hiss, 0.015f);
     const std::string hissHum = (dir / "hisshum.wav").string();
     {
         const auto sig = hissHumSignal(4 * kRate);
-        writeWav(hissHum, 4 * kRate, [&](int i) { return static_cast<double>(sig[static_cast<size_t>(i)]); });
+        writeWav(hissHum, 4 * kRate,
+                 [&](int i) { return static_cast<double>(sig[static_cast<size_t>(i)]); });
     }
     testHissHumAtFileStart(hissHum);
 #ifdef ORBISCORE_HAVE_VOICE

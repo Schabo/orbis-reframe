@@ -23,7 +23,7 @@ struct AudioPeaks {
 // pass over all the audio, decoded at a reduced rate) -- run it off the GUI
 // thread. `cancel`, if given, stops it early (returning what's done).
 // FFmpeg-only, no Qt.
-AudioPeaks ComputeAudioPeaks(const std::vector<AudioPart>& parts, int stream,
-                             const std::atomic<bool>* cancel = nullptr);
+AudioPeaks ComputeAudioPeaks(const std::vector<AudioPart> &parts, int stream,
+                             const std::atomic<bool> *cancel = nullptr);
 
 } // namespace orbiscore

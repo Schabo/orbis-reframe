@@ -194,8 +194,8 @@ void MediaInfoPanel::addPhotoSeries(const camera::MediaInfo &m, QList<RecordingP
                     "clip starts with the photo it was added from."));
     if (parts.isEmpty()) // one photo
         parts.append({QString::fromStdString(m.path), 0, m.durationMs, false});
-    const int missing = static_cast<int>(
-        std::count_if(parts.begin(), parts.end(), [](const RecordingPart &p) { return p.missing; }));
+    const int missing = static_cast<int>(std::count_if(
+        parts.begin(), parts.end(), [](const RecordingPart &p) { return p.missing; }));
     const QString span = QStringLiteral("%1 – %2").arg(QFileInfo(parts.front().path).fileName(),
                                                        QFileInfo(parts.back().path).fileName());
     QString value = parts.size() == 1 ? tr("1 photo") : tr("%1 photos").arg(parts.size());
@@ -301,8 +301,7 @@ void MediaInfoPanel::setInfo(const camera::MediaInfo &m, bool previewed,
                      tr("The whole 360° picture once the two are stitched together, as a flat "
                         "world-map image."));
         } else if (!m.untestedMode.empty()) {
-            addValue(tr("Mode"),
-                     tr("%1\n⚠ Untested").arg(QString::fromStdString(m.untestedMode)),
+            addValue(tr("Mode"), tr("%1\n⚠ Untested").arg(QString::fromStdString(m.untestedMode)),
                      untestedModeTip);
             addValue(tr("Lenses"), tr("2 × %1×%2 fisheye").arg(v.width).arg(v.height));
         } else {
@@ -331,8 +330,8 @@ void MediaInfoPanel::setInfo(const camera::MediaInfo &m, bool previewed,
                      tr("A frame every %1 s").arg(m.timelapseIntervalSec, 0, 'f', 1),
                      tr("%1 of recording in %2 of video. Stabilization and the GPS follow the "
                         "time it was filmed in.")
-                         .arg(duration(std::llround(double(m.durationMs) *
-                                                    m.timelapseIntervalSec * v.fps)),
+                         .arg(duration(std::llround(double(m.durationMs) * m.timelapseIntervalSec *
+                                                    v.fps)),
                               duration(m.durationMs)));
         if (v.frameCount > 0 && m.photoCount == 0)
             addValue(tr("Frames"), locale.toString(qlonglong(v.frameCount)));
@@ -341,8 +340,8 @@ void MediaInfoPanel::setInfo(const camera::MediaInfo &m, bool previewed,
         if (!v.chroma.empty())
             format += QLatin1Char(' ') + QString::fromStdString(v.chroma);
         addValue(tr("Format"), format.trimmed(), QString::fromStdString(v.pixelFormat));
-        QString colour = v.colorSpace == "bt709"                  ? QStringLiteral("BT.709")
-                         : v.colorSpace.rfind("bt2020", 0) == 0     ? QStringLiteral("BT.2020")
+        QString colour = v.colorSpace == "bt709"                ? QStringLiteral("BT.709")
+                         : v.colorSpace.rfind("bt2020", 0) == 0 ? QStringLiteral("BT.2020")
                          : v.colorSpace == "bt470bg" || v.colorSpace == "smpte170m"
                              ? QStringLiteral("BT.601")
                              : QString::fromStdString(v.colorSpace).toUpper();
@@ -366,8 +365,7 @@ void MediaInfoPanel::setInfo(const camera::MediaInfo &m, bool previewed,
                                      ? QString()
                                      : QString::fromStdString(m.colorProfile)
                                            .replace(QLatin1Char('_'), QLatin1Char(' '));
-            addValue(tr("Colour profile"),
-                     mode.isEmpty() ? hdr : tr("%1 (%2)").arg(mode, hdr),
+            addValue(tr("Colour profile"), mode.isEmpty() ? hdr : tr("%1 (%2)").arg(mode, hdr),
                      tr("HDR (%1): the picture looks dim and flat until a LUT converts it to "
                         "normal (Rec.709) colours (Colour section).")
                          .arg(hdr));
@@ -377,7 +375,8 @@ void MediaInfoPanel::setInfo(const camera::MediaInfo &m, bool previewed,
             addValue(tr("Colour profile"), QString::fromStdString(m.colorProfile));
         }
         const QString br = bitRate(v.bitRate);
-        addValue(tr("Bitrate"), m.video.size() > 1 && !br.isEmpty() ? tr("%1 per lens").arg(br) : br);
+        addValue(tr("Bitrate"),
+                 m.video.size() > 1 && !br.isEmpty() ? tr("%1 per lens").arg(br) : br);
     }
 
     addSection(tr("Audio"));
@@ -418,7 +417,7 @@ void MediaInfoPanel::setInfo(const camera::MediaInfo &m, bool previewed,
                         "which way the camera turned."));
         else
             addValue(tr("Motion data"),
-                     m.imuRateHz > 0          ? tr("~%1 Hz").arg(qRound(m.imuRateHz))
+                     m.imuRateHz > 0         ? tr("~%1 Hz").arg(qRound(m.imuRateHz))
                      : m.orientationPerFrame ? tr("Orientation per frame")
                                              : tr("Not recorded"),
                      tr("How often the camera recorded its movement, which stabilization works "
@@ -432,8 +431,8 @@ void MediaInfoPanel::setInfo(const camera::MediaInfo &m, bool previewed,
                 // The track can drop out, or stop long before the recording does.
                 const double share = m.gpsTrackSec * 1000.0 / m.durationMs;
                 if (share < 0.9)
-                    gps += QLatin1Char('\n')
-                           + tr("%1% of the recording").arg(qMax(1, qRound(share * 100)));
+                    gps += QLatin1Char('\n') +
+                           tr("%1% of the recording").arg(qMax(1, qRound(share * 100)));
             }
         }
         addValue(tr("GPS"), gps,

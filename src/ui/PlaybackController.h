@@ -5,14 +5,14 @@
 #include <QObject>
 #include <QString>
 
-#include <IStitchSource.h> // stitch::Frame
+#include <IStitchSource.h>                    // stitch::Frame
 #include <orbis-core/stitch/LensColour.h>     // orbiscore::LensColour
 #include <orbis-core/stitch/SeamCorrection.h> // orbiscore::SeamCorrection
-#include <LensFrame.h>     // render::LensFrame
+#include <LensFrame.h>                        // render::LensFrame
 
-#include "DecodePace.h" // when to offer the camera's preview files
-#include "InsetFeed.h" // video-track insets
-#include "LayerLease.h" // a crossfade's layer reading our sources
+#include "DecodePace.h"           // when to offer the camera's preview files
+#include "InsetFeed.h"            // video-track insets
+#include "LayerLease.h"           // a crossfade's layer reading our sources
 #include "../render/FrameStats.h" // ORBIS_FRAME_STATS
 #include "../core/SourceGap.h"
 
@@ -113,7 +113,8 @@ public:
         // The clip's stitch settings (SourceStitch::lensGuard / stitchMethod /
         // lensCalibration), the same for every segment of a file; the source
         // is opened with them over the preview config's (setPreviewConfig).
-        stitch::PreviewStitchConfig::LensGuard lensGuard = stitch::PreviewStitchConfig::LensGuard::Premium;
+        stitch::PreviewStitchConfig::LensGuard lensGuard =
+            stitch::PreviewStitchConfig::LensGuard::Premium;
         stitch::PreviewStitchConfig::Method stitchMethod = stitch::PreviewStitchConfig::Method::New;
         // The file was gone when the timeline was pushed (ClipItem::
         // mediaMissing): the decoder doesn't try to open it, or open it
@@ -121,7 +122,7 @@ public:
         bool missing = false;
         std::optional<stitch::LensCalibration> lensCalibration;
         bool seamColourBlend = true; // SourceStitch::seamColourBlend, as lensGuard
-        bool seamFlow = true; // SourceStitch::seamFlow, likewise
+        bool seamFlow = true;        // SourceStitch::seamFlow, likewise
         // A piece cutAtGaps() cut out of a clip: the clip's inMs, which its
         // timeline times are rounded from, so the pieces add up to the
         // clip's span and map source time as the clip does. Unset for a
@@ -266,8 +267,8 @@ public:
     // StabProvider and handed to the viewport with the frame, so a cut
     // changes the view on the frame it changes the picture. Thread-safe to
     // set from the GUI thread.
-    using ViewProvider = std::function<void(int clipId, qint64 sourceMs,
-                                            EquirectViewportWindow::FrameView &view)>;
+    using ViewProvider =
+        std::function<void(int clipId, qint64 sourceMs, EquirectViewportWindow::FrameView &view)>;
     void setViewProvider(ViewProvider provider);
 
     // The video tracks' inset clips, bottom-most first. Thread-safe,
@@ -404,12 +405,16 @@ private:
     // Paused: is the frame shown at `timelineMs` on screen already, or among
     // the queued lookahead (then the frames before it are dropped, and tick()
     // shows it next)? Either way no seek is needed. Caller holds m_mx.
-    enum class Handy { No, OnScreen, Queued };
+    enum class Handy {
+        No,
+        OnScreen,
+        Queued
+    };
     Handy frameAtLocked(qint64 timelineMs);
     void settle(); // a scrub's pointer rested: the exact frame
-    void tick();                                // present step, on the QObject's thread
+    void tick();   // present step, on the QObject's thread
     void presentInsets(qint64 timelineMs, bool playing); // tick's inset step
-    void setClockHeld(bool held);               // emits clockHeldChanged on change
+    void setClockHeld(bool held);                        // emits clockHeldChanged on change
     // setTimeline's work for the program shown: play `segments` from
     // `positionMs` (clamped). `switched`: a showSource / showTimeline, which
     // also says seeked.
@@ -476,9 +481,7 @@ private:
     // there, behind "Buffering…" when playing -- false once playing has
     // given up on it (the clip is then taken as ended).
     bool holdFailedRead(const std::string &err, bool playing);
-    qint64 clampTimeline(qint64 ms) const {
-        return ms < 0 ? 0 : (ms > m_totalMs ? m_totalMs : ms);
-    }
+    qint64 clampTimeline(qint64 ms) const { return ms < 0 ? 0 : (ms > m_totalMs ? m_totalMs : ms); }
 
     EquirectViewportWindow *m_viewport = nullptr;
     QTimer *m_timer = nullptr;
@@ -491,21 +494,24 @@ private:
     qint64 m_clockBaseMs = 0;
     double m_rate = 1.0; // setRate()
     // Timeline ms played since m_clock's restart, at m_rate.
-    qint64 clockElapsedMs() const { return std::llround(double(m_clock.nsecsElapsed()) * 1e-6 * m_rate); }
+    qint64 clockElapsedMs() const
+    {
+        return std::llround(double(m_clock.nsecsElapsed()) * 1e-6 * m_rate);
+    }
     bool m_presentAfterSeek = false;
-    uint64_t m_shownGen = 0; // seek generation of the frame on screen
-    qint64 m_shownMs = 0;    // and its timeline time
-    int m_shownClipId = 0;   // and clip (Segment::clipId): what a transition's layer goes over
+    uint64_t m_shownGen = 0;     // seek generation of the frame on screen
+    qint64 m_shownMs = 0;        // and its timeline time
+    int m_shownClipId = 0;       // and clip (Segment::clipId): what a transition's layer goes over
     qint64 m_shownSourceUs = -1; // and its exact source time; -1 = none
-    QTimer *m_settleTimer = nullptr; // scrub(): the pointer rested -> settle()
+    QTimer *m_settleTimer = nullptr;   // scrub(): the pointer rested -> settle()
     QTimer *m_scrubEndTimer = nullptr; // scrub(): none for a while -> scrubbingChanged(false)
     bool m_scrubbing = false;
     void setScrubbing(bool on);
     bool m_buffering = false;
     bool m_reachedEnd = false;
-    bool m_prerolling = false; // frozen after a stall until kResumeFrames are queued
+    bool m_prerolling = false;        // frozen after a stall until kResumeFrames are queued
     bool m_waitingForDecoder = false; // frozen while the picture is behind: kMaxBehindMs
-    bool m_clockHeld = false;  // last clockHeldChanged value
+    bool m_clockHeld = false;         // last clockHeldChanged value
     // ORBIS_FRAME_STATS: while playing, a per-second summary of what the
     // presenter showed and skipped, and what the decoder took per frame.
     struct Stats {
@@ -524,11 +530,11 @@ private:
     std::condition_variable m_cv;
     QList<Placed> m_placed;       // authoritative timeline
     bool m_timelineDirty = false; // decoder should re-copy m_placed
-    QStringList m_reopenPaths; // drop these cached sources with the next timeline
+    QStringList m_reopenPaths;    // drop these cached sources with the next timeline
     stitch::PreviewStitchConfig m_pendingPreviewConfig;
     bool m_previewConfigDirty = false; // decoder should drop sources + re-stitch
     std::deque<QueuedFrame> m_queue;
-    size_t m_frameBytes = 0; // size of the last decoded frame; sets the queue cap
+    size_t m_frameBytes = 0;  // size of the last decoded frame; sets the queue cap
     bool m_lensQueue = false; // the last decoded frame was a lens frame (kLensQueueMax cap)
     render::framestats::Samples m_statsReadMs; // ORBIS_FRAME_STATS: decoder read per frame
     std::thread m_decoder;
@@ -536,8 +542,8 @@ private:
     bool m_stop = false;
     bool m_decoderEof = false;
     bool m_seekPending = false;
-    qint64 m_seekTargetMs = 0; // timeline time
-    bool m_seekToKeyframe = false; // the pending seek is a scrub (see scrub())
+    qint64 m_seekTargetMs = 0;       // timeline time
+    bool m_seekToKeyframe = false;   // the pending seek is a scrub (see scrub())
     bool m_resumeAfterScrub = false; // a drag paused playback; the next seek() resumes
     uint64_t m_seekGen = 0;
     // The decoder is seeking: from a seek or a clip boundary until the first
@@ -560,7 +566,7 @@ private:
     uint64_t m_refusedGen = 0;
     qint64 m_refusedMs = 0;
     std::chrono::steady_clock::time_point m_readRetryAt;
-    bool m_gpuRoomPending = false; // makeGpuRoom: the decoder makes room
+    bool m_gpuRoomPending = false;   // makeGpuRoom: the decoder makes room
     bool m_gpuRoomEvenShown = false; // ... the active source's too, if paused
 
     // --- decoder-thread only ---
@@ -572,7 +578,7 @@ private:
     SourceFactory m_makeSource;
     int m_decSegIndex = -1;
     qint64 m_decLastSourceMs = -1; // source time of the last frame read; -1 after a seek
-    int m_readRetries = 0; // holdFailedRead's tries while playing, since the last good read
+    int m_readRetries = 0;         // holdFailedRead's tries while playing, since the last good read
     std::map<QString, std::shared_ptr<stitch::IStitchSource>> m_srcCache;
     QStringList m_srcLru; // paths, least-recently-used first
     // Graphics memory (balanceGpuMemory): what each file's source took on
@@ -634,23 +640,23 @@ private:
     // Capture-timing settings per clip id, written by the GUI thread.
     using RsSetting = stitch::CaptureTiming;
     std::mutex m_stabMx;
-    StabProvider m_stabProvider; // guarded by m_stabMx
+    StabProvider m_stabProvider;       // guarded by m_stabMx
     OutlineProvider m_outlineProvider; // guarded by m_stabMx
     ViewProvider m_viewProvider;       // guarded by m_stabMx
     std::mutex m_rsMx;
     std::map<int, RsSetting> m_rsSettings; // guarded by m_rsMx
     // guarded by m_rsMx, same generation
     std::map<QString, std::pair<orbiscore::SeamCorrection, orbiscore::LensColour>> m_seamCorrection;
-    std::map<int, stitch::BlurQuadsFn> m_blurQuads;        // guarded by m_rsMx, same generation
-    std::atomic<uint64_t> m_rsGen{0};          // bumped on every change
-    uint64_t m_decRsGen = ~uint64_t(0);        // decoder: generation last applied
-    QString m_decRsPath;                        // decoder: source it was applied to
-    int m_decRsClipId = 0;                      // decoder: clip it was applied for
+    std::map<int, stitch::BlurQuadsFn> m_blurQuads; // guarded by m_rsMx, same generation
+    std::atomic<uint64_t> m_rsGen{0};               // bumped on every change
+    uint64_t m_decRsGen = ~uint64_t(0);             // decoder: generation last applied
+    QString m_decRsPath;                            // decoder: source it was applied to
+    int m_decRsClipId = 0;                          // decoder: clip it was applied for
     // The hand-over to the next clip in the same file, if any (see
     // ClipHandOver): what was applied, so a timeline edit re-applies.
     qint64 m_decRsUntilMs = 0;
     int m_decRsAfterClipId = 0;
-    void applyCaptureTimingIfChanged();         // decoder thread
+    void applyCaptureTimingIfChanged(); // decoder thread
     // Where segment `index`'s source hands over to the next segment's capture
     // timing: the next segment reads on in the same file (a split), so the
     // frame that crosses the cut -- read before the decoder knows it crosses
@@ -683,13 +689,13 @@ private:
     bool m_sourceLookForward = false; // the source's next frame shown looks forward
     std::vector<EquirectViewportWindow::InsetDraw> m_lastInsets;
 
-    void touchSourceLru(const QString &path);   // decoder thread
-    void pruneSourcesToTimeline();               // decoder thread
-    void setHardStall(bool on);                   // decoder thread
+    void touchSourceLru(const QString &path);                 // decoder thread
+    void pruneSourcesToTimeline();                            // decoder thread
+    void setHardStall(bool on);                               // decoder thread
     void startPrefetch(const Placed &cur, qint64 timelineMs); // decoder thread
     // Room on the graphics card to open segment `next` ahead of the cut;
     // else it's declined until the next seek or edit (m_prefetchDeclined).
-    bool roomForPrefetch(int next);                 // decoder thread
+    bool roomForPrefetch(int next); // decoder thread
     // Open segment `next` ahead of the cut on a worker: its first frame
     // read, or with `lease` sought to the layer's start and lent to it.
     void launchPrefetch(int next, std::shared_ptr<LayerLease> lease); // decoder thread
@@ -697,8 +703,12 @@ private:
     // comes next and nothing has read it ahead yet (or it can be sought
     // back in time), a second half's at the playing clip's trim-out
     // (lendAtTrimOut); else decline.
-    void serveLayerAsks(bool playing);              // decoder thread
-    enum class LayerAnswer { Lent, Declined, Later };
+    void serveLayerAsks(bool playing); // decoder thread
+    enum class LayerAnswer {
+        Lent,
+        Declined,
+        Later
+    };
     LayerAnswer lendForLayer(const std::shared_ptr<LayerLease> &lease); // decoder thread
     // Asks answered Later: a prefetch job still running, or the clip a
     // second half blends out still playing. Answered again on each pass
@@ -723,6 +733,6 @@ private:
         std::shared_ptr<LayerLease> lease;
     };
     std::optional<LentOut> m_lentOut;
-    bool takePrefetch(int next);                  // decoder thread
-    void invalidatePrefetch();                    // decoder thread
+    bool takePrefetch(int next); // decoder thread
+    void invalidatePrefetch();   // decoder thread
 };

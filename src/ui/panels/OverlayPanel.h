@@ -31,7 +31,10 @@ class OverlayPanel : public SettingsPanel {
     Q_OBJECT
 
 public:
-    enum class Kind { Video, Title };
+    enum class Kind {
+        Video,
+        Title
+    };
     explicit OverlayPanel(Kind kind = Kind::Video, QWidget *parent = nullptr);
     Kind kind() const { return m_kind; }
 
@@ -43,7 +46,7 @@ public:
         int layerCount = 0;
         QString inFrontOf; // the overlay track just behind it, if any
         QString behind;    // the one just in front of it, if any
-        inset::Look look; // at the playhead (keys sampled), before the fades
+        inset::Look look;  // at the playhead (keys sampled), before the fades
         inset::Frame frame;
         qint64 fadeInMs = 0;
         qint64 fadeOutMs = 0;
@@ -91,12 +94,12 @@ private:
     QLabel *m_layer = nullptr;
     QPushButton *m_forward = nullptr;
     QPushButton *m_backward = nullptr;
-    QDoubleSpinBox *m_x = nullptr;     // centre, % of the output width
-    QDoubleSpinBox *m_y = nullptr;     // % of the height
-    QDoubleSpinBox *m_size = nullptr;  // width, % of the output width
-    QSlider *m_opacity = nullptr;      // %
+    QDoubleSpinBox *m_x = nullptr;    // centre, % of the output width
+    QDoubleSpinBox *m_y = nullptr;    // % of the height
+    QDoubleSpinBox *m_size = nullptr; // width, % of the output width
+    QSlider *m_opacity = nullptr;     // %
     QLabel *m_opacityValue = nullptr;
-    QSlider *m_radius = nullptr;       // % of the shorter side, 0..50
+    QSlider *m_radius = nullptr; // % of the shorter side, 0..50
     QLabel *m_radiusValue = nullptr;
     QDoubleSpinBox *m_border = nullptr; // % of the output height
     QPushButton *m_borderColor = nullptr;

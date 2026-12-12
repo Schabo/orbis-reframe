@@ -19,11 +19,10 @@
 namespace {
 
 // A size^3 .cube whose output is f(r, g, b) at each grid point.
-template <typename F>
-std::string cubeText(int size, F f, const std::string &header = {})
+template <typename F> std::string cubeText(int size, F f, const std::string &header = {})
 {
-    std::string s = "# made by color_lut_test\nTITLE \"test\"\n" + header +
-                    "LUT_3D_SIZE " + std::to_string(size) + "\n";
+    std::string s = "# made by color_lut_test\nTITLE \"test\"\n" + header + "LUT_3D_SIZE " +
+                    std::to_string(size) + "\n";
     for (int b = 0; b < size; ++b)
         for (int g = 0; g < size; ++g)
             for (int r = 0; r < size; ++r) {
@@ -35,19 +34,15 @@ std::string cubeText(int size, F f, const std::string &header = {})
     return s;
 }
 
-bool near(float a, float b, float tol = 1e-4f)
-{
-    return std::abs(a - b) <= tol;
-}
+bool near(float a, float b, float tol = 1e-4f) { return std::abs(a - b) <= tol; }
 
 void testParse()
 {
     std::string err;
     // Red fastest: entry (r=1, g=0, b=0) is the second line.
-    auto lut = color::parseCube(cubeText(2, [](float r, float g, float b, float *o) {
-                                    o[0] = r, o[1] = g, o[2] = b;
-                                }),
-                                &err);
+    auto lut = color::parseCube(
+        cubeText(2, [](float r, float g, float b, float *o) { o[0] = r, o[1] = g, o[2] = b; }),
+        &err);
     CHECK(lut && err.empty());
     CHECK(lut->size == 2 && lut->title == "test" && lut->rgb.size() == 8 * 3);
     CHECK(lut->rgb[3] == 1.0f && lut->rgb[4] == 0.0f && lut->rgb[5] == 0.0f);
@@ -61,11 +56,11 @@ void testParse()
     CHECK(lut && lut->rgb[0] == 0.5f);
 
     // A domain, the same for all three.
-    lut = color::parseCube(cubeText(2, [](float r, float g, float b, float *o) {
-                               o[0] = r, o[1] = g, o[2] = b;
-                           },
-                                    "DOMAIN_MIN 0 0 0\nDOMAIN_MAX 2 2 2\n"),
-                           &err);
+    lut = color::parseCube(
+        cubeText(
+            2, [](float r, float g, float b, float *o) { o[0] = r, o[1] = g, o[2] = b; },
+            "DOMAIN_MIN 0 0 0\nDOMAIN_MAX 2 2 2\n"),
+        &err);
     CHECK(lut && lut->domainMax == 2.0f);
 
     // Refused, with a reason.
@@ -76,8 +71,9 @@ void testParse()
     CHECK(!color::parseCube("LUT_3D_SIZE 1\n", &err));
     CHECK(!color::parseCube("LUT_3D_SIZE 2\n0 0\n", &err) && err.find("line 2") == 0);
     CHECK(!color::parseCube("0 0 0\nLUT_3D_SIZE 2\n", &err));
-    CHECK(!color::parseCube(cubeText(2, [](float, float, float, float *o) { o[0] = o[1] = o[2] = 0; },
-                                     "DOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 2 1\n"),
+    CHECK(!color::parseCube(cubeText(
+                                2, [](float, float, float, float *o) { o[0] = o[1] = o[2] = 0; },
+                                "DOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 2 1\n"),
                             &err) &&
           err.find("DOMAIN") != std::string::npos);
     std::string extra = cubeText(2, [](float, float, float, float *o) { o[0] = o[1] = o[2] = 0; });
@@ -100,10 +96,9 @@ void testApply()
 {
     std::string err;
     // Identity at any size: the lookup gives the input back.
-    auto id = color::parseCube(cubeText(5, [](float r, float g, float b, float *o) {
-                                   o[0] = r, o[1] = g, o[2] = b;
-                               }),
-                               &err);
+    auto id = color::parseCube(
+        cubeText(5, [](float r, float g, float b, float *o) { o[0] = r, o[1] = g, o[2] = b; }),
+        &err);
     float in[3] = {0.3f, 0.71f, 0.05f}, out[3];
     id->apply(in, out);
     CHECK(near(out[0], 0.3f) && near(out[1], 0.71f) && near(out[2], 0.05f));
@@ -113,22 +108,23 @@ void testApply()
     CHECK(near(out[0], 1.0f) && near(out[1], 0.0f) && near(out[2], 1.0f));
 
     // Trilinear: a LUT that's linear in its input is exact between points.
-    auto lin = color::parseCube(cubeText(3, [](float r, float g, float b, float *o) {
-                                    o[0] = 1.0f - r;
-                                    o[1] = 0.5f * g + 0.25f * b;
-                                    o[2] = (r + g + b) / 3.0f;
-                                }),
+    auto lin = color::parseCube(cubeText(3,
+                                         [](float r, float g, float b, float *o) {
+                                             o[0] = 1.0f - r;
+                                             o[1] = 0.5f * g + 0.25f * b;
+                                             o[2] = (r + g + b) / 3.0f;
+                                         }),
                                 &err);
     lin->apply(in, out);
     CHECK(near(out[0], 0.7f) && near(out[1], 0.5f * 0.71f + 0.25f * 0.05f) &&
           near(out[2], (0.3f + 0.71f + 0.05f) / 3.0f));
 
     // A domain of [0, 2]: input 1 is the middle of the grid.
-    auto wide = color::parseCube(cubeText(3, [](float r, float g, float b, float *o) {
-                                     o[0] = r, o[1] = g, o[2] = b;
-                                 },
-                                          "DOMAIN_MIN 0 0 0\nDOMAIN_MAX 2 2 2\n"),
-                                 &err);
+    auto wide = color::parseCube(
+        cubeText(
+            3, [](float r, float g, float b, float *o) { o[0] = r, o[1] = g, o[2] = b; },
+            "DOMAIN_MIN 0 0 0\nDOMAIN_MAX 2 2 2\n"),
+        &err);
     float one[3] = {1.0f, 1.0f, 0.5f};
     wide->apply(one, out);
     CHECK(near(out[0], 0.5f) && near(out[2], 0.25f));
@@ -267,10 +263,7 @@ float hueDistance(float a, float b)
     return std::min(d, 360.0f - d);
 }
 
-float luma709(const float c[3])
-{
-    return 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2];
-}
+float luma709(const float c[3]) { return 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2]; }
 
 // Every built-in look: known by its id, a 33-point LUT built once and
 // shared, its formula at the grid points, the output in 0..1 and no jump
@@ -282,8 +275,8 @@ void testPresets()
     const struct {
         const char *id;
         void (*formula)(const float *, float *);
-    } looks[] = {{kBlackWhite, blackWhite}, {kDeepSky, deepSky}, {kTealOrange, tealOrange},
-                 {kFaded, faded}};
+    } looks[] = {
+        {kBlackWhite, blackWhite}, {kDeepSky, deepSky}, {kTealOrange, tealOrange}, {kFaded, faded}};
     for (const auto &l : looks) {
         CHECK(isPreset(l.id));
         const auto lut = presetLut(l.id);
@@ -335,7 +328,7 @@ void testDeepSky()
         hueSat(out, h1, s1);
         CHECK(s1 > s0 + 0.02f && luma709(out) < luma709(sky) - 0.02f && hueDistance(h0, h1) < 5.0f);
     }
-    const float keep[][3] = {{0.5f, 0.5f, 0.5f},   {1, 1, 1},          {0.9f, 0.92f, 0.96f},
+    const float keep[][3] = {{0.5f, 0.5f, 0.5f},   {1, 1, 1},           {0.9f, 0.92f, 0.96f},
                              {0.8f, 0.2f, 0.15f},  {0.85f, 0.6f, 0.5f}, {0.3f, 0.55f, 0.2f},
                              {0.05f, 0.05f, 0.05f}};
     for (const auto &c : keep) {
@@ -421,9 +414,8 @@ void testLookGrade()
     {
         QFile f(path);
         CHECK(f.open(QIODevice::WriteOnly));
-        f.write(QByteArray::fromStdString(cubeText(2, [](float r, float g, float b, float *o) {
-            o[0] = r, o[1] = g, o[2] = b * 0.5f;
-        })));
+        f.write(QByteArray::fromStdString(cubeText(
+            2, [](float r, float g, float b, float *o) { o[0] = r, o[1] = g, o[2] = b * 0.5f; })));
     }
     ClipItem c;
     CHECK(!c.renderGrade().hasLook() && c.renderGrade().isNeutral());
@@ -452,7 +444,8 @@ void testLookGrade()
     why.clear();
     c.effects.look->lut.clear();
     c.effects.look->preset = "from-a-later-version";
-    CHECK(!c.renderGrade(nullptr, &why).look && why.find("from-a-later-version") != std::string::npos);
+    CHECK(!c.renderGrade(nullptr, &why).look &&
+          why.find("from-a-later-version") != std::string::npos);
     // has / remove, like the other effects.
     CHECK(c.effects.has(fx::kLook) && !c.effects.add(fx::kLook));
     c.effects.remove(fx::kLook);

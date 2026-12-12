@@ -67,8 +67,7 @@ public:
     // the source has no scan (or the track no region there).
     std::optional<std::vector<privacy::BlurRemoval>> withRemoved(const ClipItem &c, int32_t track,
                                                                  qint64 fromMs) const;
-    std::optional<std::vector<privacy::BlurRemoval>> withRestored(const ClipItem &c,
-                                                                  int32_t track,
+    std::optional<std::vector<privacy::BlurRemoval>> withRestored(const ClipItem &c, int32_t track,
                                                                   qint64 tMs) const;
 
     // Clip `c`'s plate scan (ClipItem::plateScan); null when it has none.

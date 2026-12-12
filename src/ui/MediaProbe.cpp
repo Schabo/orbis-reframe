@@ -1,17 +1,16 @@
 #include "MediaProbe.h"
 
-#include <ClipMetadata.h>    // camera::ReadClipMetadata
-#include <FlatVideoReader.h> // exportpipe::FlatVideoReader
-#include <orbis-core/audio/AudioDemux.h>  // orbiscore::AudioDemux
-#include <ProbeClip.h>       // stitch::ProbeClip
+#include <ClipMetadata.h>                // camera::ReadClipMetadata
+#include <FlatVideoReader.h>             // exportpipe::FlatVideoReader
+#include <orbis-core/audio/AudioDemux.h> // orbiscore::AudioDemux
+#include <ProbeClip.h>                   // stitch::ProbeClip
 
 #include <algorithm>
 
 #include "ClipThumbnail.h"
 
 std::optional<MediaItem> probeMedia(const QString &path, QString *error,
-                                    const ClipProbeFn &probeClip,
-                                    stitch::ClipProbe *clipProbe)
+                                    const ClipProbeFn &probeClip, stitch::ClipProbe *clipProbe)
 {
     const auto kind = media::kindForPath(path);
     if (!kind) {
@@ -104,8 +103,8 @@ QImage mediaThumbnail(const MediaItem &item, const QSize &size)
     const auto &info = reader.info();
     if (info.width <= 0 || info.height <= 0)
         return {};
-    const double scale = std::max(double(size.width()) / info.width,
-                                  double(size.height()) / info.height);
+    const double scale =
+        std::max(double(size.width()) / info.width, double(size.height()) / info.height);
     reader.setOutputSize(std::max(2, int(info.width * scale + 0.5)) & ~1,
                          std::max(2, int(info.height * scale + 0.5)) & ~1);
     const int64_t at = info.durationMs > 2000 ? 1000 : info.durationMs / 2;

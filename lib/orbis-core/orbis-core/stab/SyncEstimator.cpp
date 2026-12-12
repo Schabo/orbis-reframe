@@ -23,7 +23,7 @@ const double kNaN = std::numeric_limits<double>::quiet_NaN();
 using Quat = std::array<double, 4>; // w, x, y, z; body -> world
 
 // v' = q v q*
-void rotate(const Quat& q, const double v[3], double out[3])
+void rotate(const Quat &q, const double v[3], double out[3])
 {
     const double w = q[0], x = q[1], y = q[2], z = q[3];
     const double m[3][3] = {{1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)},
@@ -33,7 +33,7 @@ void rotate(const Quat& q, const double v[3], double out[3])
         out[r] = m[r][0] * v[0] + m[r][1] * v[1] + m[r][2] * v[2];
 }
 
-void rotateInv(const Quat& q, const double v[3], double out[3])
+void rotateInv(const Quat &q, const double v[3], double out[3])
 {
     rotate({q[0], -q[1], -q[2], -q[3]}, v, out);
 }
@@ -48,7 +48,7 @@ void pixelToDir(double x, double y, int w, int h, double d[3])
     d[2] = -std::cos(lat) * std::cos(lon);
 }
 
-void dirToPixel(const double d[3], int w, int h, double& x, double& y)
+void dirToPixel(const double d[3], int w, int h, double &x, double &y)
 {
     const double lon = std::atan2(d[0], -d[2]);
     const double lat = std::asin(std::clamp(d[1], -1.0, 1.0));
@@ -57,7 +57,7 @@ void dirToPixel(const double d[3], int w, int h, double& x, double& y)
 }
 
 // Remove a centred moving average (NaN-aware) from a series in place.
-void highPass(std::vector<double>& s, int win)
+void highPass(std::vector<double> &s, int win)
 {
     const int n = static_cast<int>(s.size());
     std::vector<double> out(n, kNaN);
@@ -92,8 +92,15 @@ struct SyncEstimator::Impl {
     bool havePrev = false;
 };
 
-SyncEstimator::SyncEstimator() : SyncEstimator(Params{}) {}
-SyncEstimator::SyncEstimator(const Params& params) : m(std::make_unique<Impl>()) { m->p = params; }
+SyncEstimator::SyncEstimator()
+    : SyncEstimator(Params{})
+{
+}
+SyncEstimator::SyncEstimator(const Params &params)
+    : m(std::make_unique<Impl>())
+{
+    m->p = params;
+}
 SyncEstimator::~SyncEstimator() = default;
 
 void SyncEstimator::beginWindow()
@@ -102,11 +109,11 @@ void SyncEstimator::beginWindow()
     m->havePrev = false;
 }
 
-void SyncEstimator::addFrame(const uint8_t* gray, int w, int h, double tSec)
+void SyncEstimator::addFrame(const uint8_t *gray, int w, int h, double tSec)
 {
     if (m->windows.empty())
         beginWindow();
-    const cv::Mat cur = cv::Mat(h, w, CV_8UC1, const_cast<uint8_t*>(gray)).clone();
+    const cv::Mat cur = cv::Mat(h, w, CV_8UC1, const_cast<uint8_t *>(gray)).clone();
     if (!m->havePrev || w != m->w || h != m->h) {
         m->w = w;
         m->h = h;
@@ -115,7 +122,7 @@ void SyncEstimator::addFrame(const uint8_t* gray, int w, int h, double tSec)
         m->havePrev = true;
         return;
     }
-    const Params& p = m->p;
+    const Params &p = m->p;
     // Features away from the caps and the longitude wrap.
     cv::Mat mask = cv::Mat::zeros(h, w, CV_8UC1);
     const int capPx = static_cast<int>(h * (0.5 - p.latMaxDeg / 180.0));
@@ -147,7 +154,7 @@ void SyncEstimator::addFrame(const uint8_t* gray, int w, int h, double tSec)
         for (int c = 0; c < ncell; ++c) {
             if (static_cast<int>(fx[c].size()) < p.minFeaturesPerCell)
                 continue;
-            auto median = [](std::vector<float>& v) {
+            auto median = [](std::vector<float> &v) {
                 std::nth_element(v.begin(), v.begin() + v.size() / 2, v.end());
                 return v[v.size() / 2];
             };
@@ -160,11 +167,11 @@ void SyncEstimator::addFrame(const uint8_t* gray, int w, int h, double tSec)
     m->prevT = tSec;
 }
 
-SyncEstimator::Result SyncEstimator::estimate(const GyroStabilizer& gyro, double readoutSec,
-                                              const RowFn& rowOf) const
+SyncEstimator::Result SyncEstimator::estimate(const GyroStabilizer &gyro, double readoutSec,
+                                              const RowFn &rowOf) const
 {
     Result res;
-    const Params& p = m->p;
+    const Params &p = m->p;
     const int w = m->w, h = m->h;
     if (w <= 0 || !gyro.ready())
         return res;
@@ -180,19 +187,20 @@ SyncEstimator::Result SyncEstimator::estimate(const GyroStabilizer& gyro, double
     };
     std::vector<Cell> cells(ncell);
     for (int c = 0; c < ncell; ++c) {
-        Cell& cl = cells[c];
+        Cell &cl = cells[c];
         cl.x = (c % p.cellsX + 0.5) / p.cellsX * w - 0.5;
         cl.y = (c / p.cellsX + 0.5) / p.cellsY * h - 0.5;
         pixelToDir(cl.x, cl.y, w, h, cl.d);
         double row = 0.5;
-        cl.ok = std::fabs(std::asin(cl.d[1])) < p.latMaxDeg * kPi / 180.0 && rowOf && rowOf(cl.d, row);
+        cl.ok =
+            std::fabs(std::asin(cl.d[1])) < p.latMaxDeg * kPi / 180.0 && rowOf && rowOf(cl.d, row);
         cl.rowSec = (row - 0.5) * readoutSec;
     }
 
     // Measured flow per cell, high-passed per window: [cell][interval] x/y.
     std::vector<std::vector<double>> mx(ncell), my(ncell);
     size_t nIntervals = 0;
-    for (const auto& win : m->windows) {
+    for (const auto &win : m->windows) {
         for (int c = 0; c < ncell; ++c) {
             std::vector<double> sx(win.size()), sy(win.size());
             for (size_t k = 0; k < win.size(); ++k) {
@@ -214,7 +222,7 @@ SyncEstimator::Result SyncEstimator::estimate(const GyroStabilizer& gyro, double
     std::vector<std::vector<double>> resid(ncell, std::vector<double>(nstep, kNaN));
     std::vector<double> rawFlow(ncell, kNaN);
     for (int c = 0; c < ncell; ++c) {
-        const Cell& cl = cells[c];
+        const Cell &cl = cells[c];
         if (!cl.ok)
             continue;
         int valid = 0;
@@ -237,7 +245,7 @@ SyncEstimator::Result SyncEstimator::estimate(const GyroStabilizer& gyro, double
             std::vector<double> px, py;
             px.reserve(nIntervals);
             py.reserve(nIntervals);
-            for (const auto& win : m->windows) {
+            for (const auto &win : m->windows) {
                 std::vector<double> wx(win.size()), wy(win.size());
                 for (size_t k = 0; k < win.size(); ++k) {
                     const Quat qa = gyro.rawOrientation(win[k].t0 + adj);
@@ -285,10 +293,11 @@ SyncEstimator::Result SyncEstimator::estimate(const GyroStabilizer& gyro, double
     }
     if (res.cellsUsed < p.minCells)
         return res;
-    for (double& v : res.curve)
+    for (double &v : res.curve)
         v /= res.cellsUsed;
 
-    const int bi = static_cast<int>(std::min_element(res.curve.begin(), res.curve.end()) - res.curve.begin());
+    const int bi =
+        static_cast<int>(std::min_element(res.curve.begin(), res.curve.end()) - res.curve.begin());
     if (bi == 0 || bi == nstep - 1)
         return res; // at the edge of the search: no reliable minimum
     double off = 0.0;

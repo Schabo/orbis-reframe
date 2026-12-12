@@ -115,14 +115,13 @@ struct Pose {
     float fisheye = 0.0f;
 
     bool distortionIsAuto() const { return distortion < 0.0f; }
-    bool operator==(const Pose&) const = default;
+    bool operator==(const Pose &) const = default;
 };
 
 // The plane radius of a ray `angle` radians off the view axis (r above).
 // For the picture's half-height, pass half the vertical field of view
 // (Lens::fovY).
-template <class T>
-inline T planeRadius(T angle, T distortion)
+template <class T> inline T planeRadius(T angle, T distortion)
 {
     if (distortion <= T(0))
         return std::tan(angle);
@@ -137,8 +136,7 @@ inline T planeRadius(T angle, T distortion)
 // globe's as at d = 1. With Natural, the ray `fovY / 2` up meets the
 // ellipsoid at 1 / n of its length, n = sqrt(1 - p sin^2), so it lands at
 // (1 + d) sin / (d n + cos).
-template <class T>
-inline T halfHeight(T fovY, T distortion, T panini = T(0))
+template <class T> inline T halfHeight(T fovY, T distortion, T panini = T(0))
 {
     const T d = std::min(distortion, T(1));
     const T a = fovY * T(0.5);
@@ -152,8 +150,7 @@ inline T halfHeight(T fovY, T distortion, T panini = T(0))
 // A direction (any length) -> the point of the view's surface it points
 // at: itself on the sphere (unchanged at p = 0: give a unit vector), the
 // ellipsoid's with Natural. Before pointToPlane, for a point of the sphere.
-template <class T>
-inline void onSurface(T v[3], T panini)
+template <class T> inline void onSurface(T v[3], T panini)
 {
     if (panini <= T(0))
         return;
@@ -167,8 +164,7 @@ inline void onSurface(T v[3], T panini)
 // still be seen, where the rays from the projection centre touch the sphere
 // (z = 1 / d); for d <= 1, the centre's own plane, z = d. A polygon clipped
 // against it projects edge by edge (pointToPlane).
-template <class T>
-inline T frontLimit(T distortion)
+template <class T> inline T frontLimit(T distortion)
 {
     return distortion > T(1) ? T(2) - distortion : distortion;
 }
@@ -180,8 +176,7 @@ inline T frontLimit(T distortion)
 // direction. With Natural the meeting point is the quadratic's root as on
 // the sphere, with x^2 + q y^2 (q = 1 - p) for x^2 + y^2, then made a unit
 // ray.
-template <class T>
-inline bool planeToRay(T x, T y, T distortion, T out[3], T panini = T(0))
+template <class T> inline bool planeToRay(T x, T y, T distortion, T out[3], T panini = T(0))
 {
     if (panini > T(0) && distortion > T(0)) {
         const T q = T(1) - panini;
@@ -253,8 +248,7 @@ inline bool planeToRay(T x, T y, T distortion, T out[3], T panini = T(0))
 // radius r, theta = asin(k r) / k (r at k = 0); false past the sphere's
 // back (theta > pi), or where asin has no value (k r > 1, beyond the mirror
 // ball's disc).
-template <class T>
-inline bool fisheyeAngle(T r, T fisheye, T& theta)
+template <class T> inline bool fisheyeAngle(T r, T fisheye, T &theta)
 {
     const T k = T(0.5) * (fisheye - T(1));
     if (k < T(1e-6)) {
@@ -269,8 +263,7 @@ inline bool fisheyeAngle(T r, T fisheye, T& theta)
 }
 
 // And back: the plane radius of a ray `theta` off the axis, sin(k theta) / k.
-template <class T>
-inline T fisheyeRadius(T theta, T fisheye)
+template <class T> inline T fisheyeRadius(T theta, T fisheye)
 {
     const T k = T(0.5) * (fisheye - T(1));
     return k < T(1e-6) ? theta : std::sin(k * theta) / k;
@@ -280,8 +273,7 @@ inline T fisheyeRadius(T theta, T fisheye)
 // False where the picture is black: past the sphere's back, outside the
 // mirror ball's disc, or outside a globe's disc scaled by 1 / (1 - f); `out`
 // is then a ray in that direction (unit length).
-template <class T>
-inline bool planeToRay(T x, T y, T distortion, T out[3], T panini, T fisheye)
+template <class T> inline bool planeToRay(T x, T y, T distortion, T out[3], T panini, T fisheye)
 {
     if (!(fisheye > T(0)))
         return planeToRay(x, y, distortion, out, panini);
@@ -332,8 +324,7 @@ inline bool ndcToRay(T ndcX, T ndcY, T h, T aspect, T distortion, T out[3], T pa
 // polygon clipped against z = d - near projects edge by edge. On a globe
 // the sphere's points past frontLimit are hidden behind its rim; that is the
 // caller's to clip.
-template <class T>
-inline bool pointToPlane(const T p[3], T distortion, T& x, T& y, T near = T(0))
+template <class T> inline bool pointToPlane(const T p[3], T distortion, T &x, T &y, T near = T(0))
 {
     if (distortion > T(1)) {
         const T e = T(2) - distortion; // the depth below is e (d - z)
@@ -369,7 +360,7 @@ inline bool pointToPlane(const T p[3], T distortion, T& x, T& y, T near = T(0))
 // grows with the radius), then with Natural, whose azimuths differ, by
 // Newton's method on the plane point from there.
 template <class T>
-inline bool rayToPlane(const T v[3], T distortion, T panini, T fisheye, T& x, T& y,
+inline bool rayToPlane(const T v[3], T distortion, T panini, T fisheye, T &x, T &y,
                        T near = T(1e-6))
 {
     const double len = std::sqrt(double(v[0]) * v[0] + double(v[1]) * v[1] + double(v[2]) * v[2]);
@@ -397,7 +388,7 @@ inline bool rayToPlane(const T v[3], T distortion, T panini, T fisheye, T& x, T&
     const double d = distortion, p = panini;
     // The angle the view shows at plane radius r along (cx, cy), and whether
     // that point is in the picture.
-    const auto angleAt = [&](double r, double& a) {
+    const auto angleAt = [&](double r, double &a) {
         double ray[3];
         const bool in = planeToRay(r * cx, r * cy, d, ray, p, f);
         a = std::atan2(std::sqrt(ray[0] * ray[0] + ray[1] * ray[1]), -ray[2]);
@@ -539,7 +530,7 @@ inline int outlineToPlane(const T corner[4][3], T distortion, T panini, T fishey
                 ring[e * kOutlineSegments + s][k] = a[k] + t * (b[k] - a[k]);
         }
     }
-    const auto project = [&](const T p[3], T& x, T& y) {
+    const auto project = [&](const T p[3], T &x, T &y) {
         return rayToPlane(p, distortion, panini, fisheye, x, y);
     };
     int n = 0;
@@ -591,8 +582,7 @@ inline constexpr double kAutoCornerStretch = 1.5;
 // 270 deg, where the view is a tiny planet with no straight lines left to
 // keep, it eases on to full at 300 and stays there, which lets Auto go as
 // wide as stereographic does.
-template <class T>
-inline T autoDistortion(T fov)
+template <class T> inline T autoDistortion(T fov)
 {
     constexpr T s = T(kAutoCornerStretch);
     constexpr T kPlanetFrom = T(4.71238898038469); // 270 deg
@@ -606,7 +596,7 @@ inline T autoDistortion(T fov)
 // The distortion amount a pose renders with: its own, or Auto's for its
 // field of view (never a globe: zooming out alone doesn't turn the picture
 // into a disc on black).
-inline double distortionOf(const Pose& pose)
+inline double distortionOf(const Pose &pose)
 {
     return pose.distortionIsAuto()
                ? autoDistortion(pose.fov)
@@ -620,8 +610,7 @@ inline double distortionOf(const Pose& pose)
 // angle fast enough to stay within it. A globe: as stereographic, its size
 // is taken at d = 1.
 inline constexpr double kMinFov = 0.3490658503988659; // 20 deg
-template <class T>
-inline T maxFov(T distortion)
+template <class T> inline T maxFov(T distortion)
 {
     const T d = std::clamp(distortion, T(0), T(1));
     const T margin = T(0.30543261909900765) - T(0.04363323129985824) * d; // 17.5 .. 15 deg
@@ -632,8 +621,7 @@ inline T maxFov(T distortion)
 // direction meets the ellipsoid, at P = (s aspect, s, d) with
 // s^2 = (1 - d^2) / (aspect^2 + q); the corner's ray can reach
 // acos(-d / |P|) off the axis (acos(-d) on the sphere, |P| = 1).
-template <class T>
-inline T maxFov(T distortion, T panini, T aspect)
+template <class T> inline T maxFov(T distortion, T panini, T aspect)
 {
     if (panini <= T(0))
         return maxFov(distortion);
@@ -645,15 +633,14 @@ inline T maxFov(T distortion, T panini, T aspect)
 }
 // The range the fields offer, without the picture's aspect: Natural's
 // limit (above) is a little less, which lens() holds to.
-inline double maxFov(const Pose& pose)
+inline double maxFov(const Pose &pose)
 {
     return maxFov(pose.distortionIsAuto() ? 1.0 : double(pose.distortion));
 }
 
 // The ray angle off the axis that lands at plane radius `r`, planeRadius's
 // inverse.
-template <class T>
-inline T angleOfRadius(T r, T distortion)
+template <class T> inline T angleOfRadius(T r, T distortion)
 {
     if (distortion <= T(0))
         return std::atan(r);
@@ -663,8 +650,7 @@ inline T angleOfRadius(T r, T distortion)
 }
 
 // Natural's: the ray angle off the axis of the plane point (x, y).
-template <class T>
-inline T rayAngleAt(T x, T y, T distortion, T panini)
+template <class T> inline T rayAngleAt(T x, T y, T distortion, T panini)
 {
     T ray[3];
     planeToRay(x, y, distortion, ray, panini);
@@ -677,8 +663,7 @@ inline T rayAngleAt(T x, T y, T distortion, T panini)
 // taken at d = 1, as its size is. With Natural the picture isn't round: the
 // corner's angle is its ray's, and the half-height that puts the corner at
 // fov / 2 is found by bisection (the corner's angle grows with it).
-template <class T>
-inline T fovYFor(T fov, T distortion, T aspect, T panini = T(0))
+template <class T> inline T fovYFor(T fov, T distortion, T aspect, T panini = T(0))
 {
     distortion = std::min(distortion, T(1));
     if (panini > T(0) && distortion > T(0)) {
@@ -699,8 +684,7 @@ inline T fovYFor(T fov, T distortion, T aspect, T panini = T(0))
         return T(2) * std::atan(std::tan(fov * T(0.5)) / k);
     return T(2) * angleOfRadius(planeRadius(fov * T(0.5), distortion) / k, distortion);
 }
-template <class T>
-inline T fovFor(T fovY, T distortion, T aspect, T panini = T(0))
+template <class T> inline T fovFor(T fovY, T distortion, T aspect, T panini = T(0))
 {
     distortion = std::min(distortion, T(1));
     if (panini > T(0) && distortion > T(0)) {
@@ -728,7 +712,7 @@ struct Lens {
     // Fisheye above 0; view_projection.glsl).
     bool shaped() const { return panini > 0.0f || fisheye > 0.0f; }
 };
-inline Lens lens(const Pose& pose, double aspect)
+inline Lens lens(const Pose &pose, double aspect)
 {
     if (!(aspect > 0.0))
         aspect = 16.0 / 9.0;

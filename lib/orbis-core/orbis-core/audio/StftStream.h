@@ -22,15 +22,15 @@ public:
     explicit PcmInput(int channels);
 
     // `frames` interleaved frames.
-    void push(const float* pcm, int frames);
+    void push(const float *pcm, int frames);
     // One interleaved frame.
-    void pushFrame(const float* x);
+    void pushFrame(const float *x);
     // Channel c at absolute frame i: 0 before the first frame and past the
     // last pushed.
     float at(int c, int64_t i) const
     {
         const int64_t k = i - m_base;
-        const auto& v = m_in[static_cast<size_t>(c)];
+        const auto &v = m_in[static_cast<size_t>(c)];
         return (k >= 0 && k < static_cast<int64_t>(v.size())) ? v[static_cast<size_t>(k)] : 0.0f;
     }
     // Frames pushed in total.
@@ -54,14 +54,14 @@ public:
 
     // One sample, in interleaved order.
     void push(float v) { m_ready.push_back(v); }
-    void pop(float* out, int frames);
+    void pop(float *out, int frames);
     void clear();
 
 private:
     const int m_channels;
     const int m_latency;
     std::vector<float> m_ready;
-    size_t m_readyPos = 0; // floats already handed out
+    size_t m_readyPos = 0;  // floats already handed out
     int64_t m_outCount = 0; // frames handed out, the leading silence included
 };
 
@@ -74,18 +74,18 @@ private:
 class StftStream {
 public:
     StftStream(int fft, int latency, int channels);
-    StftStream(const StftStream&) = delete;
-    StftStream& operator=(const StftStream&) = delete;
+    StftStream(const StftStream &) = delete;
+    StftStream &operator=(const StftStream &) = delete;
 
     bool ok() const { return m_tx.ok(); }
     int fft() const { return m_fft; }
     int hop() const { return m_hop; }
     int bins() const { return m_fft / 2 + 1; }
 
-    PcmInput& input() { return m_input; }
-    const PcmInput& input() const { return m_input; }
+    PcmInput &input() { return m_input; }
+    const PcmInput &input() const { return m_input; }
     // The frame being run: each channel's spectrum, bins() values.
-    const std::vector<std::vector<AVComplexFloat>>& spectra() const { return m_spec; }
+    const std::vector<std::vector<AVComplexFloat>> &spectra() const { return m_spec; }
     // The start of the next frame to run.
     int64_t nextFrame() const { return m_next; }
 
@@ -94,8 +94,7 @@ public:
     // channel, and the frame is overlap-added. Then forgets the input before
     // nextFrame() - keepBack (keepBack: how far before its start a frame
     // reads, beyond its own window).
-    template <class Gains>
-    void run(Gains&& gains, int64_t keepBack = 0)
+    template <class Gains> void run(Gains &&gains, int64_t keepBack = 0)
     {
         while (m_input.count() >= m_next + m_latency) {
             analyse(m_next);
@@ -105,13 +104,13 @@ public:
         m_input.dropBefore(m_next - keepBack, 4 * static_cast<int64_t>(m_fft));
     }
 
-    void pop(float* out, int frames) { m_output.pop(out, frames); }
+    void pop(float *out, int frames) { m_output.pop(out, frames); }
     // Back to before input frame 0: input, overlap-add and output cleared.
     void reset();
 
 private:
     void analyse(int64_t start);
-    void synthesise(int64_t start, const float* gain);
+    void synthesise(int64_t start, const float *gain);
 
     const int m_fft;
     const int m_hop;

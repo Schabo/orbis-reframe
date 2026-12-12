@@ -38,7 +38,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -54,7 +54,7 @@ constexpr int kMainH = 50; // its key lane, kKeyLaneH = 11, along the bottom
 constexpr int kTrackH = 28;
 constexpr int kOverlayH = 36; // an overlay track's row: its clips' key lane, 9 px, at the bottom
 constexpr int kRowGap = 2;
-constexpr int kGroupGap = 8; // between two groups of tracks (and the main track)
+constexpr int kGroupGap = 8;                    // between two groups of tracks (and the main track)
 constexpr int kWidth = kHeaderW + 3 + 1000 + 3; // 1000 px for the extent: 1 px = extent / 1000
 
 // Row i's centre when all the tracks are in one group (the Audio group, as
@@ -713,7 +713,8 @@ void testOverlayKeyLane()
     bool copyOffered = false;
     QTimer::singleShot(0, [&] {
         auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
-        QAction *a = menu ? menu->findChild<QAction *>(QStringLiteral("keysDeleteAction")) : nullptr;
+        QAction *a =
+            menu ? menu->findChild<QAction *>(QStringLiteral("keysDeleteAction")) : nullptr;
         offered = a && a->text() == "Delete keyframes (1)";
         copyOffered =
             menu && menu->findChild<QAction *>(QStringLiteral("keysCopyAction")) != nullptr;
@@ -1016,7 +1017,8 @@ void testTrackHeaders()
 
     // Drag track 1's header below track 2.
     drag(&f.w, QPoint(20, trackY(0)), QPoint(20, trackY(1) + 10));
-    CHECK(moved.count() == 1 && moved.last().at(0).toInt() == 11 && moved.last().at(1).toInt() == 1);
+    CHECK(moved.count() == 1 && moved.last().at(0).toInt() == 11 &&
+          moved.last().at(1).toInt() == 1);
     // ... and a drag that ends where it started does nothing.
     drag(&f.w, QPoint(20, trackY(1)), QPoint(20, trackY(1) + 3));
     CHECK(moved.count() == 1);
@@ -1066,7 +1068,8 @@ void testDrop()
     QSignalSpy dropped(&f.w, &TimelineWidget::audioFilesDropped);
 
     // Onto the second audio track at 5 s: that track, that time.
-    CHECK(dropFiles(&f.w, {"/x/a.mp3", "/x/b.WAV", "/x/notes.txt"}, QPoint(Fixture::x(5000), trackY(1))));
+    CHECK(dropFiles(&f.w, {"/x/a.mp3", "/x/b.WAV", "/x/notes.txt"},
+                    QPoint(Fixture::x(5000), trackY(1))));
     CHECK(dropped.count() == 1);
     if (dropped.count() == 1) {
         const QStringList paths = dropped.last().at(0).toStringList();
@@ -1095,7 +1098,8 @@ void testDropClips()
 
     // At the cut nearest the pointer, wherever it's dropped: 7 s is past the
     // middle of the first clip -> between the two (index 1).
-    CHECK(dropFiles(&f.w, {"/x/a.insv", "/x/b.INSV", "/x/a.lrv"}, QPoint(Fixture::x(7000), trackY(0))));
+    CHECK(dropFiles(&f.w, {"/x/a.insv", "/x/b.INSV", "/x/a.lrv"},
+                    QPoint(Fixture::x(7000), trackY(0))));
     CHECK(clips.count() == 1 && audio.count() == 0);
     if (clips.count() == 1) {
         CHECK(clips.last().at(0).toStringList() == QStringList({"/x/a.insv", "/x/b.INSV"}));
@@ -1118,7 +1122,6 @@ void testDropClips()
     CHECK(dropFiles(&empty, {"/x/a.insv"}, QPoint(Fixture::x(500), mainY())));
     CHECK(first.count() == 1 && first.last().at(1).toInt() == 0);
 }
-
 
 // Overlay tracks are the last group, each with its audio track under it;
 // their clips move only among overlay tracks, and video files drop onto them.
@@ -1194,8 +1197,7 @@ void testOverlayTracks()
     QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier, QPoint(Fixture::x(7000), camKeyY));
     CHECK(seek.count() == 1 && seek.last().at(0).toLongLong() == 7000);
     CHECK(sel.last().at(0).toInt() == 200);
-    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier,
-                      QPoint(Fixture::x(7000) + 10, camKeyY));
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier, QPoint(Fixture::x(7000) + 10, camKeyY));
     CHECK(seek.count() == 1 && moved.count() == 0);
     // One on the trim-out sits 1 ms before the clip's end, still inside it.
     QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier, QPoint(Fixture::x(10000), camKeyY));
@@ -1338,10 +1340,12 @@ void testDragAutoScroll()
         Fixture f;
         f.w.resize(kWidth, h);
         auto *vscroll = f.w.findChild<QScrollBar *>(QStringLiteral("timelineVScroll"));
-        QTest::mousePress(&f.w, Qt::LeftButton, Qt::NoModifier, QPoint(Fixture::x(5000), bottom.y()));
+        QTest::mousePress(&f.w, Qt::LeftButton, Qt::NoModifier,
+                          QPoint(Fixture::x(5000), bottom.y()));
         QTest::mouseMove(&f.w, QPoint(Fixture::x(5000) + 1, bottom.y()));
         QTest::qWait(200);
-        QTest::mouseRelease(&f.w, Qt::LeftButton, Qt::NoModifier, QPoint(Fixture::x(5000) + 1, bottom.y()));
+        QTest::mouseRelease(&f.w, Qt::LeftButton, Qt::NoModifier,
+                            QPoint(Fixture::x(5000) + 1, bottom.y()));
         CHECK(vscroll && vscroll->value() == 0);
     }
     {
@@ -1417,7 +1421,8 @@ void testFoldSound()
     CHECK(toggled.size() == 1 && toggled.last() == std::make_pair(0, true));
     CHECK(f.w.isSoundCollapsed(0));
     CHECK(f.w.sizeHint().height() == h - step);
-    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier, QPoint(Fixture::x(5000), musicY - step));
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier,
+                      QPoint(Fixture::x(5000), musicY - step));
     CHECK(sel.count() >= 1 && sel.last().at(0).toInt() == 100);
 
     // The overlay track's triangle folds its audio track; the rest of its
@@ -1428,7 +1433,8 @@ void testFoldSound()
     CHECK(toggled.size() == 2 && toggled.last() == std::make_pair(21, true));
     CHECK(f.w.sizeHint().height() == h - 2 * step);
     const int sels = sel.count();
-    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier, QPoint(Fixture::x(5000), camAudioY - step));
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier,
+                      QPoint(Fixture::x(5000), camAudioY - step));
     CHECK(sel.count() == sels || sel.last().at(0).toInt() != 300);
 
     // Set from outside: no signal. A track list without the overlay keeps the
@@ -1486,8 +1492,8 @@ void testTransitions()
     bool found = false;
     QTimer::singleShot(0, [&] {
         auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
-        QAction *a = menu ? menu->findChild<QAction *>(QStringLiteral("transitionRemoveAction"))
-                          : nullptr;
+        QAction *a =
+            menu ? menu->findChild<QAction *>(QStringLiteral("transitionRemoveAction")) : nullptr;
         found = a != nullptr;
         if (!menu)
             return;
@@ -1583,8 +1589,8 @@ void testDuplicateMenu()
     bool found = false;
     QTimer::singleShot(0, [&] { // in the menu's own event loop
         auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
-        QAction *a = menu ? menu->findChild<QAction *>(QStringLiteral("clipDuplicateAction"))
-                          : nullptr;
+        QAction *a =
+            menu ? menu->findChild<QAction *>(QStringLiteral("clipDuplicateAction")) : nullptr;
         found = a != nullptr;
         if (!menu)
             return;
@@ -1873,8 +1879,7 @@ void testRubberBandSelection()
     CHECK(w.selectedMainClipIds() == (QVector<int>{2}));
     QTest::mouseMove(&w, QPoint(Fixture::x(9000), mainY()));
     CHECK(w.selectedMainClipIds().isEmpty());
-    QTest::mouseRelease(&w, Qt::LeftButton, Qt::ControlModifier,
-                        QPoint(Fixture::x(9000), mainY()));
+    QTest::mouseRelease(&w, Qt::LeftButton, Qt::ControlModifier, QPoint(Fixture::x(9000), mainY()));
     CHECK(w.selectedMainClipIds().isEmpty());
 
     // Shift+click starts from the anchor clip's current rectangle, not the
@@ -1882,11 +1887,10 @@ void testRubberBandSelection()
     QTest::mouseClick(&w, Qt::LeftButton, Qt::NoModifier, aPoint);
     QSignalSpy moved(&w, &TimelineWidget::clipMoved);
     drag(&w, aPoint, QPoint(Fixture::x(19000), mainY()));
-    CHECK(moved.count() == 1 && moved.last().at(0).toInt() == 1 &&
-          moved.last().at(1).toInt() == 1);
+    CHECK(moved.count() == 1 && moved.last().at(0).toInt() == 1 && moved.last().at(1).toInt() == 1);
     w.setClips({b, a});
     QTest::mouseClick(&w, Qt::LeftButton, Qt::ShiftModifier, aPoint); // b is first now
-    CHECK(w.selectedMainClipIds() == (QVector<int>{2, 1})); // timeline order
+    CHECK(w.selectedMainClipIds() == (QVector<int>{2, 1}));           // timeline order
 
     // The rectangle repaints on every move over empty space, and its start
     // stays on its timeline time when the view zooms.
@@ -1896,13 +1900,11 @@ void testRubberBandSelection()
     QImage image = w.grab().toImage();
     const int startX = changedEdge(withoutBand, image, emptyY - 4, emptyY + 4, true);
     CHECK(startX >= Fixture::x(500) - 2 && startX <= Fixture::x(500) + 2);
-    CHECK(changedEdge(withoutBand, image, emptyY - 4, emptyY + 4, false) >=
-          Fixture::x(1500) - 2);
+    CHECK(changedEdge(withoutBand, image, emptyY - 4, emptyY + 4, false) >= Fixture::x(1500) - 2);
     QTest::mouseMove(&w, QPoint(Fixture::x(2500), emptyY));
     image = w.grab().toImage();
     CHECK(changedEdge(withoutBand, image, emptyY - 4, emptyY + 4, true) == startX);
-    CHECK(changedEdge(withoutBand, image, emptyY - 4, emptyY + 4, false) >=
-          Fixture::x(2500) - 2);
+    CHECK(changedEdge(withoutBand, image, emptyY - 4, emptyY + 4, false) >= Fixture::x(2500) - 2);
     wheel(&w, QPoint(Fixture::x(2000), emptyY), 120, Qt::ControlModifier);
     const QImage zoomed = w.grab().toImage();
     QTest::mouseRelease(&w, Qt::LeftButton, Qt::NoModifier, QPoint(Fixture::x(2500), emptyY));
@@ -2139,8 +2141,7 @@ void testExportRange()
     QTest::mousePress(&f.w, Qt::LeftButton, Qt::NoModifier, below);
     QTest::mouseMove(&f.w, QPoint(Fixture::x(16000), below.y()));
     CHECK(f.w.selectedMainClipIds() == (QVector<int>{1}));
-    QTest::mouseRelease(&f.w, Qt::LeftButton, Qt::NoModifier,
-                        QPoint(Fixture::x(16000), below.y()));
+    QTest::mouseRelease(&f.w, Qt::LeftButton, Qt::NoModifier, QPoint(Fixture::x(16000), below.y()));
     CHECK(f.w.rangeSelectMode());
     CHECK(!f.w.hasExportRange());
     CHECK(f.w.selectedMainClipIds() == (QVector<int>{1}));

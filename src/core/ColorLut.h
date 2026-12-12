@@ -23,11 +23,11 @@ struct Lut3D {
     static constexpr int kMinSize = 2;
     static constexpr int kMaxSize = 256;
 
-    std::string title;              // TITLE, empty when the file has none
-    int size = 0;                   // N: N^3 entries
-    float domainMin = 0.0f;         // the input range, the same for r, g and b
+    std::string title;      // TITLE, empty when the file has none
+    int size = 0;           // N: N^3 entries
+    float domainMin = 0.0f; // the input range, the same for r, g and b
     float domainMax = 1.0f;
-    std::vector<float> rgb;         // N^3 * 3, red fastest, then green, then blue
+    std::vector<float> rgb; // N^3 * 3, red fastest, then green, then blue
 
     // The output at input `in` (in [domainMin, domainMax], clamped), trilinear
     // between the eight nearest entries -- what the GPU's linear sampler on a

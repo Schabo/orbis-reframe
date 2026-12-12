@@ -28,13 +28,15 @@ namespace {
 namespace fs = std::filesystem;
 using Bytes = std::vector<uint8_t>;
 
-std::string lower(std::string s) {
+std::string lower(std::string s)
+{
     std::transform(s.begin(), s.end(), s.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return s;
 }
 
-std::string avError(int rc) {
+std::string avError(int rc)
+{
     char why[AV_ERROR_MAX_STRING_SIZE] = {};
     av_strerror(rc, why, sizeof(why));
     return why;
@@ -42,29 +44,31 @@ std::string avError(int rc) {
 
 // An open MP4 and its first djmd track; closed with it.
 struct Mp4 {
-    AVFormatContext* fmt = nullptr;
+    AVFormatContext *fmt = nullptr;
     int djmd = -1;
-    ~Mp4() {
+    ~Mp4()
+    {
         if (fmt)
             avformat_close_input(&fmt);
     }
-    bool open(const std::string& path) {
+    bool open(const std::string &path)
+    {
         if (avformat_open_input(&fmt, path.c_str(), nullptr, nullptr) < 0) {
             fmt = nullptr;
             return false;
         }
         for (unsigned i = 0; i < fmt->nb_streams; ++i) {
-            const AVCodecParameters* p = fmt->streams[i]->codecpar;
-            if (p->codec_type == AVMEDIA_TYPE_DATA &&
-                p->codec_tag == MKTAG('d', 'j', 'm', 'd')) {
+            const AVCodecParameters *p = fmt->streams[i]->codecpar;
+            if (p->codec_type == AVMEDIA_TYPE_DATA && p->codec_tag == MKTAG('d', 'j', 'm', 'd')) {
                 djmd = static_cast<int>(i);
                 break;
             }
         }
         return true;
     }
-    std::string tag(const char* key) const {
-        const AVDictionaryEntry* e = av_dict_get(fmt->metadata, key, nullptr, 0);
+    std::string tag(const char *key) const
+    {
+        const AVDictionaryEntry *e = av_dict_get(fmt->metadata, key, nullptr, 0);
         return e && e->value ? e->value : "";
     }
     // Up to `max` samples of the djmd track, in order (0 = all), into `out`.
@@ -74,14 +78,16 @@ struct Mp4 {
     // `progress` (0..1, by the samples' time through the file) follows it:
     // one sample a frame, spread over the whole file. When it asks to stop,
     // false with `stopped` set and `err` empty.
-    bool samples(size_t max, std::vector<Bytes>& out, std::string& err,
-                 const ReadProgress& progress = {}, bool* stopped = nullptr) {
+    bool samples(size_t max, std::vector<Bytes> &out, std::string &err,
+                 const ReadProgress &progress = {}, bool *stopped = nullptr)
+    {
         out.clear();
         if (djmd < 0)
             return true;
         for (unsigned i = 0; i < fmt->nb_streams; ++i)
-            fmt->streams[i]->discard = static_cast<int>(i) == djmd ? AVDISCARD_DEFAULT : AVDISCARD_ALL;
-        AVPacket* pkt = av_packet_alloc();
+            fmt->streams[i]->discard =
+                static_cast<int>(i) == djmd ? AVDISCARD_DEFAULT : AVDISCARD_ALL;
+        AVPacket *pkt = av_packet_alloc();
         if (!pkt) {
             err = "out of memory reading the DJI metadata";
             return false;
@@ -89,8 +95,9 @@ struct Mp4 {
         // The track's own length: the file's isn't known without probing
         // its streams, which this open doesn't.
         const AVRational us{1, AV_TIME_BASE};
-        const AVStream* track = fmt->streams[djmd];
-        const int64_t fileUs = track->duration > 0 ? av_rescale_q(track->duration, track->time_base, us)
+        const AVStream *track = fmt->streams[djmd];
+        const int64_t fileUs = track->duration > 0
+                                   ? av_rescale_q(track->duration, track->time_base, us)
                                : fmt->duration > 0 ? fmt->duration
                                                    : 0;
         int rc = 0;
@@ -122,12 +129,13 @@ struct Mp4 {
 
 // The file beside `path` with the same stem and extension `ext` (either
 // case), "" when there is none.
-std::string sibling(const fs::path& path, const std::string& stem, const std::string& ext) {
+std::string sibling(const fs::path &path, const std::string &stem, const std::string &ext)
+{
     std::error_code ec;
     std::string upper = ext;
     std::transform(upper.begin(), upper.end(), upper.begin(),
                    [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-    for (const std::string& e : {upper, lower(ext)}) {
+    for (const std::string &e : {upper, lower(ext)}) {
         const fs::path p = path.parent_path() / (stem + e);
         if (fs::exists(p, ec))
             return p.string();
@@ -137,7 +145,8 @@ std::string sibling(const fs::path& path, const std::string& stem, const std::st
 
 // "YYYY-MM-DDThh:mm:ss" from a camera name, DJI_YYYYMMDDhhmmss_NNNN_…;
 // "" when it isn't named so.
-std::string nameTime(const std::string& name) {
+std::string nameTime(const std::string &name)
+{
     if (name.size() < 18 || name.compare(0, 4, "DJI_") != 0)
         return {};
     return LocalTimeFromDigits(name.substr(4, 14));
@@ -145,7 +154,8 @@ std::string nameTime(const std::string& name) {
 
 // A lens as the clip description takes it: DJI's theta-polynomial and pose
 // in the stitch's terms (orbiscore::MakeDjiLens), from its own stream.
-Lens lens(const orbiscore::DjiDewarp& d, int index, const LensSource& source) {
+Lens lens(const orbiscore::DjiDewarp &d, int index, const LensSource &source)
+{
     const orbiscore::DjiLens dji = orbiscore::MakeDjiLens(d, index);
     Lens l;
     l.source = source;
@@ -159,9 +169,10 @@ Lens lens(const orbiscore::DjiDewarp& d, int index, const LensSource& source) {
 // The clip metadata of the first sample, parsed by the product's schema,
 // or -- for a product not in the table -- by the first schema that yields a
 // calibration.
-std::optional<orbiscore::DjiClipMeta> clipMeta(const Bytes& first,
-                                               const orbiscore::DjiModel*& model, bool& known,
-                                               const std::string& path) {
+std::optional<orbiscore::DjiClipMeta> clipMeta(const Bytes &first,
+                                               const orbiscore::DjiModel *&model, bool &known,
+                                               const std::string &path)
+{
     const std::string product = orbiscore::DjiProductName(first);
     model = &orbiscore::FindDjiModel(product, &known);
     if (known)
@@ -183,10 +194,11 @@ std::optional<orbiscore::DjiClipMeta> clipMeta(const Bytes& first,
 // §1), and reading only the djmd track of the clip costs about the same.
 // nullopt, with `err`, when the track can't be read; nullopt with `err`
 // empty and `stopped` set when `progress` asked the read to stop.
-std::optional<std::vector<orbiscore::DjiFrameMeta>> frames(const ClipMetadata& clip,
-                                                           std::string& err,
-                                                           const ReadProgress& progress = {},
-                                                           bool* stopped = nullptr) {
+std::optional<std::vector<orbiscore::DjiFrameMeta>> frames(const ClipMetadata &clip,
+                                                           std::string &err,
+                                                           const ReadProgress &progress = {},
+                                                           bool *stopped = nullptr)
+{
     Mp4 mp4;
     if (!mp4.open(clip.path)) {
         err = "the file can't be opened again to read its DJI metadata";
@@ -196,7 +208,7 @@ std::optional<std::vector<orbiscore::DjiFrameMeta>> frames(const ClipMetadata& c
     if (!mp4.samples(0, samples, err, progress, stopped))
         return std::nullopt;
     std::vector<orbiscore::DjiFrameMeta> out;
-    for (const Bytes& s : samples)
+    for (const Bytes &s : samples)
         if (const auto f = orbiscore::ParseDjiFrameMeta(s))
             out.push_back(*f);
     return out;
@@ -204,8 +216,8 @@ std::optional<std::vector<orbiscore::DjiFrameMeta>> frames(const ClipMetadata& c
 
 // The djmd track's first sample; nullopt when there is none, with `err` set
 // when it couldn't be read.
-std::optional<Bytes> firstSample(const std::string& path, std::string& err,
-                                 bool* djiFile = nullptr) {
+std::optional<Bytes> firstSample(const std::string &path, std::string &err, bool *djiFile = nullptr)
+{
     Mp4 mp4;
     if (!mp4.open(path))
         return std::nullopt;
@@ -222,15 +234,17 @@ std::optional<Bytes> firstSample(const std::string& path, std::string& err,
 
 // readImu / readGps answer only "none": say why when it was a failed read,
 // not a clip without the track.
-void logUnread(const std::string& path, const char* what, const std::string& err) {
+void logUnread(const std::string &path, const char *what, const std::string &err)
+{
     if (!err.empty())
         orbiscore::Warn("[camera] %s: no %s: %s\n", path.c_str(), what, err.c_str());
 }
 
 } // namespace
 
-CameraReader::Result DjiReader::read(const std::vector<orbiscore::InsvStreamInfo>& streams,
-                                     ClipMetadata& out, std::string& err) const {
+CameraReader::Result DjiReader::read(const std::vector<orbiscore::InsvStreamInfo> &streams,
+                                     ClipMetadata &out, std::string &err) const
+{
     bool dji = false;
     std::string readErr;
     const auto first = firstSample(out.path, readErr, &dji);
@@ -240,7 +254,7 @@ CameraReader::Result DjiReader::read(const std::vector<orbiscore::InsvStreamInfo
         err = readErr.empty() ? "a DJI file without metadata in its djmd track" : readErr;
         return Result::Failed;
     }
-    const orbiscore::DjiModel* model = nullptr;
+    const orbiscore::DjiModel *model = nullptr;
     bool known = false;
     const auto meta = clipMeta(*first, model, known, out.path);
     if (!meta) {
@@ -283,9 +297,8 @@ CameraReader::Result DjiReader::read(const std::vector<orbiscore::InsvStreamInfo
                             out.path.c_str(),
                             orbiscore::DjiSlotName(orbiscore::DjiSlot::NativeRefineFar),
                             orbiscore::DjiSlotName(meta->slot));
-        const bool wholeScale =
-            std::abs(meta->master.width / out.lensWidth -
-                     std::round(meta->master.width / out.lensWidth)) <= 1e-6;
+        const bool wholeScale = std::abs(meta->master.width / out.lensWidth -
+                                         std::round(meta->master.width / out.lensWidth)) <= 1e-6;
         const bool knownScale =
             out.lensWidth == out.lensHeight && model->scaledFromFrame(out.lensWidth);
         if (meta->master.width != meta->master.height || (!wholeScale && !knownScale))
@@ -297,8 +310,7 @@ CameraReader::Result DjiReader::read(const std::vector<orbiscore::InsvStreamInfo
         out.lenses.resize(2);
         out.lenses[0].source = {out.path, master};
         out.lenses[1].source = {out.path, slave};
-        orbiscore::Warn("[camera] %s: no lens calibration in its metadata\n",
-                        out.path.c_str());
+        orbiscore::Warn("[camera] %s: no lens calibration in its metadata\n", out.path.c_str());
     }
     out.mountYawDeg = model->mountDeg[0];
     out.mountPitchDeg = model->mountDeg[1];
@@ -329,10 +341,11 @@ CameraReader::Result DjiReader::read(const std::vector<orbiscore::InsvStreamInfo
     // One clip, one file; the proxy holds both lenses side by side, the
     // first lens track on the left (docs/formats/dji-360.md).
     Part part{out.path, {}, 0, streams[0].durationUs, {}};
-    for (const Lens& l : out.lenses) {
+    for (const Lens &l : out.lenses) {
         part.lenses.push_back(l.source);
         if (!out.proxyPath.empty())
-            part.proxyLenses.push_back({out.proxyPath, 0, {l.source.stream == 0 ? 0.0 : 0.5, 0.0, 0.5, 1.0}});
+            part.proxyLenses.push_back(
+                {out.proxyPath, 0, {l.source.stream == 0 ? 0.0 : 0.5, 0.0, 0.5, 1.0}});
     }
     out.parts = {std::move(part)};
     out.recordedLocal = held ? nameTime(*held) : std::string();
@@ -342,11 +355,11 @@ CameraReader::Result DjiReader::read(const std::vector<orbiscore::InsvStreamInfo
     const auto metaFrames = frames(out, err);
     if (!metaFrames)
         return Result::Failed;
-    const std::vector<orbiscore::DjiFrameMeta>& all = *metaFrames;
+    const std::vector<orbiscore::DjiFrameMeta> &all = *metaFrames;
     // The motion: the camera's fused attitude (DjiReader::readImu), at its
     // rate over the clip.
     size_t samples = 0;
-    for (const orbiscore::DjiFrameMeta& m : all)
+    for (const orbiscore::DjiFrameMeta &m : all)
         samples += m.attitude.size();
     if (samples >= 2 && all.size() >= 2 && all.back().timestampUs > all.front().timestampUs) {
         out.hasMotion = true;
@@ -374,11 +387,12 @@ namespace {
 // `stopped`).
 struct Telemetry {
     orbiscore::DjiClipMeta meta;
-    const orbiscore::DjiModel* model = nullptr;
+    const orbiscore::DjiModel *model = nullptr;
     std::vector<orbiscore::DjiFrameMeta> frames;
 };
-std::optional<Telemetry> readTelemetryOf(const ClipMetadata& clip, const char* what,
-                                         const ReadProgress& progress, bool* stopped) {
+std::optional<Telemetry> readTelemetryOf(const ClipMetadata &clip, const char *what,
+                                         const ReadProgress &progress, bool *stopped)
+{
     std::string err;
     const auto first = firstSample(clip.path, err);
     if (!first) {
@@ -400,7 +414,8 @@ std::optional<Telemetry> readTelemetryOf(const ClipMetadata& clip, const char* w
     return t;
 }
 
-std::optional<orbiscore::GpsTrack> gpsOf(const Telemetry& t) {
+std::optional<orbiscore::GpsTrack> gpsOf(const Telemetry &t)
+{
     orbiscore::GpsTrack gps = orbiscore::MakeDjiGpsTrack(t.frames, t.meta.clipTimestampUs);
     if (gps.fixes.empty())
         return std::nullopt;
@@ -409,22 +424,25 @@ std::optional<orbiscore::GpsTrack> gpsOf(const Telemetry& t) {
 
 } // namespace
 
-std::optional<orbiscore::ImuTrack> DjiReader::readImu(const ClipMetadata& clip,
-                                                  const ReadProgress& progress) const {
+std::optional<orbiscore::ImuTrack> DjiReader::readImu(const ClipMetadata &clip,
+                                                      const ReadProgress &progress) const
+{
     const auto t = readTelemetryOf(clip, "motion", progress, nullptr);
     if (!t)
         return std::nullopt;
     return orbiscore::MakeDjiAttitudeTrack(t->frames, t->meta, *t->model, clip.fps);
 }
 
-std::optional<orbiscore::GpsTrack> DjiReader::readGps(const ClipMetadata& clip) const {
+std::optional<orbiscore::GpsTrack> DjiReader::readGps(const ClipMetadata &clip) const
+{
     const auto t = readTelemetryOf(clip, "GPS", {}, nullptr);
     return t ? gpsOf(*t) : std::nullopt;
 }
 
-std::optional<orbiscore::GpsTrack> DjiReader::readTelemetry(const ClipMetadata& clip,
-                                                            const ReadProgress& progress,
-                                                            const ImuReady& imuReady) const {
+std::optional<orbiscore::GpsTrack> DjiReader::readTelemetry(const ClipMetadata &clip,
+                                                            const ReadProgress &progress,
+                                                            const ImuReady &imuReady) const
+{
     // The motion and the GPS are in the same samples, one a frame: the file
     // is gone through once for both. Without motion, only the GPS's read,
     // if it's wanted.
@@ -440,21 +458,22 @@ std::optional<orbiscore::GpsTrack> DjiReader::readTelemetry(const ClipMetadata& 
     return gpsOf(*t);
 }
 
-std::optional<Thumbnail> DjiReader::readThumbnail(const std::string& path) const {
+std::optional<Thumbnail> DjiReader::readThumbnail(const std::string &path) const
+{
     Mp4 mp4;
     if (!mp4.open(path) || mp4.djmd < 0)
         return std::nullopt;
     for (unsigned i = 0; i < mp4.fmt->nb_streams; ++i) {
-        const AVStream* st = mp4.fmt->streams[i];
+        const AVStream *st = mp4.fmt->streams[i];
         if (!(st->disposition & AV_DISPOSITION_ATTACHED_PIC) || st->attached_pic.size <= 0)
             continue;
-        const char* codec = avcodec_get_name(st->codecpar->codec_id);
+        const char *codec = avcodec_get_name(st->codecpar->codec_id);
         const Bytes pic(st->attached_pic.data, st->attached_pic.data + st->attached_pic.size);
         orbiscore::Image rgb;
         std::string err;
         if (!orbiscore::DecodeStillPicture(pic, codec, 1024, rgb, err)) {
-            orbiscore::Warn("[camera] the cover picture of %s doesn't decode: %s\n",
-                            path.c_str(), err.c_str());
+            orbiscore::Warn("[camera] the cover picture of %s doesn't decode: %s\n", path.c_str(),
+                            err.c_str());
             return std::nullopt;
         }
         // An already reframed view, not the sphere.
@@ -465,7 +484,8 @@ std::optional<Thumbnail> DjiReader::readThumbnail(const std::string& path) const
     return std::nullopt;
 }
 
-std::optional<std::string> DjiReader::clipFileFor(const std::string& path) const {
+std::optional<std::string> DjiReader::clipFileFor(const std::string &path) const
+{
     const fs::path p(path);
     // The proxy; the .SRT isn't a file the app opens.
     if (lower(p.extension().string()) != ".lrf")
@@ -483,11 +503,14 @@ std::optional<std::string> DjiReader::clipFileFor(const std::string& path) const
 
 namespace camera {
 
-nlohmann::ordered_json DjiReader::report(const ClipMetadata*, const std::vector<std::string>& files) const {
+nlohmann::ordered_json DjiReader::report(const ClipMetadata *,
+                                         const std::vector<std::string> &files) const
+{
     using ojson = nlohmann::ordered_json;
     // Where DJI's djmd messages keep the serials and the position
     // (docs/formats/dji-360.md): the product's (1.1.5) and the camera's
     // (2.2.3), the GPS (3.4.4) and the altitudes (3.2.11, 3.4.5).
+    // clang-format off: one field a row
     const std::vector<report::ProtobufMask> masks = {
         {{1, 1, 5}, report::ProtobufMask::Serial},
         {{2, 2, 3}, report::ProtobufMask::Serial},
@@ -495,9 +518,10 @@ nlohmann::ordered_json DjiReader::report(const ClipMetadata*, const std::vector<
         {{3, 2, 11}, report::ProtobufMask::Altitude},
         {{3, 4, 5}, report::ProtobufMask::Altitude},
     };
+    // clang-format on
     std::vector<std::string> serials;
     ojson perFile = ojson::array();
-    for (const std::string& f : files) {
+    for (const std::string &f : files) {
         ojson fj = {{"file", report::FileName(f)}};
         Mp4 mp4;
         if (!mp4.open(f)) {

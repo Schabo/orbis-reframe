@@ -8,7 +8,11 @@
 
 #include <InsetCompositor.h> // exportpipe::InsetCompositor
 
-ExportRunner::ExportRunner(QWidget *window) : QObject(window), m_window(window) {}
+ExportRunner::ExportRunner(QWidget *window)
+    : QObject(window)
+    , m_window(window)
+{
+}
 
 ExportRunner::~ExportRunner()
 {
@@ -68,9 +72,9 @@ void ExportRunner::startExport(const ReframeExportController::Request &req)
                 emit busyChanged();
                 if (ok)
                     QMessageBox::information(m_window, tr("Export complete"),
-                                             message.isEmpty() ? tr("Wrote %1").arg(outPath)
-                                                             : tr("Wrote %1\n\n%2")
-                                                                   .arg(outPath, message));
+                                             message.isEmpty()
+                                                 ? tr("Wrote %1").arg(outPath)
+                                                 : tr("Wrote %1\n\n%2").arg(outPath, message));
                 else if (!message.isEmpty()) {
                     QMessageBox box(QMessageBox::Warning, tr("Export failed"), message,
                                     QMessageBox::Ok, m_window);
@@ -97,8 +101,8 @@ void ExportRunner::startStill(Still still)
         // the clip's motion data may still be being read.
         QImage img;
         if (s.job.buildStab([this](double) { return !m_stillStop; }))
-            img = ReframeExportController::renderStill(s.job, s.sourceMs, s.pose, s.width,
-                                                       s.height, err);
+            img = ReframeExportController::renderStill(s.job, s.sourceMs, s.pose, s.width, s.height,
+                                                       err);
         if (!img.isNull() && !s.insets.empty()) {
             exportpipe::InsetCompositor comp(s.insets, s.width, s.height, s.fps);
             comp.setCancel(&m_stillStop);
@@ -111,13 +115,16 @@ void ExportRunner::startStill(Still still)
             err = tr("The frame couldn't be rendered.");
         else if (!img.isNull() && err.isEmpty() && !img.save(s.path, "PNG"))
             err = tr("Couldn't write %1").arg(s.path);
-        QMetaObject::invokeMethod(this, [this, err, path = s.path] {
-            m_stillThread->wait(); // its function has just returned
-            m_stillThread->deleteLater();
-            m_stillThread = nullptr;
-            emit busyChanged();
-            emit stillFinished(path, err);
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            this,
+            [this, err, path = s.path] {
+                m_stillThread->wait(); // its function has just returned
+                m_stillThread->deleteLater();
+                m_stillThread = nullptr;
+                emit busyChanged();
+                emit stillFinished(path, err);
+            },
+            Qt::QueuedConnection);
     });
     m_stillThread->start();
     emit busyChanged();

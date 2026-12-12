@@ -7,8 +7,8 @@
 #include <cstdio>
 
 ProjectLock::ProjectLock(const QString &projectFile)
-    : m_projectFile(QFileInfo(projectFile).absoluteFilePath()),
-      m_lock(std::make_unique<QLockFile>(pathFor(m_projectFile)))
+    : m_projectFile(QFileInfo(projectFile).absoluteFilePath())
+    , m_lock(std::make_unique<QLockFile>(pathFor(m_projectFile)))
 {
     m_lock->setStaleLockTime(0); // stale only when its process is gone
     if (m_lock->tryLock(0)) {
@@ -18,8 +18,7 @@ ProjectLock::ProjectLock(const QString &projectFile)
     if (m_lock->error() == QLockFile::LockFailedError) {
         m_state = State::HeldElsewhere;
         QString host, app;
-        if (m_lock->getLockInfo(&m_holderPid, &host, &app) &&
-            host != QSysInfo::machineHostName())
+        if (m_lock->getLockInfo(&m_holderPid, &host, &app) && host != QSysInfo::machineHostName())
             m_holderHost = host;
         return;
     }

@@ -56,7 +56,7 @@ struct SeamState {
 };
 
 // The state rounded to half precision and back (the cache's precision).
-void QuantiseSeamState(SeamState& s);
+void QuantiseSeamState(SeamState &s);
 uint16_t FloatToHalf(float f);
 float HalfToFloat(uint16_t h);
 
@@ -66,7 +66,7 @@ public:
     // half-width (StitchGpuParams::bandRad). Forgets the frames.
     void configure(double baselineM, double bandRad);
     // The clip's lens colour, which the residuals are measured against.
-    void setLensColour(const LensColour& c);
+    void setLensColour(const LensColour &c);
     // Forget the frames (a seek, a new clip).
     void reset();
     bool empty() const { return m_frames.empty(); }
@@ -75,14 +75,14 @@ public:
     // The depth table to measure the cut statistics of the frame at ptsMs
     // with: the depth solve over the frames before it within depthHalfMs (all
     // 0 with none).
-    void measureTable(int64_t ptsMs, float* q) const;
+    void measureTable(int64_t ptsMs, float *q) const;
     // A frame's measurements: its cost volume and its cut statistics,
     // measured with measureTable(ptsMs). A frame not after the latest one
     // starts over.
-    void add(int64_t ptsMs, const SeamCosts& costs, const SeamCutStats& stats);
+    void add(int64_t ptsMs, const SeamCosts &costs, const SeamCutStats &stats);
     // The state at ptsMs from the frames held around it; false (and `out` a
     // plain cross-fade) with none within depthHalfMs.
-    bool solve(int64_t ptsMs, SeamState& out) const;
+    bool solve(int64_t ptsMs, SeamState &out) const;
     // Drops the frames before ptsMs.
     void dropBefore(int64_t ptsMs);
 
@@ -96,7 +96,7 @@ private:
     struct Frame {
         int64_t pts = 0;
         std::unique_ptr<SeamDepthFrame> depth;
-        std::vector<float> dis;  // SeamCutDisagreement
+        std::vector<float> dis; // SeamCutDisagreement
         std::unique_ptr<SeamCutStats> stats;
         std::vector<float> veil; // LensVeilPerBin
         bool residualOk = false;

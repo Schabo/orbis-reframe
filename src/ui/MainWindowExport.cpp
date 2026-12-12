@@ -52,9 +52,8 @@ void MainWindow::exportFlatVideo()
     // missing overlay or sound clip would be left out without a word. Either
     // way the user sorts it out first.
     recheckMissingMedia();
-    if (!checkSourcesPresent(
-            renderjobs::missingSourceLines(*m_timeline, renderjobs::MissingFor::Export,
-                                            m_project->mediaPool())))
+    if (!checkSourcesPresent(renderjobs::missingSourceLines(
+            *m_timeline, renderjobs::MissingFor::Export, m_project->mediaPool())))
         return;
 
     if (exportPart(*m_timeline, 0, 0).scope.rangeMs < 100) {
@@ -124,8 +123,7 @@ void MainWindow::exportFlatVideo()
             if (!t || !t->usesHandles())
                 return nullptr;
             const Timeline::TransitionSpan sp = m_timeline->transitionSpan(*t);
-            return sp.plays() && sp.endMs() > part.fromMs && sp.startMs() < part.toMs ? t
-                                                                                      : nullptr;
+            return sp.plays() && sp.endMs() > part.fromMs && sp.startMs() < part.toMs ? t : nullptr;
         };
         if (part.first > 0 && reaching(part.first - 1)) {
             const ClipItem &c = m_timeline->clipAt(part.first - 1);
@@ -280,14 +278,13 @@ MainWindow::ExportPart MainWindow::exportPart(const Timeline &tl, qint64 fromMs,
         sc.rangeMs = toMs - fromMs;
         // mm:ss (h:mm:ss from an hour), as the timeline's ruler.
         const qint64 secs = (sc.rangeMs + 500) / 1000;
-        const QString len =
-            secs >= 3600 ? QStringLiteral("%1:%2:%3")
-                               .arg(secs / 3600)
-                               .arg(secs / 60 % 60, 2, 10, QLatin1Char('0'))
-                               .arg(secs % 60, 2, 10, QLatin1Char('0'))
-                         : QStringLiteral("%1:%2")
-                               .arg(secs / 60, 2, 10, QLatin1Char('0'))
-                               .arg(secs % 60, 2, 10, QLatin1Char('0'));
+        const QString len = secs >= 3600 ? QStringLiteral("%1:%2:%3")
+                                               .arg(secs / 3600)
+                                               .arg(secs / 60 % 60, 2, 10, QLatin1Char('0'))
+                                               .arg(secs % 60, 2, 10, QLatin1Char('0'))
+                                         : QStringLiteral("%1:%2")
+                                               .arg(secs / 60, 2, 10, QLatin1Char('0'))
+                                               .arg(secs % 60, 2, 10, QLatin1Char('0'));
         sc.label = tr("Part of the timeline, %1").arg(len);
     }
     return part;
@@ -323,8 +320,8 @@ void MainWindow::updateScreenshotEnabled()
     m_screenshotAction->setEnabled(on);
     m_playerBar->setScreenshotEnabled(on);
     // While tracking, the button is the Stop control.
-    m_reframePanel->setTrackEnabled(trackingRunning() ||
-                                    (!m_exports->exporting() && m_timeline->count() > 0 && m_fps > 0.0));
+    m_reframePanel->setTrackEnabled(
+        trackingRunning() || (!m_exports->exporting() && m_timeline->count() > 0 && m_fps > 0.0));
 }
 
 void MainWindow::takeScreenshot()
@@ -334,7 +331,8 @@ void MainWindow::takeScreenshot()
     const ClipItem *c = m_timeline->clipById(m_clipId);
     if (!c)
         return;
-    if (const QString why = m_privacy.blocker(*c, m_lastPositionMs, m_lastPositionMs); !why.isEmpty()) {
+    if (const QString why = m_privacy.blocker(*c, m_lastPositionMs, m_lastPositionMs);
+        !why.isEmpty()) {
         QMessageBox::warning(this, tr("Screenshot"), why);
         return;
     }
@@ -354,7 +352,8 @@ void MainWindow::takeScreenshot()
     }
     // A frame either side: the playhead's time is not the shown frame's.
     const qint64 frameMs = std::llround(1000.0 / c->fps);
-    if (const QString w = m_privacy.staleness(*c, m_lastPositionMs - frameMs, m_lastPositionMs + frameMs, true);
+    if (const QString w =
+            m_privacy.staleness(*c, m_lastPositionMs - frameMs, m_lastPositionMs + frameMs, true);
         !confirmStalePrivacy(tr("Screenshot"), w.isEmpty() ? QStringList() : QStringList{w}))
         return;
 

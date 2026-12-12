@@ -139,10 +139,7 @@ float tealCurve(float h)
 }
 
 // The signed shortest turn from hue `h` to `to`, in degrees (-180..180).
-float hueToward(float h, float to)
-{
-    return std::remainder(to - h, 360.0f);
-}
+float hueToward(float h, float to) { return std::remainder(to - h, 360.0f); }
 
 // Saturation down to `k` (0..1) around the colour's own luminance, so it
 // keeps its brightness (and stays in 0..1).
@@ -156,10 +153,7 @@ void desaturate(float lin[3], float k)
 // HSV saturation `s` raised by about `k` (exactly k-fold near grey, less
 // toward full saturation, never past it): smooth everywhere, so the look
 // has no edge where a colour reaches the gamut's.
-float moreSaturated(float s, float k)
-{
-    return 1.0f - std::pow(1.0f - s, k);
-}
+float moreSaturated(float s, float k) { return 1.0f - std::pow(1.0f - s, k); }
 
 // A tint direction with no luminance of its own, scaled so its largest
 // channel is 1: added to a colour, it changes the hue, not the brightness.
@@ -223,7 +217,8 @@ void deepSky(const float in[3], float out[3])
     float lin[3], h, s, v;
     toLinear(in, lin);
     toHsv(lin, h, s, v);
-    const float a = hueWindow(h, kSkyHue, kSkyHalf, kSkyFade) * smoothstep(kSkySatFrom, kSkySatTo, s);
+    const float a =
+        hueWindow(h, kSkyHue, kSkyHalf, kSkyFade) * smoothstep(kSkySatFrom, kSkySatTo, s);
     fromHsv(h, moreSaturated(s, 1.0f + kSkySaturate * a), v, lin);
     const float dim = std::pow(1.0f - kSkyDarken * a, kGamma);
     for (float &c : lin)

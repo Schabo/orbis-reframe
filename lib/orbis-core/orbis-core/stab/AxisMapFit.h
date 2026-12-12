@@ -31,20 +31,20 @@ struct AxisMapFitResult {
     // Sensor -> sphere, "z,-x,-y": the nearest permutation, also when the
     // fit isn't clear enough to be `ok`; "" when there was nothing to fit.
     std::string axisMap;
-    double lagMs = 0.0;       // the gyro's time minus the picture's, beyond `track`'s sync
+    double lagMs = 0.0;                // the gyro's time minus the picture's, beyond `track`'s sync
     double magnitudeCorrelation = 0.0; // of the turns' sizes at that lag, map-free
-    double explained = 0.0;   // 1 - residual / picture turns, both squared, with the map
-    double offPermutationDeg = 0.0; // the best rotation's distance from the map
-    double gyroScale = 0.0;   // median picture turn / gyro turn (1 when the scale is right)
-    int intervals = 0;        // frame intervals used
-    std::string message;      // why not ok, or a one-line summary
+    double explained = 0.0;            // 1 - residual / picture turns, both squared, with the map
+    double offPermutationDeg = 0.0;    // the best rotation's distance from the map
+    double gyroScale = 0.0; // median picture turn / gyro turn (1 when the scale is right)
+    int intervals = 0;      // frame intervals used
+    std::string message;    // why not ok, or a one-line summary
 };
 
 // Fits `turns` against the gyro of `track` (its raw samples, sensor axes;
 // times through its sync: offsetSec, captureScale, clockRate, frameTimes).
 // The lag is searched over +-`searchMs`. Needs turns big enough to see:
 // intervals with a picture turn under `minTurnDeg` are left out.
-AxisMapFitResult FitImuAxisMap(const ImuTrack& track, const std::vector<ImageTurn>& turns,
+AxisMapFitResult FitImuAxisMap(const ImuTrack &track, const std::vector<ImageTurn> &turns,
                                double searchMs = 60.0, double stepMs = 1.0,
                                double minTurnDeg = 0.05);
 

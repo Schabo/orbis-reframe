@@ -21,15 +21,15 @@ namespace orbiscore {
 // axes and the picture's lag are stated in every row: each is measured per
 // model and mode, never taken from another row.
 struct GoproMode {
-    const char* model = nullptr; // as the file names it, "GoPro Max"
+    const char *model = nullptr; // as the file names it, "GoPro Max"
     int width = 0, height = 0;   // each cube stream's size
-    const char* name = nullptr;  // the camera's name for the mode, "5.6K"
+    const char *name = nullptr;  // the camera's name for the mode, "5.6K"
     // Where the cube's faces sit in each stream; used only when the file
     // doesn't state it (PMOD, LayoutFromPmod).
     EacLayout layout = {};
     // IMU body axis -> stitched sphere (+X right, +Y up, -Z forward), see
     // ImuTrack::axisMap.
-    const char* imuAxes = nullptr;
+    const char *imuAxes = nullptr;
     // How long after the frame times the picture shows the gyro's motion,
     // seconds.
     double pictureLagSec = 0;
@@ -45,8 +45,8 @@ std::span<const GoproMode> GoproModes();
 // `height`. A mode without its own row gets a general one: the MAX's IMU
 // axes and lag, and no name, layout or chapter length. `*known` (if given)
 // is set false then, so the caller can say the mode is untested.
-const GoproMode& FindGoproMode(std::string_view model, int width, int height,
-                               bool* known = nullptr);
+const GoproMode &FindGoproMode(std::string_view model, int width, int height,
+                               bool *known = nullptr);
 
 // Whether there is a row for `model` (any case) in any mode: a clip from it
 // in a mode with no row is an untested mode, not an untested model.
@@ -54,6 +54,6 @@ bool GoproModelMeasured(std::string_view model);
 
 // The cube layout the global settings' PMOD states for `width` x `height`
 // strips, if they can hold it with the centre face square (as measured).
-std::optional<EacLayout> LayoutFromPmod(const std::vector<int64_t>& pmod, int width, int height);
+std::optional<EacLayout> LayoutFromPmod(const std::vector<int64_t> &pmod, int width, int height);
 
 } // namespace orbiscore

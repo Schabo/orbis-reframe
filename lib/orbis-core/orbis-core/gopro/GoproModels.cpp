@@ -35,7 +35,8 @@ const GoproMode kUnmeasured = {
     .pictureLagSec = 0.010,
 };
 
-bool sameModel(std::string_view a, const char* b) {
+bool sameModel(std::string_view a, const char *b)
+{
     const std::string_view bv(b);
     return a.size() == bv.size() &&
            std::equal(a.begin(), a.end(), bv.begin(), [](unsigned char x, unsigned char y) {
@@ -47,8 +48,9 @@ bool sameModel(std::string_view a, const char* b) {
 
 std::span<const GoproMode> GoproModes() { return kModes; }
 
-const GoproMode& FindGoproMode(std::string_view model, int width, int height, bool* known) {
-    for (const GoproMode& m : kModes)
+const GoproMode &FindGoproMode(std::string_view model, int width, int height, bool *known)
+{
+    for (const GoproMode &m : kModes)
         if (sameModel(model, m.model) && m.width == width && m.height == height) {
             if (known)
                 *known = true;
@@ -59,14 +61,16 @@ const GoproMode& FindGoproMode(std::string_view model, int width, int height, bo
     return kUnmeasured;
 }
 
-bool GoproModelMeasured(std::string_view model) {
-    for (const GoproMode& m : kModes)
+bool GoproModelMeasured(std::string_view model)
+{
+    for (const GoproMode &m : kModes)
         if (sameModel(model, m.model))
             return true;
     return false;
 }
 
-std::optional<EacLayout> LayoutFromPmod(const std::vector<int64_t>& pmod, int width, int height) {
+std::optional<EacLayout> LayoutFromPmod(const std::vector<int64_t> &pmod, int width, int height)
+{
     // PMOD = [32, 1408, 1376] on every 5.6K file: half the overlap, then
     // 1408 (the centre face and the overlap, or a side region and half the
     // overlap: the one mode can't tell), then a side region. The centre is

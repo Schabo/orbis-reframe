@@ -55,8 +55,9 @@ void testStabConfig()
                     orbiscore::StabConfig::preset(orbiscore::StabMode::HorizonLock).windowYawSec) <
           1e-3f);
     for (float s : {0.0f, 0.2f, 0.5f, 0.8f, 1.0f})
-        CHECK(std::fabs(orbiscore::horizonStrengthFromWindow(
-                            orbiscore::horizonWindowFromStrength(s)) - s) < 1e-3f);
+        CHECK(std::fabs(
+                  orbiscore::horizonStrengthFromWindow(orbiscore::horizonWindowFromStrength(s)) -
+                  s) < 1e-3f);
     CHECK(orbiscore::horizonWindowFromStrength(0.3f) < orbiscore::horizonWindowFromStrength(0.7f));
 
     // MakeInsvImuTrack fits the frame clock's rate against the nominal fps
@@ -80,8 +81,8 @@ void testStabConfig()
         const uint64_t f24 = 1500000; // 0.5 s after IMU[0]
         for (int n = -5; n < 20000; ++n) {
             orbiscore::ExposureSample e;
-            e.timestamp = static_cast<uint64_t>(
-                static_cast<int64_t>(f24) + std::llround(n / fps * (1.0 + rate) * 1e6));
+            e.timestamp = static_cast<uint64_t>(static_cast<int64_t>(f24) +
+                                                std::llround(n / fps * (1.0 + rate) * 1e6));
             e.exposure_time = n < 9000 ? 0.004 : 0.010;
             tele.exposure.push_back(e);
         }
@@ -89,9 +90,8 @@ void testStabConfig()
         tele.gyro_timestamp_ms = 1.6;
         tele.rolling_shutter_ms = 20.0;
 
-        const orbiscore::ImuTrack track =
-            orbiscore::MakeInsvImuTrack(orbiscore::InsvTelemetry(tele), fps,
-                                        orbiscore::FindInsvModel("Insta360 X5"));
+        const orbiscore::ImuTrack track = orbiscore::MakeInsvImuTrack(
+            orbiscore::InsvTelemetry(tele), fps, orbiscore::FindInsvModel("Insta360 X5"));
         CHECK(track.axisMap == x5Axes());
         orbiscore::GyroStabilizer g;
         g.build(track, orbiscore::StabConfig::preset(orbiscore::StabMode::LeanFollow));
@@ -115,9 +115,8 @@ void testStabConfig()
         CHECK(std::fabs(gs.trackTime(15000 / fps) - g.trackTime(15000 / fps) - 0.003) < 1e-6);
 
         // The ONE X2: one lag, no frame times.
-        const orbiscore::ImuTrack x2 =
-            orbiscore::MakeInsvImuTrack(orbiscore::InsvTelemetry(tele), fps,
-                                        orbiscore::FindInsvModel("Insta360 ONE X2"));
+        const orbiscore::ImuTrack x2 = orbiscore::MakeInsvImuTrack(
+            orbiscore::InsvTelemetry(tele), fps, orbiscore::FindInsvModel("Insta360 ONE X2"));
         CHECK(x2.frameTimes.empty() && std::fabs(x2.offsetSec - 0.4993) < 1e-9);
 
         // Explicit override: offset kept as-is, clock rate still fitted.
@@ -136,7 +135,7 @@ void testStabConfig()
     // video's. A steady turn of w rad/s about raw gyro z, 40 s of IMU; the
     // video turns w * captureScale rad per second of it.
     {
-        auto turned = [](const orbiscore::GyroStabilizer& g, double t0, double t1) {
+        auto turned = [](const orbiscore::GyroStabilizer &g, double t0, double t1) {
             const auto a = g.rawOrientation(t0), b = g.rawOrientation(t1);
             const double dot = std::fabs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]);
             return 2.0 * std::acos(std::min(1.0, dot));
@@ -152,7 +151,7 @@ void testStabConfig()
             tele.first_frame_timestamp = 1500000;
             return tele;
         };
-        const orbiscore::InsvModel& a1 = orbiscore::FindInsvModel("Antigravity A1");
+        const orbiscore::InsvModel &a1 = orbiscore::FindInsvModel("Antigravity A1");
 
         // 4K Slow Motion: 100 fps stored at 29.97, one exposure entry per
         // stored frame, 10 ms apart, on a +40 ppm clock.
@@ -161,7 +160,8 @@ void testStabConfig()
         slow.stored_fps = 29.97;
         for (int n = 0; n < 3000; ++n) {
             orbiscore::ExposureSample e;
-            e.timestamp = 1500000 + static_cast<uint64_t>(std::llround(n * 10000.0 * (1.0 + 40e-6)));
+            e.timestamp =
+                1500000 + static_cast<uint64_t>(std::llround(n * 10000.0 * (1.0 + 40e-6)));
             slow.exposure.push_back(e);
         }
         const orbiscore::ImuTrack st = orbiscore::MakeInsvImuTrack(std::move(slow), 29.97, a1);
@@ -256,8 +256,8 @@ void testStabConfig()
                 for (int r = 0; r < 3; ++r)
                     for (int c = 0; c < 3; ++c) {
                         worst = std::max(worst, std::fabs(m[r][c] - m0[r][c]));
-                        offIdentity = std::max(offIdentity,
-                                               std::fabs(m[r][c] - (r == c ? 1.0f : 0.0f)));
+                        offIdentity =
+                            std::max(offIdentity, std::fabs(m[r][c] - (r == c ? 1.0f : 0.0f)));
                     }
             }
             CHECK(worst < 1e-5f);
@@ -330,13 +330,13 @@ void testStabConfig()
     // they leave 0-3 % of ONE X2 walks to level on, and the level drifts with
     // the gyro bias by up to 21 deg). The track's up, in body
     // axes (the X5's map "z,-x,-y" as above), at time t.
-    auto trackUp = [](const orbiscore::GyroStabilizer& g, double t) {
+    auto trackUp = [](const orbiscore::GyroStabilizer &g, double t) {
         const auto q = g.rawOrientation(t);
         const double w = q[0], x = q[1], y = q[2], z = q[3];
         return std::array<double, 3>{2 * (x * y + w * z), 1 - 2 * (x * x + z * z),
                                      2 * (y * z - w * x)};
     };
-    auto offDeg = [](const std::array<double, 3>& u, const double b[3]) {
+    auto offDeg = [](const std::array<double, 3> &u, const double b[3]) {
         const double dot = u[0] * b[0] + u[1] * b[1] + u[2] * b[2];
         return std::acos(std::clamp(dot, -1.0, 1.0)) * 180.0 / std::numbers::pi;
     };
@@ -355,8 +355,8 @@ void testStabConfig()
             s.accel[2] = b[0];
             s.accel[0] = -b[1];
             s.accel[1] = -b[2];
-            s.gyro[2] = yaw * b[0] + 0.004;  // body X
-            s.gyro[0] = -yaw * b[1];         // body Y
+            s.gyro[2] = yaw * b[0] + 0.004;    // body X
+            s.gyro[0] = -yaw * b[1];           // body Y
             s.gyro[1] = -(yaw * b[2] + 0.006); // body Z
             imu.push_back(s);
         }
@@ -438,8 +438,8 @@ void testStabConfig()
     {
         const double d2r = std::numbers::pi / 180.0;
         const double a = 20.0 * d2r, p = 15.0 * d2r;
-        const double bt[3] = {std::sin(a), std::cos(a), 0.0};                       // true up
-        const double ba[3] = {bt[0], bt[1] * std::cos(p), bt[1] * std::sin(p)};    // the accel's
+        const double bt[3] = {std::sin(a), std::cos(a), 0.0};                   // true up
+        const double ba[3] = {bt[0], bt[1] * std::cos(p), bt[1] * std::sin(p)}; // the accel's
         auto toX5 = [](const double b[3], double out[3]) { // the X5's map "z,-x,-y"
             out[2] = b[0];
             out[0] = -b[1];
@@ -476,7 +476,8 @@ void testStabConfig()
             }
             return worst;
         };
-        for (const orbiscore::StabMode mode : {orbiscore::StabMode::HorizonLock, orbiscore::StabMode::LeanFollow}) {
+        for (const orbiscore::StabMode mode :
+             {orbiscore::StabMode::HorizonLock, orbiscore::StabMode::LeanFollow}) {
             const orbiscore::StabConfig c = orbiscore::StabConfig::preset(mode);
             orbiscore::GyroStabilizer g;
             g.build(track, c);
@@ -512,7 +513,8 @@ void testStabConfig()
         const orbiscore::ImuTrack fallback =
             orbiscore::MakeInsvImuTrack(orbiscore::InsvTelemetry(tele), 30.0, a1);
         CHECK(from69.orientation.size() == 4 && fallback.orientation.size() == 4);
-        for (size_t i = 0; i < std::min(from69.orientation.size(), fallback.orientation.size()); ++i)
+        for (size_t i = 0; i < std::min(from69.orientation.size(), fallback.orientation.size());
+             ++i)
             for (int k = 0; k < 3; ++k)
                 CHECK(from69.orientation[i].up[k] == fallback.orientation[i].up[k] &&
                       from69.orientation[i].north[k] == fallback.orientation[i].north[k]);
@@ -542,9 +544,10 @@ void testStabConfig()
         auto view = [](const orbiscore::GyroStabilizer &g, double t, double *tiltDeg = nullptr) {
             const std::array<double, 4> q = g.rawOrientation(t);
             const double w = q[0], x = q[1], y = q[2], z = q[3];
-            const double R[3][3] = {{1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)},
-                                    {2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)},
-                                    {2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)}};
+            const double R[3][3] = {
+                {1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)},
+                {2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)},
+                {2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)}};
             float m[3][3];
             g.correctionMatrix(t, m);
             double f[3] = {0, 0, 0}, u[3] = {0, 0, 0};
@@ -726,9 +729,18 @@ M3 transposed(const M3 &a)
             t[i][j] = a[j][i];
     return t;
 }
-M3 rotX(double a) { return {{{1, 0, 0}, {0, std::cos(a), -std::sin(a)}, {0, std::sin(a), std::cos(a)}}}; }
-M3 rotY(double a) { return {{{std::cos(a), 0, std::sin(a)}, {0, 1, 0}, {-std::sin(a), 0, std::cos(a)}}}; }
-M3 rotZ(double a) { return {{{std::cos(a), -std::sin(a), 0}, {std::sin(a), std::cos(a), 0}, {0, 0, 1}}}; }
+M3 rotX(double a)
+{
+    return {{{1, 0, 0}, {0, std::cos(a), -std::sin(a)}, {0, std::sin(a), std::cos(a)}}};
+}
+M3 rotY(double a)
+{
+    return {{{std::cos(a), 0, std::sin(a)}, {0, 1, 0}, {-std::sin(a), 0, std::cos(a)}}};
+}
+M3 rotZ(double a)
+{
+    return {{{std::cos(a), -std::sin(a), 0}, {std::sin(a), std::cos(a), 0}, {0, 0, 1}}};
+}
 M3 fromQuat(const std::array<double, 4> &q)
 {
     const double w = q[0], x = q[1], y = q[2], z = q[3];
@@ -741,15 +753,18 @@ std::array<double, 4> quatOf(const M3 &m) // {w, x, y, z}, Shepperd
     const double tr = m[0][0] + m[1][1] + m[2][2];
     if (tr > 0.0) {
         const double s = 2.0 * std::sqrt(1.0 + tr);
-        return {0.25 * s, (m[2][1] - m[1][2]) / s, (m[0][2] - m[2][0]) / s, (m[1][0] - m[0][1]) / s};
+        return {0.25 * s, (m[2][1] - m[1][2]) / s, (m[0][2] - m[2][0]) / s,
+                (m[1][0] - m[0][1]) / s};
     }
     if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) {
         const double s = 2.0 * std::sqrt(1.0 + m[0][0] - m[1][1] - m[2][2]);
-        return {(m[2][1] - m[1][2]) / s, 0.25 * s, (m[0][1] + m[1][0]) / s, (m[0][2] + m[2][0]) / s};
+        return {(m[2][1] - m[1][2]) / s, 0.25 * s, (m[0][1] + m[1][0]) / s,
+                (m[0][2] + m[2][0]) / s};
     }
     if (m[1][1] > m[2][2]) {
         const double s = 2.0 * std::sqrt(1.0 + m[1][1] - m[0][0] - m[2][2]);
-        return {(m[0][2] - m[2][0]) / s, (m[0][1] + m[1][0]) / s, 0.25 * s, (m[1][2] + m[2][1]) / s};
+        return {(m[0][2] - m[2][0]) / s, (m[0][1] + m[1][0]) / s, 0.25 * s,
+                (m[1][2] + m[2][1]) / s};
     }
     const double s = 2.0 * std::sqrt(1.0 + m[2][2] - m[0][0] - m[1][1]);
     return {(m[1][0] - m[0][1]) / s, (m[0][2] + m[2][0]) / s, (m[1][2] + m[2][1]) / s, 0.25 * s};
@@ -871,7 +886,8 @@ void testTimelapseOrientation()
         float r[3];
         g.bodyRotation(n / fps, 0.004, r);
         const M3 d = mul(transposed(truth(t)), truth(t + 0.004));
-        const double want[3] = {(d[2][1] - d[1][2]) / 2, (d[0][2] - d[2][0]) / 2, (d[1][0] - d[0][1]) / 2};
+        const double want[3] = {(d[2][1] - d[1][2]) / 2, (d[0][2] - d[2][0]) / 2,
+                                (d[1][0] - d[0][1]) / 2};
         for (int k = 0; k < 3; ++k)
             worstTurn = std::max(worstTurn, std::fabs(r[k] - want[k]));
     }
@@ -902,13 +918,14 @@ void testTimelapseOrientation()
         gg.correctionMatrix(n / fps, b);
         apart = std::max(apart, angle(fromFloat(a), fromFloat(b)));
     }
-    std::printf("  timelapse orientation: lean follow %.3f deg from the gyro's\n", apart * 180.0 / 3.141592653589793);
+    std::printf("  timelapse orientation: lean follow %.3f deg from the gyro's\n",
+                apart * 180.0 / 3.141592653589793);
     CHECK(apart < 0.3 * 3.141592653589793 / 180.0);
 
     // Horizon lock levels the view by the recorded up; Direction lock holds
     // one heading.
-    for (orbiscore::StabMode mode : {orbiscore::StabMode::HorizonLock,
-                                     orbiscore::StabMode::DirectionLock}) {
+    for (orbiscore::StabMode mode :
+         {orbiscore::StabMode::HorizonLock, orbiscore::StabMode::DirectionLock}) {
         orbiscore::GyroStabilizer h;
         h.build(track, orbiscore::StabConfig::preset(mode));
         double tilt = 0.0, minYaw = 1e9, maxYaw = -1e9;
@@ -968,8 +985,9 @@ void testPhotoSeriesLevel()
     for (int i : {1, 5, kPhotos - 1})
         CHECK(std::fabs(track.frameTimes[size_t(i)].trackSec - taken[size_t(i)]) < 1e-6);
 
-    for (orbiscore::StabMode mode : {orbiscore::StabMode::LeanFollow, orbiscore::StabMode::HorizonLock,
-                                     orbiscore::StabMode::DirectionLock}) {
+    for (orbiscore::StabMode mode :
+         {orbiscore::StabMode::LeanFollow, orbiscore::StabMode::HorizonLock,
+          orbiscore::StabMode::DirectionLock}) {
         orbiscore::GyroStabilizer g;
         g.build(track, orbiscore::StabConfig::preset(mode));
         CHECK(g.ready());
@@ -1008,9 +1026,8 @@ void testPerClipStabilization()
     {
         Timeline tl;
         int changed = 0;
-        QObject::connect(&tl, &Timeline::clipStabilizationChanged, [&](int, orbiscore::StabConfig) {
-            ++changed;
-        });
+        QObject::connect(&tl, &Timeline::clipStabilizationChanged,
+                         [&](int, orbiscore::StabConfig) { ++changed; });
         const int a = tl.appendClip("a.insv", 10000, 30.0);
         CHECK(tl.clipById(a)->stabilization == orbiscore::StabConfig{});
         tl.setClipStabilization(a, lean);

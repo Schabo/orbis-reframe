@@ -14,10 +14,10 @@
 
 namespace stitch {
 
-ClipSyncResult MeasureClipSync(const std::string& clipPath, int64_t trimInMs, int64_t trimOutMs,
-                               const std::atomic<bool>* cancel,
+ClipSyncResult MeasureClipSync(const std::string &clipPath, int64_t trimInMs, int64_t trimOutMs,
+                               const std::atomic<bool> *cancel,
                                PreviewStitchConfig::LensGuard lensGuard,
-                               const LensCalibration* calibration, const ImuWait& imuWait)
+                               const LensCalibration *calibration, const ImuWait &imuWait)
 {
     ClipSyncResult out;
     const auto fail = [&out](MeasureFailure why, std::string message) {
@@ -30,7 +30,8 @@ ClipSyncResult MeasureClipSync(const std::string& clipPath, int64_t trimInMs, in
     std::string err;
     orbiscore::CameraCalibration calib;
     orbiscore::StitchParams params;
-    if (const MeasureFailure why = PrepareClipMeasurement(clipPath, lensGuard, calibration, calib, params, err);
+    if (const MeasureFailure why =
+            PrepareClipMeasurement(clipPath, lensGuard, calibration, calib, params, err);
         why != MeasureFailure::None)
         return fail(why, err);
     const auto imu = MeasurementImu(clipPath, imuWait, cancel);
@@ -87,14 +88,14 @@ ClipSyncResult MeasureClipSync(const std::string& clipPath, int64_t trimInMs, in
             if (f.rgba.empty() || f.timestamp_ms > start + winMs)
                 break;
             gray.resize(static_cast<size_t>(f.width) * f.height);
-            const uint8_t* p = f.rgba.data();
+            const uint8_t *p = f.rgba.data();
             for (size_t i = 0; i < gray.size(); ++i, p += 4)
                 gray[i] = static_cast<uint8_t>((p[0] * 77 + p[1] * 150 + p[2] * 29) >> 8);
             est.addFrame(gray.data(), f.width, f.height, f.timestamp_us * 1e-6);
         }
     }
 
-    const auto r = est.estimate(gyro, gyro.readoutSec(), [&src](const double d[3], double& row) {
+    const auto r = est.estimate(gyro, gyro.readoutSec(), [&src](const double d[3], double &row) {
         int lens = 0;
         return src.SensorRowOf(d, lens, row);
     });

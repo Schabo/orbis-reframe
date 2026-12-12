@@ -15,7 +15,7 @@
 namespace reportx {
 
 // What a step is doing, for a progress line ("Measuring the seam…").
-using Stage = std::function<void(const std::string& what)>;
+using Stage = std::function<void(const std::string &what)>;
 
 // Adds "measurements": the seam fit (offset between the lenses before and
 // after, the correction), the lens colour, the clip's video <-> IMU sync
@@ -23,13 +23,13 @@ using Stage = std::function<void(const std::string& what)>;
 // only in a build with OpenCV), each with how sure it is or why it gave
 // nothing. The clip's own lens-guard setting decides the stitch's profile.
 // Nothing for a report whose clip no reader read.
-void AddMeasurements(camera::ClipReport& report, const std::atomic<bool>* cancel = nullptr,
-                     const Stage& stage = {});
+void AddMeasurements(camera::ClipReport &report, const std::atomic<bool> *cancel = nullptr,
+                     const Stage &stage = {});
 
 // Adds "pictures": the camera's own preview, and at a quarter, half and
 // three quarters of the clip both lenses as recorded and the stitched
 // sphere, ~1024 px wide JPEGs (ClipReport::pictures), named in the report.
-void AddPictures(camera::ClipReport& report, const std::atomic<bool>* cancel = nullptr,
-                 const Stage& stage = {});
+void AddPictures(camera::ClipReport &report, const std::atomic<bool> *cancel = nullptr,
+                 const Stage &stage = {});
 
 } // namespace reportx

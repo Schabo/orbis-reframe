@@ -25,12 +25,12 @@ struct V3 {
     double x = 0, y = 0, z = 0;
 };
 
-inline double Dot(const V3& a, const V3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+inline double Dot(const V3 &a, const V3 &b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
 // A 3x3 rotation, row-major, acting on column vectors.
 struct M3 {
     double m[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
-    V3 operator*(const V3& v) const
+    V3 operator*(const V3 &v) const
     {
         return {m[0][0] * v.x + m[0][1] * v.y + m[0][2] * v.z,
                 m[1][0] * v.x + m[1][1] * v.y + m[1][2] * v.z,
@@ -39,7 +39,7 @@ struct M3 {
 };
 
 V3 PixelDir(double x, double y, int W, int H); // x, y continuous pixel coordinates
-void DirPixel(const V3& d, int W, int H, double& x, double& y);
+void DirPixel(const V3 &d, int W, int H, double &x, double &y);
 
 // The rotation from our sphere to a reference's, from refrot's Z, Y, X
 // angles: R = Rz Ry Rx in the frame x at the image centre (longitude 0), y
@@ -55,8 +55,8 @@ struct SeamFrame {
     V3 lensAxis[2] = {{0, 0, 1}, {0, 0, -1}};
     double bandDeg = 5; // the band's half-width: where the lenses are blended
     V3 dir(double phiDeg, double eDeg) const;
-    double elevationDeg(const V3& d) const;
-    double azimuthDeg(const V3& d) const;
+    double elevationDeg(const V3 &d) const;
+    double azimuthDeg(const V3 &d) const;
 };
 
 // The seam unwrapped: column c at azimuth (c + 0.5) / pxDeg, row r at
@@ -76,16 +76,16 @@ struct StripGrid {
 struct Maps {
     cv::Mat x, y;
 };
-Maps StripMaps(const SeamFrame& f, const StripGrid& g, int eqW, int eqH, const M3* toRef);
-Maps EquirectMaps(int outW, int outH, int eqW, int eqH, const M3& toRef);
+Maps StripMaps(const SeamFrame &f, const StripGrid &g, int eqW, int eqH, const M3 *toRef);
+Maps EquirectMaps(int outW, int outH, int eqW, int eqH, const M3 &toRef);
 // Bilinear, wrapping in longitude. Keeps the source's type.
-cv::Mat Remap(const cv::Mat& src, const Maps& m);
+cv::Mat Remap(const cv::Mat &src, const Maps &m);
 
 // Luma (BT.709 weights) as CV_8UC1 of an RGBA image.
-cv::Mat Grey(const cv::Mat& rgba);
+cv::Mat Grey(const cv::Mat &rgba);
 
 // Per pixel of an outW x outH equirect: |elevation| off the seam circle.
-cv::Mat ElevationMap(const SeamFrame& f, int W, int H);
+cv::Mat ElevationMap(const SeamFrame &f, int W, int H);
 
 // PSNR of ours against the reference (same size, RGBA), over the sphere and
 // over the band; again after a gain per channel on ours (the least-squares
@@ -95,7 +95,7 @@ struct PsnrResult {
     double whole = 0, band = 0, wholeGain = 0, bandGain = 0;
     double gain[3] = {1, 1, 1}; // ours x gain ~ reference, R G B
 };
-PsnrResult ComparePsnr(const cv::Mat& ours, const cv::Mat& ref, const cv::Mat& absElevDeg,
+PsnrResult ComparePsnr(const cv::Mat &ours, const cv::Mat &ref, const cv::Mat &absElevDeg,
                        double bandDeg);
 
 // Where ours puts the reference's content: optical flow (DIS) from the
@@ -108,16 +108,15 @@ PsnrResult ComparePsnr(const cv::Mat& ours, const cv::Mat& ref, const cv::Mat& a
 // RotFitRefrot turns it into refrot's terms).
 struct GeometryResult {
     static constexpr int kBins = 11;
-    double bandMed = NAN, bandP95 = NAN, nearMed = NAN, nearP95 = NAN, bodyMed = NAN,
-           bodyP95 = NAN;
+    double bandMed = NAN, bandP95 = NAN, nearMed = NAN, nearP95 = NAN, bodyMed = NAN, bodyP95 = NAN;
     double radial[2][kBins], tangential[2][kBins];
     int count[2][kBins] = {};
     V3 rotation; // radians, about the sphere-frame axes
     GeometryResult();
 };
-GeometryResult MeasureGeometry(const cv::Mat& ours, const cv::Mat& ref, const SeamFrame& f);
+GeometryResult MeasureGeometry(const cv::Mat &ours, const cv::Mat &ref, const SeamFrame &f);
 // The list's refrot after a rotation fit: refrot - the fit, to first order.
-void RotFitRefrot(const V3& rotation, const double refrot[3], double out[3]);
+void RotFitRefrot(const V3 &rotation, const double refrot[3], double out[3]);
 
 // The offset between ours and a reference along the seam: flow (DIS) from
 // the reference's seam strip to ours (luma, StripGrid), the median over
@@ -129,10 +128,16 @@ void RotFitRefrot(const V3& rotation, const double refrot[3], double out[3]);
 // flow noise or the whole picture (a capture-time correction). Degrees; NaN
 // where untextured.
 struct SeamOffsets {
-    enum Part { Band0, Band1, Control0, Control1, kParts };
+    enum Part {
+        Band0,
+        Band1,
+        Control0,
+        Control1,
+        kParts
+    };
     std::vector<std::array<cv::Vec2d, kParts>> blocks;
 };
-SeamOffsets MeasureSeamOffsets(const cv::Mat& refGrey, const cv::Mat& oursGrey, const StripGrid& g,
+SeamOffsets MeasureSeamOffsets(const cv::Mat &refGrey, const cv::Mat &oursGrey, const StripGrid &g,
                                double bandDeg);
 
 // "Alive": how much those offsets change from one frame to the next. A
@@ -145,7 +150,7 @@ struct AliveResult {
     double bandMed = NAN, bandP90 = NAN, controlMed = NAN;
     int parts = 0;
 };
-AliveResult CompareSeamOffsets(const SeamOffsets& prev, const SeamOffsets& cur);
+AliveResult CompareSeamOffsets(const SeamOffsets &prev, const SeamOffsets &cur);
 
 // The colour of ours against the reference round the seam, from seam strips
 // of both (RGBA, StripGrid, halfDeg 38 at least): per 5 degree block of
@@ -155,11 +160,17 @@ AliveResult CompareSeamOffsets(const SeamOffsets& prev, const SeamOffsets& cur);
 // each side's control 32..38 degrees out, past where any reaches (Studio's
 // is gone by ~30). NaN where too few pixels.
 struct SeamColourBlocks {
-    enum Part { Near0, Near1, Control0, Control1, kParts };
+    enum Part {
+        Near0,
+        Near1,
+        Control0,
+        Control1,
+        kParts
+    };
     std::vector<std::array<cv::Vec3d, kParts>> blocks;
 };
-SeamColourBlocks MeasureSeamColourBlocks(const cv::Mat& refRgba, const cv::Mat& oursRgba,
-                                         const StripGrid& g, double nearDeg = 12);
+SeamColourBlocks MeasureSeamColourBlocks(const cv::Mat &refRgba, const cv::Mat &oursRgba,
+                                         const StripGrid &g, double nearDeg = 12);
 
 // Per block, side and channel the seam's colour against the reference's,
 // each side's own overall difference (its control) taken out: near less
@@ -170,10 +181,11 @@ SeamColourBlocks MeasureSeamColourBlocks(const cv::Mat& refRgba, const cv::Mat& 
 // correction's own change).
 struct SeamColourResult {
     double med = NAN, p90 = NAN;
-    double controlMed = NAN; // SeamColourDifference: the median |control|, ours against the reference far from the seam
+    double controlMed = NAN; // SeamColourDifference: the median |control|, ours against the
+                             // reference far from the seam
 };
-SeamColourResult SeamColourDifference(const SeamColourBlocks& b);
-SeamColourResult SeamColourChange(const SeamColourBlocks& prev, const SeamColourBlocks& cur);
+SeamColourResult SeamColourDifference(const SeamColourBlocks &b);
+SeamColourResult SeamColourChange(const SeamColourBlocks &prev, const SeamColourBlocks &cur);
 
 // Mean squared luma gradient of a seam strip (StripGrid) in the band and
 // beside it (bandDeg + 1.5..10): a stitcher's sharpness, as a ratio to the
@@ -181,7 +193,7 @@ SeamColourResult SeamColourChange(const SeamColourBlocks& prev, const SeamColour
 struct GradientEnergy {
     double band = 0, beside = 0;
 };
-GradientEnergy MeasureGradientEnergy(const cv::Mat& grey, const StripGrid& g, double bandDeg);
+GradientEnergy MeasureGradientEnergy(const cv::Mat &grey, const StripGrid &g, double bandDeg);
 
 double Median(std::vector<double> v);
 double Percentile(std::vector<double> v, double p); // p in 0..1; NaN for none

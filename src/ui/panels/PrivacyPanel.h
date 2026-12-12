@@ -11,10 +11,10 @@ class QPushButton;
 // the plate scan (privacy::PlateScanner) over the clip's trimmed range, cached
 // per source file. "Show regions" outlines the scan's regions in the viewport
 // (a view setting, not the clip's). "Blur a plate…" blurs one plate the user
-// boxes in the viewport, followed from there (a hand-added blur). A right click on a region in the viewport
-// removes its track (MainWindow::showPictureMenu); "Restore removed" brings
-// back every track removed from the clip. MainWindow owns the scan, the cache and
-// the flags; this panel only shows them and hands the clicks back.
+// boxes in the viewport, followed from there (a hand-added blur). A right click on a region in the
+// viewport removes its track (MainWindow::showPictureMenu); "Restore removed" brings back every
+// track removed from the clip. MainWindow owns the scan, the cache and the flags; this panel only
+// shows them and hands the clicks back.
 class PrivacyPanel : public SettingsPanel {
     Q_OBJECT
 
@@ -37,7 +37,11 @@ public:
     // "Blur a plate…": idle, waiting for the box to be drawn (the button
     // cancels), or following the plate (the button stops; the status line
     // shows its progress via setScanStatus).
-    enum class PlateState { Idle, Selecting, Running };
+    enum class PlateState {
+        Idle,
+        Selecting,
+        Running
+    };
     void setPlateState(PlateState state);
 
 signals:

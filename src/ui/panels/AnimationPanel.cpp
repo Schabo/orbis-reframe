@@ -38,7 +38,8 @@ int indexOf(const inset::Motion::Part &p, int count)
 } // namespace
 
 AnimationPanel::AnimationPanel(Kind kind, QWidget *parent)
-    : SettingsPanel(tr("Animation"), parent), m_kind(kind)
+    : SettingsPanel(tr("Animation"), parent)
+    , m_kind(kind)
 {
     const bool title = kind == Kind::Title;
     const QString prefix = title ? QStringLiteral("title") : QStringLiteral("overlay");
@@ -70,8 +71,7 @@ AnimationPanel::AnimationPanel(Kind kind, QWidget *parent)
     m_out = new QComboBox(this);
     m_out->setObjectName(prefix + QStringLiteral("MotionOut"));
     m_out->addItems({tr("None"), tr("Slide out to the left"), tr("Slide out to the right"),
-                     tr("Slide out to the top"), tr("Slide out to the bottom"),
-                     tr("Shrink away")});
+                     tr("Slide out to the top"), tr("Slide out to the bottom"), tr("Shrink away")});
     if (title) {
         m_out->addItem(tr("Type off"));
         m_out->setToolTip(tr("How the title goes off at its end: sliding out past an edge of "

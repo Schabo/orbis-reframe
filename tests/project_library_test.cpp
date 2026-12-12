@@ -38,7 +38,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -154,16 +154,16 @@ void testLibraryPage()
     QSignalSpy scaleSpy(&page, &ProjectLibraryPage::cardScaleChanged);
     const QSize card = list->gridSize();
     {
-        QWheelEvent wheel(QPointF(10, 10), QPointF(10, 10), QPoint(), QPoint(0, 120),
-                          Qt::NoButton, Qt::ControlModifier, Qt::NoScrollPhase, false);
+        QWheelEvent wheel(QPointF(10, 10), QPointF(10, 10), QPoint(), QPoint(0, 120), Qt::NoButton,
+                          Qt::ControlModifier, Qt::NoScrollPhase, false);
         QApplication::sendEvent(list->viewport(), &wheel);
     }
     CHECK(page.cardScale() > 1.0);
     CHECK(scaleSpy.size() == 1);
     CHECK(list->gridSize().width() > card.width());
     {
-        QWheelEvent wheel(QPointF(10, 10), QPointF(10, 10), QPoint(), QPoint(0, -120),
-                          Qt::NoButton, Qt::ControlModifier, Qt::NoScrollPhase, false);
+        QWheelEvent wheel(QPointF(10, 10), QPointF(10, 10), QPoint(), QPoint(0, -120), Qt::NoButton,
+                          Qt::ControlModifier, Qt::NoScrollPhase, false);
         QApplication::sendEvent(list->viewport(), &wheel);
     }
     CHECK(list->gridSize() == card);
@@ -181,7 +181,8 @@ void testLibraryPage()
         list->setCurrentItem(alpha);
         list->setFocus();
         QTest::keyClick(list, Qt::Key_Return);
-        CHECK(open.size() == 1 && open.last().at(0).toString() == alpha->data(ProjectLibraryPage::PathRole));
+        CHECK(open.size() == 1 &&
+              open.last().at(0).toString() == alpha->data(ProjectLibraryPage::PathRole));
         const QRect r = list->visualItemRect(alpha);
         QTest::mouseClick(list->viewport(), Qt::LeftButton, {}, r.center());
         QTest::mouseDClick(list->viewport(), Qt::LeftButton, {}, r.center());

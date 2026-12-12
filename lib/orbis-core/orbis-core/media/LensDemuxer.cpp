@@ -27,7 +27,7 @@ namespace orbiscore {
 
 namespace {
 // `what`, then FFmpeg's message for `rc`.
-std::string AvError(const std::string& what, int rc)
+std::string AvError(const std::string &what, int rc)
 {
     char why[AV_ERROR_MAX_STRING_SIZE] = {0};
     av_strerror(rc, why, sizeof(why));
@@ -38,9 +38,10 @@ constexpr AVRational kMicros{1, 1000000};
 
 // A frame's time in microseconds, rounded from its time base exactly: the
 // one drainDecoder gives it (a still's are µs), else the stream's `tb`.
-int64_t ptsUs(const AVFrame* f, AVRational tb)
+int64_t ptsUs(const AVFrame *f, AVRational tb)
 {
-    const int64_t p = (f->best_effort_timestamp == AV_NOPTS_VALUE) ? f->pts : f->best_effort_timestamp;
+    const int64_t p =
+        (f->best_effort_timestamp == AV_NOPTS_VALUE) ? f->pts : f->best_effort_timestamp;
     const AVRational t = f->time_base.num > 0 && f->time_base.den > 0 ? f->time_base : tb;
     return (p == AV_NOPTS_VALUE) ? 0 : av_rescale_q(p, t, kMicros);
 }
@@ -49,7 +50,7 @@ int64_t ptsUs(const AVFrame* f, AVRational tb)
 // range, the HEVC / H.264 default when video_full_range_flag is absent, and
 // BT.709, the HD matrix (every lens stream is HD). Logged, as is a matrix the
 // stitch can't do.
-YcbcrCoding StreamYcbcr(const AVCodecParameters* p, int index)
+YcbcrCoding StreamYcbcr(const AVCodecParameters *p, int index)
 {
     YcbcrCoding c;
     const auto pf = static_cast<AVPixelFormat>(p->format);
@@ -66,20 +67,30 @@ YcbcrCoding StreamYcbcr(const AVCodecParameters* p, int index)
     }
 
     switch (p->color_space) {
-    case AVCOL_SPC_BT709: c.matrix = YcbcrMatrix::Bt709; break;
+    case AVCOL_SPC_BT709:
+        c.matrix = YcbcrMatrix::Bt709;
+        break;
     case AVCOL_SPC_BT470BG:
-    case AVCOL_SPC_SMPTE170M: c.matrix = YcbcrMatrix::Bt601; break;
-    case AVCOL_SPC_BT2020_NCL: c.matrix = YcbcrMatrix::Bt2020; break;
+    case AVCOL_SPC_SMPTE170M:
+        c.matrix = YcbcrMatrix::Bt601;
+        break;
+    case AVCOL_SPC_BT2020_NCL:
+        c.matrix = YcbcrMatrix::Bt2020;
+        break;
     case AVCOL_SPC_BT2020_CL:
         c.matrix = YcbcrMatrix::Bt2020;
-        std::fprintf(stderr, "[insv] video stream %d is BT.2020 constant luminance; decoding it "
-                             "as non-constant\n", index);
+        std::fprintf(stderr,
+                     "[insv] video stream %d is BT.2020 constant luminance; decoding it "
+                     "as non-constant\n",
+                     index);
         break;
     default: {
         c.matrix = YcbcrMatrix::Bt709;
-        const char* name = av_color_space_name(p->color_space);
+        const char *name = av_color_space_name(p->color_space);
         std::fprintf(stderr, "[insv] video stream %d: %s matrix; taking BT.709\n", index,
-                     p->color_space == AVCOL_SPC_UNSPECIFIED ? "no" : name ? name : "unknown");
+                     p->color_space == AVCOL_SPC_UNSPECIFIED ? "no"
+                     : name                                  ? name
+                                                             : "unknown");
         break;
     }
     }
@@ -87,15 +98,15 @@ YcbcrCoding StreamYcbcr(const AVCodecParameters* p, int index)
 }
 } // namespace
 
-void KeyframesAroundMs(AVFormatContext* fmt, int stream, int64_t timestampMs, int64_t& before,
-                       int64_t& after)
+void KeyframesAroundMs(AVFormatContext *fmt, int stream, int64_t timestampMs, int64_t &before,
+                       int64_t &after)
 {
     before = after = -1;
     if (!fmt || stream < 0 || stream >= static_cast<int>(fmt->nb_streams))
         return;
-    AVStream* st = fmt->streams[stream];
+    AVStream *st = fmt->streams[stream];
     const int64_t ts = av_rescale_q(timestampMs, AVRational{1, 1000}, st->time_base);
-    auto ms = [&](const AVIndexEntry* e) {
+    auto ms = [&](const AVIndexEntry *e) {
         return e ? MsOfUs(av_rescale_q(e->timestamp, st->time_base, AVRational{1, 1000000}))
                  : int64_t(-1);
     };
@@ -103,17 +114,18 @@ void KeyframesAroundMs(AVFormatContext* fmt, int stream, int64_t timestampMs, in
     after = ms(avformat_index_get_entry_from_timestamp(st, ts, 0));
 }
 
-int64_t NearestKeyframeMs(AVFormatContext* fmt, int stream, int64_t timestampMs)
+int64_t NearestKeyframeMs(AVFormatContext *fmt, int stream, int64_t timestampMs)
 {
     if (!fmt || stream < 0 || stream >= static_cast<int>(fmt->nb_streams))
         return timestampMs;
-    AVStream* st = fmt->streams[stream];
+    AVStream *st = fmt->streams[stream];
     const int64_t ts = av_rescale_q(timestampMs, AVRational{1, 1000}, st->time_base);
     // The keyframe at-or-before and the one after; keyframes only (no
     // AVSEEK_FLAG_ANY).
-    const AVIndexEntry* before = avformat_index_get_entry_from_timestamp(st, ts, AVSEEK_FLAG_BACKWARD);
-    const AVIndexEntry* after = avformat_index_get_entry_from_timestamp(st, ts, 0);
-    const AVIndexEntry* best = before;
+    const AVIndexEntry *before =
+        avformat_index_get_entry_from_timestamp(st, ts, AVSEEK_FLAG_BACKWARD);
+    const AVIndexEntry *after = avformat_index_get_entry_from_timestamp(st, ts, 0);
+    const AVIndexEntry *best = before;
     if (!best || (after && after->timestamp - ts < ts - before->timestamp))
         best = after;
     if (!best)
@@ -121,13 +133,13 @@ int64_t NearestKeyframeMs(AVFormatContext* fmt, int stream, int64_t timestampMs)
     return MsOfUs(av_rescale_q(best->timestamp, st->time_base, AVRational{1, 1000000}));
 }
 
-double KeyframeAtOrBeforeSec(AVFormatContext* fmt, int stream, int64_t timestampMs)
+double KeyframeAtOrBeforeSec(AVFormatContext *fmt, int stream, int64_t timestampMs)
 {
     if (!fmt || stream < 0 || stream >= static_cast<int>(fmt->nb_streams))
         return -1.0;
-    AVStream* st = fmt->streams[stream];
+    AVStream *st = fmt->streams[stream];
     const int64_t ts = av_rescale_q(timestampMs, AVRational{1, 1000}, st->time_base);
-    const AVIndexEntry* e = avformat_index_get_entry_from_timestamp(st, ts, AVSEEK_FLAG_BACKWARD);
+    const AVIndexEntry *e = avformat_index_get_entry_from_timestamp(st, ts, AVSEEK_FLAG_BACKWARD);
     return e ? e->timestamp * av_q2d(st->time_base) : -1.0;
 }
 
@@ -146,9 +158,12 @@ public:
     };
     // `first`: the first part's stream, for the set-up hook; open as long as
     // this is (the demuxer never closes the first part's file of stills).
-    StillsAhead(std::vector<Source> sources, const AVInputFormat* format, const AVStream* first,
+    StillsAhead(std::vector<Source> sources, const AVInputFormat *format, const AVStream *first,
                 DecoderSetup setup)
-        : m_sources(std::move(sources)), m_format(format), m_stream(first), m_setup(std::move(setup))
+        : m_sources(std::move(sources))
+        , m_format(format)
+        , m_stream(first)
+        , m_setup(std::move(setup))
     {
         m_first = avcodec_parameters_alloc();
         if (m_first)
@@ -167,16 +182,16 @@ public:
             m_stop = true;
         }
         m_cv.notify_all();
-        for (std::thread& t : m_threads)
+        for (std::thread &t : m_threads)
             t.join();
-        for (auto& [part, r] : m_done)
+        for (auto &[part, r] : m_done)
             av_frame_free(&r.frame);
         avcodec_parameters_free(&m_first);
     }
 
     // Part `part`'s picture, decoded ahead from it on; nullptr with `err`
     // set when it can't be (and dropped: asked again, it's decoded again).
-    AVFrame* take(size_t part, std::string& err)
+    AVFrame *take(size_t part, std::string &err)
     {
         std::unique_lock<std::mutex> lk(m_mx);
         if (part != m_from) {
@@ -203,7 +218,7 @@ public:
 
 private:
     struct Result {
-        AVFrame* frame = nullptr;
+        AVFrame *frame = nullptr;
         std::string err;
     };
 
@@ -219,9 +234,9 @@ private:
 
     void work()
     {
-        AVCodecContext* dec = nullptr;
+        AVCodecContext *dec = nullptr;
         std::string setupErr;
-        if (const AVCodec* codec = m_first ? avcodec_find_decoder(m_first->codec_id) : nullptr) {
+        if (const AVCodec *codec = m_first ? avcodec_find_decoder(m_first->codec_id) : nullptr) {
             dec = avcodec_alloc_context3(codec);
             if (!dec || avcodec_parameters_to_context(dec, m_first) < 0 ||
                 (m_setup && !m_setup(m_stream, codec, dec, setupErr)) ||
@@ -233,7 +248,7 @@ private:
         } else {
             setupErr = "no decoder for the photos";
         }
-        AVPacket* pkt = av_packet_alloc();
+        AVPacket *pkt = av_packet_alloc();
         for (;;) {
             size_t part = 0;
             {
@@ -264,9 +279,9 @@ private:
     }
 
     // The photo at `src`, its one picture, at its part's start in µs.
-    AVFrame* decode(AVCodecContext* dec, AVPacket* pkt, const Source& src, std::string& err) const
+    AVFrame *decode(AVCodecContext *dec, AVPacket *pkt, const Source &src, std::string &err) const
     {
-        AVFormatContext* fmt = nullptr;
+        AVFormatContext *fmt = nullptr;
         if (const int rc = avformat_open_input(&fmt, src.path.c_str(), m_format, nullptr); rc < 0) {
             err = AvError("avformat_open_input failed", rc);
             return nullptr;
@@ -276,7 +291,7 @@ private:
             if (fmt->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO &&
                 static_cast<int>(n++) == src.stream)
                 streamIndex = static_cast<int>(i);
-        AVFrame* frame = av_frame_alloc();
+        AVFrame *frame = av_frame_alloc();
         avcodec_flush_buffers(dec);
         bool got = false;
         int rc = 0;
@@ -329,9 +344,9 @@ private:
     }
 
     const std::vector<Source> m_sources;
-    const AVInputFormat* const m_format;
-    const AVStream* const m_stream;
-    AVCodecParameters* m_first = nullptr;
+    const AVInputFormat *const m_format;
+    const AVStream *const m_stream;
+    AVCodecParameters *m_first = nullptr;
     const DecoderSetup m_setup;
     size_t m_ahead = 2;
     std::vector<std::thread> m_threads;
@@ -349,9 +364,9 @@ LensDemuxer::~LensDemuxer() { close(); }
 
 void LensDemuxer::clearFifos()
 {
-    for (auto& q : m_fifo) {
+    for (auto &q : m_fifo) {
         while (!q.empty()) {
-            AVFrame* f = q.front();
+            AVFrame *f = q.front();
             av_frame_free(&f);
             q.pop_front();
         }
@@ -365,14 +380,14 @@ void LensDemuxer::close()
     m_stillNext = 0;
     m_setup = {};
     clearFifos();
-    for (auto*& d : m_dec)
+    for (auto *&d : m_dec)
         avcodec_free_context(&d);
     m_dec.clear();
     m_fifo.clear();
     m_streamEof.clear();
     if (m_pkt)
         av_packet_free(&m_pkt);
-    for (Input& in : m_inputs)
+    for (Input &in : m_inputs)
         avformat_close_input(&in.fmt);
     m_inputs.clear();
     m_parts.clear();
@@ -388,8 +403,8 @@ void LensDemuxer::close()
     m_partFormat = nullptr;
 }
 
-int LensDemuxer::openInput(const std::string& path, std::string& err, const Part* keep,
-                           const AVInputFormat* format) const
+int LensDemuxer::openInput(const std::string &path, std::string &err, const Part *keep,
+                           const AVInputFormat *format) const
 {
     int index = -1;
     for (size_t i = 0; i < m_inputs.size() && index < 0; ++i)
@@ -399,7 +414,7 @@ int LensDemuxer::openInput(const std::string& path, std::string& err, const Part
         m_inputs[index].lastUse = ++m_useTick;
         return index;
     }
-    AVFormatContext* fmt = nullptr;
+    AVFormatContext *fmt = nullptr;
     // The caller names the file: it knows which clip that is.
     if (const int rc = avformat_open_input(&fmt, path.c_str(), format, nullptr); rc < 0) {
         char why[AV_ERROR_MAX_STRING_SIZE] = {0};
@@ -416,7 +431,7 @@ int LensDemuxer::openInput(const std::string& path, std::string& err, const Part
         m_inputs.push_back(Input{path});
         index = static_cast<int>(m_inputs.size()) - 1;
     }
-    Input& in = m_inputs[index];
+    Input &in = m_inputs[index];
     in.fmt = fmt;
     in.drainStarted = false;
     in.lastUse = ++m_useTick;
@@ -424,10 +439,10 @@ int LensDemuxer::openInput(const std::string& path, std::string& err, const Part
     return index;
 }
 
-void LensDemuxer::closeSpareInputs(const Part* keep, int also) const
+void LensDemuxer::closeSpareInputs(const Part *keep, int also) const
 {
     const auto kept = [&](int i) {
-        const auto in = [i](const std::vector<int>& v) {
+        const auto in = [i](const std::vector<int> &v) {
             return std::find(v.begin(), v.end(), i) != v.end();
         };
         return i == also || in(m_lensInput) || (keep && in(keep->lensInput));
@@ -452,30 +467,30 @@ void LensDemuxer::closeSpareInputs(const Part* keep, int also) const
 int LensDemuxer::openFileCount() const
 {
     return static_cast<int>(std::count_if(m_inputs.begin(), m_inputs.end(),
-                                          [](const Input& in) { return in.fmt != nullptr; }));
+                                          [](const Input &in) { return in.fmt != nullptr; }));
 }
 
 namespace {
 // What InsvStreamInfo::pictureBytes says. A stream that doesn't name its
 // pixel format is sized as 4:2:0 at its bit depth, logged.
-int64_t PictureBytes(const AVCodecParameters* par, int bitDepth, int index)
+int64_t PictureBytes(const AVCodecParameters *par, int bitDepth, int index)
 {
-    const int n =
-        av_image_get_buffer_size(static_cast<AVPixelFormat>(par->format), par->width, par->height, 1);
+    const int n = av_image_get_buffer_size(static_cast<AVPixelFormat>(par->format), par->width,
+                                           par->height, 1);
     if (n > 0)
         return n;
-    std::fprintf(stderr, "[insv] video stream %d doesn't say its pixel format; sizing it as 4:2:0\n",
-                 index);
+    std::fprintf(
+        stderr, "[insv] video stream %d doesn't say its pixel format; sizing it as 4:2:0\n", index);
     return int64_t(par->width) * par->height * 3 / 2 * (bitDepth > 8 ? 2 : 1);
 }
 } // namespace
 
-bool LensDemuxer::addLens(int input, int streamIndex, const DecoderSetup& setup, std::string& err)
+bool LensDemuxer::addLens(int input, int streamIndex, const DecoderSetup &setup, std::string &err)
 {
-    AVStream* st = m_inputs[input].fmt->streams[streamIndex];
+    AVStream *st = m_inputs[input].fmt->streams[streamIndex];
     InsvStreamInfo info;
     info.width = st->codecpar->width;
-    if (const AVPixFmtDescriptor* d =
+    if (const AVPixFmtDescriptor *d =
             av_pix_fmt_desc_get(static_cast<AVPixelFormat>(st->codecpar->format)))
         info.bitDepth = d->comp[0].depth;
     info.ycbcr = StreamYcbcr(st->codecpar, streamIndex);
@@ -487,7 +502,7 @@ bool LensDemuxer::addLens(int input, int streamIndex, const DecoderSetup& setup,
         return false;
     }
     info.fps = av_q2d(fr);
-    const AVFormatContext* fmt = m_inputs[input].fmt;
+    const AVFormatContext *fmt = m_inputs[input].fmt;
     if (st->duration != AV_NOPTS_VALUE) {
         info.durationMs = static_cast<int64_t>(st->duration * av_q2d(st->time_base) * 1000.0);
         info.durationUs = av_rescale_q(st->duration, st->time_base, AVRational{1, 1000000});
@@ -496,12 +511,12 @@ bool LensDemuxer::addLens(int input, int streamIndex, const DecoderSetup& setup,
         info.durationUs = fmt->duration;
     }
 
-    const AVCodec* dec = avcodec_find_decoder(st->codecpar->codec_id);
+    const AVCodec *dec = avcodec_find_decoder(st->codecpar->codec_id);
     if (!dec) {
         err = "no decoder for video stream " + std::to_string(streamIndex);
         return false;
     }
-    AVCodecContext* ctx = avcodec_alloc_context3(dec);
+    AVCodecContext *ctx = avcodec_alloc_context3(dec);
     if (!ctx) {
         err = "out of memory for the decoder of video stream " + std::to_string(streamIndex);
         return false;
@@ -531,10 +546,11 @@ int64_t LensDemuxer::pairPictureBytes() const
 {
     if (m_lenses.empty())
         return 0;
-    return m_lenses[0].pictureBytes + (lensCount() > 1 && decoderOf(1) != 0 ? m_lenses[1].pictureBytes : 0);
+    return m_lenses[0].pictureBytes +
+           (lensCount() > 1 && decoderOf(1) != 0 ? m_lenses[1].pictureBytes : 0);
 }
 
-bool LensDemuxer::finishOpen(std::string& err)
+bool LensDemuxer::finishOpen(std::string &err)
 {
     if (m_dec.empty()) {
         err = "no video streams";
@@ -556,19 +572,19 @@ namespace {
 // A video stream that is a lens's picture: not a cover picture or a run of
 // thumbnails, which some cameras store as video streams of their own (the
 // DJI Avata 360's MJPEG cover, flagged attached_pic).
-bool isLensStream(const AVStream* st)
+bool isLensStream(const AVStream *st)
 {
     return st->codecpar->codec_type == AVMEDIA_TYPE_VIDEO &&
            !(st->disposition & (AV_DISPOSITION_ATTACHED_PIC | AV_DISPOSITION_TIMED_THUMBNAILS));
 }
 } // namespace
 
-bool LensDemuxer::open(const std::string& path, const DecoderSetup& setup, std::string& err)
+bool LensDemuxer::open(const std::string &path, const DecoderSetup &setup, std::string &err)
 {
     close();
     if (openInput(path, err) < 0)
         return false;
-    const AVFormatContext* fmt = m_inputs[0].fmt;
+    const AVFormatContext *fmt = m_inputs[0].fmt;
     for (unsigned i = 0; i < fmt->nb_streams; ++i) {
         if (!isLensStream(fmt->streams[i]))
             continue;
@@ -590,16 +606,16 @@ bool LensDemuxer::open(const std::string& path, const DecoderSetup& setup, std::
     return finishOpen(err);
 }
 
-bool LensDemuxer::open(const std::vector<LensSource>& lenses, const DecoderSetup& setup,
-                       std::string& err)
+bool LensDemuxer::open(const std::vector<LensSource> &lenses, const DecoderSetup &setup,
+                       std::string &err)
 {
     return open(std::vector<ClipPart>{{0, lenses}}, setup, err);
 }
 
-bool LensDemuxer::openPart(Part& part, const DecoderSetup* setup, std::string& failedPath,
-                           std::string& err) const
+bool LensDemuxer::openPart(Part &part, const DecoderSetup *setup, std::string &failedPath,
+                           std::string &err) const
 {
-    const std::vector<LensSource>& lenses = part.sources;
+    const std::vector<LensSource> &lenses = part.sources;
     if (!setup && lenses.size() != m_dec.size()) {
         err = "a part has " + std::to_string(lenses.size()) + " lenses, the first " +
               std::to_string(m_dec.size());
@@ -609,13 +625,13 @@ bool LensDemuxer::openPart(Part& part, const DecoderSetup* setup, std::string& f
     part.lensStream.clear();
     part.offset.clear();
     for (size_t l = 0; l < lenses.size(); ++l) {
-        const LensSource& src = lenses[l];
+        const LensSource &src = lenses[l];
         failedPath = src.path;
         const int input = openInput(src.path, err, &part, setup ? nullptr : m_partFormat);
         if (input < 0)
             return false;
         // The n-th lens stream of the file.
-        const AVFormatContext* fmt = m_inputs[input].fmt;
+        const AVFormatContext *fmt = m_inputs[input].fmt;
         int streamIndex = -1;
         for (unsigned i = 0, n = 0; i < fmt->nb_streams && streamIndex < 0; ++i)
             if (isLensStream(fmt->streams[i]) && static_cast<int>(n++) == src.stream)
@@ -626,7 +642,7 @@ bool LensDemuxer::openPart(Part& part, const DecoderSetup* setup, std::string& f
         }
         if (setup) {
             // Only the first part's: open() isn't const.
-            if (!const_cast<LensDemuxer*>(this)->addLens(input, streamIndex, *setup, err))
+            if (!const_cast<LensDemuxer *>(this)->addLens(input, streamIndex, *setup, err))
                 return false;
         } else {
             // The first part's decoders go on into this one: it must be
@@ -634,8 +650,8 @@ bool LensDemuxer::openPart(Part& part, const DecoderSetup* setup, std::string& f
             const std::vector<StreamDifference> diffs =
                 CompareLensStreams(lensStream(static_cast<int>(l)), fmt->streams[streamIndex]);
             if (!diffs.empty()) {
-                err = "lens " + std::to_string(l) + " isn't coded like the first part's: " +
-                      DescribeDifferences(diffs);
+                err = "lens " + std::to_string(l) +
+                      " isn't coded like the first part's: " + DescribeDifferences(diffs);
                 return false;
             }
         }
@@ -649,9 +665,9 @@ bool LensDemuxer::openPart(Part& part, const DecoderSetup* setup, std::string& f
     return true;
 }
 
-bool LensDemuxer::ensurePart(size_t p, std::string& err) const
+bool LensDemuxer::ensurePart(size_t p, std::string &err) const
 {
-    Part& part = m_parts[p];
+    Part &part = m_parts[p];
     if (part.opened) {
         bool open = true;
         for (const int i : part.lensInput)
@@ -672,8 +688,8 @@ bool LensDemuxer::ensurePart(size_t p, std::string& err) const
     return false;
 }
 
-bool LensDemuxer::open(const std::vector<ClipPart>& parts, const DecoderSetup& setup,
-                       std::string& err)
+bool LensDemuxer::open(const std::vector<ClipPart> &parts, const DecoderSetup &setup,
+                       std::string &err)
 {
     close();
     if (parts.empty() || parts.front().lenses.empty()) {
@@ -681,11 +697,11 @@ bool LensDemuxer::open(const std::vector<ClipPart>& parts, const DecoderSetup& s
         return false;
     }
     // Two lenses in one stream: one decoder for both, in every part.
-    const auto sharesStream = [](const std::vector<LensSource>& l) {
+    const auto sharesStream = [](const std::vector<LensSource> &l) {
         return l.size() == 2 && l[0].path == l[1].path && l[0].stream == l[1].stream;
     };
     const bool shared = sharesStream(parts.front().lenses);
-    for (const ClipPart& p : parts) {
+    for (const ClipPart &p : parts) {
         if (sharesStream(p.lenses) != shared) {
             err = "the parts don't hold their lenses alike";
             return false;
@@ -701,7 +717,7 @@ bool LensDemuxer::open(const std::vector<ClipPart>& parts, const DecoderSetup& s
         return false;
     }
     m_setup = setup;
-    for (const ClipPart& cp : parts) {
+    for (const ClipPart &cp : parts) {
         Part part;
         part.startUs = cp.startUs;
         part.durationUs = cp.stillUs;
@@ -731,7 +747,7 @@ bool LensDemuxer::open(const std::vector<ClipPart>& parts, const DecoderSetup& s
     // long as its last one's end.
     if (m_parts[0].still) {
         const int64_t endUs = m_parts.back().startUs + m_parts.back().durationUs;
-        for (InsvStreamInfo& info : m_lenses) {
+        for (InsvStreamInfo &info : m_lenses) {
             info.fps = static_cast<double>(m_parts.size()) * 1e6 /
                        static_cast<double>(endUs - m_parts[0].startUs);
             info.durationUs = endUs;
@@ -740,9 +756,9 @@ bool LensDemuxer::open(const std::vector<ClipPart>& parts, const DecoderSetup& s
     } else if (m_parts.size() > 1)
         // A clip in parts is as long as its last part's end.
         for (size_t l = 0; l < m_lenses.size(); ++l) {
-            const Part& last = m_parts.back();
-            const AVFormatContext* fmt = m_inputs[last.lensInput[l]].fmt;
-            const AVStream* st = fmt->streams[last.lensStream[l]];
+            const Part &last = m_parts.back();
+            const AVFormatContext *fmt = m_inputs[last.lensInput[l]].fmt;
+            const AVStream *st = fmt->streams[last.lensStream[l]];
             int64_t us = 0;
             if (st->duration != AV_NOPTS_VALUE)
                 us = av_rescale_q(st->duration, st->time_base, AVRational{1, 1000000});
@@ -755,7 +771,7 @@ bool LensDemuxer::open(const std::vector<ClipPart>& parts, const DecoderSetup& s
     return finishOpen(err);
 }
 
-AVStream* LensDemuxer::lensStream(int lens) const
+AVStream *LensDemuxer::lensStream(int lens) const
 {
     return m_inputs[m_lensInput[lens]].fmt->streams[m_videoStreamIndex[lens]];
 }
@@ -768,10 +784,10 @@ int LensDemuxer::streamToLens(int input, int streamIndex) const
     return -1;
 }
 
-bool LensDemuxer::drainDecoder(int lens, std::string& err)
+bool LensDemuxer::drainDecoder(int lens, std::string &err)
 {
     for (;;) {
-        AVFrame* frm = av_frame_alloc();
+        AVFrame *frm = av_frame_alloc();
         if (!frm) {
             err = "out of memory decoding lens " + std::to_string(lens) + where(m_lensInput[lens]);
             return false;
@@ -782,7 +798,8 @@ bool LensDemuxer::drainDecoder(int lens, std::string& err)
             if (r == AVERROR_EOF)
                 m_streamEof[lens] = 1;
             else if (r != AVERROR(EAGAIN)) {
-                err = AvError("decoding lens " + std::to_string(lens) + where(m_lensInput[lens]), r);
+                err =
+                    AvError("decoding lens " + std::to_string(lens) + where(m_lensInput[lens]), r);
                 return false;
             }
             return true;
@@ -800,7 +817,7 @@ bool LensDemuxer::drainDecoder(int lens, std::string& err)
     }
 }
 
-bool LensDemuxer::sendPacket(int lens, const AVPacket* pkt, std::string& err)
+bool LensDemuxer::sendPacket(int lens, const AVPacket *pkt, std::string &err)
 {
     int s = avcodec_send_packet(m_dec[lens], pkt);
     if (s == AVERROR(EAGAIN)) { // decoder full -- make room, then once more
@@ -826,9 +843,9 @@ std::string LensDemuxer::where(int input) const
     return w;
 }
 
-bool LensDemuxer::pumpOnce(int input, std::string& err)
+bool LensDemuxer::pumpOnce(int input, std::string &err)
 {
-    Input& in = m_inputs[input];
+    Input &in = m_inputs[input];
     const auto drainAll = [&] {
         for (size_t l = 0; l < m_dec.size(); ++l)
             if (m_lensInput[l] == input && !drainDecoder(static_cast<int>(l), err))
@@ -868,18 +885,15 @@ bool LensDemuxer::pumpOnce(int input, std::string& err)
 
 void LensDemuxer::resetDecoders()
 {
-    for (auto* d : m_dec)
+    for (auto *d : m_dec)
         avcodec_flush_buffers(d);
     clearFifos();
-    for (Input& in : m_inputs)
+    for (Input &in : m_inputs)
         in.drainStarted = false;
     std::fill(m_streamEof.begin(), m_streamEof.end(), 0);
 }
 
-size_t LensDemuxer::partAt(int64_t timestampMs) const
-{
-    return partAtUs(timestampMs * 1000);
-}
+size_t LensDemuxer::partAt(int64_t timestampMs) const { return partAtUs(timestampMs * 1000); }
 
 size_t LensDemuxer::partAtUs(int64_t us) const
 {
@@ -897,10 +911,10 @@ void LensDemuxer::usePart(size_t part)
     m_videoStreamIndex = m_parts[part].lensStream;
 }
 
-void LensDemuxer::partKeyframes(size_t part, int64_t timestampMs, int64_t& before,
-                                int64_t& after) const
+void LensDemuxer::partKeyframes(size_t part, int64_t timestampMs, int64_t &before,
+                                int64_t &after) const
 {
-    if (const Part& pt = m_parts[part]; pt.still) { // its one frame; no file opened
+    if (const Part &pt = m_parts[part]; pt.still) { // its one frame; no file opened
         const int64_t us = timestampMs * 1000;
         before = us >= pt.startUs ? pt.startUs : kNoKeyframe;
         after = us <= pt.startUs ? pt.startUs : kNoKeyframe;
@@ -912,17 +926,17 @@ void LensDemuxer::partKeyframes(size_t part, int64_t timestampMs, int64_t& befor
         before = after = kNoKeyframe;
         return;
     }
-    const Part& pt = m_parts[part];
-    AVStream* st = m_inputs[pt.lensInput[0]].fmt->streams[pt.lensStream[0]];
+    const Part &pt = m_parts[part];
+    AVStream *st = m_inputs[pt.lensInput[0]].fmt->streams[pt.lensStream[0]];
     const int64_t ts = av_rescale_q(timestampMs, AVRational{1, 1000}, st->time_base) - pt.offset[0];
     // Keyframes only (no AVSEEK_FLAG_ANY).
-    const AVIndexEntry* b = avformat_index_get_entry_from_timestamp(st, ts, AVSEEK_FLAG_BACKWARD);
-    const AVIndexEntry* a = avformat_index_get_entry_from_timestamp(st, ts, 0);
+    const AVIndexEntry *b = avformat_index_get_entry_from_timestamp(st, ts, AVSEEK_FLAG_BACKWARD);
+    const AVIndexEntry *a = avformat_index_get_entry_from_timestamp(st, ts, 0);
     before = b ? av_rescale_q(b->timestamp + pt.offset[0], st->time_base, kMicros) : kNoKeyframe;
     after = a ? av_rescale_q(a->timestamp + pt.offset[0], st->time_base, kMicros) : kNoKeyframe;
 }
 
-void LensDemuxer::keyframesAround(int64_t timestampMs, int64_t& before, int64_t& after) const
+void LensDemuxer::keyframesAround(int64_t timestampMs, int64_t &before, int64_t &after) const
 {
     const size_t p = partAt(timestampMs);
     partKeyframes(p, timestampMs, before, after);
@@ -933,15 +947,15 @@ void LensDemuxer::keyframesAround(int64_t timestampMs, int64_t& before, int64_t&
         partKeyframes(p - 1, m_parts[p].startUs / 1000 - 1, before, unused);
 }
 
-void LensDemuxer::keyframesAroundMs(int64_t timestampMs, int64_t& before, int64_t& after) const
+void LensDemuxer::keyframesAroundMs(int64_t timestampMs, int64_t &before, int64_t &after) const
 {
     if (m_dec.empty()) {
         before = after = -1;
         return;
     }
     if (m_parts.size() == 1) {
-        KeyframesAroundMs(m_inputs[m_lensInput[0]].fmt, m_videoStreamIndex[0], timestampMs,
-                          before, after);
+        KeyframesAroundMs(m_inputs[m_lensInput[0]].fmt, m_videoStreamIndex[0], timestampMs, before,
+                          after);
         return;
     }
     int64_t b = 0, a = 0;
@@ -956,8 +970,7 @@ int64_t LensDemuxer::nearestKeyframeMs(int64_t timestampMs) const
     if (m_dec.empty())
         return timestampMs;
     if (m_parts.size() == 1)
-        return NearestKeyframeMs(m_inputs[m_lensInput[0]].fmt, m_videoStreamIndex[0],
-                                 timestampMs);
+        return NearestKeyframeMs(m_inputs[m_lensInput[0]].fmt, m_videoStreamIndex[0], timestampMs);
     int64_t before = 0, after = 0;
     keyframesAround(timestampMs, before, after);
     const int64_t ts = timestampMs * 1000;
@@ -969,12 +982,12 @@ int64_t LensDemuxer::nearestKeyframeMs(int64_t timestampMs) const
     return MsOfUs(best);
 }
 
-bool LensDemuxer::seekTo(int64_t timestampMs, std::string& err)
+bool LensDemuxer::seekTo(int64_t timestampMs, std::string &err)
 {
     return seekToUs(FirstUsOfMs(timestampMs), err);
 }
 
-bool LensDemuxer::seekToUs(int64_t fromUs, std::string& err)
+bool LensDemuxer::seekToUs(int64_t fromUs, std::string &err)
 {
     if (m_dec.empty()) {
         err = "seekTo before open";
@@ -1033,10 +1046,10 @@ bool LensDemuxer::seekToUs(int64_t fromUs, std::string& err)
     const int64_t windowUs = fps > 0.0 ? std::max<int64_t>(0, std::llround(1e6 / fps) - 1) : 0;
     const int64_t targetUs = std::max<int64_t>(0, at + windowUs - m_parts[part].startUs);
     for (size_t i = 0; i < m_inputs.size(); ++i) {
-        const std::vector<int>& ins = m_parts[part].lensInput;
+        const std::vector<int> &ins = m_parts[part].lensInput;
         if (std::find(ins.begin(), ins.end(), static_cast<int>(i)) == ins.end())
             continue;
-        Input& in = m_inputs[i];
+        Input &in = m_inputs[i];
         if (const int rc = av_seek_frame(in.fmt, -1, targetUs, AVSEEK_FLAG_BACKWARD); rc < 0) {
             err = AvError("seeking to " + std::to_string(MsOfUs(fromUs)) + " ms", rc);
             if (in.path != m_inputs[m_parts[0].lensInput[0]].path)
@@ -1054,7 +1067,7 @@ bool LensDemuxer::seekToUs(int64_t fromUs, std::string& err)
     return true;
 }
 
-bool LensDemuxer::nextPart(std::string& err)
+bool LensDemuxer::nextPart(std::string &err)
 {
     err.clear();
     if (m_part + 1 >= m_parts.size())
@@ -1072,7 +1085,7 @@ bool LensDemuxer::nextPart(std::string& err)
     if (!ensurePart(m_part + 1, err))
         return false;
     for (const int i : m_parts[m_part + 1].lensInput) {
-        Input& in = m_inputs[i];
+        Input &in = m_inputs[i];
         if (const int rc = av_seek_frame(in.fmt, -1, 0, AVSEEK_FLAG_BACKWARD); rc < 0) {
             err = AvError("seeking to the start of " + in.path, rc);
             return false;
@@ -1088,14 +1101,14 @@ void LensDemuxer::dropStale(int lens)
     const AVRational tb = lensStream(lens)->time_base;
     while (!m_fifo[lens].empty() && m_seekFromUs != kNoTime &&
            ptsUs(m_fifo[lens].front(), tb) < m_seekFromUs) {
-        AVFrame* f = popFront(lens);
+        AVFrame *f = popFront(lens);
         av_frame_free(&f);
     }
 }
 
 void LensDemuxer::dropUnpaired(int lens, int64_t otherUs)
 {
-    AVFrame* f = popFront(lens);
+    AVFrame *f = popFront(lens);
     if (!m_unpairedLogged) {
         m_unpairedLogged = true;
         std::fprintf(stderr,
@@ -1108,14 +1121,14 @@ void LensDemuxer::dropUnpaired(int lens, int64_t otherUs)
     av_frame_free(&f);
 }
 
-AVFrame* LensDemuxer::popFront(int lens)
+AVFrame *LensDemuxer::popFront(int lens)
 {
-    AVFrame* f = m_fifo[lens].front();
+    AVFrame *f = m_fifo[lens].front();
     m_fifo[lens].pop_front();
     return f;
 }
 
-bool LensDemuxer::nextStill(AVFrame*& out, std::string& err)
+bool LensDemuxer::nextStill(AVFrame *&out, std::string &err)
 {
     err.clear();
     out = nullptr;
@@ -1127,7 +1140,7 @@ bool LensDemuxer::nextStill(AVFrame*& out, std::string& err)
         return false;
     if (!m_stillsAhead) {
         std::vector<StillsAhead::Source> sources;
-        for (const Part& p : m_parts)
+        for (const Part &p : m_parts)
             sources.push_back({p.sources[0].path, p.sources[0].stream, p.startUs});
         m_stillsAhead = std::make_unique<StillsAhead>(
             std::move(sources), m_partFormat,
@@ -1145,7 +1158,7 @@ bool LensDemuxer::nextStill(AVFrame*& out, std::string& err)
     return true;
 }
 
-bool LensDemuxer::readNextPair(AVFrame*& out0, AVFrame*& out1, FramePts* pts, std::string& err)
+bool LensDemuxer::readNextPair(AVFrame *&out0, AVFrame *&out1, FramePts *pts, std::string &err)
 {
     if (lensCount() < 2) {
         err = "readNextPair requires 2 lens streams, have " + std::to_string(m_dec.size());
@@ -1221,7 +1234,7 @@ bool LensDemuxer::readNextPair(AVFrame*& out0, AVFrame*& out1, FramePts* pts, st
     return true;
 }
 
-bool LensDemuxer::readNextFrame(int lens, AVFrame*& out, std::string& err)
+bool LensDemuxer::readNextFrame(int lens, AVFrame *&out, std::string &err)
 {
     if (lens < 0 || lens >= lensCount()) {
         err = "lens index " + std::to_string(lens) + " out of range";
@@ -1257,7 +1270,7 @@ bool LensDemuxer::readNextFrame(int lens, AVFrame*& out, std::string& err)
     return true;
 }
 
-AVFrame* LensDemuxer::peekFrame(int lens, std::string* err)
+AVFrame *LensDemuxer::peekFrame(int lens, std::string *err)
 {
     if (lens < 0 || lens >= lensCount())
         return nullptr;

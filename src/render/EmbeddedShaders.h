@@ -9,7 +9,7 @@
 namespace render::shaders {
 
 struct Spirv {
-    const uint32_t* code = nullptr;
+    const uint32_t *code = nullptr;
     size_t bytes = 0; // VkShaderModuleCreateInfo::codeSize
 };
 

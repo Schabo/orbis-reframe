@@ -11,10 +11,7 @@ namespace {
 constexpr float kPi = std::numbers::pi_v<float>;
 constexpr float kTwoPi = 2.0f * kPi;
 
-float lerp(float a, float b, float t)
-{
-    return a + (b - a) * t;
-}
+float lerp(float a, float b, float t) { return a + (b - a) * t; }
 
 // Shortest-arc interpolation: step along the signed angular difference wrapped
 // into (-pi, pi], so a path crossing the equirect seam takes the short way.
@@ -93,8 +90,8 @@ bool ReframeTrack::removeOutside(qint64 fromMs, qint64 toMs)
 
 ReframePose ReframeTrack::sample(qint64 timeMs) const
 {
-    const auto [lo, hi, t] = keytrack::bracket(
-        m_keys, timeMs, [](const ReframeKey &a, const ReframeKey &b) {
+    const auto [lo, hi, t] =
+        keytrack::bracket(m_keys, timeMs, [](const ReframeKey &a, const ReframeKey &b) {
             return a.pose.yaw == b.pose.yaw && a.pose.pitch == b.pose.pitch &&
                    a.pose.roll == b.pose.roll && a.pose.fov == b.pose.fov &&
                    a.pose.distortion == b.pose.distortion && a.pose.panini == b.pose.panini &&

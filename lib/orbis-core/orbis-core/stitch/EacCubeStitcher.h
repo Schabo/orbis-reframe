@@ -40,7 +40,7 @@ struct EacLayout {
         return centre > 0 && overlap > 0 && side - overlap > overlap &&
                2 * side + centre == streamW;
     }
-    bool operator==(const EacLayout&) const = default;
+    bool operator==(const EacLayout &) const = default;
 };
 
 class EacCubeStitcher {
@@ -48,17 +48,24 @@ public:
     // Map the faces of `streamW` x `streamH` strips laid out as `layout`
     // onto an outW x outH equirect. False on a layout the strip can't hold
     // (EacLayout::fits).
-    bool configure(int streamW, int streamH, const EacLayout& layout, int outW, int outH);
+    bool configure(int streamW, int streamH, const EacLayout &layout, int outW, int outH);
 
     // Stitch the two streams (each configure()'s streamW x streamH; `a` is
     // stream 0) into `out` (allocated outW x outH). `owner` (may be null)
     // gets each pixel's face id (Face); `blend` false = each lens's half of
     // a side face cut hard at the lens boundary, no cross-fade.
-    void renderEquirect(const Image& a, const Image& b, Image& out, int16_t* owner = nullptr,
+    void renderEquirect(const Image &a, const Image &b, Image &out, int16_t *owner = nullptr,
                         bool blend = true) const;
 
     // The face ids of the owner map.
-    enum Face { kLeft = 0, kRight = 1, kTop = 2, kFront = 3, kBack = 4, kDown = 5 };
+    enum Face {
+        kLeft = 0,
+        kRight = 1,
+        kTop = 2,
+        kFront = 3,
+        kBack = 4,
+        kDown = 5
+    };
 
     // How well the faces join: the median luminance jump across face
     // boundaries of the hard-cut stitch over the median of the busiest
@@ -66,7 +73,7 @@ public:
     // continue each other, several times that where the layout is wrong;
     // NaN for a layout the strips can't hold or a frame with too little
     // content.
-    static double SeamRatio(const Image& a, const Image& b, const EacLayout& layout);
+    static double SeamRatio(const Image &a, const Image &b, const EacLayout &layout);
 
     int outWidth() const { return out_w_; }
     int outHeight() const { return out_h_; }

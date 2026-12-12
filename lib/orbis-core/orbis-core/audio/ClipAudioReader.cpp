@@ -25,10 +25,10 @@ namespace orbiscore {
 // float32 in and out. atempo takes 0.5..100 per stage, so slower speeds chain
 // 0.5 stages (0.25 = 0.5 x 0.5).
 struct ClipAudioReader::Tempo {
-    AVFilterGraph* graph = nullptr;
-    AVFilterContext* src = nullptr;
-    AVFilterContext* sink = nullptr;
-    AVFrame* frame = nullptr;
+    AVFilterGraph *graph = nullptr;
+    AVFilterContext *src = nullptr;
+    AVFilterContext *sink = nullptr;
+    AVFrame *frame = nullptr;
     std::deque<float> out; // stretched frames not handed out yet
     int64_t pts = 0;       // input sample count, for the abuffer timestamps
 
@@ -54,8 +54,8 @@ struct ClipAudioReader::Tempo {
                                     ":time_base=1/" + std::to_string(rate);
         if (avfilter_graph_create_filter(&src, avfilter_get_by_name("abuffer"), "in",
                                          srcArgs.c_str(), nullptr, graph) < 0 ||
-            avfilter_graph_create_filter(&sink, avfilter_get_by_name("abuffersink"), "out",
-                                         nullptr, nullptr, graph) < 0)
+            avfilter_graph_create_filter(&sink, avfilter_get_by_name("abuffersink"), "out", nullptr,
+                                         nullptr, graph) < 0)
             return false;
 
         std::string chain;
@@ -68,11 +68,12 @@ struct ClipAudioReader::Tempo {
         // which may use a decimal comma ("0,5" breaks the filter string).
         char num[32];
         const auto r = std::to_chars(num, num + sizeof num, s);
-        chain += "atempo=" + std::string(num, r.ptr) + ",aformat=sample_fmts=flt:sample_rates=" +
-                 std::to_string(rate) + ":channel_layouts=" + layoutName;
+        chain += "atempo=" + std::string(num, r.ptr) +
+                 ",aformat=sample_fmts=flt:sample_rates=" + std::to_string(rate) +
+                 ":channel_layouts=" + layoutName;
 
-        AVFilterInOut* outputs = avfilter_inout_alloc();
-        AVFilterInOut* inputs = avfilter_inout_alloc();
+        AVFilterInOut *outputs = avfilter_inout_alloc();
+        AVFilterInOut *inputs = avfilter_inout_alloc();
         outputs->name = av_strdup("in");
         outputs->filter_ctx = src;
         inputs->name = av_strdup("out");
@@ -84,7 +85,7 @@ struct ClipAudioReader::Tempo {
     }
 
     // Push `n` interleaved frames, then collect whatever the graph has ready.
-    bool push(const float* pcm, int n, int rate, int channels)
+    bool push(const float *pcm, int n, int rate, int channels)
     {
         av_frame_unref(frame);
         frame->format = AV_SAMPLE_FMT_FLT;
@@ -99,7 +100,7 @@ struct ClipAudioReader::Tempo {
         if (av_buffersrc_add_frame(src, frame) < 0)
             return false;
         while (av_buffersink_get_frame(sink, frame) >= 0) {
-            const float* d = reinterpret_cast<const float*>(frame->data[0]);
+            const float *d = reinterpret_cast<const float *>(frame->data[0]);
             out.insert(out.end(), d, d + static_cast<size_t>(frame->nb_samples) * channels);
             av_frame_unref(frame);
         }
@@ -108,16 +109,17 @@ struct ClipAudioReader::Tempo {
 };
 
 ClipAudioReader::ClipAudioReader(int sampleRate, int channels)
-    : m_rate(sampleRate), m_channels(channels)
+    : m_rate(sampleRate)
+    , m_channels(channels)
 {
 }
 
 ClipAudioReader::~ClipAudioReader() = default;
 
-bool ClipAudioReader::open(const std::vector<AudioPart>& parts, int track)
+bool ClipAudioReader::open(const std::vector<AudioPart> &parts, int track)
 {
     m_parts.clear();
-    for (const AudioPart& a : parts) {
+    for (const AudioPart &a : parts) {
         Part p;
         p.start = a.startUs * m_rate / 1000000;
         p.demux = std::make_unique<AudioDemux>();
@@ -133,12 +135,12 @@ bool ClipAudioReader::open(const std::vector<AudioPart>& parts, int track)
 bool ClipAudioReader::hasAudio() const
 {
     return std::any_of(m_parts.begin(), m_parts.end(),
-                       [](const Part& p) { return p.demux != nullptr; });
+                       [](const Part &p) { return p.demux != nullptr; });
 }
 
 void ClipAudioReader::repositionParts()
 {
-    for (Part& p : m_parts) {
+    for (Part &p : m_parts) {
         p.seekPending = true;
         p.eof = false;
     }
@@ -152,7 +154,7 @@ void ClipAudioReader::setTempo(double speed)
     m_tempo.reset(); // rebuilt on the next read()
 }
 
-void ClipAudioReader::setNoiseReduction(const NoiseReduction& nr)
+void ClipAudioReader::setNoiseReduction(const NoiseReduction &nr)
 {
     NoiseReduction n = nr;
     n.strength = std::clamp(n.strength, 0.0f, 1.0f);
@@ -178,7 +180,7 @@ void ClipAudioReader::seek(int64_t frame)
     m_tempo.reset(); // the stretcher's buffered audio belongs to the old position
 }
 
-void ClipAudioReader::read(float* out, int64_t frames)
+void ClipAudioReader::read(float *out, int64_t frames)
 {
     if (std::abs(m_speed - 1.0) < 1e-9) {
         readFiltered(out, frames);
@@ -212,7 +214,7 @@ void ClipAudioReader::read(float* out, int64_t frames)
         std::memset(out + n, 0, (want - n) * sizeof(float));
 }
 
-void ClipAudioReader::readFiltered(float* out, int64_t frames)
+void ClipAudioReader::readFiltered(float *out, int64_t frames)
 {
     if (!filtering()) {
         readSource(out, frames);
@@ -263,7 +265,7 @@ void ClipAudioReader::primeFilter()
 // The parts' sound back to back: each from its start up to the next part's,
 // where the next takes over, fading in over kJoinFadeMs while the one before
 // fades out over its tail past the join.
-void ClipAudioReader::readSource(float* out, int64_t frames)
+void ClipAudioReader::readSource(float *out, int64_t frames)
 {
     const size_t ch = static_cast<size_t>(m_channels);
     if (m_muted || m_parts.empty()) {
@@ -279,14 +281,14 @@ void ClipAudioReader::readSource(float* out, int64_t frames)
         size_t k = 0; // the part playing at m_pos: the last that starts at or before it
         while (k + 1 < m_parts.size() && m_parts[k + 1].start <= m_pos)
             ++k;
-        Part& p = m_parts[k];
+        Part &p = m_parts[k];
         int64_t n = frames - done;
         if (k + 1 < m_parts.size())
             n = std::min(n, m_parts[k + 1].start - m_pos);
         const bool joining = k > 0 && m_pos < p.start + fade;
         if (joining)
             n = std::min(n, p.start + fade - m_pos);
-        float* dst = out + done * ch;
+        float *dst = out + done * ch;
         readPart(p, dst, m_pos, n);
         if (joining) {
             // Equal power: the two sides are different moments, not the same
@@ -299,7 +301,7 @@ void ClipAudioReader::readSource(float* out, int64_t frames)
                 const float gIn = static_cast<float>(std::sin(w * kHalfPi));
                 const float gOut = static_cast<float>(std::cos(w * kHalfPi));
                 for (size_t c = 0; c < ch; ++c) {
-                    float& d = dst[static_cast<size_t>(i) * ch + c];
+                    float &d = dst[static_cast<size_t>(i) * ch + c];
                     d = d * gIn + m_joinTail[static_cast<size_t>(i) * ch + c] * gOut;
                 }
             }
@@ -309,7 +311,7 @@ void ClipAudioReader::readSource(float* out, int64_t frames)
     }
 }
 
-void ClipAudioReader::readPart(Part& p, float* out, int64_t from, int64_t frames)
+void ClipAudioReader::readPart(Part &p, float *out, int64_t from, int64_t frames)
 {
     const size_t ch = static_cast<size_t>(m_channels);
     if (p.pos != from) {

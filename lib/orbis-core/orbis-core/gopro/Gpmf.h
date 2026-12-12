@@ -41,8 +41,8 @@ struct GpmfEvent {
 // Every tag of a GPMF buffer, in file order, nests descended into. Return
 // false to stop. Returns true when the walk reached the buffer's end, false
 // when it stopped early: told to, or on a tag that doesn't fit its nest.
-using GpmfVisitor = std::function<bool(const GpmfEvent&)>;
-bool WalkGpmf(const uint8_t* data, size_t size, const GpmfVisitor& visit);
+using GpmfVisitor = std::function<bool(const GpmfEvent &)>;
+bool WalkGpmf(const uint8_t *data, size_t size, const GpmfVisitor &visit);
 
 // One sensor stream of one sample: the accelerometer, the gyroscope, the
 // magnetometer, and the rest: one `STRM`, a sibling of the others in the
@@ -73,11 +73,11 @@ struct GpmfStream {
 using GpmfSample = std::vector<GpmfStream>;
 
 // One sample — one packet's payload, which is what a demuxer hands over.
-GpmfSample ParseGpmfSensorSample(const uint8_t* data, size_t size);
+GpmfSample ParseGpmfSensorSample(const uint8_t *data, size_t size);
 
 // A whole track at once: the samples concatenated, as a reader that pulled
 // the track out of the container in one go has it. Each top-level `DEVC` is
 // one sample.
-std::vector<GpmfSample> ParseGpmfSensorTrack(const uint8_t* data, size_t size);
+std::vector<GpmfSample> ParseGpmfSensorTrack(const uint8_t *data, size_t size);
 
 } // namespace orbiscore

@@ -40,10 +40,9 @@ QString ThumbnailCache::diskPath(const QString &path, const QSize &size) const
     if (!fi.exists())
         return {};
     const QByteArray id =
-        (fi.absoluteFilePath() + QLatin1Char('|') + QString::number(fi.size()) +
-         QLatin1Char('|') + QString::number(fi.lastModified().toMSecsSinceEpoch()) +
-         QLatin1Char('|') + QString::number(size.width()) + QLatin1Char('x') +
-         QString::number(size.height()))
+        (fi.absoluteFilePath() + QLatin1Char('|') + QString::number(fi.size()) + QLatin1Char('|') +
+         QString::number(fi.lastModified().toMSecsSinceEpoch()) + QLatin1Char('|') +
+         QString::number(size.width()) + QLatin1Char('x') + QString::number(size.height()))
             .toUtf8();
     const QString hash =
         QString::fromLatin1(QCryptographicHash::hash(id, QCryptographicHash::Sha1).toHex());

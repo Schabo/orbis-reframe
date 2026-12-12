@@ -22,16 +22,16 @@ class ImageTurnTracker {
 public:
     ImageTurnTracker();
     ~ImageTurnTracker();
-    ImageTurnTracker(const ImageTurnTracker&) = delete;
-    ImageTurnTracker& operator=(const ImageTurnTracker&) = delete;
+    ImageTurnTracker(const ImageTurnTracker &) = delete;
+    ImageTurnTracker &operator=(const ImageTurnTracker &) = delete;
 
     // A new run of frames (after a seek): the next frame pairs with none.
     void beginWindow();
     // The next frame: 8-bit grey 2:1 equirect in the stitch's convention
     // (+X right, +Y up, -Z forward at the centre), at video time `tSec`.
-    void addFrame(const uint8_t* gray, int w, int h, double tSec);
+    void addFrame(const uint8_t *gray, int w, int h, double tSec);
     // A turn per frame pair that had features enough to tell.
-    const std::vector<ImageTurn>& turns() const;
+    const std::vector<ImageTurn> &turns() const;
 
 private:
     struct Impl;

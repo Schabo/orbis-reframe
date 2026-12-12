@@ -59,7 +59,8 @@ StitchingPanel::StitchingPanel(QWidget *parent)
     m_method->setItemData(
         2,
         tr("The stitcher new clips get, still being built: it will replace the other two. It "
-           "joins the pictures from the lens calibration, and works out anything more from each frame "
+           "joins the pictures from the lens calibration, and works out anything more from each "
+           "frame "
            "and the ones just before it, not from the clip as a whole."),
         Qt::ToolTipRole);
     m_method->setToolTip(tr("How the two pictures are joined where they meet."));

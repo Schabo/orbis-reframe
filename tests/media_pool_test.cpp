@@ -44,7 +44,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -225,11 +225,10 @@ void testMediaTabRows(MediaTabFixture &f)
     CHECK(find<QToolButton>(&panel, "mediaImportFolderButton"));
 
     CHECK(list->topLevelItemCount() == 2);
-    CHECK(rows(list) == (QStringList{QStringLiteral("DCIM/phone.mp4"),
-                                     QStringLiteral("DCIM/VID_1.insv"),
-                                     QStringLiteral("DCIM/VID_2.insv"),
-                                     QStringLiteral("Music/gone.wav"),
-                                     QStringLiteral("Music/song.mp3")}));
+    CHECK(rows(list) ==
+          (QStringList{QStringLiteral("DCIM/phone.mp4"), QStringLiteral("DCIM/VID_1.insv"),
+                       QStringLiteral("DCIM/VID_2.insv"), QStringLiteral("Music/gone.wav"),
+                       QStringLiteral("Music/song.mp3")}));
     CHECK(list->topLevelItem(0)->data(0, MediaPoolPanel::CountRole).toInt() == 3);
     CHECK(list->topLevelItem(0)->isExpanded());
     if (QTreeWidgetItem *r = row(list, QStringLiteral("VID_1.insv"))) {
@@ -555,7 +554,8 @@ void testMediaTabMode(MediaTabFixture &f)
     // A rebuild keeps the mode without asking again.
     pool.setItems(pool.items());
     if (QTreeWidgetItem *r = row(list, QStringLiteral("VID_1.insv")))
-        CHECK(r->data(0, MediaPoolPanel::FormatRole).toString() == QStringLiteral("8K · 29.97 fps"));
+        CHECK(r->data(0, MediaPoolPanel::FormatRole).toString() ==
+              QStringLiteral("8K · 29.97 fps"));
     QTest::qWait(50);
     {
         QMutexLocker lock(&askedMx);
@@ -680,8 +680,7 @@ void testMediaGridAndZoom()
         CHECK(grid->currentItem() == goneCell);
         CHECK(locateSpy.isEmpty());
         // 10 ms apart, or QTest spaces them 500 ms and they are two clicks.
-        QTest::mouseDClick(grid->viewport(), Qt::LeftButton, Qt::NoModifier, nameAt(goneCell),
-                           10);
+        QTest::mouseDClick(grid->viewport(), Qt::LeftButton, Qt::NoModifier, nameAt(goneCell), 10);
         CHECK(locateSpy.size() == 1 && locateSpy.first().first().toString() == gone);
         QTest::keyClick(grid, Qt::Key_Return);
         CHECK(locateSpy.size() == 2);
@@ -691,8 +690,7 @@ void testMediaGridAndZoom()
         CHECK(grid->currentItem() == clipCell);
         CHECK(panel.selectedPaths() == QStringList{clip});
         CHECK(addSpy.isEmpty());
-        QTest::mouseDClick(grid->viewport(), Qt::LeftButton, Qt::NoModifier, nameAt(clipCell),
-                           10);
+        QTest::mouseDClick(grid->viewport(), Qt::LeftButton, Qt::NoModifier, nameAt(clipCell), 10);
         CHECK(addSpy.size() == 1 && addSpy.first().first().toStringList() == QStringList{clip});
         QTest::keyClick(grid, Qt::Key_Enter, Qt::KeypadModifier);
         CHECK(addSpy.size() == 2);
@@ -702,8 +700,7 @@ void testMediaGridAndZoom()
 
     // Drag out: the files as URLs, the missing one left out.
     {
-        const QMimeData *mime =
-            grid->model()->mimeData(grid->selectionModel()->selectedIndexes());
+        const QMimeData *mime = grid->model()->mimeData(grid->selectionModel()->selectedIndexes());
         const QList<QUrl> urls = mime ? mime->urls() : QList<QUrl>{};
         CHECK(urls.size() == 2 && urls.contains(QUrl::fromLocalFile(phone)) &&
               urls.contains(QUrl::fromLocalFile(clip)));
@@ -749,9 +746,9 @@ void testMediaGridAndZoom()
     viewList->click();
     CHECK(panel.viewMode() == MediaPoolPanel::ViewMode::List);
     CHECK(list->isVisible() && !grid->isVisible());
-    CHECK(rows(list) == (QStringList{QStringLiteral("DCIM/VID_1.insv"),
-                                     QStringLiteral("Music/gone.wav"),
-                                     QStringLiteral("Music/song.mp3")}));
+    CHECK(rows(list) ==
+          (QStringList{QStringLiteral("DCIM/VID_1.insv"), QStringLiteral("Music/gone.wav"),
+                       QStringLiteral("Music/song.mp3")}));
     CHECK(panel.selectedPaths().isEmpty());
     panel.selectPaths({clip});
     CHECK(panel.selectedPaths() == QStringList{clip});
@@ -799,10 +796,12 @@ void testMediaGridAndZoom()
     wheel(list, 1);
     CHECK(list->thumbScale() > 1.0);
     CHECK(listScaleSpy.size() == 1);
-    CHECK(QTest::qWaitFor([&] {
-        const QTreeWidgetItem *r = row(list, QStringLiteral("VID_1.insv"));
-        return r && list->visualItemRect(r).height() > rowH;
-    }, 2000));
+    CHECK(QTest::qWaitFor(
+        [&] {
+            const QTreeWidgetItem *r = row(list, QStringLiteral("VID_1.insv"));
+            return r && list->visualItemRect(r).height() > rowH;
+        },
+        2000));
     QTest::qWait(500);
     CHECK(askedNow() == askedBefore);
 
@@ -815,8 +814,8 @@ void testMediaGridAndZoom()
         wheel(grid, 1);
     CHECK(grid->thumbScale() > 1.5);
     CHECK(gridScaleSpy.size() == 3);
-    CHECK(QTest::qWaitFor(
-        [&] { return grid->visualItemRect(grid->item(0)).height() > cellH; }, 2000));
+    CHECK(QTest::qWaitFor([&] { return grid->visualItemRect(grid->item(0)).height() > cellH; },
+                          2000));
     const int wantW = int(160 * grid->thumbScale() + 0.5);
     CHECK(QTest::qWaitFor([&] { return clipPicture().width() == wantW; }, 5000));
     QTest::qWait(500);
@@ -854,8 +853,7 @@ void testBackupAudio()
     const QString backup = dcim + QStringLiteral("/VID_1_backup.wav");
     const QString lone = dcim + QStringLiteral("/lone_backup.wav"); // no lone.* video
     const QString orphan = other + QStringLiteral("/VID_9_backup.wav");
-    for (const QString &f : {clip, backup, lone, orphan,
-                             other + QStringLiteral("/VID_9.mp4")})
+    for (const QString &f : {clip, backup, lone, orphan, other + QStringLiteral("/VID_9.mp4")})
         writeFile(f);
 
     CHECK(media::isBackupAudio(backup));
@@ -882,20 +880,19 @@ void testBackupAudio()
     CHECK(!toggle->isChecked());
 
     // Hidden: DCIM keeps its clip and the plain wav, Other vanishes whole.
-    CHECK(rows(list) == (QStringList{QStringLiteral("DCIM/lone_backup.wav"),
-                                     QStringLiteral("DCIM/VID_1.insv")}));
+    CHECK(rows(list) ==
+          (QStringList{QStringLiteral("DCIM/lone_backup.wav"), QStringLiteral("DCIM/VID_1.insv")}));
     CHECK(list->topLevelItem(0)->data(0, MediaPoolPanel::CountRole).toInt() == 2);
     CHECK(grid->count() == 2);
 
     // On the timeline, the backup file shows and is marked -- in the list
     // and the grid alike -- and hides again when the timeline drops it.
     panel.setInUse({backup});
-    CHECK(rows(list) == (QStringList{QStringLiteral("DCIM/lone_backup.wav"),
-                                     QStringLiteral("DCIM/VID_1.insv"),
-                                     QStringLiteral("DCIM/VID_1_backup.wav")}));
-    CHECK(row(list, QStringLiteral("VID_1_backup.wav"))
-              ->data(0, MediaPoolPanel::InUseRole)
-              .toBool());
+    CHECK(rows(list) ==
+          (QStringList{QStringLiteral("DCIM/lone_backup.wav"), QStringLiteral("DCIM/VID_1.insv"),
+                       QStringLiteral("DCIM/VID_1_backup.wav")}));
+    CHECK(
+        row(list, QStringLiteral("VID_1_backup.wav"))->data(0, MediaPoolPanel::InUseRole).toBool());
     CHECK(grid->count() == 3);
     panel.setInUse({});
     CHECK(!row(list, QStringLiteral("VID_1_backup.wav")));
@@ -906,10 +903,10 @@ void testBackupAudio()
     toggle->click();
     CHECK(panel.backupAudioShown());
     CHECK(shownSpy.size() == 1 && shownSpy.first().first().toBool() == true);
-    CHECK(rows(list) == (QStringList{QStringLiteral("DCIM/lone_backup.wav"),
-                                     QStringLiteral("DCIM/VID_1.insv"),
-                                     QStringLiteral("DCIM/VID_1_backup.wav"),
-                                     QStringLiteral("Other/VID_9_backup.wav")}));
+    CHECK(rows(list) ==
+          (QStringList{QStringLiteral("DCIM/lone_backup.wav"), QStringLiteral("DCIM/VID_1.insv"),
+                       QStringLiteral("DCIM/VID_1_backup.wav"),
+                       QStringLiteral("Other/VID_9_backup.wav")}));
     CHECK(grid->count() == 4);
     toggle->click();
     CHECK(!panel.backupAudioShown());
@@ -965,7 +962,8 @@ void testThumbnailCache()
     CHECK(cache.get(item, size, make).size() == size);
     CHECK(made == 1);
     CHECK(QFileInfo::exists(cache.diskPath(video, size)));
-    CHECK(cache.diskPath(video, size).startsWith(tmp.path() + QStringLiteral("/cache/thumbnails/")));
+    CHECK(
+        cache.diskPath(video, size).startsWith(tmp.path() + QStringLiteral("/cache/thumbnails/")));
 
     ThumbnailCache reopened;
     reopened.setDirectory(tmp.path() + QStringLiteral("/cache"));
@@ -1025,7 +1023,11 @@ public:
 // new one is in (one at a time: the panel reads on two threads).
 void testReplacedFile()
 {
-    enum class Hold { Nothing, Picture, Mode };
+    enum class Hold {
+        Nothing,
+        Picture,
+        Mode
+    };
     for (const Hold hold : {Hold::Picture, Hold::Mode, Hold::Nothing}) {
         QTemporaryDir tmp;
         const QString clip = tmp.path() + QStringLiteral("/VID_1.insv");

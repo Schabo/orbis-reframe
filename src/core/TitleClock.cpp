@@ -10,21 +10,27 @@ namespace title {
 namespace {
 
 enum class Field {
-    None, Time, TimeSeconds, Date, Speed, Altitude, Heading, Compass, Lean, G
+    None,
+    Time,
+    TimeSeconds,
+    Date,
+    Speed,
+    Altitude,
+    Heading,
+    Compass,
+    Lean,
+    G
 };
 
 // The field starting at `i` (a '{'), and how long it is.
 Field fieldAt(const QString &text, qsizetype i, qsizetype *length)
 {
-    for (const auto &[name, field] : {std::pair{&kTimeField, Field::Time},
-                                      std::pair{&kTimeSecondsField, Field::TimeSeconds},
-                                      std::pair{&kDateField, Field::Date},
-                                      std::pair{&kSpeedField, Field::Speed},
-                                      std::pair{&kAltitudeField, Field::Altitude},
-                                      std::pair{&kHeadingField, Field::Heading},
-                                      std::pair{&kCompassField, Field::Compass},
-                                      std::pair{&kLeanField, Field::Lean},
-                                      std::pair{&kGField, Field::G}})
+    for (const auto &[name, field] :
+         {std::pair{&kTimeField, Field::Time}, std::pair{&kTimeSecondsField, Field::TimeSeconds},
+          std::pair{&kDateField, Field::Date}, std::pair{&kSpeedField, Field::Speed},
+          std::pair{&kAltitudeField, Field::Altitude}, std::pair{&kHeadingField, Field::Heading},
+          std::pair{&kCompassField, Field::Compass}, std::pair{&kLeanField, Field::Lean},
+          std::pair{&kGField, Field::G}})
         if (QStringView(text).mid(i).startsWith(*name)) {
             *length = name->size();
             return field;
@@ -39,8 +45,7 @@ bool isTelemetry(Field f)
 }
 
 // Is there a field in `text` that `wanted` picks?
-template <typename Pred>
-bool anyField(const QString &text, Pred wanted)
+template <typename Pred> bool anyField(const QString &text, Pred wanted)
 {
     for (qsizetype i = 0; i < text.size(); ++i) {
         if (text.at(i) != QLatin1Char('{'))
@@ -84,7 +89,8 @@ QString gpsValue(Field f, const std::optional<Telemetry::Values> &gps, Units uni
         static const char *const points[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
         return QLatin1String(points[qRound(*gps->headingDeg / 45.0) % 8]);
     }
-    default: return {};
+    default:
+        return {};
     }
 }
 
@@ -175,10 +181,7 @@ bool hasClockFields(const QString &text)
     return anyField(text, [](Field f) { return !isTelemetry(f); });
 }
 
-bool hasTelemetryFields(const QString &text)
-{
-    return anyField(text, isTelemetry);
-}
+bool hasTelemetryFields(const QString &text) { return anyField(text, isTelemetry); }
 
 bool hasGpsFields(const QString &text)
 {
@@ -196,10 +199,7 @@ bool hasGForceField(const QString &text)
     return anyField(text, [](Field f) { return f == Field::G; });
 }
 
-int leanDegrees(double leanDeg)
-{
-    return int(std::lround(leanDeg));
-}
+int leanDegrees(double leanDeg) { return int(std::lround(leanDeg)); }
 
 QString leanSide(int degrees)
 {
@@ -241,8 +241,8 @@ Units defaultUnits(const QLocale &locale)
     return {SpeedUnit::Mph, AltitudeUnit::Feet};
 }
 
-QString withFields(const QString &text, const QDateTime &at, const QLocale &locale,
-                   Hours hours, const std::optional<Telemetry::Values> &gps, Units units,
+QString withFields(const QString &text, const QDateTime &at, const QLocale &locale, Hours hours,
+                   const std::optional<Telemetry::Values> &gps, Units units,
                    const std::optional<MotionTelemetry::Values> &motion)
 {
     if (!text.contains(QLatin1Char('{')))
@@ -264,10 +264,11 @@ QString withFields(const QString &text, const QDateTime &at, const QLocale &loca
         qsizetype length = 0;
         const Field f = fieldAt(text, i, &length);
         switch (f) {
-        case Field::None: out += ch; continue;
+        case Field::None:
+            out += ch;
+            continue;
         case Field::Time:
-            out += at.isValid() ? locale.toString(at.time(), timeFormat)
-                                : QStringLiteral("--:--");
+            out += at.isValid() ? locale.toString(at.time(), timeFormat) : QStringLiteral("--:--");
             break;
         case Field::TimeSeconds:
             out += at.isValid() ? locale.toString(at.time(), secondsFormat(timeFormat))
@@ -280,9 +281,15 @@ QString withFields(const QString &text, const QDateTime &at, const QLocale &loca
         case Field::Speed:
         case Field::Altitude:
         case Field::Heading:
-        case Field::Compass: out += gpsValue(f, gps, units, locale); break;
-        case Field::Lean: out += leanText(motion, locale); break;
-        case Field::G: out += gText(motion, locale); break;
+        case Field::Compass:
+            out += gpsValue(f, gps, units, locale);
+            break;
+        case Field::Lean:
+            out += leanText(motion, locale);
+            break;
+        case Field::G:
+            out += gText(motion, locale);
+            break;
         }
         i += length - 1;
     }

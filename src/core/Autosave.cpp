@@ -7,7 +7,8 @@
 #include <QSaveFile>
 
 Autosave::Autosave(Project *project, int intervalMs, QObject *parent)
-    : QObject(parent), m_project(project)
+    : QObject(parent)
+    , m_project(project)
 {
     m_timer.setInterval(intervalMs);
     connect(&m_timer, &QTimer::timeout, this, &Autosave::tick);
@@ -46,8 +47,8 @@ bool Autosave::hasRecovery(const QString &projectFile)
     if (!project.exists())
         return true;
     QFile in(recovery.filePath());
-    const QByteArray base = in.open(QIODevice::ReadOnly) ? Project::recoveryBase(in.readAll())
-                                                         : QByteArray();
+    const QByteArray base =
+        in.open(QIODevice::ReadOnly) ? Project::recoveryBase(in.readAll()) : QByteArray();
     if (!base.isEmpty()) {
         // Made from the project as it's saved now, or a save came after it.
         // A project file that can't be read or isn't a project doesn't say:

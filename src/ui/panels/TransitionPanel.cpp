@@ -8,7 +8,8 @@
 
 #include <cmath>
 
-TransitionPanel::TransitionPanel(QWidget *parent) : SettingsPanel(tr("Transition"), parent)
+TransitionPanel::TransitionPanel(QWidget *parent)
+    : SettingsPanel(tr("Transition"), parent)
 {
     m_cut = new QLabel(this);
     m_cut->setObjectName(QStringLiteral("transitionCut"));

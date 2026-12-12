@@ -18,8 +18,8 @@ struct ClipSyncResult {
     bool ok = false;
     double adjustMs = 0.0; // GyroStabilizer::build(..., syncAdjustSec = adjustMs / 1000)
     int cellsUsed = 0;
-    double improvement = 0.0; // 1 - residual(best) / residual(0)
-    std::string message;      // why it failed, or a one-line summary
+    double improvement = 0.0;                      // 1 - residual(best) / residual(0)
+    std::string message;                           // why it failed, or a one-line summary
     MeasureFailure failure = MeasureFailure::None; // why not ok
 };
 
@@ -28,11 +28,10 @@ struct ClipSyncResult {
 // `lensGuard` selects the stitch's lens profile, as in the preview;
 // `calibration` the camera's own lens calibration (null: the file's).
 // `imu`: where its IMU track comes from (empty: read from the file).
-ClipSyncResult MeasureClipSync(const std::string& clipPath, int64_t trimInMs, int64_t trimOutMs,
-                               const std::atomic<bool>* cancel = nullptr,
-                               PreviewStitchConfig::LensGuard lensGuard =
-                                   PreviewStitchConfig::LensGuard::Premium,
-                               const LensCalibration* calibration = nullptr,
-                               const ImuWait& imu = {});
+ClipSyncResult
+MeasureClipSync(const std::string &clipPath, int64_t trimInMs, int64_t trimOutMs,
+                const std::atomic<bool> *cancel = nullptr,
+                PreviewStitchConfig::LensGuard lensGuard = PreviewStitchConfig::LensGuard::Premium,
+                const LensCalibration *calibration = nullptr, const ImuWait &imu = {});
 
 } // namespace stitch

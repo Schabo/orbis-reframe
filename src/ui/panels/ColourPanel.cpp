@@ -208,7 +208,8 @@ void ColourPanel::setState(const ColorGrade &grade)
     m_saturation->setValue(saturation);
     m_saturationValue->setText(tr("%1%").arg(saturation));
 
-    const int temperature = std::clamp(int(std::lround(grade.temperature)), kMinPercent, kMaxPercent);
+    const int temperature =
+        std::clamp(int(std::lround(grade.temperature)), kMinPercent, kMaxPercent);
     m_temperature->setValue(temperature);
     m_temperatureValue->setText(tr("%1%").arg(temperature));
 
@@ -273,10 +274,7 @@ void ColourPanel::setLutWanted(const QString &why)
     }
 }
 
-void ColourPanel::setCanPaste(bool canPaste)
-{
-    m_paste->setEnabled(canPaste);
-}
+void ColourPanel::setCanPaste(bool canPaste) { m_paste->setEnabled(canPaste); }
 
 void ColourPanel::emitIfEdited()
 {

@@ -56,8 +56,8 @@ constexpr double kSeamFadeSpreadDeg = 1.5;
 constexpr double kSeamFadeSmoothDeg = 1.5;
 
 // The patch centres' rows on a grid: how many, and centre r's strip row.
-int SeamFadeRows(const SeamFlowGrid& g);
-int SeamFadeRowY(const SeamFlowGrid& g, int r);
+int SeamFadeRows(const SeamFlowGrid &g);
+int SeamFadeRowY(const SeamFlowGrid &g, int r);
 
 // One frame's patch means of both lenses, each warped by its share of
 // `field` -- the frame's own flow, before the window: a frame's means are
@@ -70,14 +70,15 @@ struct SeamFadeFrame {
     SeamFlowGrid grid;
     std::vector<float> mean[2];
 };
-void MeasureSeamFadeFrame(const SeamFlowStrips& raw, const SeamFlowField& field, SeamFadeFrame& out);
+void MeasureSeamFadeFrame(const SeamFlowStrips &raw, const SeamFlowField &field,
+                          SeamFadeFrame &out);
 
 // The fade's share per strip column from one frame's patch means and the
 // seam colour blend's table (StitchGpuParams::seamColour's layout, log
 // lens 0 / lens 1; each lens moved half of it, as the stitch does): the
 // largest difference over the patches across the seam, from kSeamFadeLo
 // (0) to kSeamFadeHi (1). Before the window and the smoothing.
-void SeamFadeShares(const SeamFadeFrame& f, const float* seamColour, std::vector<float>& share);
+void SeamFadeShares(const SeamFadeFrame &f, const float *seamColour, std::vector<float> &share);
 
 // The last kSeamFlowFrames frames' patch means, as SeamFlowWindow holds
 // their fields. Frames come in play order; a gap (a seek) is the caller's
@@ -90,7 +91,7 @@ public:
     // The share per column into `share` (cols values; empty with no frame):
     // frame k before the newest counts 1 - k / kSeamFlowFrames of its own,
     // the largest wins; spread and smoothed along the seam.
-    void solve(const float* seamColour, std::vector<float>& share) const;
+    void solve(const float *seamColour, std::vector<float> &share) const;
 
 private:
     std::deque<SeamFadeFrame> frames_;
@@ -98,6 +99,6 @@ private:
 
 // The spread and the smoothing along the seam, in place (cols values, x
 // wraps round): SeamFadeWindow::solve's last step, shared with the GPU's.
-void SeamFadeAlongSeam(const SeamFlowGrid& g, std::vector<float>& share);
+void SeamFadeAlongSeam(const SeamFlowGrid &g, std::vector<float> &share);
 
 } // namespace orbiscore

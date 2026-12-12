@@ -24,8 +24,9 @@ std::unique_ptr<NoiseFilter> makeNoiseFilter(NoiseMode mode, int sampleRate, int
     case NoiseMode::VoiceAmbience:
 #ifdef ORBISCORE_HAVE_VOICE
         return std::make_unique<VoiceIsolator>(sampleRate, channels,
-                                               mode == NoiseMode::Voice ? VoiceIsolator::Kind::VoiceOnly
-                                                                        : VoiceIsolator::Kind::VoiceAmbience);
+                                               mode == NoiseMode::Voice
+                                                   ? VoiceIsolator::Kind::VoiceOnly
+                                                   : VoiceIsolator::Kind::VoiceAmbience);
 #else
         return nullptr; // built without ONNX Runtime: the voice modes do nothing
 #endif
@@ -33,7 +34,7 @@ std::unique_ptr<NoiseFilter> makeNoiseFilter(NoiseMode mode, int sampleRate, int
     return nullptr;
 }
 
-bool voiceModesAvailable(std::string* why)
+bool voiceModesAvailable(std::string *why)
 {
 #ifdef ORBISCORE_HAVE_VOICE
     return VoiceIsolator::available(why);
@@ -44,7 +45,7 @@ bool voiceModesAvailable(std::string* why)
 #endif
 }
 
-bool voiceModesReady(std::string* why)
+bool voiceModesReady(std::string *why)
 {
 #ifdef ORBISCORE_HAVE_VOICE
     return VoiceIsolator::ready(why);

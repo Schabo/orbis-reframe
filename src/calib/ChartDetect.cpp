@@ -33,7 +33,10 @@ struct Job {
 // frames in flight stay a few hundred MB at 8K.
 class JobQueue {
 public:
-    explicit JobQueue(size_t cap) : cap_(cap) {}
+    explicit JobQueue(size_t cap)
+        : cap_(cap)
+    {
+    }
     void push(Job j)
     {
         std::unique_lock<std::mutex> lk(m_);
@@ -41,7 +44,7 @@ public:
         q_.push_back(std::move(j));
         notEmpty_.notify_one();
     }
-    bool pop(Job& j)
+    bool pop(Job &j)
     {
         std::unique_lock<std::mutex> lk(m_);
         notEmpty_.wait(lk, [&] { return !q_.empty() || closed_; });
@@ -67,9 +70,9 @@ private:
     bool closed_ = false;
 };
 
-cv::Mat Grey(const orbiscore::Image& img)
+cv::Mat Grey(const orbiscore::Image &img)
 {
-    const cv::Mat rgb(img.h, img.w, CV_8UC3, const_cast<uint8_t*>(img.rgb.data()));
+    const cv::Mat rgb(img.h, img.w, CV_8UC3, const_cast<uint8_t *>(img.rgb.data()));
     cv::Mat g;
     cv::cvtColor(rgb, g, cv::COLOR_RGB2GRAY);
     return g;
@@ -89,7 +92,7 @@ cv::Point2f CornerFrameOffset()
 {
     static const cv::Point2f offset = [] {
         const ChartImage c = MakeChartImage(32 * (kChartSquaresX + 1), 32 * (kChartSquaresY + 1));
-        const cv::Mat img(c.height, c.width, CV_8UC1, const_cast<uint8_t*>(c.grey.data()));
+        const cv::Mat img(c.height, c.width, CV_8UC1, const_cast<uint8_t *>(c.grey.data()));
         std::vector<cv::Point2f> corners;
         std::vector<int> ids;
         MakeChartDetector().detectBoard(img, corners, ids);
@@ -122,7 +125,7 @@ cv::Point2f CornerFrameOffset()
 
 // The chart's corners in one picture, in the stitch's pixel frame; none
 // when too few are found.
-std::vector<ChartCorner> Detect(cv::aruco::CharucoDetector& det, const cv::Mat& grey)
+std::vector<ChartCorner> Detect(cv::aruco::CharucoDetector &det, const cv::Mat &grey)
 {
     const cv::Point2f offset = CornerFrameOffset();
     std::vector<cv::Point2f> corners;
@@ -139,14 +142,14 @@ std::vector<ChartCorner> Detect(cv::aruco::CharucoDetector& det, const cv::Mat& 
 
 } // namespace
 
-std::vector<ChartCorner> DetectChartInPicture(const uint8_t* grey, int width, int height)
+std::vector<ChartCorner> DetectChartInPicture(const uint8_t *grey, int width, int height)
 {
     cv::aruco::CharucoDetector det = MakeChartDetector();
-    return Detect(det, cv::Mat(height, width, CV_8UC1, const_cast<uint8_t*>(grey)));
+    return Detect(det, cv::Mat(height, width, CV_8UC1, const_cast<uint8_t *>(grey)));
 }
 
-bool DetectChart(const std::string& clipPath, ChartObservations& out, std::string& err,
-                 const std::function<void(double)>& progress, const std::atomic<bool>* cancel,
+bool DetectChart(const std::string &clipPath, ChartObservations &out, std::string &err,
+                 const std::function<void(double)> &progress, const std::atomic<bool> *cancel,
                  int step)
 {
     out = ChartObservations{};
@@ -214,11 +217,11 @@ bool DetectChart(const std::string& clipPath, ChartObservations& out, std::strin
             progress(std::clamp(double(pts.ms) / double(durationMs), 0.0, 1.0));
     }
     queue.close();
-    for (std::thread& t : workers)
+    for (std::thread &t : workers)
         t.join();
-    for (auto& l : out.lens)
+    for (auto &l : out.lens)
         std::sort(l.begin(), l.end(),
-                  [](const ChartView& a, const ChartView& b) { return a.frame < b.frame; });
+                  [](const ChartView &a, const ChartView &b) { return a.frame < b.frame; });
     if (ok && progress)
         progress(1.0);
     return ok;
@@ -228,7 +231,7 @@ bool DetectChart(const std::string& clipPath, ChartObservations& out, std::strin
 // pixel off it, depending on the OpenCV that found them).
 constexpr int kObservationsVersion = 2;
 
-bool WriteChartObservations(const std::string& path, const ChartObservations& obs)
+bool WriteChartObservations(const std::string &path, const ChartObservations &obs)
 {
     std::ofstream f(path);
     if (!f)
@@ -238,16 +241,16 @@ bool WriteChartObservations(const std::string& path, const ChartObservations& ob
       << obs.lensWidth << ' ' << obs.lensHeight << ' ' << obs.fps << ' ' << obs.framesRead << '\n'
       << std::setprecision(3);
     for (int l = 0; l < 2; ++l)
-        for (const ChartView& v : obs.lens[l]) {
+        for (const ChartView &v : obs.lens[l]) {
             f << "F " << l << ' ' << v.frame << ' ' << v.corners.size() << '\n';
-            for (const ChartCorner& c : v.corners)
+            for (const ChartCorner &c : v.corners)
                 f << c.id << ' ' << c.u << ' ' << c.v << '\n';
         }
     f.close();
     return bool(f);
 }
 
-bool ReadChartObservations(const std::string& path, ChartObservations& obs)
+bool ReadChartObservations(const std::string &path, ChartObservations &obs)
 {
     obs = ChartObservations{};
     std::ifstream in(path);
@@ -266,7 +269,7 @@ bool ReadChartObservations(const std::string& path, ChartObservations& obs)
         if (!(in >> lens >> v.frame >> n) || lens < 0 || lens > 1)
             return false;
         v.corners.resize(n);
-        for (ChartCorner& c : v.corners)
+        for (ChartCorner &c : v.corners)
             if (!(in >> c.id >> c.u >> c.v))
                 return false;
         obs.lens[lens].push_back(std::move(v));

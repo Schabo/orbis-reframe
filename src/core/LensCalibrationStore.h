@@ -19,14 +19,14 @@ namespace lenscal {
 // The folder; created on save.
 QString StoreDir();
 
-std::optional<stitch::LensCalibration> Load(const std::string& serial, int lensGuard);
+std::optional<stitch::LensCalibration> Load(const std::string &serial, int lensGuard);
 // Replaces the camera's calibration for its guard. False with `error` set if
 // it can't be written.
-bool Save(const stitch::LensCalibration& c, QString* error = nullptr);
+bool Save(const stitch::LensCalibration &c, QString *error = nullptr);
 // The calibration a clip can use: its camera's for `lensGuard`, if it was
 // measured against the calibration the clip's file carries.
-std::optional<stitch::LensCalibration> ForClip(const std::string& serial, int lensGuard,
-                                               const orbiscore::LensCalibExt& lens0,
-                                               const orbiscore::LensCalibExt& lens1);
+std::optional<stitch::LensCalibration> ForClip(const std::string &serial, int lensGuard,
+                                               const orbiscore::LensCalibExt &lens0,
+                                               const orbiscore::LensCalibExt &lens1);
 
 } // namespace lenscal

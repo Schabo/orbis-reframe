@@ -50,7 +50,7 @@ struct InsetFeed::Stream {
     uint64_t gen = 0; // bumped on every re-anchor request
     bool failed = false;
     bool removed = false;
-    bool reopen = false; // close the reader / picture before the next step
+    bool reopen = false;  // close the reader / picture before the next step
     bool waiting = false; // its picture isn't ready to read yet: until poke()
     // The last read failed with an error, not at the end: the next one waits
     // until `retryAt`.
@@ -67,8 +67,8 @@ struct InsetFeed::Stream {
     // --- decoder thread only ---
     std::unique_ptr<exportpipe::FlatVideoReader> reader;
     std::unique_ptr<exportpipe::PictureSource> picture; // instead, for a 360 view
-    QString openedPath; // or the picture's key
-    bool saidRefused = false; // logged that its picture leaves frames out
+    QString openedPath;                                 // or the picture's key
+    bool saidRefused = false;                           // logged that its picture leaves frames out
     bool open() const { return reader || picture; }
     // At `ms` (`playing` or not), hold the picture shown rather than
     // re-anchor: the anchor's frame was left out. Paused, until the playhead
@@ -235,8 +235,8 @@ std::vector<EquirectViewportWindow::InsetDraw> InsetFeed::frameFor(qint64 clockM
                 d.width = pic.width;
                 d.height = pic.height;
                 const inset::Look look = c.keys.isEmpty() ? c.look : c.keys.sample(c.sourceAt(ms));
-                d.aspect = pic.widthPerSize > 0.0 ? double(pic.width) / std::max(1, pic.height)
-                                                  : c.aspect;
+                d.aspect =
+                    pic.widthPerSize > 0.0 ? double(pic.width) / std::max(1, pic.height) : c.aspect;
                 d.look = pic.widthPerSize > 0.0
                              ? inset::anchored(look, pic.widthPerSize, pic.anchorX)
                              : look;
@@ -244,8 +244,9 @@ std::vector<EquirectViewportWindow::InsetDraw> InsetFeed::frameFor(qint64 clockM
                                       c.outAspect);
                 d.anchorDx = d.look.centerX - look.centerX;
                 d.anchorDy = d.look.centerY - look.centerY;
-                d.look.opacity *= inset::fadeGain(ms - c.startMs, c.spanMs(), c.fadeInMs, c.fadeOutMs) *
-                                  inset::rampGain(ms - c.startMs, c.spanMs(), c.rampFrom, c.rampTo);
+                d.look.opacity *=
+                    inset::fadeGain(ms - c.startMs, c.spanMs(), c.fadeInMs, c.fadeOutMs) *
+                    inset::rampGain(ms - c.startMs, c.spanMs(), c.rampFrom, c.rampTo);
                 d.locked = c.fullFrame;
                 out.push_back(std::move(d));
                 continue;
@@ -350,7 +351,8 @@ bool InsetFeed::work(Stream &s, qint64 target, bool playing)
             return true;
         }
         const double aspect = std::max(0.1, clip.aspect);
-        const int w = aspect >= 1.0 ? kFullFrameMaxSide : int(std::lround(kFullFrameMaxSide * aspect));
+        const int w =
+            aspect >= 1.0 ? kFullFrameMaxSide : int(std::lround(kFullFrameMaxSide * aspect));
         s.picture->setOutputSize(std::max(4, w & ~3),
                                  std::max(2, int(std::lround(w / aspect)) & ~1));
         std::lock_guard<std::mutex> lk(m_mx);
@@ -394,8 +396,8 @@ bool InsetFeed::work(Stream &s, qint64 target, bool playing)
     if (anchor) {
         // The clock is in whole ms (playback isn't on a frame grid).
         const qint64 srcUs = clip.sourceAt(at) * 1000;
-        if (const exportpipe::VideoFrame *v = s.picture ? s.picture->frameAtUs(srcUs)
-                                                        : s.reader->frameAtUs(srcUs)) {
+        if (const exportpipe::VideoFrame *v =
+                s.picture ? s.picture->frameAtUs(srcUs) : s.reader->frameAtUs(srcUs)) {
             f.timelineMs = clip.timelineAt(v->ptsMs);
             f.width = v->width;
             f.height = v->height;
@@ -426,8 +428,9 @@ bool InsetFeed::work(Stream &s, qint64 target, bool playing)
         }
     }
     if (refused && !std::exchange(s.saidRefused, true))
-        std::fprintf(stderr, "[inset] %s: frames with more privacy regions than the blur takes "
-                             "are left out (%s)\n",
+        std::fprintf(stderr,
+                     "[inset] %s: frames with more privacy regions than the blur takes "
+                     "are left out (%s)\n",
                      qPrintable(clip.path), s.picture->lastError().c_str());
 
     bool firstFailure = false;
@@ -444,8 +447,8 @@ bool InsetFeed::work(Stream &s, qint64 target, bool playing)
             // The anchor stays wanted, or the read goes on from the failed
             // frame; the picture shown stays up.
             firstFailure = !std::exchange(s.readFailed, true);
-            s.retryAt = std::chrono::steady_clock::now() +
-                        (playing ? kReadRetryPlaying : kReadRetryPaused);
+            s.retryAt =
+                std::chrono::steady_clock::now() + (playing ? kReadRetryPlaying : kReadRetryPaused);
         } else {
             readsAgain = got && std::exchange(s.readFailed, false);
             if (anchor) {
@@ -504,8 +507,8 @@ void InsetFeed::decoderLoop()
                             return true;
                         continue;
                     }
-                    if (live && (s->needAnchor ||
-                                 (m_playing && !s->eof && s->queue.size() < kAhead)))
+                    if (live &&
+                        (s->needAnchor || (m_playing && !s->eof && s->queue.size() < kAhead)))
                         return true;
                 }
                 return false;

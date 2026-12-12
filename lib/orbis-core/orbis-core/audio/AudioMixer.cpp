@@ -8,14 +8,18 @@
 
 namespace orbiscore {
 
-AudioMixer::AudioMixer(int sampleRate, int channels) : m_rate(sampleRate), m_channels(channels) {}
+AudioMixer::AudioMixer(int sampleRate, int channels)
+    : m_rate(sampleRate)
+    , m_channels(channels)
+{
+}
 
 AudioMixer::~AudioMixer() = default;
 
 void AudioMixer::setClips(std::vector<MixClip> clips)
 {
     m_voices.clear();
-    for (MixClip& c : clips) {
+    for (MixClip &c : clips) {
         if (c.lengthFrames <= 0 || c.gain <= 0.0f)
             continue;
         Voice v;
@@ -24,12 +28,12 @@ void AudioMixer::setClips(std::vector<MixClip> clips)
     }
 }
 
-void AudioMixer::mixInto(float* out, int64_t start, int64_t frames)
+void AudioMixer::mixInto(float *out, int64_t start, int64_t frames)
 {
     const int64_t end = start + frames;
     const size_t ch = static_cast<size_t>(m_channels);
-    for (Voice& v : m_voices) {
-        const MixClip& c = v.clip;
+    for (Voice &v : m_voices) {
+        const MixClip &c = v.clip;
         const int64_t clipEnd = c.startFrame + c.lengthFrames;
         if (clipEnd <= start) {
             v.reader.reset(); // played out: let go of the file until a seek back
@@ -56,7 +60,7 @@ void AudioMixer::mixInto(float* out, int64_t start, int64_t frames)
         v.reader->read(m_tmp.data(), n);
         v.nextFrame = b;
 
-        float* dst = out + (a - start) * static_cast<int64_t>(ch);
+        float *dst = out + (a - start) * static_cast<int64_t>(ch);
         for (int64_t i = 0; i < n; ++i) {
             const int64_t local = a - c.startFrame + i; // frames into the clip
             float g = c.gain;
@@ -71,7 +75,7 @@ void AudioMixer::mixInto(float* out, int64_t start, int64_t frames)
     }
 }
 
-void AudioMixer::limit(float* pcm, int64_t samples)
+void AudioMixer::limit(float *pcm, int64_t samples)
 {
     constexpr float kT = 0.891251f; // -1 dBFS
     constexpr float kRoom = 1.0f - kT;

@@ -9,7 +9,7 @@
 
 namespace subjecttrack {
 
-Result run(const Request& req, const std::atomic<bool>& stop, const FrameFn& onFrame)
+Result run(const Request &req, const std::atomic<bool> &stop, const FrameFn &onFrame)
 {
     const core::GpuJobScope gpuJob;
     using Clock = std::chrono::steady_clock;

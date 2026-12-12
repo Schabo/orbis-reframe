@@ -49,7 +49,10 @@ QString screenshotsDir(const QString &projectFile);
 // What a .cube file is for: a clip's LUT in the Colour section (log or HDR
 // to Rec.709) or a colour look among its effects. Each has its own folder,
 // so the Colour section and the look offer their own files.
-enum class LutUse { Clip, Look };
+enum class LutUse {
+    Clip,
+    Look
+};
 
 // luts/ or looks/.
 QString lutsDir(const QString &projectFile, LutUse use = LutUse::Clip);
@@ -75,7 +78,8 @@ struct ZippedLut {
 // Rec.709 ones, or of all when none says 709 -- makers ship one per target
 // and size, and Rec.709 is what a normal export is in. Empty, with *error
 // set, when the zip can't be read or has no .cube in it.
-QList<ZippedLut> lutsInZip(const QString &zipFile, int *preferred = nullptr, QString *error = nullptr);
+QList<ZippedLut> lutsInZip(const QString &zipFile, int *preferred = nullptr,
+                           QString *error = nullptr);
 
 // The .cube `entry` unpacked from the zip at `zipFile`, checked to be a LUT
 // we can use, and put into the project's luts/ (or looks/) folder like

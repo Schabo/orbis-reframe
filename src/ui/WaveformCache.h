@@ -16,8 +16,8 @@
 // background thread (orbiscore::ComputeAudioPeaks) and kept in memory and on disk
 // (keyed by path + size + mtime + stream, and a split recording's other
 // parts; the open project's cache/ folder, or the user cache for an untitled
-// or loose project), so reopening a project doesn't rescan. peaks() never blocks: it returns null and starts the
-// scan, and ready() fires when it's done.
+// or loose project), so reopening a project doesn't rescan. peaks() never blocks: it returns null
+// and starts the scan, and ready() fires when it's done.
 class WaveformCache : public QObject {
     Q_OBJECT
 

@@ -24,10 +24,10 @@ struct ClipAxisMapResult : orbiscore::AxisMapFitResult {
     MeasureFailure failure = MeasureFailure::None;
 };
 
-ClipAxisMapResult MeasureClipAxisMap(const std::string& clipPath, int64_t trimInMs,
-                                     int64_t trimOutMs, const std::atomic<bool>* cancel = nullptr,
-                                     PreviewStitchConfig::LensGuard lensGuard =
-                                         PreviewStitchConfig::LensGuard::Premium,
-                                     const LensCalibration* calibration = nullptr);
+ClipAxisMapResult MeasureClipAxisMap(
+    const std::string &clipPath, int64_t trimInMs, int64_t trimOutMs,
+    const std::atomic<bool> *cancel = nullptr,
+    PreviewStitchConfig::LensGuard lensGuard = PreviewStitchConfig::LensGuard::Premium,
+    const LensCalibration *calibration = nullptr);
 
 } // namespace stitch

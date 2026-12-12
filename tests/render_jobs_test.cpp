@@ -51,12 +51,12 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
-    do {                                                                                            \
-        if (!(cond)) {                                                                              \
+#define CHECK(cond)                                                                                \
+    do {                                                                                           \
+        if (!(cond)) {                                                                             \
             std::fprintf(stderr, "%s:%d: CHECK(%s) failed\n", __FILE__, __LINE__, #cond);          \
-            ++g_failures;                                                                           \
-        }                                                                                           \
+            ++g_failures;                                                                          \
+        }                                                                                          \
     } while (0)
 
 bool near(double a, double b, double eps = 1e-4) { return std::abs(a - b) < eps; }
@@ -82,8 +82,8 @@ inset::Rect titleRect(const exportpipe::InsetClipJob &j, qint64 localMs, int out
     const exportpipe::Still pic = j.still->at(localMs);
     if (still)
         *still = pic;
-    const inset::Look l = inset::anchored(j.lookAt(j.trimInMs + localMs), pic.widthPerSize,
-                                          pic.anchorX);
+    const inset::Look l =
+        inset::anchored(j.lookAt(j.trimInMs + localMs), pic.widthPerSize, pic.anchorX);
     return inset::place(l, {}, double(pic.width) / pic.height, outW, outH);
 }
 
@@ -156,7 +156,8 @@ void testOverlays()
 
     const PrivacyBlur privacy;
     const std::vector<InsetFeed::Clip> feed = renderjobs::insetFeed(t, 1920, 1080, privacy);
-    const std::vector<exportpipe::InsetClipJob> jobs = renderjobs::insetJobs(t, 1920, 1080, privacy);
+    const std::vector<exportpipe::InsetClipJob> jobs =
+        renderjobs::insetJobs(t, 1920, 1080, privacy);
     CHECK(feed.size() == 2 && jobs.size() == 2);
     if (feed.size() != 2 || jobs.size() != 2)
         return;
@@ -193,7 +194,8 @@ void testTitles()
 
     const PrivacyBlur privacy;
     const std::vector<InsetFeed::Clip> feed = renderjobs::insetFeed(t, 1920, 1080, privacy);
-    const std::vector<exportpipe::InsetClipJob> jobs = renderjobs::insetJobs(t, 1920, 1080, privacy);
+    const std::vector<exportpipe::InsetClipJob> jobs =
+        renderjobs::insetJobs(t, 1920, 1080, privacy);
     CHECK(feed.size() == 1 && jobs.size() == 1);
     if (feed.size() != 1 || jobs.size() != 1)
         return;
@@ -201,7 +203,7 @@ void testTitles()
     CHECK(f.id == id && f.path.isEmpty() && f.still);
     const exportpipe::Still fp = f.still->at(0);
     CHECK(fp.rgba && fp.width > 0 && fp.height > 0);
-    CHECK(fp.width > fp.height); // a single line of text is wider than tall
+    CHECK(fp.width > fp.height);         // a single line of text is wider than tall
     CHECK(f.still->nextChange(0) == -1); // the same all along
     // Some of the picture is text, some clear.
     int opaque = 0, clear = 0;
@@ -296,7 +298,8 @@ void testTitleMotion()
     const int id = t.addTitleClip(v, 2000, style, 4000, title::defaultLook(), m);
     const PrivacyBlur privacy;
     const std::vector<InsetFeed::Clip> feed = renderjobs::insetFeed(t, 1920, 1080, privacy);
-    const std::vector<exportpipe::InsetClipJob> jobs = renderjobs::insetJobs(t, 1920, 1080, privacy);
+    const std::vector<exportpipe::InsetClipJob> jobs =
+        renderjobs::insetJobs(t, 1920, 1080, privacy);
     CHECK(feed.size() == 1 && jobs.size() == 1);
     if (feed.size() != 1 || jobs.size() != 1)
         return;
@@ -385,7 +388,7 @@ void testTypeOn()
         style.outline.on = true;
         const titlerender::Picture full = titlerender::render(style, 60);
         const titlerender::Picture none = titlerender::render(style, 60, 0);
-        const titlerender::Picture some = titlerender::render(style, 60, 3); // "Typ"
+        const titlerender::Picture some = titlerender::render(style, 60, 3);   // "Typ"
         const titlerender::Picture line2 = titlerender::render(style, 60, 13); // + "\nslo"
         const titlerender::Picture all = titlerender::render(style, 60, 16);
         CHECK(all.rgba == full.rgba); // every letter: the full picture
@@ -486,7 +489,8 @@ void testTypeOnFeedVsExport()
     const int id = t.addTitleClip(v, 2000, style, 4000, look, m);
     const PrivacyBlur privacy;
     const std::vector<InsetFeed::Clip> feed = renderjobs::insetFeed(t, 1920, 1080, privacy);
-    const std::vector<exportpipe::InsetClipJob> jobs = renderjobs::insetJobs(t, 1920, 1080, privacy);
+    const std::vector<exportpipe::InsetClipJob> jobs =
+        renderjobs::insetJobs(t, 1920, 1080, privacy);
     CHECK(feed.size() == 1 && jobs.size() == 1);
     if (feed.size() != 1 || jobs.size() != 1)
         return;
@@ -593,7 +597,7 @@ void testSourceTimeMap()
     CHECK(map.spans()[1].path == "/c/b.insv");
     CHECK(map.sourceMs(0, 0) == 2000 && map.sourceMs(0, 7999) == 9999);
     CHECK(map.sourceMs(1, 8000) == 3000 && map.sourceMs(1, 9000) == 5000); // double speed
-    CHECK(map.sourceMs(1, 20000) == 13000); // clamped to the span
+    CHECK(map.sourceMs(1, 20000) == 13000);                                // clamped to the span
     CHECK(map.sourceMs(2, 13000) == 0);
     CHECK(map.timelineMsAt(1, 8000, 5000) == 9000);
     CHECK(map.timelineMsAt(1, 8000, 5001) == 9001); // 5002 there: the first that reaches it
@@ -691,11 +695,14 @@ void testClockFeedVsExport()
     inset::Look look = title::defaultLook();
     look.centerX = 0.95f;
     const int id = t.addTitleClip(v, 1000, style, 4000, look);
-    const int none = t.addTitleClip(t.addTrack(Track::Kind::Video, "Date"), 0, [] {
-        title::Style s;
-        s.text = "{date}";
-        return s;
-    }(), 2000);
+    const int none = t.addTitleClip(
+        t.addTrack(Track::Kind::Video, "Date"), 0,
+        [] {
+            title::Style s;
+            s.text = "{date}";
+            return s;
+        }(),
+        2000);
     renderjobs::FieldSources rec;
     rec.recorded.insert("/c/a.insv", QDateTime(QDate(2025, 8, 16), QTime(10, 0, 0)));
     const PrivacyBlur privacy;
@@ -767,7 +774,7 @@ void testGpsFields()
     CHECK(fields("{heading}|{heading:compass}", v, metric, gb) == QString("45\u00b0|NE"));
     v.altitudeM = 1234.4;
     CHECK(fields("{altitude}", v, metric, de) == "1.234 m"); // as the locale writes numbers
-    v.speedMps = 0.4; // GPS jitter standing still
+    v.speedMps = 0.4;                                        // GPS jitter standing still
     v.headingDeg = 359.6;
     CHECK(fields("{speed} {heading} {heading:compass}", v) == QString("0 km/h 0\u00b0 N"));
     v.speedMps = 0.5;
@@ -817,7 +824,7 @@ void testGpsClock()
     CHECK(clock.gpsAt(0) && near(clock.gpsAt(0)->speedMps, 12.0, 1e-9)); // source 2 s
     CHECK(clock.gpsAt(7500) && near(clock.gpsAt(7500)->altitudeM, 109.5, 1e-9));
     CHECK(!clock.gpsAt(8000) && !clock.gpsAt(30000)); // b: no GPS
-    CHECK(!clock.at(0).isValid());                     // and no recording time
+    CHECK(!clock.at(0).isValid());                    // and no recording time
 
     title::Style style;
     style.text = "{speed}";
@@ -829,8 +836,7 @@ void testGpsClock()
     for (qint64 ms = 0; ms < 9000; ms += 41) {
         const QString now = src.textAt(ms);
         qint64 expect = -1;
-        for (qint64 u = ms + 1; u <= std::min<qint64>(9000, ms + TitleSource::kGpsLookaheadMs);
-             ++u)
+        for (qint64 u = ms + 1; u <= std::min<qint64>(9000, ms + TitleSource::kGpsLookaheadMs); ++u)
             if (src.textAt(u) != now) {
                 expect = u;
                 break;
@@ -871,10 +877,10 @@ void testMotionClock()
     CHECK(at(0) && near(at(0)->leanDeg, 2.0, 1e-4)); // source 2 s
     CHECK(at(7500) && near(at(7500)->lateralG, 0.095, 1e-6) &&
           near(at(7500)->forwardG, -0.095, 1e-6));
-    CHECK(at(8000) && near(at(8000)->leanDeg, 0.0, 1e-4));  // b from its start ...
+    CHECK(at(8000) && near(at(8000)->leanDeg, 0.0, 1e-4));    // b from its start ...
     CHECK(at(13000) && near(at(13000)->leanDeg, 10.0, 1e-4)); // ... at twice the speed
-    CHECK(!at(18000) && !at(30000)); // c: none
-    CHECK(!clock.gpsAt(0));          // and no GPS
+    CHECK(!at(18000) && !at(30000));                          // c: none
+    CHECK(!clock.gpsAt(0));                                   // and no GPS
 }
 
 std::shared_ptr<const Telemetry> movingTelemetry();
@@ -956,8 +962,8 @@ void testTelemetryCache()
         std::lock_guard<std::mutex> wait(gate);
         camera::ClipTelemetry t;
         if (path == "/c/ride.insv") {
-            t.gps = orbiscore::GpsTrack{{{0, 59.0, 18.0, 10.0, 90.0, 5.0},
-                                         {1000, 59.0, 18.0, 11.0, 90.0, 5.0}}};
+            t.gps = orbiscore::GpsTrack{
+                {{0, 59.0, 18.0, 10.0, 90.0, 5.0}, {1000, 59.0, 18.0, 11.0, 90.0, 5.0}}};
             t.motion = rampMotion(2);
         }
         return t;
@@ -1105,9 +1111,7 @@ void testTelemetryCacheTracks()
         std::atomic<int> calls{0};
         std::shared_ptr<const orbiscore::ImuTrack> waited =
             std::make_shared<const orbiscore::ImuTrack>();
-        std::thread waiter([&] {
-            waited = wait([&](double) { return ++calls < 3; });
-        });
+        std::thread waiter([&] { waited = wait([&](double) { return ++calls < 3; }); });
         waiter.join(); // it would hang here if the stop weren't heard
         CHECK(!waited && calls == 3 && cache.pending("/c/d.360"));
         gate.unlock();
@@ -1137,7 +1141,7 @@ void testTelemetryCacheTracks()
         // reads the file as it is then, once, and whoever waited for it (an
         // export about to stabilize the clip) gets that track, not nothing.
         gate.lock();
-        cache.readings("/c/f.360"); // being read
+        cache.readings("/c/f.360");                                          // being read
         const TelemetryCache::TrackWait gWait = cache.trackWait("/c/g.360"); // waits its turn
         for (int i = 0; i < 200 && reads < 8; ++i)
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -1242,10 +1246,10 @@ void testTracksOnRealClips(const std::filesystem::path &root)
         const auto b = ReframeExportController::buildStabilizer(*direct, config, 0.0);
         CHECK(a && b);
         int same = 0, looked = 0;
-        const double end = direct->samples.size() > 1
-                               ? (direct->samples.back().timestamp -
-                                  direct->samples.front().timestamp) * 1e-6
-                               : 0.0;
+        const double end =
+            direct->samples.size() > 1
+                ? (direct->samples.back().timestamp - direct->samples.front().timestamp) * 1e-6
+                : 0.0;
         for (double t = 0.0; a && b && t < end; t += end / 200.0, ++looked) {
             float ma[3][3], mb[3][3];
             a->correctionMatrix(t, ma);
@@ -1316,7 +1320,8 @@ void testGpsFeedVsExport()
     renderjobs::FieldSources sources;
     sources.gps.insert("/c/a.insv", rampTelemetry());
     const PrivacyBlur privacy;
-    const std::vector<InsetFeed::Clip> feed = renderjobs::insetFeed(t, 1920, 1080, privacy, sources);
+    const std::vector<InsetFeed::Clip> feed =
+        renderjobs::insetFeed(t, 1920, 1080, privacy, sources);
     const std::vector<exportpipe::InsetClipJob> jobs =
         renderjobs::insetJobs(t, 1920, 1080, privacy, sources);
     CHECK(feed.size() == 1 && jobs.size() == 1);
@@ -1370,7 +1375,7 @@ void testGaugeReadings()
     dial.max = 40.0; // past the end: the needle there, the number as it is
     const gaugerender::Reading over = gaugerender::readingOf(dial, v, 200);
     CHECK(over.number == 45 && near(over.position, 40.0, 0.06)); // to the half pixel
-    v.speedMps = 0.4; // standing still
+    v.speedMps = 0.4;                                            // standing still
     CHECK(gaugerender::readingOf(dial, v, 200).number == 0);
     gauge::Style bar;
     bar.kind = gauge::Kind::Bar;
@@ -1544,8 +1549,8 @@ void testRoute()
     // In metres, east and north: b covers the whole track, a's trim only
     // part of it; 0.0002 degrees east a second at 59 degrees north is
     // 11.5 m, 0.0001 north 11.1 m.
-    const double east = 6371000.0 * std::numbers::pi / 180.0 *
-                        std::cos(59.001 * std::numbers::pi / 180.0);
+    const double east =
+        6371000.0 * std::numbers::pi / 180.0 * std::cos(59.001 * std::numbers::pi / 180.0);
     CHECK(near(sb.back().x - sb.front().x, 19.998 * 2e-4 * east, 0.5));
     CHECK(near((sb.back().y - sb.front().y) / (sb.back().x - sb.front().x),
                0.5 * 6371000.0 * std::numbers::pi / 180.0 / east, 1e-3));
@@ -1588,8 +1593,8 @@ void testRoute()
     still.fitExtent();
     gaugerender::Route outside = still;
     for (gaugerender::Route::Point &q : outside.stretches.front())
-        q.x = 5000.0; // drawn off the picture
-    outside.key = 80; // its extent left at the first one's
+        q.x = 5000.0;          // drawn off the picture
+    outside.key = 80;          // its extent left at the first one's
     gaugerender::Reading away; // no dot
     CHECK(*gaugerender::render(style, 200, away, &still).rgba !=
           *gaugerender::render(style, 200, away, &outside).rgba);
@@ -1723,7 +1728,8 @@ void testGaugeFeedVsExport()
     renderjobs::FieldSources sources;
     sources.gps.insert("/c/a.insv", rampTelemetry());
     const PrivacyBlur privacy;
-    const std::vector<InsetFeed::Clip> feed = renderjobs::insetFeed(t, 1920, 1080, privacy, sources);
+    const std::vector<InsetFeed::Clip> feed =
+        renderjobs::insetFeed(t, 1920, 1080, privacy, sources);
     const std::vector<exportpipe::InsetClipJob> jobs =
         renderjobs::insetJobs(t, 1920, 1080, privacy, sources);
     CHECK(feed.size() == 1 && jobs.size() == 1);
@@ -1795,7 +1801,8 @@ void testTransitions()
 
     const PrivacyBlur privacy;
     const std::vector<InsetFeed::Clip> feed = renderjobs::insetFeed(t, 1920, 1080, privacy);
-    const std::vector<exportpipe::InsetClipJob> jobs = renderjobs::insetJobs(t, 1920, 1080, privacy);
+    const std::vector<exportpipe::InsetClipJob> jobs =
+        renderjobs::insetJobs(t, 1920, 1080, privacy);
     // The flat clip's own layer, then the four transition layers.
     CHECK(feed.size() == 5 && jobs.size() == 5);
     if (feed.size() != 5 || jobs.size() != 5)
@@ -1887,7 +1894,7 @@ void testTransitions()
     const exportpipe::Still bp = black.still->at(0);
     CHECK(bp.width > 0 && bp.rgba->size() == size_t(bp.width * bp.height * 4));
     CHECK(bp.rgba->at(0) == 0 && bp.rgba->at(3) == 255); // opaque black
-    CHECK(bp.widthPerSize == 0.0); // fills the layer
+    CHECK(bp.widthPerSize == 0.0);                       // fills the layer
     CHECK(dipJobs[1].still == black.still && dipJobs[1].rampTo == 1.0f &&
           dipJobs[1].startMs == 7500);
     mix = renderjobs::mixClips(t);
@@ -1906,16 +1913,17 @@ void testTransitions()
 // the same frame -- graphics memory full for a while.
 class BusyPicture : public exportpipe::PictureSource {
 public:
-    static constexpr int64_t kFrameUs = 40000, kBusyFromMs = 1000, kBusyToMs = 1480,
-                             kEndMs = 3000;
+    static constexpr int64_t kFrameUs = 40000, kBusyFromMs = 1000, kBusyToMs = 1480, kEndMs = 3000;
     BusyPicture(std::atomic<int> &reads, std::atomic<int> &seeks,
                 std::atomic<int> *failures = nullptr)
-        : m_reads(reads), m_seeks(seeks), m_failures(failures)
+        : m_reads(reads)
+        , m_seeks(seeks)
+        , m_failures(failures)
     {
     }
     bool open(std::string &, const std::atomic<bool> *) override { return true; }
     double fps() const override { return 1e6 / kFrameUs; }
-    void setOutputSize(int, int) override {}
+    void setOutputSize(int, int) override { }
     const exportpipe::VideoFrame *frameAtUs(int64_t us) override
     {
         m_refused = false;
@@ -2329,9 +2337,9 @@ void testClipJob(const QString &dir)
     CHECK(job.seamCorrection.lens1RotDeg[1] == 0.25); // measured under Premium (2), the clip's
     CHECK(job.lensGuard == stitch::PreviewStitchConfig::LensGuard::Premium &&
           job.stitchMethod == stitch::PreviewStitchConfig::Method::New); // a new clip's
-    CHECK(!job.stab);    // stabilization off
-    CHECK(!job.poseAt);  // no keys: looking straight ahead
-    CHECK(!job.blur);    // no blur
+    CHECK(!job.stab);                                                    // stabilization off
+    CHECK(!job.poseAt); // no keys: looking straight ahead
+    CHECK(!job.blur);   // no blur
     SourceStitch fileStitch = t.clipAt(0).sourceStitch;
     fileStitch.lensGuard = stitch::PreviewStitchConfig::LensGuard::Standard;
     fileStitch.stitchMethod = stitch::PreviewStitchConfig::Method::FixedSeam;
@@ -2410,8 +2418,7 @@ void testProjectFileAt(const QString &dir)
     CHECK(projectFileAt(part, pool, project) == part);
     CHECK(projectFileAt(music, pool, project) == music);
     CHECK(projectFileAt(project, pool, project) == project);
-    CHECK(projectFileAt(d + "/./VID_10_001.insv", pool, project) ==
-          companion);
+    CHECK(projectFileAt(d + "/./VID_10_001.insv", pool, project) == companion);
     CHECK(projectFileAt(other, pool, project).isEmpty()); // replacing an export is fine
     CHECK(projectFileAt(QDir(d).filePath("new.mp4"), pool, project).isEmpty());
     CHECK(projectFileAt(other, pool, QString()).isEmpty()); // an unsaved project

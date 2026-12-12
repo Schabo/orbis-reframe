@@ -19,7 +19,10 @@ class AnimationPanel : public SettingsPanel {
     Q_OBJECT
 
 public:
-    enum class Kind { Video, Title };
+    enum class Kind {
+        Video,
+        Title
+    };
     explicit AnimationPanel(Kind kind = Kind::Title, QWidget *parent = nullptr);
     Kind kind() const { return m_kind; }
 

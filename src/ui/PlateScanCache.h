@@ -5,8 +5,8 @@
 // every scan), kept on disk in a cache folder -- named by the file's path,
 // size and modification time, like WaveformCache, and the key -- and in
 // memory once read. A file inside the project folder goes by its path in
-// there, so the scans stay the folder's when it is renamed or moved. The empty key is the one scan per file of the builds
-// before scans were per clip. The folder is the open project's own cache/
+// there, so the scans stay the folder's when it is renamed or moved. The empty key is the one scan
+// per file of the builds before scans were per clip. The folder is the open project's own cache/
 // (projectfolder::cacheDir), so a deleted project folder takes its scans
 // with it; the user cache for an untitled or loose project. GUI thread only.
 

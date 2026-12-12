@@ -13,11 +13,11 @@ constexpr double kPi = std::numbers::pi;
 constexpr double kDeg = kPi / 180.0;
 
 // Strip rows per degree of elevation.
-double RowsPerDeg(const SeamFlowGrid& g) { return (g.rows - 1) / (2.0 * g.stripRad / kDeg); }
+double RowsPerDeg(const SeamFlowGrid &g) { return (g.rows - 1) / (2.0 * g.stripRad / kDeg); }
 
 // Bilinear in a strip (x wraps round, y clamps); false where a tap has no
 // sample (0).
-bool StripSample(const std::vector<uint8_t>& s, int C, int R, double x, double y, double& out)
+bool StripSample(const std::vector<uint8_t> &s, int C, int R, double x, double y, double &out)
 {
     y = std::clamp(y, 0.0, R - 1.0);
     const int y0 = std::min(static_cast<int>(y), R - 2);
@@ -26,8 +26,8 @@ bool StripSample(const std::vector<uint8_t>& s, int C, int R, double x, double y
     const double ax = x - fx;
     const int x0 = ((static_cast<int>(fx) % C) + C) % C;
     const int x1 = (x0 + 1) % C;
-    const uint8_t* r0 = s.data() + static_cast<size_t>(y0) * C;
-    const uint8_t* r1 = r0 + C;
+    const uint8_t *r0 = s.data() + static_cast<size_t>(y0) * C;
+    const uint8_t *r1 = r0 + C;
     if (!r0[x0] || !r0[x1] || !r1[x0] || !r1[x1])
         return false;
     out = (r0[x0] * (1 - ax) + r0[x1] * ax) * (1 - ay) + (r1[x0] * (1 - ax) + r1[x1] * ax) * ay;
@@ -35,7 +35,7 @@ bool StripSample(const std::vector<uint8_t>& s, int C, int R, double x, double y
 }
 } // namespace
 
-int SeamFadeRows(const SeamFlowGrid& g)
+int SeamFadeRows(const SeamFlowGrid &g)
 {
     if (!g.valid())
         return 0;
@@ -44,15 +44,15 @@ int SeamFadeRows(const SeamFlowGrid& g)
     return 2 * reach + 1;
 }
 
-int SeamFadeRowY(const SeamFlowGrid& g, int r)
+int SeamFadeRowY(const SeamFlowGrid &g, int r)
 {
     const int n = SeamFadeRows(g);
     return (g.rows - 1) / 2 + (r - n / 2) * kSeamFadeRowStep;
 }
 
-void MeasureSeamFadeFrame(const SeamFlowStrips& raw, const SeamFlowField& field, SeamFadeFrame& out)
+void MeasureSeamFadeFrame(const SeamFlowStrips &raw, const SeamFlowField &field, SeamFadeFrame &out)
 {
-    const SeamFlowGrid& g = raw.grid;
+    const SeamFlowGrid &g = raw.grid;
     out.grid = g;
     const int C = g.cols, R = g.rows, N = SeamFadeRows(g);
     for (int i = 0; i < 2; ++i)
@@ -78,7 +78,8 @@ void MeasureSeamFadeFrame(const SeamFlowStrips& raw, const SeamFlowField& field,
             field.at(x, y, f);
             double s0, s1;
             if (!StripSample(raw.grey[0], C, R, x + b * f[0] / radX, y + b * f[1] / radY, s0) ||
-                !StripSample(raw.grey[1], C, R, x + (1 - b) * f[2] / radX, y + (1 - b) * f[3] / radY, s1))
+                !StripSample(raw.grey[1], C, R, x + (1 - b) * f[2] / radX,
+                             y + (1 - b) * f[3] / radY, s1))
                 continue;
             const size_t k = static_cast<size_t>(y - yLo) * C + x;
             v[0][k] = static_cast<float>(s0);
@@ -115,9 +116,9 @@ void MeasureSeamFadeFrame(const SeamFlowStrips& raw, const SeamFlowField& field,
     }
 }
 
-void SeamFadeShares(const SeamFadeFrame& f, const float* seamColour, std::vector<float>& share)
+void SeamFadeShares(const SeamFadeFrame &f, const float *seamColour, std::vector<float> &share)
 {
-    const SeamFlowGrid& g = f.grid;
+    const SeamFlowGrid &g = f.grid;
     const int C = g.cols, N = SeamFadeRows(g);
     share.assign(C, 0.0f);
     for (int x = 0; x < C; ++x) {
@@ -132,7 +133,8 @@ void SeamFadeShares(const SeamFadeFrame& f, const float* seamColour, std::vector
             const double a = t - fl;
             constexpr double kLuma[3] = {0.299, 0.587, 0.114};
             for (int c = 0; c < 3; ++c)
-                half += 0.5 * kLuma[c] * (seamColour[b0 * 3 + c] * (1 - a) + seamColour[b1 * 3 + c] * a);
+                half += 0.5 * kLuma[c] *
+                        (seamColour[b0 * 3 + c] * (1 - a) + seamColour[b1 * 3 + c] * a);
         }
         const double g0 = std::exp(-half), g1 = std::exp(half);
         double d = 0.0;
@@ -143,11 +145,12 @@ void SeamFadeShares(const SeamFadeFrame& f, const float* seamColour, std::vector
                 continue;
             d = std::max(d, std::fabs(m0 * g0 - m1 * g1));
         }
-        share[x] = static_cast<float>(std::clamp((d - kSeamFadeLo) / (kSeamFadeHi - kSeamFadeLo), 0.0, 1.0));
+        share[x] = static_cast<float>(
+            std::clamp((d - kSeamFadeLo) / (kSeamFadeHi - kSeamFadeLo), 0.0, 1.0));
     }
 }
 
-void SeamFadeAlongSeam(const SeamFlowGrid& g, std::vector<float>& share)
+void SeamFadeAlongSeam(const SeamFlowGrid &g, std::vector<float> &share)
 {
     const int C = g.cols;
     if (C <= 0 || static_cast<int>(share.size()) != C)
@@ -184,12 +187,12 @@ void SeamFadeWindow::add(SeamFadeFrame f)
         frames_.pop_front();
 }
 
-void SeamFadeWindow::solve(const float* seamColour, std::vector<float>& share) const
+void SeamFadeWindow::solve(const float *seamColour, std::vector<float> &share) const
 {
     share.clear();
     if (frames_.empty())
         return;
-    const SeamFlowGrid& g = frames_.back().grid;
+    const SeamFlowGrid &g = frames_.back().grid;
     share.assign(g.cols, 0.0f);
     std::vector<float> s;
     const int n = static_cast<int>(frames_.size());

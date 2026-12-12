@@ -17,7 +17,7 @@ namespace diag {
 constexpr double kPi = std::numbers::pi;
 
 // In-place iterative radix-2 Cooley-Tukey FFT. a.size() must be a power of two.
-inline void fftRadix2(std::vector<std::complex<double>>& a)
+inline void fftRadix2(std::vector<std::complex<double>> &a)
 {
     const size_t n = a.size();
     if (n < 2)
@@ -47,7 +47,7 @@ inline void fftRadix2(std::vector<std::complex<double>>& a)
 }
 
 struct Spectrum {
-    double binHz = 0.0;      // frequency step between adjacent bins
+    double binHz = 0.0; // frequency step between adjacent bins
     double sampleRateHz = 0.0;
     size_t nUsed = 0;        // real samples before windowing / zero-pad
     std::vector<double> amp; // one-sided amplitude; bin i is frequency i*binHz
@@ -55,7 +55,7 @@ struct Spectrum {
 
 // Linear-detrend, Hann-window, zero-pad to a power of two, FFT, and return the
 // one-sided amplitude spectrum scaled so a pure sinusoid reads ~its amplitude.
-inline Spectrum amplitudeSpectrum(const std::vector<double>& x, double sampleRateHz)
+inline Spectrum amplitudeSpectrum(const std::vector<double> &x, double sampleRateHz)
 {
     Spectrum s;
     s.sampleRateHz = sampleRateHz;
@@ -110,7 +110,7 @@ struct Peak {
     double amp = 0.0;
 };
 
-inline Peak dominantPeak(const Spectrum& s, double loHz, double hiHz)
+inline Peak dominantPeak(const Spectrum &s, double loHz, double hiHz)
 {
     Peak p;
     for (size_t i = 1; i < s.amp.size(); ++i) {
@@ -127,7 +127,7 @@ inline Peak dominantPeak(const Spectrum& s, double loHz, double hiHz)
 
 // RMS of the signal content within [loHz, hiHz] (Parseval on the one-sided
 // amplitude spectrum: each tone contributes amp^2 / 2).
-inline double bandRms(const Spectrum& s, double loHz, double hiHz)
+inline double bandRms(const Spectrum &s, double loHz, double hiHz)
 {
     double e = 0.0;
     for (size_t i = 1; i < s.amp.size(); ++i) {
@@ -141,7 +141,7 @@ inline double bandRms(const Spectrum& s, double loHz, double hiHz)
 
 // Median amplitude of the top quarter of the spectrum -- a crude broadband
 // noise-floor estimate.
-inline double noiseFloor(const Spectrum& s)
+inline double noiseFloor(const Spectrum &s)
 {
     if (s.amp.size() < 16)
         return 0.0;
@@ -156,7 +156,7 @@ inline double noiseFloor(const Spectrum& s)
 // (>= mult x) above the broadband floor -- a rough "the sensor still has real
 // signal out to here". Octave-averaged (not single-bin) so one stray spike
 // doesn't inflate it.
-inline double bandwidthKnee(const Spectrum& s, double floor, double mult = 3.0)
+inline double bandwidthKnee(const Spectrum &s, double floor, double mult = 3.0)
 {
     if (floor <= 0.0 || s.amp.size() < 8 || s.binHz <= 0.0)
         return 0.0;
@@ -179,7 +179,7 @@ inline double bandwidthKnee(const Spectrum& s, double floor, double mult = 3.0)
 }
 
 // Pearson correlation of two equal-length series (0 if degenerate).
-inline double pearson(const std::vector<double>& a, const std::vector<double>& b)
+inline double pearson(const std::vector<double> &a, const std::vector<double> &b)
 {
     const size_t n = std::min(a.size(), b.size());
     if (n < 2)

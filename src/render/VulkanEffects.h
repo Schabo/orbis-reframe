@@ -29,13 +29,13 @@ public:
     };
 
     VulkanEffectsRing() = default;
-    VulkanEffectsRing(const VulkanEffectsRing&) = delete;
-    VulkanEffectsRing& operator=(const VulkanEffectsRing&) = delete;
+    VulkanEffectsRing(const VulkanEffectsRing &) = delete;
+    VulkanEffectsRing &operator=(const VulkanEffectsRing &) = delete;
     ~VulkanEffectsRing() { destroy(); }
 
     // The set layout, the buffer and the set. `stages`: the shader stages
     // that read it.
-    bool init(const Device& dev, VkShaderStageFlags stages, std::string& err);
+    bool init(const Device &dev, VkShaderStageFlags stages, std::string &err);
     // Free everything; the caller makes sure the GPU is done with it.
     void destroy();
     bool ready() const { return m_set != VK_NULL_HANDLE; }
@@ -49,7 +49,7 @@ public:
     // the sharpen's canvas with that label (clip_effects.glsl's `canvas`,
     // VulkanSharpen).
     void bind(VkCommandBuffer cmd, VkPipelineBindPoint bindPoint, VkPipelineLayout pipelineLayout,
-              uint32_t set, const fx::Render& effects, const float frame[4],
+              uint32_t set, const fx::Render &effects, const float frame[4],
               VkDescriptorSet lookSet, float canvasLabel = 0.0f);
 
     static constexpr uint32_t kSlots = 1024;
@@ -70,7 +70,7 @@ private:
     VkDescriptorSet m_set = VK_NULL_HANDLE;
     VkBuffer m_buf = VK_NULL_HANDLE;
     VkDeviceMemory m_mem = VK_NULL_HANDLE;
-    uint8_t* m_map = nullptr;
+    uint8_t *m_map = nullptr;
     VkDeviceSize m_stride = 0;
     std::atomic<uint32_t> m_next{0};
 };

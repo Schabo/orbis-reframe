@@ -47,7 +47,8 @@ void MainWindow::setTrackSelecting(bool on)
         QMetaObject::invokeMethod(m_controller, &PlaybackController::pause);
         m_viewport->ClearMarker();
         m_viewport->requestActivate(); // so Esc reaches it
-        m_editToolbar->showNotice(tr("Drag a box around the subject to track (Esc cancels)."), true);
+        m_editToolbar->showNotice(tr("Drag a box around the subject to track (Esc cancels)."),
+                                  true);
     } else {
         if (!trackingRunning())
             m_viewport->ClearMarker();
@@ -87,8 +88,8 @@ void MainWindow::startSubjectTracking(const QRectF &box)
     subjecttrack::Request &req = run.req;
     const view::Lens lens = view::lens(shown, aspect);
     req.seed = track::seedFromViewBox(box.x(), box.y(), box.width(), box.height(), shown.yaw,
-                                      shown.pitch, shown.roll, lens.fovY, lens.distortion,
-                                      aspect, lens.panini, lens.fisheye);
+                                      shown.pitch, shown.roll, lens.fovY, lens.distortion, aspect,
+                                      lens.panini, lens.fisheye);
     ReframeExportController::ClipJob job = exportJobFor(*c); // the stab, as exported
     req.clipPath = c->sourcePath.toStdString();
     req.fromMs = from;
@@ -134,9 +135,8 @@ void MainWindow::finishSubjectTracking(const subjecttrack::Result &r)
     m_reframePanel->setTrackRunning(false);
     m_splitScreenPanel->setEditable(true);
     updateScreenshotEnabled();
-    core::log::Info("[track] %zu frames, tracker %.1f fps%s%s\n", r.samples.size(),
-                    r.fpsAchieved, r.endedLost ? ", ended lost" : "",
-                    r.stopped ? ", stopped" : "");
+    core::log::Info("[track] %zu frames, tracker %.1f fps%s%s\n", r.samples.size(), r.fpsAchieved,
+                    r.endedLost ? ", ended lost" : "", r.stopped ? ", stopped" : "");
 
     // Back to normal playback at the last frame tracked -- where to
     // track on from.
@@ -163,9 +163,9 @@ void MainWindow::finishSubjectTracking(const subjecttrack::Result &r)
     const std::vector<track::PathKey> keys = track::reduceToKeys(r.samples, run.req.fps);
     QList<ReframeKey> list;
     for (const track::PathKey &k : keys)
-        list.append(ReframeKey{
-            k.tMs, {float(k.yaw), float(k.pitch), look.roll, look.fov, look.distortion, look.panini,
-                    look.fisheye}});
+        list.append(ReframeKey{k.tMs,
+                               {float(k.yaw), float(k.pitch), look.roll, look.fov, look.distortion,
+                                look.panini, look.fisheye}});
     const qint64 until = r.samples.back().tMs;
     m_timeline->replaceClipReframeSpan(clipId, from, until, list, run.pane); // one undo step
     settle(until);
@@ -178,7 +178,6 @@ void MainWindow::finishSubjectTracking(const subjecttrack::Result &r)
                 .arg(list.size()),
             true);
     else
-        m_editToolbar->showNotice(
-            tr("Tracked %1 s (%2 keyframes).").arg(secs).arg(list.size()));
+        m_editToolbar->showNotice(tr("Tracked %1 s (%2 keyframes).").arg(secs).arg(list.size()));
 }
 #endif

@@ -64,8 +64,7 @@ class QWidget;
 //   quit                        quits (as File > Quit does)
 //
 // When the script ends without "quit", the app quits anyway.
-class SmokeTest : public QObject
-{
+class SmokeTest : public QObject {
     Q_OBJECT
 
 public:

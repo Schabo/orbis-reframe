@@ -189,7 +189,12 @@ struct Motion {
         // (titlerender::visibleAt).
         Type,
     };
-    enum class Side { Left, Right, Top, Bottom };
+    enum class Side {
+        Left,
+        Right,
+        Top,
+        Bottom
+    };
     struct Part {
         Kind kind = Kind::None;
         Side side = Side::Left;
@@ -273,10 +278,18 @@ inline Look moved(Look drawn, const Motion &m, int64_t localMs, int64_t spanMs,
             return static_cast<float>(edge + (rest - edge) * ease);
         };
         switch (part->side) {
-        case Motion::Side::Left: drawn.centerX = from(drawn.centerX, -halfW); break;
-        case Motion::Side::Right: drawn.centerX = from(drawn.centerX, 1.0 + halfW); break;
-        case Motion::Side::Top: drawn.centerY = from(drawn.centerY, -halfH); break;
-        case Motion::Side::Bottom: drawn.centerY = from(drawn.centerY, 1.0 + halfH); break;
+        case Motion::Side::Left:
+            drawn.centerX = from(drawn.centerX, -halfW);
+            break;
+        case Motion::Side::Right:
+            drawn.centerX = from(drawn.centerX, 1.0 + halfW);
+            break;
+        case Motion::Side::Top:
+            drawn.centerY = from(drawn.centerY, -halfH);
+            break;
+        case Motion::Side::Bottom:
+            drawn.centerY = from(drawn.centerY, 1.0 + halfH);
+            break;
         }
     } else if (part->kind == Kind::Pop) {
         // Ease-out-back: past full size by about 10 %, then back to it.

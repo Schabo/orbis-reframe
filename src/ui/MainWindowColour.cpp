@@ -248,9 +248,10 @@ QString MainWindow::pickLut(projectfolder::LutUse use)
     } else {
         std::string why;
         if (!color::loadCube(picked.toStdString(), &why)) {
-            QMessageBox::warning(this, tr("Can't use this LUT"),
-                                 tr("%1 can't be used as a LUT: %2.")
-                                     .arg(QFileInfo(picked).fileName(), QString::fromStdString(why)));
+            QMessageBox::warning(
+                this, tr("Can't use this LUT"),
+                tr("%1 can't be used as a LUT: %2.")
+                    .arg(QFileInfo(picked).fileName(), QString::fromStdString(why)));
             return {};
         }
         lut = projectfolder::importLut(m_project->filePath(), picked, &error, use);
@@ -263,7 +264,8 @@ QString MainWindow::pickLut(projectfolder::LutUse use)
 QString MainWindow::lutFromZip(const QString &zipFile, QString *error, projectfolder::LutUse use)
 {
     int preferred = 0;
-    const QList<projectfolder::ZippedLut> luts = projectfolder::lutsInZip(zipFile, &preferred, error);
+    const QList<projectfolder::ZippedLut> luts =
+        projectfolder::lutsInZip(zipFile, &preferred, error);
     if (luts.isEmpty())
         return {};
     QString entry = luts.first().entry;
@@ -279,10 +281,11 @@ QString MainWindow::lutFromZip(const QString &zipFile, QString *error, projectfo
                 names[i] = luts[i].entry; // the same name in two folders
         }
         bool ok = false;
-        const QString name = QInputDialog::getItem(
-            this, tr("Load LUT"),
-            tr("%1 has %n LUTs. Which one?", nullptr, int(luts.size())).arg(QFileInfo(zipFile).fileName()),
-            names, preferred, false, &ok);
+        const QString name =
+            QInputDialog::getItem(this, tr("Load LUT"),
+                                  tr("%1 has %n LUTs. Which one?", nullptr, int(luts.size()))
+                                      .arg(QFileInfo(zipFile).fileName()),
+                                  names, preferred, false, &ok);
         if (!ok)
             return {};
         entry = luts[names.indexOf(name)].entry;

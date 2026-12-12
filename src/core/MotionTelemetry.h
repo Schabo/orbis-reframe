@@ -7,8 +7,8 @@
 // A clip's lean and G-forces at any moment of its video, for the overlays:
 // orbiscore::BuildMotion's track (100 values a second, already smoothed), read
 // between its values on a straight line. Where the IMU has no samples there
-// is no data (where only the G-forces are missing, the lean is still given); the track's ends hold for one step, so the last frame of a
-// video the IMU stops a sample short of is still covered.
+// is no data (where only the G-forces are missing, the lean is still given); the track's ends hold
+// for one step, so the last frame of a video the IMU stops a sample short of is still covered.
 class MotionTelemetry {
 public:
     struct Values {

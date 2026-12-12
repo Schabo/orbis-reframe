@@ -56,13 +56,13 @@ private:
     // Select `path` in the picker (adding it when it isn't listed).
     void selectLut(const QString &path);
 
-    QComboBox *m_lut = nullptr; // None, the LUTs (data = path), Load LUT...
+    QComboBox *m_lut = nullptr;       // None, the LUTs (data = path), Load LUT...
     QSlider *m_lutStrength = nullptr; // percent: 0..100
     QLabel *m_lutStrengthValue = nullptr;
     QLabel *m_lutProblem = nullptr;
     QLabel *m_lutWanted = nullptr;
     QStringList m_luts;
-    QString m_shownLut; // the clip's, while Load LUT... is picked
+    QString m_shownLut;            // the clip's, while Load LUT... is picked
     QSlider *m_exposure = nullptr; // tenths of a stop: -30..30 -> -3.0..3.0 EV
     QLabel *m_exposureValue = nullptr;
     QSlider *m_contrast = nullptr; // percent: -100..100

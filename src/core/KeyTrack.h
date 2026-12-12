@@ -18,7 +18,11 @@ namespace keytrack {
 // the segment after it): at an even pace, starting fast and slowing into the
 // next key, or starting slowly and speeding up. Quadratic, so the slow end
 // starts / stops at rest and the fast end moves at twice the even pace.
-enum class Ease : std::uint8_t { Linear, Out, In };
+enum class Ease : std::uint8_t {
+    Linear,
+    Out,
+    In
+};
 
 // The part of a segment a move takes to get up to speed from rest, or to
 // come to rest at its end. The speed follows an S-curve over it (smoothstep):
@@ -111,8 +115,7 @@ inline Ease easeFromName(std::string_view name)
 }
 
 // Index of the key nearest timeMs if within snapMs, or -1.
-template <class Key>
-int indexNear(const QList<Key> &keys, qint64 timeMs, qint64 snapMs)
+template <class Key> int indexNear(const QList<Key> &keys, qint64 timeMs, qint64 snapMs)
 {
     int best = -1;
     qint64 bestDist = snapMs + 1;
@@ -127,8 +130,7 @@ int indexNear(const QList<Key> &keys, qint64 timeMs, qint64 snapMs)
 }
 
 // First key at or after timeMs (where a key at timeMs goes).
-template <class Key>
-typename QList<Key>::iterator lowerBound(QList<Key> &keys, qint64 timeMs)
+template <class Key> typename QList<Key>::iterator lowerBound(QList<Key> &keys, qint64 timeMs)
 {
     return std::lower_bound(keys.begin(), keys.end(), timeMs,
                             [](const Key &k, qint64 t) { return k.timeMs < t; });
@@ -137,8 +139,7 @@ typename QList<Key>::iterator lowerBound(QList<Key> &keys, qint64 timeMs)
 // Insert `key`, or give its value to the key within snapMs of key.timeMs
 // (which keeps its own time and ease) -- re-authoring at "the same" playhead
 // frame updates rather than piles up near-duplicates.
-template <class Key>
-void upsert(QList<Key> &keys, Key key, qint64 snapMs)
+template <class Key> void upsert(QList<Key> &keys, Key key, qint64 snapMs)
 {
     const int near = indexNear(keys, key.timeMs, snapMs);
     if (near >= 0) {
@@ -151,8 +152,7 @@ void upsert(QList<Key> &keys, Key key, qint64 snapMs)
 }
 
 // Remove the key nearest timeMs if within snapMs. True if one was removed.
-template <class Key>
-bool removeNear(QList<Key> &keys, qint64 timeMs, qint64 snapMs)
+template <class Key> bool removeNear(QList<Key> &keys, qint64 timeMs, qint64 snapMs)
 {
     const int near = indexNear(keys, timeMs, snapMs);
     if (near < 0)
@@ -163,16 +163,14 @@ bool removeNear(QList<Key> &keys, qint64 timeMs, qint64 snapMs)
 
 // Remove the keys at exactly these times (a selection of them); times with
 // no key are ignored. True if any was removed.
-template <class Key>
-bool removeTimes(QList<Key> &keys, const QList<qint64> &timesMs)
+template <class Key> bool removeTimes(QList<Key> &keys, const QList<qint64> &timesMs)
 {
     return keys.removeIf([&](const Key &k) { return timesMs.contains(k.timeMs); }) > 0;
 }
 
 // Remove the keys outside [fromMs, toMs] (a trim or split left them out of
 // the clip); keys on either end stay. True if any was removed.
-template <class Key>
-bool removeOutside(QList<Key> &keys, qint64 fromMs, qint64 toMs)
+template <class Key> bool removeOutside(QList<Key> &keys, qint64 fromMs, qint64 toMs)
 {
     return keys.removeIf([&](const Key &k) { return k.timeMs < fromMs || k.timeMs > toMs; }) > 0;
 }
@@ -180,8 +178,7 @@ bool removeOutside(QList<Key> &keys, qint64 fromMs, qint64 toMs)
 // The key whose segment (to the next key) timeMs is in: the key within snapMs
 // of it, else the last key before it. -1 before the first key, at or after
 // the last, or with no keys -- there's no move there to ease.
-template <class Key>
-int segmentAt(const QList<Key> &keys, qint64 timeMs, qint64 snapMs)
+template <class Key> int segmentAt(const QList<Key> &keys, qint64 timeMs, qint64 snapMs)
 {
     int i = indexNear(keys, timeMs, snapMs);
     if (i < 0) {
@@ -193,8 +190,7 @@ int segmentAt(const QList<Key> &keys, qint64 timeMs, qint64 snapMs)
 }
 
 // Set the ease of the segment at timeMs (segmentAt). True if it changed.
-template <class Key>
-bool setEase(QList<Key> &keys, qint64 timeMs, qint64 snapMs, Ease ease)
+template <class Key> bool setEase(QList<Key> &keys, qint64 timeMs, qint64 snapMs, Ease ease)
 {
     const int i = segmentAt(keys, timeMs, snapMs);
     if (i < 0 || keys[i].ease == ease)
@@ -208,8 +204,7 @@ bool setEase(QList<Key> &keys, qint64 timeMs, qint64 snapMs, Ease ease)
 // a hold (a key with the same value as `k` -- `same(a, b)` compares two keys'
 // values), and where the move into `k` is Out or the move out of it is In
 // (both reach 0 there).
-template <class Key, class Same>
-bool atRest(const QList<Key> &keys, int k, Same same)
+template <class Key, class Same> bool atRest(const QList<Key> &keys, int k, Same same)
 {
     if (k <= 0 || k >= keys.size() - 1)
         return true;
@@ -221,8 +216,7 @@ bool atRest(const QList<Key> &keys, int k, Same same)
 // ease, softened where the move starts or stops at rest (atRest). Before the
 // first key and after the last, lo == hi (the value is held). Both null if
 // `keys` is empty.
-template <class Key>
-struct Bracket {
+template <class Key> struct Bracket {
     const Key *lo = nullptr;
     const Key *hi = nullptr;
     float t = 0.0f;
@@ -243,8 +237,8 @@ Bracket<Key> bracket(const QList<Key> &keys, qint64 timeMs, Same same)
     const Key &lo = *(it - 1);
     const Key &hi = *it;
     const qint64 span = hi.timeMs - lo.timeMs;
-    const float t = span > 0 ? static_cast<float>(timeMs - lo.timeMs) / static_cast<float>(span)
-                             : 0.0f;
+    const float t =
+        span > 0 ? static_cast<float>(timeMs - lo.timeMs) / static_cast<float>(span) : 0.0f;
     const int i = static_cast<int>(it - keys.begin()) - 1;
     return {&lo, &hi, eased(lo.ease, t, atRest(keys, i, same), atRest(keys, i + 1, same))};
 }

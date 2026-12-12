@@ -188,7 +188,8 @@ AudioClipSection::AudioClipSection(QWidget *parent)
     connect(m_mute, &QCheckBox::toggled, this, [this](bool) { emitIfEdited(); });
     connect(m_noiseMode, &QComboBox::currentIndexChanged, this, [this](int index) {
         const auto mode = static_cast<orbiscore::NoiseMode>(m_noiseMode->currentData().toInt());
-        if (!m_updating && (mode == orbiscore::NoiseMode::Voice || mode == orbiscore::NoiseMode::VoiceAmbience)) {
+        if (!m_updating &&
+            (mode == orbiscore::NoiseMode::Voice || mode == orbiscore::NoiseMode::VoiceAmbience)) {
             // Loads ONNX Runtime and the model if needed (~0.5 s, once).
             QApplication::setOverrideCursor(Qt::WaitCursor);
             std::string why;
@@ -399,10 +400,7 @@ void AudioPanel::clearSections()
     }
 }
 
-void AudioPanel::setNoClip()
-{
-    showPlaceholder({});
-}
+void AudioPanel::setNoClip() { showPlaceholder({}); }
 
 void AudioPanel::showPlaceholder(const QString &scope)
 {
@@ -459,7 +457,4 @@ QList<SettingsPanel *> AudioPanel::sections() const
     return QList<SettingsPanel *>(m_sections.begin(), m_sections.end());
 }
 
-QString AudioPanel::scope() const
-{
-    return m_scope;
-}
+QString AudioPanel::scope() const { return m_scope; }

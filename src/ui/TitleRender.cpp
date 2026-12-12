@@ -162,17 +162,16 @@ Picture draw(const title::Style &style, int fontPx, int visible, bool tabularDig
         const double trailing = letters.isEmpty() ? 0.0 : letterPx;
         advance.push_back(std::max(0.0, line.horizontalAdvance() - trailing));
         textW = std::max(textW, advance.back());
-        const int n = static_cast<int>(
-            std::clamp<qsizetype>(shownTo - line.textStart(), 0, letters.size()));
+        const int n =
+            static_cast<int>(std::clamp<qsizetype>(shownTo - line.textStart(), 0, letters.size()));
         letterCount.push_back(static_cast<int>(letters.size()));
         shown.push_back(n);
         // Measured in the full line's shaping, as its glyphs are drawn.
-        shownAdvance.push_back(
-            n == letters.size()
-                ? advance.back()
-                : n == 0 ? 0.0
-                         : std::max(0.0, line.cursorToX(line.textStart() + n) -
-                                             line.cursorToX(line.textStart()) - letterPx));
+        shownAdvance.push_back(n == letters.size() ? advance.back()
+                               : n == 0 ? 0.0
+                                        : std::max(0.0, line.cursorToX(line.textStart() + n) -
+                                                            line.cursorToX(line.textStart()) -
+                                                            letterPx));
     }
     layout.endLayout();
 
@@ -180,8 +179,7 @@ Picture draw(const title::Style &style, int fontPx, int visible, bool tabularDig
     const double outlinePx = style.outline.on ? style.outline.width * em : 0.0;
     const double shadowDx = style.shadow.on ? style.shadow.distance * em * M_SQRT1_2 : 0.0;
     const double shadowBlurPx = style.shadow.on ? style.shadow.blur * em : 0.0;
-    const double beyondLetters =
-        style.shadow.on ? outlinePx + shadowDx + shadowBlurPx : outlinePx;
+    const double beyondLetters = style.shadow.on ? outlinePx + shadowDx + shadowBlurPx : outlinePx;
     const double boxPadPx = style.box.on ? style.box.padding * em : 0.0;
     // Room for an italic's overhang and the antialiased edge, and for what
     // is drawn round the text. The same on both sides, so the text's middle
@@ -211,7 +209,7 @@ Picture draw(const title::Style &style, int fontPx, int visible, bool tabularDig
     const auto whole = [&](int i) { return shown[size_t(i)] == letterCount[size_t(i)]; };
     const auto shownRuns = [&](int i) {
         const QTextLine line = layout.lineAt(i);
-        return whole(i)               ? line.glyphRuns()
+        return whole(i)                ? line.glyphRuns()
                : shown[size_t(i)] == 0 ? QList<QGlyphRun>()
                                        : line.glyphRuns(line.textStart(), shown[size_t(i)]);
     };
@@ -288,9 +286,15 @@ Picture draw(const title::Style &style, int fontPx, int visible, bool tabularDig
     pic.widthPerFontPx = double(w) / fontPx;
     // The point the look's centreX names: the text's (or its box's) edge.
     switch (style.align) {
-    case title::Align::Left: pic.anchorX = (textRect.left() - boxPadPx) / w; break;
-    case title::Align::Right: pic.anchorX = (textRect.right() + boxPadPx) / w; break;
-    case title::Align::Centre: pic.anchorX = 0.5; break;
+    case title::Align::Left:
+        pic.anchorX = (textRect.left() - boxPadPx) / w;
+        break;
+    case title::Align::Right:
+        pic.anchorX = (textRect.right() + boxPadPx) / w;
+        break;
+    case title::Align::Centre:
+        pic.anchorX = 0.5;
+        break;
     }
     return pic;
 }

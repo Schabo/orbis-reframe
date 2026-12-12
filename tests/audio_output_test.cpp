@@ -15,18 +15,15 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
-    do {                                                                                            \
-        if (!(cond)) {                                                                              \
+#define CHECK(cond)                                                                                \
+    do {                                                                                           \
+        if (!(cond)) {                                                                             \
             std::fprintf(stderr, "%s:%d: CHECK(%s) failed\n", __FILE__, __LINE__, #cond);          \
-            ++g_failures;                                                                           \
-        }                                                                                           \
+            ++g_failures;                                                                          \
+        }                                                                                          \
     } while (0)
 
-void sleepMs(int ms)
-{
-    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
-}
+void sleepMs(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
 
 struct Counter {
     std::atomic<uint64_t> frames{0};

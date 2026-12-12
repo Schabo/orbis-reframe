@@ -13,7 +13,7 @@
 namespace orbiscore {
 
 // printf-style, one line (a trailing newline is optional).
-[[gnu::format(printf, 1, 2)]] void Warn(const char* fmt, ...);
+[[gnu::format(printf, 1, 2)]] void Warn(const char *fmt, ...);
 
 // While one exists, the Warn lines of the thread that made it are kept here
 // as well (without their newline). Nested captures each get the lines said
@@ -22,15 +22,15 @@ class LogCapture {
 public:
     LogCapture();
     ~LogCapture();
-    LogCapture(const LogCapture&) = delete;
-    LogCapture& operator=(const LogCapture&) = delete;
+    LogCapture(const LogCapture &) = delete;
+    LogCapture &operator=(const LogCapture &) = delete;
 
-    const std::vector<std::string>& lines() const { return m_lines; }
+    const std::vector<std::string> &lines() const { return m_lines; }
 
 private:
-    friend void Warn(const char* fmt, ...);
+    friend void Warn(const char *fmt, ...);
     std::vector<std::string> m_lines;
-    LogCapture* m_outer = nullptr;
+    LogCapture *m_outer = nullptr;
 };
 
 } // namespace orbiscore

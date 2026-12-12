@@ -29,7 +29,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -315,7 +315,7 @@ void testCompositor(const std::string &dir)
     const int centre = y[size_t(H / 2) * W + W / 2];
     CHECK(std::abs(centre - lumaFor(12)) <= 3);
     CHECK(y[size_t(H / 2) * W + 100] == 200 && y[size_t(40) * W + W / 2] == 200); // outside
-    CHECK(std::abs(y[size_t(91) * W + 161] - lumaFor(12)) <= 3); // just inside the corner
+    CHECK(std::abs(y[size_t(91) * W + 161] - lumaFor(12)) <= 3);    // just inside the corner
     CHECK(std::abs(int(uv[size_t(H / 4) * W + W / 2]) - 128) <= 2); // grey stays grey
 
     // Half opacity blends halfway; an edge pixel is part-covered.
@@ -341,10 +341,9 @@ void testCompositor(const std::string &dir)
     {
         const auto p010 = [](int v8) { return uint16_t((v8 * 4) << 6); };
         std::vector<uint16_t> y16(size_t(W) * H, p010(200)), uv16(size_t(W) * H / 2, p010(128));
-        exportpipe::InsetCompositor::blendP010(pic.rgba.data(), 4, 4, rect, 0.5f, 0xffffff,
-                                               reinterpret_cast<uint8_t *>(y16.data()), W * 2,
-                                               reinterpret_cast<uint8_t *>(uv16.data()), W * 2,
-                                               W, H);
+        exportpipe::InsetCompositor::blendP010(
+            pic.rgba.data(), 4, 4, rect, 0.5f, 0xffffff, reinterpret_cast<uint8_t *>(y16.data()),
+            W * 2, reinterpret_cast<uint8_t *>(uv16.data()), W * 2, W, H);
         CHECK(y16[size_t(120) * W + 150] == p010(108));
         CHECK(y16[size_t(120) * W + 100] == p010(154));
         CHECK(y16[size_t(120) * W + 99] == p010(200));
@@ -389,15 +388,17 @@ void testCompositor(const std::string &dir)
         std::vector<uint8_t> y4(size_t(W) * H, 100), uv4(size_t(W) * H / 2, 128);
         exportpipe::InsetCompositor tc({t}, W, H);
         CHECK(tc.composite(exportpipe::TimelineTime::ofMs(500), y4.data(), W, uv4.data(), W, err));
-        CHECK(y4[size_t(H / 2) * W + 200] == 235);          // white, opaque
-        CHECK(y4[size_t(H / 2) * W + 440] == 100);          // clear: what was under it
+        CHECK(y4[size_t(H / 2) * W + 200] == 235); // white, opaque
+        CHECK(y4[size_t(H / 2) * W + 440] == 100); // clear: what was under it
         CHECK(std::abs(int(uv4[size_t(H / 4) * W + 440]) - 128) <= 1);
-        CHECK(tc.composite(exportpipe::TimelineTime::ofMs(1500), y4.data(), W, uv4.data(), W, err)); // past it: no file to read
+        CHECK(tc.composite(exportpipe::TimelineTime::ofMs(1500), y4.data(), W, uv4.data(), W,
+                           err)); // past it: no file to read
 
         // Into P010: 10-bit white (940), the clear part untouched.
         std::vector<uint16_t> y16(size_t(W) * H, uint16_t(400 << 6));
         std::vector<uint16_t> uv16(size_t(W) * H / 2, uint16_t(512 << 6));
-        CHECK(tc.composite(exportpipe::TimelineTime::ofMs(500), reinterpret_cast<uint8_t *>(y16.data()), W * 2,
+        CHECK(tc.composite(exportpipe::TimelineTime::ofMs(500),
+                           reinterpret_cast<uint8_t *>(y16.data()), W * 2,
                            reinterpret_cast<uint8_t *>(uv16.data()), W * 2, err, true));
         CHECK(y16[size_t(H / 2) * W + 200] == uint16_t(940 << 6));
         CHECK(y16[size_t(H / 2) * W + 440] == uint16_t(400 << 6));
@@ -408,7 +409,8 @@ void testCompositor(const std::string &dir)
     exportpipe::InsetClipJob bad = j;
     bad.path = dir + "/missing.mp4";
     exportpipe::InsetCompositor comp2({bad}, W, H);
-    CHECK(!comp2.composite(exportpipe::TimelineTime::ofMs(1500), y.data(), W, uv.data(), W, err) && !err.empty());
+    CHECK(!comp2.composite(exportpipe::TimelineTime::ofMs(1500), y.data(), W, uv.data(), W, err) &&
+          !err.empty());
 }
 
 // NV12 frames (Format::Nv12): via RGBA for a small clip (untagged, so
@@ -775,7 +777,11 @@ struct FakePicture : exportpipe::PictureSource {
     int w = 0, h = 0;
     exportpipe::VideoFrame frame;
     std::string error;
-    FakePicture(std::vector<int64_t> *a, bool o) : asked(a), ok(o) {}
+    FakePicture(std::vector<int64_t> *a, bool o)
+        : asked(a)
+        , ok(o)
+    {
+    }
     bool open(std::string &err, const std::atomic<bool> *) override
     {
         if (!ok)
@@ -828,17 +834,18 @@ void testPictureLayer()
         CHECK(comp.composite(exportpipe::TimelineTime::ofMs(ms), y.data(), W, uv.data(), W, err));
         return int(y[size_t(H / 2) * W + W / 2]);
     };
-    CHECK(lumaAt(500) == 16 && asked.empty()); // before it
-    CHECK(lumaAt(1000) == 16);                 // opacity 0 at its start
-    CHECK(std::abs(lumaAt(1500) - (16 + 219 / 4)) <= 2); // a quarter
-    CHECK(std::abs(lumaAt(1990) - (16 + 219 / 2)) <= 3); // nearly half at its end
-    CHECK(lumaAt(2000) == 16); // past it
+    CHECK(lumaAt(500) == 16 && asked.empty());                           // before it
+    CHECK(lumaAt(1000) == 16);                                           // opacity 0 at its start
+    CHECK(std::abs(lumaAt(1500) - (16 + 219 / 4)) <= 2);                 // a quarter
+    CHECK(std::abs(lumaAt(1990) - (16 + 219 / 2)) <= 3);                 // nearly half at its end
+    CHECK(lumaAt(2000) == 16);                                           // past it
     CHECK(asked.size() >= 2 && asked.back() == (4000 + 990 * 2) * 1000); // its source time
     exportpipe::InsetClipJob bad = j;
     bad.picture = [&asked] { return std::make_unique<FakePicture>(&asked, false); };
     exportpipe::InsetCompositor failing({bad}, W, H);
     CHECK(!failing.composite(exportpipe::TimelineTime::ofMs(1500), y.data(), W, uv.data(), W, err));
-    CHECK(err.find("/c/b.insv") != std::string::npos && err.find("no such clip") != std::string::npos);
+    CHECK(err.find("/c/b.insv") != std::string::npos &&
+          err.find("no such clip") != std::string::npos);
 }
 
 // inset::moved: a slide from / to an edge of the frame, a pop; the out part
@@ -934,7 +941,7 @@ void testMotionLayer()
             n += v > 128;
         return n;
     };
-    CHECK(lit(1000) == 0);                                     // just past the left edge
+    CHECK(lit(1000) == 0);                                      // just past the left edge
     CHECK(lit(1100) > 0 && y[size_t(H / 2) * W + W / 2] < 128); // on its way, not there yet
     CHECK(lit(2500) > 0 && y[size_t(H / 2) * W + W / 2] > 200); // in place
 }

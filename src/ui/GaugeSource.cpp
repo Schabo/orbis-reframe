@@ -5,10 +5,13 @@
 
 GaugeSource::GaugeSource(gauge::Style style, int64_t spanMs, int heightPx, int outW, int outH,
                          title::Clock clock, int64_t startMs)
-    : m_style(std::move(style)), m_spanMs(spanMs), m_heightPx(heightPx),
-      m_widthPerSize(outW > 0 ? gauge::aspect(m_style.kind) * outH / outW : 0.0),
-      m_clock(std::move(clock)), m_startMs(startMs),
-      m_route(m_style.kind == gauge::Kind::Route ? gaugerender::routeOf(m_clock) : nullptr)
+    : m_style(std::move(style))
+    , m_spanMs(spanMs)
+    , m_heightPx(heightPx)
+    , m_widthPerSize(outW > 0 ? gauge::aspect(m_style.kind) * outH / outW : 0.0)
+    , m_clock(std::move(clock))
+    , m_startMs(startMs)
+    , m_route(m_style.kind == gauge::Kind::Route ? gaugerender::routeOf(m_clock) : nullptr)
 {
 }
 

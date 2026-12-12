@@ -50,7 +50,8 @@ QString nameProblem(const QString &name)
         return QObject::tr("The name can't start or end with a space.");
     if (name.contains(QLatin1Char('/')) || name.contains(QChar(0)))
         return QObject::tr("The name can't contain \"/\".");
-    if (name == QLatin1String(".") || name == QLatin1String("..") || name.startsWith(QLatin1Char('.')))
+    if (name == QLatin1String(".") || name == QLatin1String("..") ||
+        name.startsWith(QLatin1Char('.')))
         return QObject::tr("The name can't start with \".\".");
     // Ext4 and most others cap a file name at 255 bytes; leave room for ".orp".
     if (name.toUtf8().size() > 200)
@@ -118,17 +119,18 @@ namespace {
 
 // `bytes` written into `dir` as `fileName`, or as "<name> 2.cube", ... when a
 // different file has that name; a file with the same bytes is reused.
-QString writeLut(const QString &dir, const QString &fileName, const QByteArray &bytes, QString *error)
+QString writeLut(const QString &dir, const QString &fileName, const QByteArray &bytes,
+                 QString *error)
 {
     if (!QDir().mkpath(dir))
-        return failWith(error, QObject::tr("Can't create the folder %1.").arg(QDir::toNativeSeparators(dir)));
+        return failWith(
+            error, QObject::tr("Can't create the folder %1.").arg(QDir::toNativeSeparators(dir)));
     const QFileInfo src(fileName);
     for (int n = 1;; ++n) {
-        const QString name = n == 1 ? fileName
-                                    : QStringLiteral("%1 %2.%3")
-                                          .arg(src.completeBaseName())
-                                          .arg(n)
-                                          .arg(src.suffix());
+        const QString name =
+            n == 1
+                ? fileName
+                : QStringLiteral("%1 %2.%3").arg(src.completeBaseName()).arg(n).arg(src.suffix());
         const QString dest = dir + QLatin1Char('/') + name;
         QFile out(dest);
         if (out.exists()) {
@@ -138,8 +140,8 @@ QString writeLut(const QString &dir, const QString &fileName, const QByteArray &
         }
         if (!out.open(QIODevice::WriteOnly) || out.write(bytes) != bytes.size() || !out.flush()) {
             out.remove();
-            return failWith(error,
-                            QObject::tr("Can't copy the LUT to %1.").arg(QDir::toNativeSeparators(dir)));
+            return failWith(
+                error, QObject::tr("Can't copy the LUT to %1.").arg(QDir::toNativeSeparators(dir)));
         }
         return dest;
     }
@@ -167,7 +169,8 @@ QString importLut(const QString &projectFile, const QString &lutFile, QString *e
         return src.absoluteFilePath(); // already there
     QFile in(lutFile);
     if (!in.open(QIODevice::ReadOnly))
-        return failWith(error, QObject::tr("Can't read %1.").arg(QDir::toNativeSeparators(lutFile)));
+        return failWith(error,
+                        QObject::tr("Can't read %1.").arg(QDir::toNativeSeparators(lutFile)));
     return writeLut(dir, src.fileName(), in.readAll(), error);
 }
 
@@ -189,7 +192,8 @@ QList<ZippedLut> lutsInZip(const QString &zipFile, int *preferred, QString *erro
         luts.append({name, entry, qint64(e.size)});
     }
     if (luts.isEmpty()) {
-        failWith(error, QObject::tr("%1 has no .cube LUT in it.").arg(QFileInfo(zipFile).fileName()));
+        failWith(error,
+                 QObject::tr("%1 has no .cube LUT in it.").arg(QFileInfo(zipFile).fileName()));
         return {};
     }
     if (preferred) {
@@ -212,16 +216,19 @@ QString importLutFromZip(const QString &projectFile, const QString &zipFile, con
     if (!archive)
         return {};
     const auto &entries = archive->entries();
-    const auto it = std::find_if(entries.begin(), entries.end(),
-                                 [&](const zip::Entry &e) { return e.name == entry.toStdString(); });
+    const auto it = std::find_if(entries.begin(), entries.end(), [&](const zip::Entry &e) {
+        return e.name == entry.toStdString();
+    });
     const QString name = entry.section(QLatin1Char('/'), -1);
     std::string text, why;
     if (it == entries.end() || name.isEmpty() || name.startsWith(QLatin1Char('.')))
-        return failWith(error, QObject::tr("%1 isn't in %2.").arg(entry, QFileInfo(zipFile).fileName()));
+        return failWith(error,
+                        QObject::tr("%1 isn't in %2.").arg(entry, QFileInfo(zipFile).fileName()));
     if (!archive->read(std::size_t(it - entries.begin()), &text, &why) ||
         !color::parseCube(text, &why))
-        return failWith(error, QObject::tr("%1 can't be used as a LUT: %2.")
-                                   .arg(name, QString::fromStdString(why)));
+        return failWith(
+            error,
+            QObject::tr("%1 can't be used as a LUT: %2.").arg(name, QString::fromStdString(why)));
     QString dir = lutsDir(projectFile, use);
     if (dir.isEmpty())
         dir = unpackedLutsDir(use);
@@ -251,8 +258,7 @@ Target targetFor(const QString &projectFile, const QString &name)
         return {projectFilePath(parent, name), QDir::cleanPath(parent + QLatin1Char('/') + name)};
     }
     const QString file = QDir::cleanPath(fi.absolutePath() + QLatin1Char('/') + name +
-                                         QLatin1Char('.') +
-                                         QLatin1String(Project::kFileExtension));
+                                         QLatin1Char('.') + QLatin1String(Project::kFileExtension));
     return {file, file};
 }
 
@@ -319,12 +325,14 @@ QString rename(const QString &projectFile, const QString &newName, QString *erro
     const QString renamedFile = folder + QLatin1Char('/') + newName + QLatin1Char('.') +
                                 QLatin1String(Project::kFileExtension);
     if (!QFile::rename(fi.absoluteFilePath(), renamedFile))
-        return failWith(error, QObject::tr("Can't rename %1.")
-                                   .arg(QDir::toNativeSeparators(fi.absoluteFilePath())));
+        return failWith(
+            error,
+            QObject::tr("Can't rename %1.").arg(QDir::toNativeSeparators(fi.absoluteFilePath())));
     if (!QDir().rename(folder, target.taken)) {
         QFile::rename(renamedFile, fi.absoluteFilePath());
-        return failWith(error, QObject::tr("Can't rename the folder %1.")
-                                   .arg(QDir::toNativeSeparators(folder)));
+        return failWith(
+            error,
+            QObject::tr("Can't rename the folder %1.").arg(QDir::toNativeSeparators(folder)));
     }
     const QString movedRecovery =
         Autosave::pathFor(target.taken + QLatin1Char('/') + fi.fileName());
@@ -361,7 +369,8 @@ QString duplicate(const QString &projectFile, const QString &newName, QString *e
         !copyTree(lutsDir(projectFile), lutsDir(file)) ||
         !copyTree(lutsDir(projectFile, LutUse::Look), lutsDir(file, LutUse::Look))) {
         QDir(target.taken).removeRecursively();
-        return failWith(error, err.isEmpty() ? QObject::tr("Can't copy the project's cache.") : err);
+        return failWith(error,
+                        err.isEmpty() ? QObject::tr("Can't copy the project's cache.") : err);
     }
     return file;
 }
@@ -370,8 +379,8 @@ QString copyName(const QString &projectFile)
 {
     const QString base = QFileInfo(projectFile).completeBaseName();
     for (int n = 1;; ++n) {
-        const QString name = n == 1 ? QObject::tr("%1 copy").arg(base)
-                                    : QObject::tr("%1 copy %2").arg(base).arg(n);
+        const QString name =
+            n == 1 ? QObject::tr("%1 copy").arg(base) : QObject::tr("%1 copy %2").arg(base).arg(n);
         if (!QFileInfo::exists(targetFor(projectFile, name).taken))
             return name;
     }

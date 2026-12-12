@@ -153,10 +153,10 @@ QIcon grainTile(const QSize &size, qreal dpr)
                 continue;
             float rgb[3] = {float(qRed(c)) * 255 / a, float(qGreen(c)) * 255 / a,
                             float(qBlue(c)) * 255 / a};
-            fx::applyEffects(rgb, x + 0.5f, y + 0.5f, float(img.width()), float(img.height()),
-                             r, 255.0f);
-            line[x] = qPremultiply(qRgba(int(rgb[0] + 0.5f), int(rgb[1] + 0.5f),
-                                         int(rgb[2] + 0.5f), a));
+            fx::applyEffects(rgb, x + 0.5f, y + 0.5f, float(img.width()), float(img.height()), r,
+                             255.0f);
+            line[x] =
+                qPremultiply(qRgba(int(rgb[0] + 0.5f), int(rgb[1] + 0.5f), int(rgb[2] + 0.5f), a));
         }
     }
     return QIcon(QPixmap::fromImage(img));
@@ -215,7 +215,8 @@ QString EffectsPanel::lookTile(const QString &presetId)
     return QString::fromLatin1(fx::kLook) + QLatin1Char(':') + presetId;
 }
 
-EffectList::EffectList(QWidget *parent) : DoubleClickToAddList(parent)
+EffectList::EffectList(QWidget *parent)
+    : DoubleClickToAddList(parent)
 {
     setObjectName(QStringLiteral("effectList"));
     setViewMode(QListView::IconMode);
@@ -229,10 +230,7 @@ EffectList::EffectList(QWidget *parent) : DoubleClickToAddList(parent)
     setFrameShape(QFrame::NoFrame);
 }
 
-QStringList EffectList::mimeTypes() const
-{
-    return {QString::fromLatin1(fx::kMimeType)};
-}
+QStringList EffectList::mimeTypes() const { return {QString::fromLatin1(fx::kMimeType)}; }
 
 QMimeData *EffectList::mimeData(const QList<QListWidgetItem *> &items) const
 {
@@ -244,7 +242,8 @@ QMimeData *EffectList::mimeData(const QList<QListWidgetItem *> &items) const
     return mime;
 }
 
-EffectsPanel::EffectsPanel(QWidget *parent) : QWidget(parent)
+EffectsPanel::EffectsPanel(QWidget *parent)
+    : QWidget(parent)
 {
     setObjectName(QStringLiteral("effectsPanel"));
     setAttribute(Qt::WA_StyledBackground);
@@ -281,16 +280,16 @@ EffectsPanel::EffectsPanel(QWidget *parent) : QWidget(parent)
     m_looks->setIconSize(tile);
     for (const char *id : color::look::kPresets) {
         const QString presetId = QString::fromLatin1(id);
-        auto *item = new QListWidgetItem(
-            lutTile(tile, devicePixelRatioF(), *color::look::presetLut(id)), looknames::name(presetId),
-            m_looks);
+        auto *item =
+            new QListWidgetItem(lutTile(tile, devicePixelRatioF(), *color::look::presetLut(id)),
+                                looknames::name(presetId), m_looks);
         item->setData(kNameRole, lookTile(presetId));
         item->setToolTip(tr("A colour look: %1. Drag it onto a clip, or double-click to put it "
                             "on the clip at the playhead; it replaces the clip's look.")
                              .arg(looknames::name(presetId)));
     }
-    auto *custom = new QListWidgetItem(customLookTile(tile, devicePixelRatioF()),
-                                       tr("Custom LUT"), m_looks);
+    auto *custom =
+        new QListWidgetItem(customLookTile(tile, devicePixelRatioF()), tr("Custom LUT"), m_looks);
     custom->setData(kNameRole, QString::fromLatin1(kCustomLook));
     custom->setToolTip(tr("A colour look from a 3D LUT file (.cube) of your own, after the "
                           "clip's colour grade. Drag it onto a clip, or double-click, and pick "

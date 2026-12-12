@@ -10,8 +10,8 @@
 #include <utility>
 #include <vector>
 
-#include <orbis-core/audio/AudioMixer.h>      // orbiscore::MixClip
-#include <InsetCompositor.h> // exportpipe::InsetClipJob
+#include <orbis-core/audio/AudioMixer.h> // orbiscore::MixClip
+#include <InsetCompositor.h>             // exportpipe::InsetClipJob
 
 #include "InsetFeed.h"               // InsetFeed::Clip
 #include "ReframeExportController.h" // ReframeExportController::ClipJob
@@ -73,8 +73,7 @@ struct FieldSources {
 // (playback's), a crossfade's 360 layer reads playback's own source of its
 // clip when it can (LentClipView).
 std::vector<InsetFeed::Clip> insetFeed(const Timeline &timeline, int outW, int outH,
-                                       const PrivacyBlur &privacy,
-                                       const FieldSources &sources = {},
+                                       const PrivacyBlur &privacy, const FieldSources &sources = {},
                                        std::shared_ptr<LayerLender> lender = {});
 std::vector<exportpipe::InsetClipJob> insetJobs(const Timeline &timeline, int outW, int outH,
                                                 const PrivacyBlur &privacy,
@@ -146,7 +145,10 @@ struct MissingSource {
 // Which missing files count: those an export needs (clips on hidden or muted
 // tracks and muted audio clips aren't exported), or every one the timeline
 // uses (opening a project: unhiding a track later doesn't warn again).
-enum class MissingFor { Export, Timeline };
+enum class MissingFor {
+    Export,
+    Timeline
+};
 // The source files that are missing (ClipItem::mediaMissing,
 // TrackClip::mediaMissing as last checked, and a split recording's parts
 // within a clip's trim, ClipItem::sourceGaps -- a part never found by the
@@ -174,8 +176,7 @@ void showMissingMedia(QWidget *parent, const QString &title, const QString &text
 // of `pool`'s (a clip's companions and parts included) -- under any name, a
 // link to it included; empty when it is none of them. Writing an export or
 // a screenshot there would destroy that file as the writing starts.
-QString projectFileAt(const QString &outPath, const MediaPool &pool,
-                      const QString &projectFile);
+QString projectFileAt(const QString &outPath, const MediaPool &pool, const QString &projectFile);
 
 // Where an export of the project in `projectFile` is suggested: its
 // exports/ folder (made if need be; else the project file's own folder),

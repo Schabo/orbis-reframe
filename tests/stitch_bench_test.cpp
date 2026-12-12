@@ -17,7 +17,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -25,11 +25,11 @@ int g_failures = 0;
         }                                                                                          \
     } while (0)
 
-#define NEAR(a, b, tol)                                                                             \
+#define NEAR(a, b, tol)                                                                            \
     do {                                                                                           \
         const double va = (a), vb = (b);                                                           \
         if (!(std::fabs(va - vb) <= (tol))) {                                                      \
-            std::printf("FAIL  %s:%d  %s = %.4f, want %.4f +- %.4f\n", __FILE__, __LINE__, #a, va,  \
+            std::printf("FAIL  %s:%d  %s = %.4f, want %.4f +- %.4f\n", __FILE__, __LINE__, #a, va, \
                         vb, double(tol));                                                          \
             ++g_failures;                                                                          \
         }                                                                                          \
@@ -53,14 +53,14 @@ struct SphereTexture {
             bench::V3 k{n(rng), n(rng), n(rng)};
             const double len = std::sqrt(bench::Dot(k, k));
             const double mag = 2 * std::numbers::pi / ((2.5 + 9.5 * u(rng)) * kDeg);
-            waves.push_back(
-                {{k.x / len * mag, k.y / len * mag, k.z / len * mag}, 2 * std::numbers::pi * u(rng)});
+            waves.push_back({{k.x / len * mag, k.y / len * mag, k.z / len * mag},
+                             2 * std::numbers::pi * u(rng)});
         }
     }
-    double at(const bench::V3& d) const
+    double at(const bench::V3 &d) const
     {
         double s = 0;
-        for (const Wave& w : waves)
+        for (const Wave &w : waves)
             s += std::sin(bench::Dot(w.k, d) + w.phase);
         return 128 + 90 * s / std::sqrt(double(waves.size()) / 2) * 0.5;
     }
@@ -71,7 +71,7 @@ template <class Fn> cv::Mat Equirect(int W, Fn fn)
 {
     const int H = W / 2;
     cv::Mat m(H, W, CV_8UC4);
-    cv::parallel_for_(cv::Range(0, H), [&](const cv::Range& r) {
+    cv::parallel_for_(cv::Range(0, H), [&](const cv::Range &r) {
         for (int y = r.start; y < r.end; ++y)
             for (int x = 0; x < W; ++x) {
                 const uint8_t v = cv::saturate_cast<uint8_t>(fn(bench::PixelDir(x, y, W, H)));
@@ -81,7 +81,7 @@ template <class Fn> cv::Mat Equirect(int W, Fn fn)
     return m;
 }
 
-bench::V3 RotY(const bench::V3& d, double deg)
+bench::V3 RotY(const bench::V3 &d, double deg)
 {
     const double c = std::cos(deg * kDeg), s = std::sin(deg * kDeg);
     return {c * d.x + s * d.z, d.y, -s * d.x + c * d.z};
@@ -106,7 +106,7 @@ void testGeometryAndPsnr()
     const SphereTexture tex;
     const bench::SeamFrame f = Frame();
     const int W = 1920;
-    const cv::Mat ours = Equirect(W, [&](const bench::V3& d) { return tex.at(d); });
+    const cv::Mat ours = Equirect(W, [&](const bench::V3 &d) { return tex.at(d); });
     const cv::Mat elev = bench::ElevationMap(f, W, W / 2);
 
     // Identical.
@@ -121,7 +121,7 @@ void testGeometryAndPsnr()
     // reference's d at RotY(d, 0.4), so the fit finds +0.4 about +y, and
     // refrot's z (up; a mirror of the sphere frame, so +) takes it back off.
     {
-        const cv::Mat ref = Equirect(W, [&](const bench::V3& d) { return tex.at(RotY(d, 0.4)); });
+        const cv::Mat ref = Equirect(W, [&](const bench::V3 &d) { return tex.at(RotY(d, 0.4)); });
         const bench::GeometryResult g = bench::MeasureGeometry(ours, ref, f);
         NEAR(g.rotation.y / kDeg, 0.4, 0.03);
         NEAR(g.rotation.x / kDeg, 0.0, 0.03);
@@ -142,7 +142,7 @@ void testGeometryAndPsnr()
     // Lens 0 stretched: ours shows content 0.25 deg further from its axis.
     {
         const bench::V3 axis = f.lensAxis[0];
-        const cv::Mat stretched = Equirect(W, [&](const bench::V3& d) {
+        const cv::Mat stretched = Equirect(W, [&](const bench::V3 &d) {
             if (bench::Dot(d, axis) <= 0)
                 return tex.at(d);
             // d sits at theta from the axis; show the content from theta - 0.25.
@@ -189,7 +189,7 @@ cv::Mat Noise(int W, int H, int seed, double sigma = 1.5)
 }
 
 // Shifted by (dx, dy) px, wrapping.
-cv::Mat Shift(const cv::Mat& m, int dx, int dy)
+cv::Mat Shift(const cv::Mat &m, int dx, int dy)
 {
     cv::Mat out;
     const cv::Matx23d M(1, 0, dx, 0, 1, dy);
@@ -252,7 +252,8 @@ void testStripMaps()
     const bench::Maps m = bench::StripMaps(f, g, 1440, 720, nullptr);
     for (int r : {0, 60, 119})
         for (int c : {0, 333, 1439}) {
-            const bench::V3 d = bench::PixelDir(m.x.at<float>(r, c), m.y.at<float>(r, c), 1440, 720);
+            const bench::V3 d =
+                bench::PixelDir(m.x.at<float>(r, c), m.y.at<float>(r, c), 1440, 720);
             NEAR(f.elevationDeg(d), g.rowDeg(r), 0.01);
         }
 }

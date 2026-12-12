@@ -28,8 +28,12 @@ QString addingFilesText(int pending)
 
 MediaImporter::MediaImporter(Project *project, MediaPoolPanel *panel, TabSidebar *sidebar,
                              ClipProbeFn probe, QWidget *window)
-    : QObject(window), m_project(project), m_panel(panel), m_sidebar(sidebar),
-      m_probe(std::move(probe)), m_window(window)
+    : QObject(window)
+    , m_project(project)
+    , m_panel(panel)
+    , m_sidebar(sidebar)
+    , m_probe(std::move(probe))
+    , m_window(window)
 {
 }
 
@@ -85,9 +89,9 @@ void MediaImporter::import(const QStringList &paths)
         }
     }
     if (!emptyFolders.isEmpty())
-        QMessageBox::information(m_window, tr("Import folder"),
-                                 tr("No video or audio files in:\n%1")
-                                     .arg(emptyFolders.join(QLatin1Char('\n'))));
+        QMessageBox::information(
+            m_window, tr("Import folder"),
+            tr("No video or audio files in:\n%1").arg(emptyFolders.join(QLatin1Char('\n'))));
     if (files.isEmpty()) {
         // Already there: show them.
         QStringList present;
@@ -134,7 +138,8 @@ void MediaImporter::import(const QStringList &paths)
                         if (!untested.model.isEmpty() && !self->m_untested.contains(untested))
                             self->m_untested << untested;
                     } else
-                        self->m_failures << QFileInfo(file).fileName() + QStringLiteral(": ") + error;
+                        self->m_failures
+                            << QFileInfo(file).fileName() + QStringLiteral(": ") + error;
                     if (--self->m_pending > 0) {
                         self->m_panel->setStatus(addingFilesText(self->m_pending));
                         return;
@@ -177,14 +182,17 @@ std::optional<MediaItem> MediaImporter::probeSame(const MediaItem &was, const QS
         return QStringLiteral("%1:%2").arg(s / 60).arg(s % 60, 2, 10, QLatin1Char('0'));
     };
     if (m->kind != was.kind)
-        *why = tr("It isn't the same file: it is %1, the missing one %2.").arg(kindName(m->kind), kindName(was.kind));
+        *why = tr("It isn't the same file: it is %1, the missing one %2.")
+                   .arg(kindName(m->kind), kindName(was.kind));
     else if (was.durationMs > 0 && std::abs(m->durationMs - was.durationMs) > 1000)
         *why = tr("It isn't the same file: it is %1 long, the missing one %2.")
                    .arg(length(m->durationMs), length(was.durationMs));
-    else if (was.width > 0 && m->width > 0 &&
-             (was.width != m->width || was.height != m->height))
+    else if (was.width > 0 && m->width > 0 && (was.width != m->width || was.height != m->height))
         *why = tr("It isn't the same file: it is %1×%2, the missing one %3×%4.")
-                   .arg(m->width).arg(m->height).arg(was.width).arg(was.height);
+                   .arg(m->width)
+                   .arg(m->height)
+                   .arg(was.width)
+                   .arg(was.height);
     else
         return m;
     m.reset();
@@ -201,8 +209,7 @@ MediaImporter::Relinks MediaImporter::locate(const QString &path)
 
     // Start where it was, or as close to it as still exists.
     QDir start(oldInfo.absolutePath());
-    while (!start.exists() && start.cdUp()) {
-    }
+    while (!start.exists() && start.cdUp()) { }
     const QString picked = QFileDialog::getOpenFileName(
         m_window, tr("Locate %1").arg(oldInfo.fileName()),
         start.exists() ? start.absolutePath() : QDir::homePath(),

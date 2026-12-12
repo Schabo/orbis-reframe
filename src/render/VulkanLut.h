@@ -36,13 +36,13 @@ public:
     };
 
     VulkanLutStore() = default;
-    VulkanLutStore(const VulkanLutStore&) = delete;
-    VulkanLutStore& operator=(const VulkanLutStore&) = delete;
+    VulkanLutStore(const VulkanLutStore &) = delete;
+    VulkanLutStore &operator=(const VulkanLutStore &) = delete;
     ~VulkanLutStore() { destroy(); }
 
     // The set layout, sampler, pool and the identity LUT. `stages`: the
     // shader stages that sample it.
-    bool init(const Device& dev, VkShaderStageFlags stages, std::string& err);
+    bool init(const Device &dev, VkShaderStageFlags stages, std::string &err);
     // Free everything; the caller makes sure the GPU is done with it.
     void destroy();
     bool ready() const { return m_layout != VK_NULL_HANDLE; }
@@ -53,8 +53,8 @@ public:
     // use -- blocking, a few ms for 65^3. Records nothing into a command
     // buffer, so call it before recording. On an upload failure: the identity
     // set, with *err set.
-    VkDescriptorSet setFor(const std::shared_ptr<const color::Lut3D>& lut,
-                           std::string* err = nullptr);
+    VkDescriptorSet setFor(const std::shared_ptr<const color::Lut3D> &lut,
+                           std::string *err = nullptr);
 
     // For a caller that binds several LUTs in one command buffer (the
     // viewport: the picture's and every overlay's grade and colour look; the
@@ -68,7 +68,7 @@ public:
 
     // The shaders' `lut` push constant for `lut` at `mix` (0..1):
     // {mix, domainMin, domainMax, 0}; mix 0 when there's no LUT.
-    static void pushValues(const color::Lut3D* lut, float mix, float out[4]);
+    static void pushValues(const color::Lut3D *lut, float mix, float out[4]);
 
     // How many LUTs stay uploaded; past it the least recently used goes
     // (unless a frame still uses it, see beginFrame).
@@ -86,13 +86,13 @@ private:
         uint64_t frame = 0; // the beginFrame() it was last handed out in
     };
 
-    bool upload(const color::Lut3D& lut, Entry& e, std::string& err);
-    void free(Entry& e);
-    bool allocSet(Entry& e);
+    bool upload(const color::Lut3D &lut, Entry &e, std::string &err);
+    void free(Entry &e);
+    bool allocSet(Entry &e);
     // Frees the least recently used LUT that wasn't handed out in frame
     // `keep` (0: any), if there is one.
     bool evictOne(uint64_t keep);
-    bool findMemoryType(uint32_t typeBits, VkMemoryPropertyFlags want, uint32_t& out) const;
+    bool findMemoryType(uint32_t typeBits, VkMemoryPropertyFlags want, uint32_t &out) const;
 
     Device m_dev;
     VkPhysicalDeviceMemoryProperties m_memProps{};

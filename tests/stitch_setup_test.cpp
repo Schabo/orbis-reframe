@@ -25,7 +25,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -64,7 +64,7 @@ camera::ClipMetadata a1Clip()
     for (int i = 0; i < 2; ++i)
         c.lenses[i].calibration = a1Lens(i), c.lenses[i].pose = orbiscore::Insta360LensPose(i);
     c.calibrated = true;
-    const orbiscore::InsvModel& m = orbiscore::FindInsvModel(c.model);
+    const orbiscore::InsvModel &m = orbiscore::FindInsvModel(c.model);
     c.lensCorrection = m.lensCorrection;
     c.mountYawDeg = m.mountDeg[0];
     c.mountPitchDeg = m.mountDeg[1];
@@ -72,13 +72,12 @@ camera::ClipMetadata a1Clip()
     return c;
 }
 
-
 void testModels()
 {
     // Insta360's videos calibrated from their MEI strings line the lenses up
     // as they are; a model calibrated from field 5 alone (the ONE R's) and
     // the A1's need a correction.
-    for (const orbiscore::InsvModel& m : orbiscore::InsvModels()) {
+    for (const orbiscore::InsvModel &m : orbiscore::InsvModels()) {
         const bool none = m.lensCorrection == orbiscore::SeamCorrection{};
         if (std::string(m.maker) == "Insta360")
             CHECK(none == (m.parametersFovDeg == 0.0));
@@ -91,7 +90,7 @@ void testModels()
     }
     // The X5's photos need one of their own (InsvModel::photoLensCorrection):
     // lens 1 turned about 0.75 deg in pitch, where its videos need none.
-    const orbiscore::InsvModel& x5 = orbiscore::FindInsvModel("Insta360 X5");
+    const orbiscore::InsvModel &x5 = orbiscore::FindInsvModel("Insta360 X5");
     CHECK(x5.photoLensCorrection && x5.lensCorrection == orbiscore::SeamCorrection{});
     CHECK(x5.lensCorrectionFor(true).lens1RotDeg[1] < -0.5 &&
           x5.lensCorrectionFor(true).lens1RotDeg[1] > -1.0);
@@ -149,10 +148,10 @@ void testSetup()
 }
 
 // The largest difference between two stitchers' lens models.
-double lensDiff(const orbiscore::FisheyeStitcher& a, const orbiscore::FisheyeStitcher& b, int lens)
+double lensDiff(const orbiscore::FisheyeStitcher &a, const orbiscore::FisheyeStitcher &b, int lens)
 {
-    const orbiscore::LensProjection& x = a.lensProjection(lens);
-    const orbiscore::LensProjection& y = b.lensProjection(lens);
+    const orbiscore::LensProjection &x = a.lensProjection(lens);
+    const orbiscore::LensProjection &y = b.lensProjection(lens);
     double d = std::max({std::fabs(x.fx - y.fx), std::fabs(x.fy - y.fy), std::fabs(x.cx - y.cx),
                          std::fabs(x.cy - y.cy)});
     for (int r = 0; r < 3; ++r)
@@ -172,7 +171,7 @@ void testStitchCorrection()
     std::string err;
     CHECK(stitch::DualFisheyeStitchSetup(clip, stitch::PreviewStitchConfig::LensGuard::None,
                                          nullptr, false, cal, base, err));
-    const orbiscore::SeamCorrection& m = clip.lensCorrection;
+    const orbiscore::SeamCorrection &m = clip.lensCorrection;
     orbiscore::StitchParams model = base, viaSeam = base;
     model.modelCorrection = m;
     viaSeam.seam = m;

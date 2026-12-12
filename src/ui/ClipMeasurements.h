@@ -187,7 +187,7 @@ private:
     QThread *m_analysisThread = nullptr;
     QString m_analysisPath;
     std::atomic<bool> m_analysisCancel{false};
-    std::atomic<int> m_analysisPermille{0}; // its progress
+    std::atomic<int> m_analysisPermille{0};   // its progress
     QHash<QString, QString> m_analysisFailed; // the technical reason, for the log
     QString m_priorityPath;
     QString m_previewPath;

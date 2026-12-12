@@ -24,15 +24,18 @@
 
 ProjectFiles::ProjectFiles(Project *project, ProjectLibrary *library, Autosave *autosave,
                            QWidget *window)
-    : m_project(project), m_library(library), m_autosave(autosave), m_window(window)
+    : m_project(project)
+    , m_library(library)
+    , m_autosave(autosave)
+    , m_window(window)
 {
     // Another project opened, the project saved as another file, or closed:
     // the old file's lock goes.
-    m_pathWatch = QObject::connect(project, &Project::filePathChanged, window,
-                                   [this](const QString &path) {
-                                       if (m_lock && m_lock->projectFile() != absolute(path))
-                                           m_lock.reset();
-                                   });
+    m_pathWatch =
+        QObject::connect(project, &Project::filePathChanged, window, [this](const QString &path) {
+            if (m_lock && m_lock->projectFile() != absolute(path))
+                m_lock.reset();
+        });
 }
 
 ProjectFiles::~ProjectFiles() { QObject::disconnect(m_pathWatch); }
@@ -124,8 +127,8 @@ void ProjectFiles::copyLuts(Project &project, const QString &toFile)
         }
         if (!c.effects.look)
             continue;
-        if (const QString copy = copyOf(QString::fromStdString(c.effects.look->lut),
-                                        projectfolder::LutUse::Look);
+        if (const QString copy =
+                copyOf(QString::fromStdString(c.effects.look->lut), projectfolder::LutUse::Look);
             !copy.isEmpty()) {
             fx::ClipEffects e = c.effects;
             e.look->lut = copy.toStdString();
@@ -232,14 +235,14 @@ bool ProjectFiles::askRecover(const QString &projectFile)
             QFile::remove(recovery);
         return false;
     }
-    QMessageBox box(QMessageBox::Question, tr("Recover unsaved changes?"),
-                    tr("%1 has unsaved changes from %2 that were never saved, probably "
-                       "because orbis-reframe didn't close properly.\n\nRecover them, or "
-                       "open the project as it was last saved and throw them away?")
-                        .arg(QFileInfo(projectFile).completeBaseName(),
-                             QLocale().toString(QFileInfo(recovery).lastModified(),
-                                                QLocale::ShortFormat)),
-                    QMessageBox::NoButton, m_window);
+    QMessageBox box(
+        QMessageBox::Question, tr("Recover unsaved changes?"),
+        tr("%1 has unsaved changes from %2 that were never saved, probably "
+           "because orbis-reframe didn't close properly.\n\nRecover them, or "
+           "open the project as it was last saved and throw them away?")
+            .arg(QFileInfo(projectFile).completeBaseName(),
+                 QLocale().toString(QFileInfo(recovery).lastModified(), QLocale::ShortFormat)),
+        QMessageBox::NoButton, m_window);
     QPushButton *recoverButton = box.addButton(tr("&Recover"), QMessageBox::AcceptRole);
     box.addButton(tr("&Discard changes"), QMessageBox::DestructiveRole);
     box.setDefaultButton(recoverButton);

@@ -82,7 +82,13 @@ public:
     static constexpr size_t kMaxBuffered = 15;
 
 private:
-    enum class State { Asked, Lent, Declined, Left, Back };
+    enum class State {
+        Asked,
+        Lent,
+        Declined,
+        Left,
+        Back
+    };
     // Is the source's next frame the layer's (before endMs)? Its time isn't
     // known before it's read: by the frame rate. In doubt (within a ms of
     // the end) not: the layer losing its last frame costs a frame of the
@@ -103,10 +109,10 @@ private:
     Render m_render; // cleared when the layer leaves
     std::shared_ptr<stitch::IStitchSource> m_src;
     double m_frameMs = 1000.0 / 30.0;
-    int64_t m_lastMs = -1;    // the last frame read, -1 before the first
-    bool m_overran = false;   // a read went past endMs (playback's first frame)
-    bool m_failed = false;    // a read failed
-    bool m_reachedEnd = false; // taken back with every layer frame read
+    int64_t m_lastMs = -1;                       // the last frame read, -1 before the first
+    bool m_overran = false;                      // a read went past endMs (playback's first frame)
+    bool m_failed = false;                       // a read failed
+    bool m_reachedEnd = false;                   // taken back with every layer frame read
     std::deque<exportpipe::VideoFrame> m_buffer; // read by takeBack
 };
 

@@ -397,9 +397,8 @@ void MainWindow::applyStabilization(qint64 sourceMs)
     if (previewing()) {
         qint64 sourceUs = m_sourcePositionMs * 1000;
         m_controller->shownSourceUs(m_sourceClip->id, sourceUs);
-        m_stabilizers.correctionFor(*m_sourceClip,
-                                    m_project->fileMeasured(m_sourcePath).syncAdjustMs, sourceUs,
-                                    m);
+        m_stabilizers.correctionFor(
+            *m_sourceClip, m_project->fileMeasured(m_sourcePath).syncAdjustMs, sourceUs, m);
     } else if (const ClipItem *c = m_timeline->clipById(m_clipId)) {
         // At the frame on screen's own time, as playback took it; the
         // playhead's time only before that clip has shown a frame.
@@ -541,7 +540,8 @@ void MainWindow::syncStitchingPanel()
     // for its camera and guard if that's another (a newer one).
     const QLocale loc;
     auto label = [&loc](const stitch::LensCalibration &cal) {
-        const QDateTime made = QDateTime::fromString(QString::fromStdString(cal.created), Qt::ISODate);
+        const QDateTime made =
+            QDateTime::fromString(QString::fromStdString(cal.created), Qt::ISODate);
         return loc.toString(made.toLocalTime().date(), QLocale::ShortFormat);
     };
     auto tip = [&loc](const stitch::LensCalibration &cal) {
@@ -573,8 +573,9 @@ void MainWindow::syncStitchingPanel()
     m_stitchingPanel->setCameraStitched(m_clipFacts->facts(path).cameraStitched);
 }
 
-std::optional<stitch::LensCalibration> MainWindow::storedLensCalibration(
-    const QString &sourcePath, stitch::PreviewStitchConfig::LensGuard guard) const
+std::optional<stitch::LensCalibration>
+MainWindow::storedLensCalibration(const QString &sourcePath,
+                                  stitch::PreviewStitchConfig::LensGuard guard) const
 {
     const auto meta = camera::ReadClipMetadata(sourcePath.toStdString());
     if (!meta || !meta->calibrated || meta->lenses.size() != 2 || meta->serial.empty())
@@ -583,9 +584,10 @@ std::optional<stitch::LensCalibration> MainWindow::storedLensCalibration(
                             meta->lenses[1].calibration);
 }
 
-std::optional<stitch::LensCalibration> MainWindow::lensCalibrationForGuard(
-    const QString &sourcePath, const std::optional<stitch::LensCalibration> &current,
-    stitch::PreviewStitchConfig::LensGuard guard) const
+std::optional<stitch::LensCalibration>
+MainWindow::lensCalibrationForGuard(const QString &sourcePath,
+                                    const std::optional<stitch::LensCalibration> &current,
+                                    stitch::PreviewStitchConfig::LensGuard guard) const
 {
     if (!current || current->lensGuard == static_cast<int>(guard))
         return current;
@@ -597,38 +599,38 @@ void MainWindow::openLensCalibration()
 {
 #ifdef ORBIS_REFRAME_HAVE_LENS_CALIBRATION
     const QString path = stitchingPath();
-    const QString dir = !path.isEmpty() ? QFileInfo(path).absolutePath()
+    const QString dir = !path.isEmpty()        ? QFileInfo(path).absolutePath()
                         : m_clipPath.isEmpty() ? QDir::homePath()
                                                : QFileInfo(m_clipPath).absolutePath();
-    auto *dlg = new LensCalibrationDialog(
-        dir,
-        !path.isEmpty() ? m_project->fileStitch(path).lensGuard
-                        : stitch::PreviewStitchConfig::LensGuard::Premium,
-        this);
+    auto *dlg =
+        new LensCalibrationDialog(dir,
+                                  !path.isEmpty() ? m_project->fileStitch(path).lensGuard
+                                                  : stitch::PreviewStitchConfig::LensGuard::Premium,
+                                  this);
     dlg->setAttribute(Qt::WA_DeleteOnClose);
-    connect(dlg, &LensCalibrationDialog::calibrationSaved, this,
-            [this](const stitch::LensCalibration &cal, bool useInProject) {
-                if (useInProject) {
-                    // Every file of that camera with those guards, whose
-                    // calibration it was made against. One without settings
-                    // of its own takes the camera's latest anyway.
-                    QList<std::pair<QString, SourceStitch>> files;
-                    for (const MediaItem &m : m_project->mediaPool()->items())
-                        if (m.kind == MediaItem::Kind::Clip360 && m.stitch &&
-                            static_cast<int>(m.stitch->lensGuard) == cal.lensGuard)
-                            files.push_back({m.path, *m.stitch});
-                    for (auto &[file, s] : files) {
-                        const auto meta = camera::ReadClipMetadata(file.toStdString());
-                        if (!meta || meta->serial != cal.serial || meta->lenses.size() != 2 ||
-                            !cal.matchesFile(meta->lenses[0].calibration,
-                                             meta->lenses[1].calibration))
-                            continue;
-                        s.lensCalibration = cal;
-                        m_project->mediaPool()->setStitch(file, s);
-                    }
+    connect(
+        dlg, &LensCalibrationDialog::calibrationSaved, this,
+        [this](const stitch::LensCalibration &cal, bool useInProject) {
+            if (useInProject) {
+                // Every file of that camera with those guards, whose
+                // calibration it was made against. One without settings
+                // of its own takes the camera's latest anyway.
+                QList<std::pair<QString, SourceStitch>> files;
+                for (const MediaItem &m : m_project->mediaPool()->items())
+                    if (m.kind == MediaItem::Kind::Clip360 && m.stitch &&
+                        static_cast<int>(m.stitch->lensGuard) == cal.lensGuard)
+                        files.push_back({m.path, *m.stitch});
+                for (auto &[file, s] : files) {
+                    const auto meta = camera::ReadClipMetadata(file.toStdString());
+                    if (!meta || meta->serial != cal.serial || meta->lenses.size() != 2 ||
+                        !cal.matchesFile(meta->lenses[0].calibration, meta->lenses[1].calibration))
+                        continue;
+                    s.lensCalibration = cal;
+                    m_project->mediaPool()->setStitch(file, s);
                 }
-                syncStitchingPanel();
-            });
+            }
+            syncStitchingPanel();
+        });
     dlg->show();
 #endif
 }
@@ -637,9 +639,8 @@ void MainWindow::pushPreviewConfig(const stitch::PreviewStitchConfig &cfg)
 {
     stitch::PreviewStitchConfig playback = cfg;
     playback.proxy = m_playFromProxies;
-    QMetaObject::invokeMethod(m_controller, [ctrl = m_controller, playback] {
-        ctrl->setPreviewConfig(playback);
-    });
+    QMetaObject::invokeMethod(
+        m_controller, [ctrl = m_controller, playback] { ctrl->setPreviewConfig(playback); });
 }
 
 void MainWindow::setPlayFromProxies(bool always)
@@ -677,8 +678,8 @@ void MainWindow::updatePreviewMenu(const stitch::PreviewStitchConfig &cfg)
     // A width that isn't a preset (a hand-edited .orp): the nearest one.
     QAction *best = nullptr;
     for (QAction *a : m_previewSize->actions())
-        if (!best || std::abs(a->data().toInt() - cfg.width) <
-                         std::abs(best->data().toInt() - cfg.width))
+        if (!best ||
+            std::abs(a->data().toInt() - cfg.width) < std::abs(best->data().toInt() - cfg.width))
             best = a;
     if (best)
         best->setChecked(true);

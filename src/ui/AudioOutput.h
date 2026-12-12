@@ -25,7 +25,10 @@ public:
     // System: the sound server (PulseAudio, then ALSA, then JACK).
     // Null: miniaudio's null device, which pulls in real time and plays
     // nothing -- for tests.
-    enum class Backend { System, Null };
+    enum class Backend {
+        System,
+        Null
+    };
 
     explicit AudioOutput(Pull pull, Backend backend = Backend::System);
     ~AudioOutput();

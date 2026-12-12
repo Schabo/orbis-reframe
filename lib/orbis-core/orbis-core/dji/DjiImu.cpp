@@ -9,28 +9,30 @@
 
 namespace orbiscore {
 
-double DjiReadoutSec(const DjiClipMeta& meta) {
+double DjiReadoutSec(const DjiClipMeta &meta)
+{
     return static_cast<double>(meta.lroNsPerLine) * 1e-9 * static_cast<double>(meta.sensorHeight);
 }
 
-std::optional<ImuTrack> MakeDjiAttitudeTrack(const std::vector<DjiFrameMeta>& frames,
-                                             const DjiClipMeta& meta, const DjiModel& model,
-                                             double fps) {
+std::optional<ImuTrack> MakeDjiAttitudeTrack(const std::vector<DjiFrameMeta> &frames,
+                                             const DjiClipMeta &meta, const DjiModel &model,
+                                             double fps)
+{
     const double readoutSec = DjiReadoutSec(meta);
     struct Batch {
-        double stampUs;  // first sample, on the frames' clock
-        double index;    // its count among all samples
-        const DjiFrameMeta* frame;
+        double stampUs; // first sample, on the frames' clock
+        double index;   // its count among all samples
+        const DjiFrameMeta *frame;
     };
     std::vector<Batch> batches;
     size_t total = 0;
-    for (const DjiFrameMeta& m : frames) {
+    for (const DjiFrameMeta &m : frames) {
         if (m.attitude.empty())
             continue;
         const auto behind = static_cast<int32_t>(static_cast<uint32_t>(m.timestampUs) -
                                                  static_cast<uint32_t>(m.attitudeUs));
-        batches.push_back({static_cast<double>(m.timestampUs) - behind, static_cast<double>(total),
-                           &m});
+        batches.push_back(
+            {static_cast<double>(m.timestampUs) - behind, static_cast<double>(total), &m});
         total += m.attitude.size();
     }
     if (batches.size() < 2 || total < 2 || !(fps > 0.0))
@@ -50,7 +52,7 @@ std::optional<ImuTrack> MakeDjiAttitudeTrack(const std::vector<DjiFrameMeta>& fr
         sxy[k + 1] = sxy[k] + x * y;
     }
     size_t offRate = 0;
-    const auto lineAt = [&](size_t k, double& a, double& b) {
+    const auto lineAt = [&](size_t k, double &a, double &b) {
         const size_t lo = k > kHalf ? k - kHalf : 0, hi = std::min(n, k + kHalf + 1);
         const double c = static_cast<double>(hi - lo);
         const double mx = (sx[hi] - sx[lo]) / c, my = (sy[hi] - sy[lo]) / c;
@@ -70,7 +72,7 @@ std::optional<ImuTrack> MakeDjiAttitudeTrack(const std::vector<DjiFrameMeta>& fr
     for (size_t k = 0; k < n; ++k) {
         double a = 0.0, b = 0.0;
         lineAt(k, a, b);
-        const std::vector<std::array<float, 4>>& q = batches[k].frame->attitude;
+        const std::vector<std::array<float, 4>> &q = batches[k].frame->attitude;
         for (size_t i = 0; i < q.size(); ++i) {
             const double w = q[i][0], x = q[i][1], y = q[i][2], z = q[i][3];
             const double norm = std::sqrt(w * w + x * x + y * y + z * z);

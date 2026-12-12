@@ -38,7 +38,7 @@ double SeamCutRowE(int r, double bandRad)
     return -m + 2.0 * m * r / (kSeamCutRows - 1);
 }
 
-void SeamCutSample(int bin, int row, int s, double bandRad, double& phi, double& e)
+void SeamCutSample(int bin, int row, int s, double bandRad, double &phi, double &e)
 {
     const int az = s % kSeamCutPatchAz, el = s / kSeamCutPatchAz;
     phi = (bin + (az + 0.5) / kSeamCutPatchAz) * (2.0 * kPi / kSeamDepthBins);
@@ -46,12 +46,12 @@ void SeamCutSample(int bin, int row, int s, double bandRad, double& phi, double&
         (-1.0 + (2.0 * el + 1.0) / kSeamCutPatchEl) * kSeamCutPatchElDeg * kDeg;
 }
 
-void MeasureSeamCutStats(const FisheyeStitcher& st, const Image& lens0, const Image& lens1,
-                         const float* seamQ, SeamCutStats& out)
+void MeasureSeamCutStats(const FisheyeStitcher &st, const Image &lens0, const Image &lens1,
+                         const float *seamQ, SeamCutStats &out)
 {
     const double band = st.gpuParams().bandRad;
-    const Image* im[2] = {&lens0, &lens1};
-    auto colour = [&](int i, const Vec3& ray, double rgb[3], double& g) {
+    const Image *im[2] = {&lens0, &lens1};
+    auto colour = [&](int i, const Vec3 &ray, double rgb[3], double &g) {
         double u, v, theta;
         if (!st.project(i, ray, u, v, theta))
             return false;
@@ -89,7 +89,7 @@ void MeasureSeamCutStats(const FisheyeStitcher& st, const Image& lens0, const Im
                         ++nc[k];
                     }
             }
-            SeamCutStats::Cell& cell = out.cell[b][r];
+            SeamCutStats::Cell &cell = out.cell[b][r];
             cell = SeamCutStats::Cell{};
             cell.n = static_cast<float>(n);
             for (int k = 0; k < 3; ++k) {
@@ -114,22 +114,23 @@ void MeasureSeamCutStats(const FisheyeStitcher& st, const Image& lens0, const Im
     std::vector<std::thread> pool;
     for (unsigned i = 0; i < hw; ++i)
         pool.emplace_back(worker);
-    for (auto& t : pool)
+    for (auto &t : pool)
         t.join();
 }
 
-void SeamCutDisagreement(const SeamCutStats& stats, const SeamCutTuning& T, float* dis)
+void SeamCutDisagreement(const SeamCutStats &stats, const SeamCutTuning &T, float *dis)
 {
     constexpr int B = kSeamDepthBins, R = kSeamCutRows;
     for (int b = 0; b < B; ++b)
         for (int r = 0; r < R; ++r) {
-            const SeamCutStats::Cell& c = stats.cell[b][r];
+            const SeamCutStats::Cell &c = stats.cell[b][r];
             dis[static_cast<size_t>(b) * R + r] = static_cast<float>(
-                c.n >= kCutSamples / 2 ? std::min(c.zsad / (c.texture + T.texFloor), kNoCell) : kNoCell);
+                c.n >= kCutSamples / 2 ? std::min(c.zsad / (c.texture + T.texFloor), kNoCell)
+                                       : kNoCell);
         }
 }
 
-void SolveSeamCut(const float* dis, double bandRad, const SeamCutTuning& T, int* row, float* width)
+void SolveSeamCut(const float *dis, double bandRad, const SeamCutTuning &T, int *row, float *width)
 {
     constexpr int B = kSeamDepthBins, R = kSeamCutRows;
     // The cut: one row per bin, by a circular DP along the azimuth (three
@@ -150,8 +151,8 @@ void SolveSeamCut(const float* dis, double bandRad, const SeamCutTuning& T, int*
             double m = std::numeric_limits<double>::max();
             int arg = 0;
             for (int j = 0; j < R; ++j) {
-                const double v =
-                    E[static_cast<size_t>(i - 1) * R + j] + T.rowChange * std::fabs(rowDeg[r] - rowDeg[j]);
+                const double v = E[static_cast<size_t>(i - 1) * R + j] +
+                                 T.rowChange * std::fabs(rowDeg[r] - rowDeg[j]);
                 if (v < m)
                     m = v, arg = j;
             }
@@ -160,7 +161,7 @@ void SolveSeamCut(const float* dis, double bandRad, const SeamCutTuning& T, int*
         }
     std::vector<int> label(N);
     {
-        const double* last = &E[static_cast<size_t>(N - 1) * R];
+        const double *last = &E[static_cast<size_t>(N - 1) * R];
         label[N - 1] = static_cast<int>(std::min_element(last, last + R) - last);
         for (int i = N - 1; i > 0; --i)
             label[i - 1] = bp[static_cast<size_t>(i) * R + label[i]];
@@ -177,8 +178,9 @@ void SolveSeamCut(const float* dis, double bandRad, const SeamCutTuning& T, int*
     for (int b = 0; b < B; ++b) {
         double a = 0, w = 0;
         for (int d = -reach; d <= reach; ++d) {
-            const double ww = T.widthSigma > 0 ? std::exp(-0.5 * d * d / (T.widthSigma * T.widthSigma))
-                                               : (d == 0 ? 1.0 : 0.0);
+            const double ww = T.widthSigma > 0
+                                  ? std::exp(-0.5 * d * d / (T.widthSigma * T.widthSigma))
+                                  : (d == 0 ? 1.0 : 0.0);
             a += ww * smoothstep(T.agreeLo, T.agreeHi, at[(b + d + B) % B]);
             w += ww;
         }
@@ -186,8 +188,8 @@ void SolveSeamCut(const float* dis, double bandRad, const SeamCutTuning& T, int*
     }
 }
 
-void SeamCutMeet(const int* row, const float* width, double bandRad, float* meetRad,
-                 float* reachRad)
+void SeamCutMeet(const int *row, const float *width, double bandRad, float *meetRad,
+                 float *reachRad)
 {
     constexpr int B = kSeamDepthBins, R = kSeamCutRows;
     // The fade's centre moves to the seam circle as it widens, so it stays
@@ -201,7 +203,7 @@ void SeamCutMeet(const int* row, const float* width, double bandRad, float* meet
     }
 }
 
-bool SeamFrameResidual(const SeamCutStats& stats, double bandRad, const LensColour& c,
+bool SeamFrameResidual(const SeamCutStats &stats, double bandRad, const LensColour &c,
                        double out[3])
 {
     double r[3];
@@ -218,9 +220,9 @@ bool SeamFrameResidual(const SeamCutStats& stats, double bandRad, const LensColo
     return true;
 }
 
-void SeamLocalCorrection(const SeamCutStats& clean, double bandRad, const LensColour& c,
-                         const double residual[3], const float* meetRad, const float* reachRad,
-                         const SeamCutTuning& T, float* local)
+void SeamLocalCorrection(const SeamCutStats &clean, double bandRad, const LensColour &c,
+                         const double residual[3], const float *meetRad, const float *reachRad,
+                         const SeamCutTuning &T, float *local)
 {
     constexpr int B = kSeamDepthBins;
     std::vector<float> v(B * 3), w(B * 3);
@@ -257,7 +259,7 @@ double SeamVeilShare(double veilGreen)
     return std::min(1.0, std::fabs(veilGreen) / kLensVeilWide);
 }
 
-void SeamCutBlend(const int* row, const float* width, double bandRad, SeamBlend& blend)
+void SeamCutBlend(const int *row, const float *width, double bandRad, SeamBlend &blend)
 {
     for (int b = 0; b < kSeamDepthBins; ++b) {
         const double s = std::max(static_cast<double>(width[b]), SeamVeilShare(blend.veil[b][1]));

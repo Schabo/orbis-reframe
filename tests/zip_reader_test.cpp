@@ -37,8 +37,8 @@ std::string cube(int size, int pad = 0)
     for (int b = 0; b < size; ++b)
         for (int g = 0; g < size; ++g)
             for (int r = 0; r < size; ++r)
-                s += cubeFloat(r / float(size - 1)) + " " + cubeFloat(g / float(size - 1)) +
-                     " " + cubeFloat(b / float(size - 1)) + "\n";
+                s += cubeFloat(r / float(size - 1)) + " " + cubeFloat(g / float(size - 1)) + " " +
+                     cubeFloat(b / float(size - 1)) + "\n";
     return s;
 }
 
@@ -58,9 +58,8 @@ QByteArray readBytes(const QString &path)
 void testReader()
 {
     const std::string text = cube(5);
-    const std::string zip = testzip::makeZip({{"pack/", "", false},
-                                     {"pack/a.cube", text, true},
-                                     {"pack/b.txt", "stored as is", false}});
+    const std::string zip = testzip::makeZip(
+        {{"pack/", "", false}, {"pack/a.cube", text, true}, {"pack/b.txt", "stored as is", false}});
     std::string err;
     auto archive = zip::Archive::fromBytes(zip, &err);
     CHECK(archive && err.empty());
@@ -96,8 +95,7 @@ void testReader()
     // Encrypted entries are refused up front.
     err.clear();
     const std::string encrypted = testzip::makeZip({{"a.cube", text}}, 1);
-    CHECK(!zip::Archive::fromBytes(encrypted, &err) &&
-          err.find("password") != std::string::npos);
+    CHECK(!zip::Archive::fromBytes(encrypted, &err) && err.find("password") != std::string::npos);
     // A file on disk.
     QTemporaryDir tmp;
     writeBytes(tmp.path() + "/pack.zip", zip);
@@ -111,7 +109,8 @@ void testLutsInZip()
     CHECK(tmp.isValid());
     const QString zipFile = tmp.path() + "/X6_I-Log_LUTs.zip";
     // As Insta360's X6 pack: two targets in two sizes, plus macOS's extras.
-    writeBytes(zipFile, testzip::makeZip({{"X6_I-Log_LUTs/", "", false},
+    writeBytes(zipFile,
+               testzip::makeZip({{"X6_I-Log_LUTs/", "", false},
                                  {"X6_I-Log_LUTs/X6_I-Log_to_Rec2020_HLG_s65.cube", cube(4, 50)},
                                  {"__MACOSX/X6_I-Log_LUTs/._X6_I-Log_to_Rec2020_HLG_s65.cube", "x"},
                                  {"X6_I-Log_LUTs/.DS_Store", "x"},
@@ -120,7 +119,8 @@ void testLutsInZip()
                                  {"X6_I-Log_LUTs/readme.txt", "x"}}));
     int preferred = -1;
     QString err;
-    const QList<projectfolder::ZippedLut> luts = projectfolder::lutsInZip(zipFile, &preferred, &err);
+    const QList<projectfolder::ZippedLut> luts =
+        projectfolder::lutsInZip(zipFile, &preferred, &err);
     CHECK(luts.size() == 3 && err.isEmpty());
     if (luts.size() != 3)
         return;
@@ -132,8 +132,8 @@ void testLutsInZip()
     // No 709 in any name (a LUT per lens): the largest.
     const QString lenses = tmp.path() + "/ONE-RS-LUT.zip";
     writeBytes(lenses, testzip::makeZip({{"ONE-RS-LUT/1-INCH_33.CUBE", cube(2)},
-                                {"ONE-RS-LUT/1-INCH_65.CUBE", cube(3)},
-                                {"ONE-RS-LUT/4K-WIDE-ANGLE_33.CUBE", cube(2, 1)}}));
+                                         {"ONE-RS-LUT/1-INCH_65.CUBE", cube(3)},
+                                         {"ONE-RS-LUT/4K-WIDE-ANGLE_33.CUBE", cube(2, 1)}}));
     CHECK(projectfolder::lutsInZip(lenses, &preferred).size() == 3 && preferred == 1);
 
     // No .cube, not a zip.
@@ -153,8 +153,8 @@ void testImportLutFromZip()
     const std::string x5 = cube(3);
     const QString zipFile = tmp.path() + "/Insta360 X5 LUT.zip";
     writeBytes(zipFile, testzip::makeZip({{"Insta360 X5 LUT/X5_I-Log_To_Rec.709_V1.0.cube", x5},
-                                 {"Insta360 X5 LUT/broken.cube", "LUT_3D_SIZE 2\n0 0 0\n"},
-                                 {"Insta360 X5 LUT/._hidden.cube", x5}}));
+                                          {"Insta360 X5 LUT/broken.cube", "LUT_3D_SIZE 2\n0 0 0\n"},
+                                          {"Insta360 X5 LUT/._hidden.cube", x5}}));
     QString err;
     const QString file = projectfolder::create(tmp.path(), "Ride", &err);
     CHECK(!file.isEmpty());
@@ -172,10 +172,12 @@ void testImportLutFromZip()
           err.contains("broken.cube"));
     CHECK(!QFileInfo::exists(tmp.path() + "/Ride/luts/broken.cube"));
     CHECK(projectfolder::importLutFromZip(file, zipFile, "nope.cube", &err).isEmpty());
-    CHECK(projectfolder::importLutFromZip(file, zipFile, "Insta360 X5 LUT/._hidden.cube").isEmpty());
+    CHECK(
+        projectfolder::importLutFromZip(file, zipFile, "Insta360 X5 LUT/._hidden.cube").isEmpty());
 
     // A project without a folder: into the app's data folder.
-    const QString loose = projectfolder::importLutFromZip(tmp.path() + "/loose.orp", zipFile, entry);
+    const QString loose =
+        projectfolder::importLutFromZip(tmp.path() + "/loose.orp", zipFile, entry);
     CHECK(loose == projectfolder::unpackedLutsDir() + "/X5_I-Log_To_Rec.709_V1.0.cube");
     CHECK(readBytes(loose) == QByteArray::fromStdString(x5));
     CHECK(projectfolder::importLutFromZip(QString(), zipFile, entry) == loose);

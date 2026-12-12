@@ -36,8 +36,7 @@ std::uint32_t u32(const std::string &b, std::size_t at)
     return std::uint32_t(u16(b, at)) | std::uint32_t(u16(b, at + 2)) << 16;
 }
 
-template <typename T>
-T fail(std::string *error, const char *message, T result)
+template <typename T> T fail(std::string *error, const char *message, T result)
 {
     if (error)
         *error = message;
@@ -64,8 +63,9 @@ std::unique_ptr<Archive> Archive::fromBytes(std::string bytes, std::string *erro
         return fail(error, notZip, nullptr);
     // The record sits at the very end, followed only by an archive comment of
     // at most 65535 bytes: search back from the end.
-    const std::size_t lowest =
-        bytes.size() > kEndOfCentralDirSize + 0xffff ? bytes.size() - kEndOfCentralDirSize - 0xffff : 0;
+    const std::size_t lowest = bytes.size() > kEndOfCentralDirSize + 0xffff
+                                   ? bytes.size() - kEndOfCentralDirSize - 0xffff
+                                   : 0;
     std::size_t eocd = std::string::npos;
     for (std::size_t at = bytes.size() - kEndOfCentralDirSize + 1; at-- > lowest;) {
         if (u32(bytes, at) == kEndOfCentralDir) {
@@ -162,8 +162,8 @@ bool Archive::read(std::size_t index, std::string *out, std::string *error) cons
             return fail(error, damaged, false);
         }
     }
-    const uLong crc =
-        crc32(crc32(0L, Z_NULL, 0), reinterpret_cast<const Bytef *>(out->data()), uInt(out->size()));
+    const uLong crc = crc32(crc32(0L, Z_NULL, 0), reinterpret_cast<const Bytef *>(out->data()),
+                            uInt(out->size()));
     if (crc != loc.crc) {
         out->clear();
         return fail(error, damaged, false);

@@ -15,14 +15,19 @@ namespace render {
 
 std::atomic<uint64_t> LensRingCore::nextId{1};
 
-bool VulkanFisheyeStitcher::Impl::ensureFlat(VkDeviceSize bytes, std::string& err)
+bool VulkanFisheyeStitcher::Impl::ensureFlat(VkDeviceSize bytes, std::string &err)
 {
     if (flatBuf && bytes <= flatBytes)
         return true;
     idleBeforeFree();
-    if (flatMap) { vkUnmapMemory(device, flatMem); flatMap = nullptr; }
-    if (flatBuf) vkDestroyBuffer(device, flatBuf, nullptr);
-    if (flatMem) vkFreeMemory(device, flatMem, nullptr);
+    if (flatMap) {
+        vkUnmapMemory(device, flatMem);
+        flatMap = nullptr;
+    }
+    if (flatBuf)
+        vkDestroyBuffer(device, flatBuf, nullptr);
+    if (flatMem)
+        vkFreeMemory(device, flatMem, nullptr);
     flatBuf = VK_NULL_HANDLE;
     flatMem = VK_NULL_HANDLE;
     flatBytes = 0;
@@ -38,7 +43,7 @@ bool VulkanFisheyeStitcher::Impl::ensureFlat(VkDeviceSize bytes, std::string& er
 }
 
 bool VulkanFisheyeStitcher::Impl::makeReadbackBuffer(VkDeviceSize size, VkBufferUsageFlags usage,
-                                                     VkBuffer& buf, VkDeviceMemory& mem, void** map)
+                                                     VkBuffer &buf, VkDeviceMemory &mem, void **map)
 {
     const VkMemoryPropertyFlags coherent =
         VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
@@ -52,8 +57,8 @@ bool VulkanFisheyeStitcher::Impl::makeReadbackBuffer(VkDeviceSize size, VkBuffer
 }
 
 bool VulkanFisheyeStitcher::Impl::makeBuffer(VkDeviceSize size, VkBufferUsageFlags usage,
-                                             VkMemoryPropertyFlags mprops, VkBuffer& buf,
-                                             VkDeviceMemory& mem, void** map)
+                                             VkMemoryPropertyFlags mprops, VkBuffer &buf,
+                                             VkDeviceMemory &mem, void **map)
 {
     VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
     bi.size = size;
@@ -80,17 +85,25 @@ bool VulkanFisheyeStitcher::Impl::makeBuffer(VkDeviceSize size, VkBufferUsageFla
 void VulkanFisheyeStitcher::Impl::destroyResources()
 {
     for (int i = 0; i < 2; ++i) {
-        if (fisheyeView[i]) vkDestroyImageView(device, fisheyeView[i], nullptr);
-        if (fisheye[i]) vkDestroyImage(device, fisheye[i], nullptr);
-        if (fisheyeMem[i]) vkFreeMemory(device, fisheyeMem[i], nullptr);
+        if (fisheyeView[i])
+            vkDestroyImageView(device, fisheyeView[i], nullptr);
+        if (fisheye[i])
+            vkDestroyImage(device, fisheye[i], nullptr);
+        if (fisheyeMem[i])
+            vkFreeMemory(device, fisheyeMem[i], nullptr);
         fisheyeView[i] = VK_NULL_HANDLE;
         fisheye[i] = VK_NULL_HANDLE;
         fisheyeMem[i] = VK_NULL_HANDLE;
     }
-    auto killBuf = [&](VkBuffer& b, VkDeviceMemory& m, void*& mp) {
-        if (mp) { vkUnmapMemory(device, m); mp = nullptr; }
-        if (b) vkDestroyBuffer(device, b, nullptr);
-        if (m) vkFreeMemory(device, m, nullptr);
+    auto killBuf = [&](VkBuffer &b, VkDeviceMemory &m, void *&mp) {
+        if (mp) {
+            vkUnmapMemory(device, m);
+            mp = nullptr;
+        }
+        if (b)
+            vkDestroyBuffer(device, b, nullptr);
+        if (m)
+            vkFreeMemory(device, m, nullptr);
         b = VK_NULL_HANDLE;
         m = VK_NULL_HANDLE;
     };
@@ -102,15 +115,21 @@ void VulkanFisheyeStitcher::Impl::destroyResources()
     killBuf(flatBuf, flatMem, flatMap);
     killBuf(flowStage, flowStageMem, flowStageMap);
     killBuf(stripBuf, stripMem, stripMap);
-    if (flowView) vkDestroyImageView(device, flowView, nullptr);
-    if (flowImg) vkDestroyImage(device, flowImg, nullptr);
-    if (flowMem) vkFreeMemory(device, flowMem, nullptr);
+    if (flowView)
+        vkDestroyImageView(device, flowView, nullptr);
+    if (flowImg)
+        vkDestroyImage(device, flowImg, nullptr);
+    if (flowMem)
+        vkFreeMemory(device, flowMem, nullptr);
     flowView = VK_NULL_HANDLE;
     flowImg = VK_NULL_HANDLE;
     flowMem = VK_NULL_HANDLE;
-    if (blurCellView) vkDestroyImageView(device, blurCellView, nullptr);
-    if (blurCellImg) vkDestroyImage(device, blurCellImg, nullptr);
-    if (blurCellMem) vkFreeMemory(device, blurCellMem, nullptr);
+    if (blurCellView)
+        vkDestroyImageView(device, blurCellView, nullptr);
+    if (blurCellImg)
+        vkDestroyImage(device, blurCellImg, nullptr);
+    if (blurCellMem)
+        vkFreeMemory(device, blurCellMem, nullptr);
     blurCellView = VK_NULL_HANDLE;
     blurCellImg = VK_NULL_HANDLE;
     blurCellMem = VK_NULL_HANDLE;
@@ -153,18 +172,22 @@ uint16_t ToHalf(float f)
 }
 } // namespace
 
-bool VulkanFisheyeStitcher::Impl::ensureFlow(const orbiscore::StitchGpuParams& p, std::string& err)
+bool VulkanFisheyeStitcher::Impl::ensureFlow(const orbiscore::StitchGpuParams &p, std::string &err)
 {
-    const orbiscore::SeamFlowField* want = p.seamFlow && !p.seamFlow->empty() ? p.seamFlow.get() : nullptr;
+    const orbiscore::SeamFlowField *want =
+        p.seamFlow && !p.seamFlow->empty() ? p.seamFlow.get() : nullptr;
     const bool gpu = !want && p.seamFlowGpu && p.seamFlowCols > 0 && p.seamFlowRows > 0;
     const int W = want ? want->grid.cols : gpu ? p.seamFlowCols : (flowImg ? flowW : 1);
     // A grid's rows and the fade's row under them (the texture's last).
     const int H = want ? want->grid.rows + 1 : gpu ? p.seamFlowRows + 1 : (flowImg ? flowH : 1);
     if (!flowImg || W != flowW || H != flowH) {
         idleBeforeFree();
-        if (flowView) vkDestroyImageView(device, flowView, nullptr);
-        if (flowImg) vkDestroyImage(device, flowImg, nullptr);
-        if (flowMem) vkFreeMemory(device, flowMem, nullptr);
+        if (flowView)
+            vkDestroyImageView(device, flowView, nullptr);
+        if (flowImg)
+            vkDestroyImage(device, flowImg, nullptr);
+        if (flowMem)
+            vkFreeMemory(device, flowMem, nullptr);
         flowView = VK_NULL_HANDLE;
         flowImg = VK_NULL_HANDLE;
         flowMem = VK_NULL_HANDLE;
@@ -233,9 +256,14 @@ bool VulkanFisheyeStitcher::Impl::ensureFlow(const orbiscore::StitchGpuParams& p
         return true; // the texture holds what this frame wants (or a field it ignores)
     const VkDeviceSize bytes = static_cast<VkDeviceSize>(W) * H * 8;
     if (bytes > flowStageBytes) {
-        if (flowStageMap) { vkUnmapMemory(device, flowStageMem); flowStageMap = nullptr; }
-        if (flowStage) vkDestroyBuffer(device, flowStage, nullptr);
-        if (flowStageMem) vkFreeMemory(device, flowStageMem, nullptr);
+        if (flowStageMap) {
+            vkUnmapMemory(device, flowStageMem);
+            flowStageMap = nullptr;
+        }
+        if (flowStage)
+            vkDestroyBuffer(device, flowStage, nullptr);
+        if (flowStageMem)
+            vkFreeMemory(device, flowStageMem, nullptr);
         flowStage = VK_NULL_HANDLE;
         flowStageMem = VK_NULL_HANDLE;
         flowStageBytes = 0;
@@ -247,9 +275,9 @@ bool VulkanFisheyeStitcher::Impl::ensureFlow(const orbiscore::StitchGpuParams& p
         }
         flowStageBytes = bytes;
     }
-    uint16_t* dst = static_cast<uint16_t*>(flowStageMap);
+    uint16_t *dst = static_cast<uint16_t *>(flowStageMap);
     if (want) {
-        const float* src = want->v.data();
+        const float *src = want->v.data();
         const size_t n = static_cast<size_t>(W) * (H - 1) * 4;
         for (size_t k = 0; k < n; ++k)
             dst[k] = ToHalf(src[k]);
@@ -279,8 +307,8 @@ void VulkanFisheyeStitcher::Impl::recordFlowUpload(VkCommandBuffer cmd)
     b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     b.image = flowImg;
     b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0,
-                         nullptr, 0, nullptr, 1, &b);
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0,
+                         0, nullptr, 0, nullptr, 1, &b);
     VkBufferImageCopy c{};
     c.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     c.imageExtent = {static_cast<uint32_t>(flowW), static_cast<uint32_t>(flowH), 1};
@@ -288,20 +316,25 @@ void VulkanFisheyeStitcher::Impl::recordFlowUpload(VkCommandBuffer cmd)
     b.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
     b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
     b.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0,
-                         nullptr, 0, nullptr, 1, &b);
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
+                         0, nullptr, 0, nullptr, 1, &b);
     flowCopy = false;
     flowFresh = false;
 }
 
-bool VulkanFisheyeStitcher::Impl::ensureStrips(VkDeviceSize bytes, std::string& err)
+bool VulkanFisheyeStitcher::Impl::ensureStrips(VkDeviceSize bytes, std::string &err)
 {
     if (stripBuf && bytes <= stripBytes)
         return true;
     idleBeforeFree();
-    if (stripMap) { vkUnmapMemory(device, stripMem); stripMap = nullptr; }
-    if (stripBuf) vkDestroyBuffer(device, stripBuf, nullptr);
-    if (stripMem) vkFreeMemory(device, stripMem, nullptr);
+    if (stripMap) {
+        vkUnmapMemory(device, stripMem);
+        stripMap = nullptr;
+    }
+    if (stripBuf)
+        vkDestroyBuffer(device, stripBuf, nullptr);
+    if (stripMem)
+        vkFreeMemory(device, stripMem, nullptr);
     stripBuf = VK_NULL_HANDLE;
     stripMem = VK_NULL_HANDLE;
     stripBytes = 0;
@@ -358,14 +391,14 @@ VkImageView VulkanFisheyeStitcher::Impl::nv12ViewFor(VkImage img, VkFormat fmt)
     return view;
 }
 
-bool VulkanFisheyeStitcher::Impl::ensureUbo(std::string& err)
+bool VulkanFisheyeStitcher::Impl::ensureUbo(std::string &err)
 {
     if (ubo)
         return true;
     const VkMemoryPropertyFlags hostVis =
         VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    if (!makeBuffer(sizeof(ShaderParams), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, hostVis, ubo,
-                    uboMem, &uboMap) ||
+    if (!makeBuffer(sizeof(ShaderParams), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, hostVis, ubo, uboMem,
+                    &uboMap) ||
         !makeReadbackBuffer(kSeamBufBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, seamBuf, seamMem,
                             &seamMap) ||
         !makeBuffer(kBlurQuadBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, hostVis, blurBuf, blurMem,
@@ -406,22 +439,23 @@ bool VulkanFisheyeStitcher::Impl::ensureUbo(std::string& err)
     return ensureFlow(none, err) && ensureStrips(16, err) && ensureBlurCells(err);
 }
 
-bool VulkanFisheyeStitcher::Impl::ensureBlurCells(std::string& err)
+bool VulkanFisheyeStitcher::Impl::ensureBlurCells(std::string &err)
 {
     if (blurCellImg)
         return true;
     VkImageCreateInfo ii{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
     ii.imageType = VK_IMAGE_TYPE_2D;
     ii.format = VK_FORMAT_R16G16B16A16_SFLOAT;
-    ii.extent = {static_cast<uint32_t>(orbiscore::kBlurCellsPerQuad), static_cast<uint32_t>(orbiscore::kMaxBlurQuads), 1};
+    ii.extent = {static_cast<uint32_t>(orbiscore::kBlurCellsPerQuad),
+                 static_cast<uint32_t>(orbiscore::kMaxBlurQuads), 1};
     ii.mipLevels = 1;
     ii.arrayLayers = 1;
     ii.samples = VK_SAMPLE_COUNT_1_BIT;
     ii.tiling = VK_IMAGE_TILING_OPTIMAL;
     // Transfer source: copied into each lens slot for the viewport;
     // destination: cleared to zeros once below.
-    ii.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
-               VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    ii.usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT |
+               VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     ii.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     ii.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     if (vkCreateImage(device, &ii, nullptr, &blurCellImg) != VK_SUCCESS) {
@@ -454,24 +488,29 @@ bool VulkanFisheyeStitcher::Impl::ensureBlurCells(std::string& err)
     }
     // Into GENERAL once, for good (zeros, though nothing reads a row before
     // pass 5 has written it).
-    if (!submitOnce([&](VkCommandBuffer c) {
-            VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
-            b.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-            b.newLayout = VK_IMAGE_LAYOUT_GENERAL;
-            b.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-            b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            b.image = blurCellImg;
-            b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-            vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0,
-                                 nullptr, 0, nullptr, 1, &b);
-            const VkClearColorValue zero{};
-            vkCmdClearColorImage(c, blurCellImg, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &b.subresourceRange);
-            b.oldLayout = b.newLayout;
-            b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-            b.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
-            vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0,
-                                 nullptr, 0, nullptr, 1, &b);
-        }, err))
+    if (!submitOnce(
+            [&](VkCommandBuffer c) {
+                VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+                b.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+                b.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+                b.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+                b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+                b.image = blurCellImg;
+                b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+                vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                                     VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1,
+                                     &b);
+                const VkClearColorValue zero{};
+                vkCmdClearColorImage(c, blurCellImg, VK_IMAGE_LAYOUT_GENERAL, &zero, 1,
+                                     &b.subresourceRange);
+                b.oldLayout = b.newLayout;
+                b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+                b.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+                vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                     VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, nullptr, 0, nullptr,
+                                     1, &b);
+            },
+            err))
         return false;
     VkDescriptorImageInfo sampled{blurCellSampler, blurCellView, VK_IMAGE_LAYOUT_GENERAL};
     VkDescriptorImageInfo storage{VK_NULL_HANDLE, blurCellView, VK_IMAGE_LAYOUT_GENERAL};
@@ -497,16 +536,21 @@ bool VulkanFisheyeStitcher::Impl::ensureBlurCells(std::string& err)
     return true;
 }
 
-bool VulkanFisheyeStitcher::Impl::ensureOutput(int new_, int neh, std::string& err)
+bool VulkanFisheyeStitcher::Impl::ensureOutput(int new_, int neh, std::string &err)
 {
     if (!ensureUbo(err))
         return false;
     if (new_ == ew && neh == eh && outBuf)
         return true;
     idleBeforeFree();
-    if (outMap) { vkUnmapMemory(device, outMem); outMap = nullptr; }
-    if (outBuf) vkDestroyBuffer(device, outBuf, nullptr);
-    if (outMem) vkFreeMemory(device, outMem, nullptr);
+    if (outMap) {
+        vkUnmapMemory(device, outMem);
+        outMap = nullptr;
+    }
+    if (outBuf)
+        vkDestroyBuffer(device, outBuf, nullptr);
+    if (outMem)
+        vkFreeMemory(device, outMem, nullptr);
     outBuf = VK_NULL_HANDLE;
     outMem = VK_NULL_HANDLE;
     if (!makeReadbackBuffer(static_cast<VkDeviceSize>(new_) * neh * 4,
@@ -527,9 +571,9 @@ bool VulkanFisheyeStitcher::Impl::ensureOutput(int new_, int neh, std::string& e
     return true;
 }
 
-bool VulkanFisheyeStitcher::Impl::makeExportImage(VkFormat fmt, int w, int h, VkImage& img,
-                                                  VkDeviceMemory& mem, uint64_t& size, int& fd,
-                                                  std::string& err)
+bool VulkanFisheyeStitcher::Impl::makeExportImage(VkFormat fmt, int w, int h, VkImage &img,
+                                                  VkDeviceMemory &mem, uint64_t &size, int &fd,
+                                                  std::string &err)
 {
     VkExternalMemoryImageCreateInfo emi{VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO};
     emi.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
@@ -581,8 +625,8 @@ bool VulkanFisheyeStitcher::Impl::makeExportImage(VkFormat fmt, int w, int h, Vk
     return true;
 }
 
-LensRingCore::Slot* VulkanFisheyeStitcher::Impl::acquireLensSlot(int lensW, int lensH, int flowW,
-                                                                 int flowH, std::string& err)
+LensRingCore::Slot *VulkanFisheyeStitcher::Impl::acquireLensSlot(int lensW, int lensH, int flowW,
+                                                                 int flowH, std::string &err)
 {
     if (!ring) {
         ring = std::make_shared<LensRingCore>();
@@ -590,11 +634,12 @@ LensRingCore::Slot* VulkanFisheyeStitcher::Impl::acquireLensSlot(int lensW, int 
         ring->keepAlive = keepAlive;
     }
     // A new slot's images, each in its own exportable allocation.
-    const auto makeImages = [&](LensRingCore::Slot& sl) {
+    const auto makeImages = [&](LensRingCore::Slot &sl) {
         for (int i = 0; i < LensSlot::kImages; ++i) {
             if (i == LensSlot::kFlowImage || i == LensSlot::kBlurCellImage) {
                 const bool flow = i == LensSlot::kFlowImage;
-                if (!makeExportImage(VK_FORMAT_R16G16B16A16_SFLOAT, flow ? flowW : LensSlot::kBlurCellsW,
+                if (!makeExportImage(VK_FORMAT_R16G16B16A16_SFLOAT,
+                                     flow ? flowW : LensSlot::kBlurCellsW,
                                      flow ? flowH : LensSlot::kBlurCellsH, sl.img[i], sl.mem[i],
                                      sl.pub.memSize[i], sl.pub.fd[i], err))
                     return false;
@@ -614,7 +659,7 @@ LensRingCore::Slot* VulkanFisheyeStitcher::Impl::acquireLensSlot(int lensW, int 
     auto deadline = std::chrono::steady_clock::now() + kLensSlotWait;
     for (;;) {
         for (;;) {
-            for (auto& sl : ring->slots)
+            for (auto &sl : ring->slots)
                 if (!sl->busy && sl->pub.lensW == lensW && sl->pub.lensH == lensH &&
                     sl->pub.bitDepth == (deepLens() ? 10 : 8) && sl->pub.flowW == flowW &&
                     sl->pub.flowH == flowH) {
@@ -674,7 +719,8 @@ LensRingCore::Slot* VulkanFisheyeStitcher::Impl::acquireLensSlot(int lensW, int 
     }
 }
 
-bool VulkanFisheyeStitcher::Impl::ensureResources(int nfw, int nfh, int new_, int neh, std::string& err)
+bool VulkanFisheyeStitcher::Impl::ensureResources(int nfw, int nfh, int new_, int neh,
+                                                  std::string &err)
 {
     if (!ensureOutput(new_, neh, err))
         return false;
@@ -682,16 +728,24 @@ bool VulkanFisheyeStitcher::Impl::ensureResources(int nfw, int nfh, int new_, in
         return true;
     idleBeforeFree();
     for (int i = 0; i < 2; ++i) {
-        if (fisheyeView[i]) vkDestroyImageView(device, fisheyeView[i], nullptr);
-        if (fisheye[i]) vkDestroyImage(device, fisheye[i], nullptr);
-        if (fisheyeMem[i]) vkFreeMemory(device, fisheyeMem[i], nullptr);
+        if (fisheyeView[i])
+            vkDestroyImageView(device, fisheyeView[i], nullptr);
+        if (fisheye[i])
+            vkDestroyImage(device, fisheye[i], nullptr);
+        if (fisheyeMem[i])
+            vkFreeMemory(device, fisheyeMem[i], nullptr);
         fisheyeView[i] = VK_NULL_HANDLE;
         fisheye[i] = VK_NULL_HANDLE;
         fisheyeMem[i] = VK_NULL_HANDLE;
     }
-    if (stagingMap) { vkUnmapMemory(device, stagingMem); stagingMap = nullptr; }
-    if (staging) vkDestroyBuffer(device, staging, nullptr);
-    if (stagingMem) vkFreeMemory(device, stagingMem, nullptr);
+    if (stagingMap) {
+        vkUnmapMemory(device, stagingMem);
+        stagingMap = nullptr;
+    }
+    if (staging)
+        vkDestroyBuffer(device, staging, nullptr);
+    if (stagingMem)
+        vkFreeMemory(device, stagingMem, nullptr);
     staging = VK_NULL_HANDLE;
     stagingMem = VK_NULL_HANDLE;
 
@@ -741,17 +795,15 @@ bool VulkanFisheyeStitcher::Impl::ensureResources(int nfw, int nfh, int new_, in
 
     const VkMemoryPropertyFlags hostVis =
         VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    if (!makeBuffer(onePix * 4 * 2, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, hostVis, staging,
-                    stagingMem, &stagingMap)) {
+    if (!makeBuffer(onePix * 4 * 2, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, hostVis, staging, stagingMem,
+                    &stagingMap)) {
         err = "staging buffer allocation failed";
         return false;
     }
 
     // Point descriptor bindings 1 & 2 at the fixed upload images.
-    VkDescriptorImageInfo img0{sampler, fisheyeView[0],
-                               VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-    VkDescriptorImageInfo img1{sampler, fisheyeView[1],
-                               VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    VkDescriptorImageInfo img0{sampler, fisheyeView[0], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    VkDescriptorImageInfo img1{sampler, fisheyeView[1], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
     VkWriteDescriptorSet w[2]{};
     w[0] = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
     w[0].dstSet = descSet;
@@ -769,7 +821,10 @@ bool VulkanFisheyeStitcher::Impl::ensureResources(int nfw, int nfh, int new_, in
     return true;
 }
 
-VulkanFisheyeStitcher::VulkanFisheyeStitcher() : d(new Impl) {}
+VulkanFisheyeStitcher::VulkanFisheyeStitcher()
+    : d(new Impl)
+{
+}
 
 VulkanFisheyeStitcher::~VulkanFisheyeStitcher()
 {
@@ -794,33 +849,52 @@ VulkanFisheyeStitcher::~VulkanFisheyeStitcher()
         d->destroyResources();
         d->destroySeamFlowPipeline();
         d->ring.reset(); // freed now, or by the last LensFrame still holding a slot
-        for (auto& [img, view] : d->nv12Views)
+        for (auto &[img, view] : d->nv12Views)
             vkDestroyImageView(d->device, view, nullptr);
         d->nv12Views.clear();
         d->sharpen.destroy();
         d->luts.destroy();
         d->effects.destroy();
-        if (d->pipeline) vkDestroyPipeline(d->device, d->pipeline, nullptr);
-        if (d->pipeLayout) vkDestroyPipelineLayout(d->device, d->pipeLayout, nullptr);
-        if (d->descPool) vkDestroyDescriptorPool(d->device, d->descPool, nullptr);
-        if (d->setLayout) vkDestroyDescriptorSetLayout(d->device, d->setLayout, nullptr);
-        if (d->vwPipeline) vkDestroyPipeline(d->device, d->vwPipeline, nullptr);
+        if (d->pipeline)
+            vkDestroyPipeline(d->device, d->pipeline, nullptr);
+        if (d->pipeLayout)
+            vkDestroyPipelineLayout(d->device, d->pipeLayout, nullptr);
+        if (d->descPool)
+            vkDestroyDescriptorPool(d->device, d->descPool, nullptr);
+        if (d->setLayout)
+            vkDestroyDescriptorSetLayout(d->device, d->setLayout, nullptr);
+        if (d->vwPipeline)
+            vkDestroyPipeline(d->device, d->vwPipeline, nullptr);
         for (VkPipeline p : d->vwVariants)
-            if (p) vkDestroyPipeline(d->device, p, nullptr);
+            if (p)
+                vkDestroyPipeline(d->device, p, nullptr);
         for (VkPipeline p : d->rfVariants)
-            if (p) vkDestroyPipeline(d->device, p, nullptr);
-        if (d->vwPipeLayout) vkDestroyPipelineLayout(d->device, d->vwPipeLayout, nullptr);
-        if (d->rfPipeline) vkDestroyPipeline(d->device, d->rfPipeline, nullptr);
-        if (d->rfPipeLayout) vkDestroyPipelineLayout(d->device, d->rfPipeLayout, nullptr);
-        if (d->rfDescPool) vkDestroyDescriptorPool(d->device, d->rfDescPool, nullptr);
-        if (d->rfSetLayout) vkDestroyDescriptorSetLayout(d->device, d->rfSetLayout, nullptr);
-        if (d->sampler) vkDestroySampler(d->device, d->sampler, nullptr);
-        if (d->flowSampler) vkDestroySampler(d->device, d->flowSampler, nullptr);
-        if (d->blurCellSampler) vkDestroySampler(d->device, d->blurCellSampler, nullptr);
-        if (d->ycbcrConv) vkDestroySamplerYcbcrConversion(d->device, d->ycbcrConv, nullptr);
-        if (d->tsPool) vkDestroyQueryPool(d->device, d->tsPool, nullptr);
-        if (d->fence) vkDestroyFence(d->device, d->fence, nullptr);
-        if (d->cmdPool) vkDestroyCommandPool(d->device, d->cmdPool, nullptr);
+            if (p)
+                vkDestroyPipeline(d->device, p, nullptr);
+        if (d->vwPipeLayout)
+            vkDestroyPipelineLayout(d->device, d->vwPipeLayout, nullptr);
+        if (d->rfPipeline)
+            vkDestroyPipeline(d->device, d->rfPipeline, nullptr);
+        if (d->rfPipeLayout)
+            vkDestroyPipelineLayout(d->device, d->rfPipeLayout, nullptr);
+        if (d->rfDescPool)
+            vkDestroyDescriptorPool(d->device, d->rfDescPool, nullptr);
+        if (d->rfSetLayout)
+            vkDestroyDescriptorSetLayout(d->device, d->rfSetLayout, nullptr);
+        if (d->sampler)
+            vkDestroySampler(d->device, d->sampler, nullptr);
+        if (d->flowSampler)
+            vkDestroySampler(d->device, d->flowSampler, nullptr);
+        if (d->blurCellSampler)
+            vkDestroySampler(d->device, d->blurCellSampler, nullptr);
+        if (d->ycbcrConv)
+            vkDestroySamplerYcbcrConversion(d->device, d->ycbcrConv, nullptr);
+        if (d->tsPool)
+            vkDestroyQueryPool(d->device, d->tsPool, nullptr);
+        if (d->fence)
+            vkDestroyFence(d->device, d->fence, nullptr);
+        if (d->cmdPool)
+            vkDestroyCommandPool(d->device, d->cmdPool, nullptr);
         if (!d->adopted)
             vkDestroyDevice(d->device, nullptr);
     }
@@ -829,7 +903,7 @@ VulkanFisheyeStitcher::~VulkanFisheyeStitcher()
     delete d;
 }
 
-bool VulkanFisheyeStitcher::init(std::string& err)
+bool VulkanFisheyeStitcher::init(std::string &err)
 {
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
     app.pApplicationName = "orbis-reframe-stitch";
@@ -837,7 +911,7 @@ bool VulkanFisheyeStitcher::init(std::string& err)
 
     VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     ici.pApplicationInfo = &app;
-    const char* valLayer = "VK_LAYER_KHRONOS_validation";
+    const char *valLayer = "VK_LAYER_KHRONOS_validation";
     if (std::getenv("ORBIS_VK_VALIDATE")) {
         ici.enabledLayerCount = 1;
         ici.ppEnabledLayerNames = &valLayer;
@@ -897,8 +971,8 @@ bool VulkanFisheyeStitcher::init(std::string& err)
 bool VulkanFisheyeStitcher::initAdopt(VkInstance inst, VkPhysicalDevice phys, VkDevice dev,
                                       uint32_t computeQueueFamily,
                                       VkDeviceQueueCreateFlags queueFlags, AdoptedQueue queue,
-                                      std::string& err, VkFormat lensFormat,
-                                      const orbiscore::YcbcrCoding& ycbcr)
+                                      std::string &err, VkFormat lensFormat,
+                                      const orbiscore::YcbcrCoding &ycbcr)
 {
     // First: setup submits (the LUT store's identity upload), and a failed
     // setup's teardown waits on the queue, while other threads' decoders
@@ -963,7 +1037,7 @@ bool VulkanFisheyeStitcher::initAdopt(VkInstance inst, VkPhysicalDevice phys, Vk
     return bringUp(true, err);
 }
 
-bool VulkanFisheyeStitcher::bringUp(bool nv12Mode, std::string& err)
+bool VulkanFisheyeStitcher::bringUp(bool nv12Mode, std::string &err)
 {
     d->nv12 = nv12Mode;
 
@@ -1020,7 +1094,8 @@ bool VulkanFisheyeStitcher::bringUp(bool nv12Mode, std::string& err)
         ycci.xChromaOffset = VK_CHROMA_LOCATION_MIDPOINT;
         ycci.yChromaOffset = VK_CHROMA_LOCATION_MIDPOINT;
         ycci.chromaFilter = VK_FILTER_LINEAR;
-        if (vkCreateSamplerYcbcrConversion(d->device, &ycci, nullptr, &d->ycbcrConv) != VK_SUCCESS) {
+        if (vkCreateSamplerYcbcrConversion(d->device, &ycci, nullptr, &d->ycbcrConv) !=
+            VK_SUCCESS) {
             err = "vkCreateSamplerYcbcrConversion failed (device lacks samplerYcbcrConversion)";
             return false;
         }
@@ -1103,8 +1178,7 @@ bool VulkanFisheyeStitcher::bringUp(bool nv12Mode, std::string& err)
     // and llvmpipe).
     uint32_t samplerDescriptors = 1;
     if (nv12Mode) {
-        VkPhysicalDeviceImageFormatInfo2 fi{
-            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2};
+        VkPhysicalDeviceImageFormatInfo2 fi{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2};
         fi.format = d->lensFormat;
         fi.type = VK_IMAGE_TYPE_2D;
         fi.tiling = VK_IMAGE_TILING_OPTIMAL;
@@ -1194,12 +1268,14 @@ bool VulkanFisheyeStitcher::bringUp(bool nv12Mode, std::string& err)
         return false;
     std::string fxErr;
     if (!d->effects.init({d->phys, d->device}, VK_SHADER_STAGE_COMPUTE_BIT, fxErr))
-        std::fprintf(stderr, "[VulkanFisheyeStitcher] %s; clips are exported without their "
-                             "effects\n",
+        std::fprintf(stderr,
+                     "[VulkanFisheyeStitcher] %s; clips are exported without their "
+                     "effects\n",
                      fxErr.c_str());
     else if (!d->sharpen.init({d->phys, d->device}, d->luts.layout(), d->effects.layout(), fxErr))
-        std::fprintf(stderr, "[VulkanFisheyeStitcher] %s; clips are exported without their "
-                             "sharpen\n",
+        std::fprintf(stderr,
+                     "[VulkanFisheyeStitcher] %s; clips are exported without their "
+                     "sharpen\n",
                      fxErr.c_str());
 
     // The export reproject pass is optional -- a build without the SPV, or a
@@ -1207,8 +1283,9 @@ bool VulkanFisheyeStitcher::bringUp(bool nv12Mode, std::string& err)
     // fall back to the CPU reproject.
     std::string rferr;
     if (!buildReframePipeline(rferr))
-        std::fprintf(stderr, "[VulkanFisheyeStitcher] reframe reproject pass unavailable (%s); "
-                             "export will reproject on the CPU\n",
+        std::fprintf(stderr,
+                     "[VulkanFisheyeStitcher] reframe reproject pass unavailable (%s); "
+                     "export will reproject on the CPU\n",
                      rferr.c_str());
     // Likewise the fused fisheye -> view pass (NV12 inputs only).
     if (nv12Mode) {
@@ -1222,7 +1299,7 @@ bool VulkanFisheyeStitcher::bringUp(bool nv12Mode, std::string& err)
     return true;
 }
 
-bool VulkanFisheyeStitcher::buildReframePipeline(std::string& err)
+bool VulkanFisheyeStitcher::buildReframePipeline(std::string &err)
 {
 
     VkDescriptorSetLayoutBinding b[2]{};
@@ -1293,7 +1370,7 @@ bool VulkanFisheyeStitcher::buildReframePipeline(std::string& err)
     return true;
 }
 
-bool VulkanFisheyeStitcher::buildViewPipeline(std::string& err)
+bool VulkanFisheyeStitcher::buildViewPipeline(std::string &err)
 {
     VkDescriptorSetAllocateInfo dsi{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
     dsi.descriptorPool = d->descPool;
@@ -1353,12 +1430,12 @@ VkPipeline VulkanFisheyeStitcher::Impl::viewPassPipeline(bool reframe, bool shap
     VkPipeline &p = reframe ? rfVariants[v] : vwVariants[v];
     bool &failed = reframe ? rfVariantFailed[v] : vwVariantFailed[v];
     if (!p && !failed) {
-        static shaders::Spirv (*const kReframe[4])() = {
-            nullptr, shaders::reframeReprojectCompShape, shaders::reframeReprojectCompFx,
-            shaders::reframeReprojectCompShapeFx};
-        static shaders::Spirv (*const kView[4])() = {
-            nullptr, shaders::fisheyeViewNv12CompShape, shaders::fisheyeViewNv12CompFx,
-            shaders::fisheyeViewNv12CompShapeFx};
+        static shaders::Spirv (*const kReframe[4])() = {nullptr, shaders::reframeReprojectCompShape,
+                                                        shaders::reframeReprojectCompFx,
+                                                        shaders::reframeReprojectCompShapeFx};
+        static shaders::Spirv (*const kView[4])() = {nullptr, shaders::fisheyeViewNv12CompShape,
+                                                     shaders::fisheyeViewNv12CompFx,
+                                                     shaders::fisheyeViewNv12CompShapeFx};
         const shaders::Spirv spv = reframe ? kReframe[v]() : kView[v]();
         VkShaderModuleCreateInfo smi{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
         smi.codeSize = spv.bytes;
@@ -1378,11 +1455,14 @@ VkPipeline VulkanFisheyeStitcher::Impl::viewPassPipeline(bool reframe, bool shap
         if (r != VK_SUCCESS) {
             p = VK_NULL_HANDLE;
             failed = true;
-            std::fprintf(stderr, "[VulkanFisheyeStitcher] the %s pass's %s build failed "
-                                 "(VkResult %d); views are drawn without %s\n",
+            std::fprintf(stderr,
+                         "[VulkanFisheyeStitcher] the %s pass's %s build failed "
+                         "(VkResult %d); views are drawn without %s\n",
                          reframe ? "reframe" : "view",
-                         v == 1 ? "view-shape" : v == 2 ? "effects" : "view-shape effects", r,
-                         v == 1 ? "Natural and Fisheye" : "their clip's effects");
+                         v == 1   ? "view-shape"
+                         : v == 2 ? "effects"
+                                  : "view-shape effects",
+                         r, v == 1 ? "Natural and Fisheye" : "their clip's effects");
         }
     }
     if (p)
@@ -1390,17 +1470,14 @@ VkPipeline VulkanFisheyeStitcher::Impl::viewPassPipeline(bool reframe, bool shap
     return v == 3 ? viewPassPipeline(reframe, true, false) : plain;
 }
 
-bool VulkanFisheyeStitcher::lensExportReady() const
-{
-    return m_ready && d->nv12 && d->getMemoryFd;
-}
+bool VulkanFisheyeStitcher::lensExportReady() const { return m_ready && d->nv12 && d->getMemoryFd; }
 
 void VulkanFisheyeStitcher::trimLensRing()
 {
     if (!d->ring)
         return;
     std::lock_guard<std::mutex> lk(d->ring->mx);
-    auto& slots = d->ring->slots;
+    auto &slots = d->ring->slots;
     for (auto it = slots.begin(); it != slots.end();) {
         if (!(*it)->busy) {
             d->ring->destroySlot(**it);

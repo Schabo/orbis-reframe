@@ -22,6 +22,7 @@ const DjiModel::Mode kAvata360Modes[] = {{3840, "8K"}, {3000, "6K"}, {1920, "4K"
 // moves past (docs/formats/dji-360.md §3.2), drawn half a degree in and over
 // the next 2 degrees either side. The file's own occlusion polygon
 // (occlusion_pt_x/y) is zero on the Avata 360.
+// clang-format off: 12 samples (24 degrees) a row
 const double kAvata360MasterMask[kDjiMaskSamples] = {
     93.9, 95.1, 95.9, 96.1, 96.1, 96.4, 96.5, 96.6, 97.0, 97.4, 97.9, 98.4,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -56,6 +57,7 @@ const double kAvata360SlaveMask[kDjiMaskSamples] = {
     95.3, 95.4, 95.4, 95.4, 96.2, 98.3, 0, 0, 0, 0, 0, 0,
     0, 98.8, 98.4, 98.1, 98.0, 98.0, 98.5, 98.8, 98.9, 0, 0, 0,
 };
+// clang-format on
 
 // The Avata 360 flies its camera with the lens axes vertical, the master
 // lens up, and the drone's nose a quarter turn from the master picture's
@@ -98,22 +100,25 @@ std::span<const DjiModel> DjiModels() { return kModels; }
 
 std::span<const DjiSchemaFn> DjiSchemas() { return kSchemas; }
 
-const char* DjiModel::captureMode(int lensWidth) const {
-    for (const Mode& m : modes)
+const char *DjiModel::captureMode(int lensWidth) const
+{
+    for (const Mode &m : modes)
         if (m.name && m.lensWidth == lensWidth)
             return m.name;
     return "";
 }
 
-bool DjiModel::scaledFromFrame(int size) const {
+bool DjiModel::scaledFromFrame(int size) const
+{
     for (const int s : scaledSizes)
         if (s == size)
             return true;
     return false;
 }
 
-const DjiModel& FindDjiModel(std::string_view productName, bool* known) {
-    for (const DjiModel& m : kModels) {
+const DjiModel &FindDjiModel(std::string_view productName, bool *known)
+{
+    for (const DjiModel &m : kModels) {
         if (productName == m.productName) {
             if (known)
                 *known = true;

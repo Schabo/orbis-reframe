@@ -87,8 +87,7 @@ struct Sharpen {
     bool active() const { return on && amount > 0.0f; }
     bool operator==(const Sharpen &o) const
     {
-        return on == o.on && amount == o.amount && radius == o.radius &&
-               threshold == o.threshold;
+        return on == o.on && amount == o.amount && radius == o.radius && threshold == o.threshold;
     }
     bool operator!=(const Sharpen &o) const { return !(*this == o); }
 };
@@ -161,8 +160,9 @@ struct Grain {
 // `timelineMs` at `fps` frames a second: the output frame it falls in.
 inline uint32_t frameAt(int64_t timelineMs, double fps)
 {
-    return fps > 0.0 ? uint32_t(std::max<int64_t>(0, std::llround(double(timelineMs) * fps / 1000.0)))
-                     : 0u;
+    return fps > 0.0
+               ? uint32_t(std::max<int64_t>(0, std::llround(double(timelineMs) * fps / 1000.0)))
+               : 0u;
 }
 
 // What the renderers apply, in the shaders' layout (clip_effects.glsl's
@@ -192,8 +192,7 @@ struct Render {
     void setFrame(uint32_t n) { grain[3] = float(n & 0xFFFFFFu); }
     bool operator==(const Render &o) const
     {
-        return look == o.look && sharpen == o.sharpen && vignette == o.vignette &&
-               grain == o.grain;
+        return look == o.look && sharpen == o.sharpen && vignette == o.vignette && grain == o.grain;
     }
     bool operator!=(const Render &o) const { return !(*this == o); }
 };
@@ -212,8 +211,8 @@ struct ClipEffects {
     bool has(const char *name) const
     {
         const std::string_view n(name);
-        return (n == kLook && look) || (n == kSharpen && sharpen) ||
-               (n == kVignette && vignette) || (n == kGrain && grain);
+        return (n == kLook && look) || (n == kSharpen && sharpen) || (n == kVignette && vignette) ||
+               (n == kGrain && grain);
     }
     bool add(const char *name)
     {
@@ -261,8 +260,7 @@ struct ClipEffects {
     }
     bool operator==(const ClipEffects &o) const
     {
-        return look == o.look && sharpen == o.sharpen && vignette == o.vignette &&
-               grain == o.grain;
+        return look == o.look && sharpen == o.sharpen && vignette == o.vignette && grain == o.grain;
     }
     bool operator!=(const ClipEffects &o) const { return !(*this == o); }
 
@@ -348,8 +346,8 @@ inline void applyEffects(float rgb[3], float x, float y, float w, float h, const
         const float u = 2.0f * x / w - 1.0f;
         const float v = 2.0f * y / h - 1.0f;
         const float r = std::sqrt((u * u + v * v) * 0.5f);
-        const float t0 = std::clamp((r - e.vignette[1]) / (e.vignette[2] - e.vignette[1]), 0.0f,
-                                    1.0f);
+        const float t0 =
+            std::clamp((r - e.vignette[1]) / (e.vignette[2] - e.vignette[1]), 0.0f, 1.0f);
         const float t = t0 * t0 * (3.0f - 2.0f * t0); // GLSL smoothstep
         const float a = e.vignette[0] * t;
         for (int k = 0; k < 3; ++k)
@@ -367,8 +365,8 @@ inline void applyEffects(float rgb[3], float x, float y, float w, float h, const
                 n[k] = shared * grey + own * grainNoise(qx, qy, grainSeed(e.grain[3], k + 1));
         }
         // Strongest in the midtones, none at black or white.
-        const float l = std::clamp(
-            (0.2126f * rgb[0] + 0.7152f * rgb[1] + 0.0722f * rgb[2]) / white, 0.0f, 1.0f);
+        const float l = std::clamp((0.2126f * rgb[0] + 0.7152f * rgb[1] + 0.0722f * rgb[2]) / white,
+                                   0.0f, 1.0f);
         const float s = e.grain[0] * white * 4.0f * l * (1.0f - l);
         for (int k = 0; k < 3; ++k)
             rgb[k] = std::clamp(rgb[k] + s * n[k], 0.0f, white);

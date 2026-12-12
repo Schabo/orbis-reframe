@@ -63,7 +63,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -72,8 +72,8 @@ int g_failures = 0;
     } while (0)
 
 using testtrailer::Bytes;
-using testtrailer::TrailerRecord;
 using testtrailer::insvTrailer;
+using testtrailer::TrailerRecord;
 
 constexpr double kPi = std::numbers::pi;
 constexpr double kDeg = kPi / 180.0;
@@ -94,23 +94,21 @@ orbiscore::StitchParams insta360Params()
 
 // The short "Parameters" maker-note string from the X5 sample clips: an
 // equidistant lens per side, which the extended parser rejects.
-const char* kX5Params =
-    "2 2663.208 2705.380 2687.820 0.326 -0.017 89.997 "
-    "2648.963 8071.630 2687.090 -0.283 -0.065 88.577 10752 5376 1137";
+const char *kX5Params = "2 2663.208 2705.380 2687.820 0.326 -0.017 89.997 "
+                        "2648.963 8071.630 2687.090 -0.283 -0.065 88.577 10752 5376 1137";
 
 // The exact extended MEI calibration string from the X5 sample clip
 // VID_20250904_193105 (plaintext in the .insv trailer / the .lrv.pb sidecar).
-const char* kX5Extended =
-    "2_2.000000_4294.030_4293.860_2703.310_2684.030_0.241_0.068_89.993_"
-    "0.000000_0.000000_0.000000_"
-    "0.22969893_1.60199785_-1.24233508_-3.16975212_0.00000000_"
-    "-0.00144594_0.00040147_-0.00395632_-0.00326463_0.00195414_0.00044626_"
-    "0.01116405_0.00953672_10752_5376_113_"
-    "2.000000_4277.660_4277.270_8073.210_2692.040_-0.088_-0.141_88.580_"
-    "0.000774_0.000174_-0.031796_"
-    "0.24695949_1.25187707_0.26544470_-5.21495152_0.00000000_"
-    "-0.00144929_-0.00059055_0.00577204_0.01037207_-0.00314844_-0.00378038_"
-    "-0.00842754_-0.02442369_10752_5376_113_394240";
+const char *kX5Extended = "2_2.000000_4294.030_4293.860_2703.310_2684.030_0.241_0.068_89.993_"
+                          "0.000000_0.000000_0.000000_"
+                          "0.22969893_1.60199785_-1.24233508_-3.16975212_0.00000000_"
+                          "-0.00144594_0.00040147_-0.00395632_-0.00326463_0.00195414_0.00044626_"
+                          "0.01116405_0.00953672_10752_5376_113_"
+                          "2.000000_4277.660_4277.270_8073.210_2692.040_-0.088_-0.141_88.580_"
+                          "0.000774_0.000174_-0.031796_"
+                          "0.24695949_1.25187707_0.26544470_-5.21495152_0.00000000_"
+                          "-0.00144929_-0.00059055_0.00577204_0.01037207_-0.00314844_-0.00378038_"
+                          "-0.00842754_-0.02442369_10752_5376_113_394240";
 
 void testExtendedCalibration()
 {
@@ -119,8 +117,8 @@ void testExtendedCalibration()
     CHECK(c.lensesExt.size() == 2);
     if (c.lensesExt.size() != 2)
         return;
-    const auto& e0 = c.lensesExt[0];
-    const auto& e1 = c.lensesExt[1];
+    const auto &e0 = c.lensesExt[0];
+    const auto &e1 = c.lensesExt[1];
     CHECK(near(e0.xi, 2.0, 1e-9));
     CHECK(near(e0.fx, 4294.030, 1e-3) && near(e0.fy, 4293.860, 1e-3));
     CHECK(near(e0.cx, 2703.310, 1e-3) && near(e0.cy, 2684.030, 1e-3));
@@ -159,10 +157,10 @@ void testExtendedCalibration()
     // measured rows agree on stays.
     {
         bool known = true;
-        const orbiscore::InsvModel& m = orbiscore::FindInsvModel("Insta360 X9", &known);
-        const orbiscore::InsvModel& x5 = orbiscore::FindInsvModel("Insta360 X5");
+        const orbiscore::InsvModel &m = orbiscore::FindInsvModel("Insta360 X9", &known);
+        const orbiscore::InsvModel &x5 = orbiscore::FindInsvModel("Insta360 X5");
         CHECK(!known && &m != &x5);
-        for (const orbiscore::InsvModel& row : orbiscore::InsvModels())
+        for (const orbiscore::InsvModel &row : orbiscore::InsvModels())
             CHECK(&row != &m);
         orbiscore::CameraCalibration g = c;
         orbiscore::ApplyInsvModelCalibration(m, g);
@@ -178,11 +176,12 @@ void testExtendedCalibration()
         CHECK(std::string(m.maker) == "Insta360" && std::string(m.imuAxes) == x5.imuAxes &&
               m.telemetryTickUs == 1.0 && m.mountDeg[0] == 180.0 && m.midExposure &&
               m.captureLagMs == x5.captureLagMs);
-        CHECK(std::string(m.captureMode(3840)) == "8K" && std::string(m.captureMode(3008)) == "6K" &&
-              std::string(m.captureMode(2880)) == "5.7K" && std::string(m.captureMode(1920)) == "4K");
+        CHECK(
+            std::string(m.captureMode(3840)) == "8K" && std::string(m.captureMode(3008)) == "6K" &&
+            std::string(m.captureMode(2880)) == "5.7K" && std::string(m.captureMode(1920)) == "4K");
         // Each size named alike in every measured row that names it.
-        for (const orbiscore::InsvModel& row : orbiscore::InsvModels())
-            for (const orbiscore::InsvModel::CaptureMode& mode : row.captureModes)
+        for (const orbiscore::InsvModel &row : orbiscore::InsvModels())
+            for (const orbiscore::InsvModel::CaptureMode &mode : row.captureModes)
                 if (mode.name && *m.captureMode(mode.lensWidth))
                     CHECK(std::string(m.captureMode(mode.lensWidth)) == mode.name);
 
@@ -203,8 +202,8 @@ void testExtendedCalibration()
     // profiles and guard setting, none of the X5's own corrections.
     {
         bool known = false;
-        const orbiscore::InsvModel& x4 = orbiscore::FindInsvModel("Insta360 X4", &known);
-        const orbiscore::InsvModel& x5 = orbiscore::FindInsvModel("Insta360 X5");
+        const orbiscore::InsvModel &x4 = orbiscore::FindInsvModel("Insta360 X4", &known);
+        const orbiscore::InsvModel &x5 = orbiscore::FindInsvModel("Insta360 X5");
         CHECK(known && std::string(x4.name) == "Insta360 X4");
         CHECK(std::string(x4.imuAxes) == x5.imuAxes && x4.midExposure &&
               x4.captureLagMs == x5.captureLagMs && x4.telemetryTickUs == 1.0 &&
@@ -216,10 +215,10 @@ void testExtendedCalibration()
               std::string(x4.premiumGuard) == "ProtectorS" && x4.lensProfiles.size() == 3);
         // The guards draw the picture larger by a constant +1.4 % (Standard)
         // and +1.6 % (Premium); bare leaves the stitch's field of view.
-        const orbiscore::LensProfile* bare = nullptr;
-        const orbiscore::LensProfile* standard = nullptr;
-        const orbiscore::LensProfile* premium = nullptr;
-        for (const orbiscore::LensProfile& p : x4.lensProfiles) {
+        const orbiscore::LensProfile *bare = nullptr;
+        const orbiscore::LensProfile *standard = nullptr;
+        const orbiscore::LensProfile *premium = nullptr;
+        for (const orbiscore::LensProfile &p : x4.lensProfiles) {
             if (p.name == "bare")
                 bare = &p;
             if (p.name == x4.standardGuard)
@@ -244,9 +243,9 @@ void testExtendedCalibration()
         }
         // Field 68: set by hand it names the guard; auto (6) is bare, as the
         // camera's own stitch takes it.
-        const auto settingOf = [](const orbiscore::InsvModel& m, int64_t v)
-            -> std::optional<orbiscore::LensGuardSetting> {
-            for (const orbiscore::InsvModel::GuardSettingValue& g : m.guardSettings)
+        const auto settingOf = [](const orbiscore::InsvModel &m,
+                                  int64_t v) -> std::optional<orbiscore::LensGuardSetting> {
+            for (const orbiscore::InsvModel::GuardSettingValue &g : m.guardSettings)
                 if (g.value == v)
                     return g.setting;
             return std::nullopt;
@@ -258,9 +257,9 @@ void testExtendedCalibration()
         // Under auto (6), the detection's finding: a guard found is a guard
         // fitted, nothing found (3) leaves auto's bare.
         bool detections = x4.guardSettingAuto == 6 && !x4.guardDetections.empty();
-        for (const orbiscore::InsvModel::GuardSettingValue& g : x4.guardDetections)
-            detections = detections && g.value != 3 &&
-                         g.setting == orbiscore::LensGuardSetting::Fitted;
+        for (const orbiscore::InsvModel::GuardSettingValue &g : x4.guardDetections)
+            detections =
+                detections && g.value != 3 && g.setting == orbiscore::LensGuardSetting::Fitted;
         CHECK(detections);
         CHECK(x5.guardSettingAuto == -1 && x5.guardDetections.empty());
         // The X5 (and every other row that reads it) says only that a guard
@@ -284,8 +283,8 @@ void testExtendedCalibration()
     // 6K, its own focal reference, and none of the X5's own corrections.
     {
         bool known = false;
-        const orbiscore::InsvModel& air = orbiscore::FindInsvModel("Insta360 X4 Air", &known);
-        const orbiscore::InsvModel& x5 = orbiscore::FindInsvModel("Insta360 X5");
+        const orbiscore::InsvModel &air = orbiscore::FindInsvModel("Insta360 X4 Air", &known);
+        const orbiscore::InsvModel &x5 = orbiscore::FindInsvModel("Insta360 X5");
         CHECK(known && std::string(air.name) == "Insta360 X4 Air");
         CHECK(std::string(air.imuAxes) == x5.imuAxes && air.midExposure &&
               air.captureLagMs == x5.captureLagMs && air.telemetryTickUs == 1.0);
@@ -330,17 +329,16 @@ void testExtendedCalibration()
 
 // The X4 Air's 56-token string, from VID_20261127_141150_00_040 (all three
 // of its sample clips carry the same).
-const char* kX4AirExtended =
-    "2_2.314940_7093.390_7095.350_3848.150_3831.200_-0.220_-0.117_90.276_"
-    "0.000000_0.000000_0.000000_"
-    "0.93873376_-1.51756144_1.01080120_6.25545835_0.00000000_"
-    "-0.00108112_-0.00338524_0.00581263_0.01053473_-0.00196211_0.00425178_"
-    "-0.00228095_0.02821509_15360_7680_131_"
-    "2.314940_7106.750_7104.750_11524.300_3878.300_-0.320_-0.033_90.333_"
-    "-0.000064_-0.000243_-0.033471_"
-    "0.92102736_-1.16229129_-1.12088037_11.53356743_0.00000000_"
-    "-0.00251254_-0.00212784_-0.00138653_0.00790690_0.00194149_0.00072563_"
-    "0.00698074_0.00634377_15360_7680_131_394240";
+const char *kX4AirExtended = "2_2.314940_7093.390_7095.350_3848.150_3831.200_-0.220_-0.117_90.276_"
+                             "0.000000_0.000000_0.000000_"
+                             "0.93873376_-1.51756144_1.01080120_6.25545835_0.00000000_"
+                             "-0.00108112_-0.00338524_0.00581263_0.01053473_-0.00196211_0.00425178_"
+                             "-0.00228095_0.02821509_15360_7680_131_"
+                             "2.314940_7106.750_7104.750_11524.300_3878.300_-0.320_-0.033_90.333_"
+                             "-0.000064_-0.000243_-0.033471_"
+                             "0.92102736_-1.16229129_-1.12088037_11.53356743_0.00000000_"
+                             "-0.00251254_-0.00212784_-0.00138653_0.00790690_0.00194149_0.00072563_"
+                             "0.00698074_0.00634377_15360_7680_131_394240";
 
 // The X4 Air's row puts each block on its lens (the blocks reversed, yaw
 // and pitch turned with them) and reads the distortion terms as Gyroflow's
@@ -352,13 +350,13 @@ void testX4AirCalibration()
     CHECK(orbiscore::ParseExtendedCalibrationString(kX4AirExtended, raw));
     if (raw.lensesExt.size() != 2)
         return;
-    for (orbiscore::LensCalibExt& e : raw.lensesExt)
+    for (orbiscore::LensCalibExt &e : raw.lensesExt)
         e.focalRefW = 7424;
     orbiscore::CameraCalibration c = raw;
     orbiscore::ApplyInsvModelCalibration(orbiscore::FindInsvModel("Insta360 X4 Air"), c);
     for (int t = 0; t < 2; ++t) {
-        const orbiscore::LensCalibExt& b = raw.lensesExt[1 - t];
-        const orbiscore::LensCalibExt& e = c.lensesExt[t];
+        const orbiscore::LensCalibExt &b = raw.lensesExt[1 - t];
+        const orbiscore::LensCalibExt &e = c.lensesExt[t];
         CHECK(e.fx == b.fx && e.k[0] == b.k[0] && e.tz == b.tz && e.roll == b.roll);
         CHECK(near(e.cx, b.cx + (t == 0 ? -7680 : 7680), 1e-9) && e.cy == b.cy);
         CHECK(e.yaw == -b.yaw && e.pitch == -b.pitch);
@@ -372,15 +370,15 @@ void testX4AirCalibration()
     // The block's idx 11-23 as insta360_v6's d0..d12, in the order the
     // string has them (the ThinPrism parse: k, reserved, p, s, unread).
     for (int t = 0; t < 2; ++t) {
-        const orbiscore::LensCalibExt& b = raw.lensesExt[1 - t];
-        const double d[13] = {b.k[0], b.k[1], b.k[2], b.k[3], 0,        b.p[0], b.p[1],
+        const orbiscore::LensCalibExt &b = raw.lensesExt[1 - t];
+        const double d[13] = {b.k[0], b.k[1], b.k[2], b.k[3], 0,           b.p[0],     b.p[1],
                               b.s[0], b.s[1], b.s[2], b.s[3], b.unread[0], b.unread[1]};
-        const orbiscore::LensProjection& L = st.lensProjection(t);
+        const orbiscore::LensProjection &L = st.lensProjection(t);
         for (double a : {0.0, 0.7, 1.9, 3.1, 4.4, 5.6})
             for (double deg : {20.0, 55.0, 88.0}) {
                 const double th = deg * kDeg;
                 // A ray off lens t's axis, in the world.
-                const orbiscore::Mat3& w = L.worldToLens;
+                const orbiscore::Mat3 &w = L.worldToLens;
                 const orbiscore::Vec3 l{std::sin(th) * std::cos(a), std::sin(th) * std::sin(a),
                                         std::cos(th)};
                 const orbiscore::Vec3 world{w.m[0][0] * l.x + w.m[1][0] * l.y + w.m[2][0] * l.z,
@@ -390,13 +388,13 @@ void testX4AirCalibration()
                 CHECK(st.project(t, world, u, v, theta));
                 const double x = -l.x / (l.z + L.xi), y = -l.y / (l.z + L.xi);
                 const double r2 = x * x + y * y, r4 = r2 * r2;
-                const double radial =
-                    1 + d[0] * r2 + d[1] * r4 + d[2] * r4 * r2 + d[3] * r4 * r4 + d[4] * r4 * r4 * r2;
+                const double radial = 1 + d[0] * r2 + d[1] * r4 + d[2] * r4 * r2 + d[3] * r4 * r4 +
+                                      d[4] * r4 * r4 * r2;
                 const double px = d[5] + d[7] * r2, py = d[6] + d[8] * r2;
-                const double xd = x * radial + (r2 + 2 * x * x) * px + 2 * x * y * py +
-                                  d[9] * r2 + d[11] * r4;
-                const double yd = y * radial + (r2 + 2 * y * y) * py + 2 * x * y * px +
-                                  d[10] * r2 + d[12] * r4;
+                const double xd =
+                    x * radial + (r2 + 2 * x * x) * px + 2 * x * y * py + d[9] * r2 + d[11] * r4;
+                const double yd =
+                    y * radial + (r2 + 2 * y * y) * py + 2 * x * y * px + d[10] * r2 + d[12] * r4;
                 CHECK(near(u, L.cx + L.fx * xd, 1e-6) && near(v, L.cy + L.fy * yd, 1e-6));
             }
     }
@@ -404,19 +402,18 @@ void testX4AirCalibration()
 
 // The ONE X2's 40-token offset_v3 (metadata field 54) from the sample clip
 // VID_20250816_103807_00_001 (docs/formats/insta360-one-x2.md §7).
-const char* kOneX2V3 =
-    "2_1.728590_2322.610_2322.410_1528.430_1521.450_0.799_-0.157_178.977_"
-    "0.000000_0.000000_0.000000_0.22791584_-0.14894706_-0.96843737_"
-    "-0.00185287_0.00115803_6080_3040_41_"
-    "1.728590_2318.480_2318.720_4554.650_1542.810_-0.848_-0.368_1.421_"
-    "0.000174_-0.001947_-0.021072_0.24361213_-0.22786462_-0.84430271_"
-    "0.00129106_-0.00041729_6080_3040_41_199680";
+const char *kOneX2V3 = "2_1.728590_2322.610_2322.410_1528.430_1521.450_0.799_-0.157_178.977_"
+                       "0.000000_0.000000_0.000000_0.22791584_-0.14894706_-0.96843737_"
+                       "-0.00185287_0.00115803_6080_3040_41_"
+                       "1.728590_2318.480_2318.720_4554.650_1542.810_-0.848_-0.368_1.421_"
+                       "0.000174_-0.001947_-0.021072_0.24361213_-0.22786462_-0.84430271_"
+                       "0.00129106_-0.00041729_6080_3040_41_199680";
 
 // A ONE R-shaped "Parameters" string (metadata field 5): per lens the image
 // circle's radius and centre and the three angles, then the frame and one
 // token (docs/formats/insta360-one-r.md). Lopsided numbers, so a value read
 // from the wrong place shows.
-const char* kOneRParams = "2_1480.5_1515.25_1518.75_-0.25_0.75_-178.75_"
+const char *kOneRParams = "2_1480.5_1515.25_1518.75_-0.25_0.75_-178.75_"
                           "1478.25_4563.5_1516_0.625_0.5_0.125_6080_3040_3105";
 
 void testParametersCalibration()
@@ -429,8 +426,8 @@ void testParametersCalibration()
         return;
     // The radius reaches half the field of view: fx = r / (97 deg in rad).
     const double halfFov = 97.0 * std::numbers::pi / 180.0;
-    const auto& e0 = c.lensesExt[0];
-    const auto& e1 = c.lensesExt[1];
+    const auto &e0 = c.lensesExt[0];
+    const auto &e1 = c.lensesExt[1];
     CHECK(near(e0.fx, 1480.5 / halfFov, 1e-9) && e0.fy == e0.fx);
     CHECK(near(e1.fx, 1478.25 / halfFov, 1e-9) && e1.fy == e1.fx);
     CHECK(e0.cx == 1515.25 && e0.cy == 1518.75 && e1.cx == 4563.5 && e1.cy == 1516.0);
@@ -459,7 +456,7 @@ void testParametersCalibration()
     CHECK(bad.lensesExt.empty());
 
     // The stitch takes it as a theta-polynomial with no terms.
-    for (auto& e : c.lensesExt)
+    for (auto &e : c.lensesExt)
         e.focalRefW = 2880.0;
     orbiscore::StitchParams params = insta360Params();
     params.lensModel = orbiscore::LensModel::ThetaPoly;
@@ -478,7 +475,7 @@ void testFrameCutsBand()
     // ends ~94 deg out on its sides.
     orbiscore::CameraCalibration c;
     CHECK(orbiscore::ParseParametersString(kOneRParams, 194.0, c));
-    for (auto& e : c.lensesExt)
+    for (auto &e : c.lensesExt)
         e.focalRefW = 2880.0;
     orbiscore::StitchParams params = insta360Params();
     params.lensModel = orbiscore::LensModel::ThetaPoly;
@@ -488,7 +485,7 @@ void testFrameCutsBand()
     // frame first towards the nearest side.
     double edge = std::numbers::pi;
     for (int i = 0; i < 2; ++i) {
-        const orbiscore::LensProjection& L = st.lensProjection(i);
+        const orbiscore::LensProjection &L = st.lensProjection(i);
         const double d = std::min({L.cx, L.cy, 2879.0 - L.cx, 2879.0 - L.cy});
         edge = std::min(edge, d / L.fx);
     }
@@ -508,9 +505,8 @@ void testFrameCutsBand()
         orbiscore::FisheyeStitcher s5;
         CHECK(s5.configure(x5Calibration(), 3840, 3840, x5));
         const orbiscore::StitchGpuParams g5 = s5.gpuParams();
-        const double feather = std::min(x5.featherDeg,
-                                        0.5 * fov - x5.seamDeg -
-                                            orbiscore::StitchParams::kSeamMarginDeg);
+        const double feather = std::min(x5.featherDeg, 0.5 * fov - x5.seamDeg -
+                                                           orbiscore::StitchParams::kSeamMarginDeg);
         CHECK(g5.bandRad == static_cast<float>(feather * kDeg));
         CHECK(g5.thetaRef == static_cast<float>(0.5 * fov * kDeg));
     }
@@ -524,8 +520,8 @@ void testCalibrationV3()
     CHECK(c.lensesExt.size() == 2);
     if (c.lensesExt.size() != 2)
         return;
-    const auto& e0 = c.lensesExt[0];
-    const auto& e1 = c.lensesExt[1];
+    const auto &e0 = c.lensesExt[0];
+    const auto &e1 = c.lensesExt[1];
     CHECK(near(e0.xi, 1.72859, 1e-9));
     CHECK(near(e0.fx, 2322.610, 1e-3) && near(e0.fy, 2322.410, 1e-3));
     CHECK(near(e0.cx, 1528.430, 1e-3) && near(e0.cy, 1521.450, 1e-3));
@@ -545,7 +541,7 @@ void testCalibrationV3()
 
     // The stitch takes it as it takes the X5's: fx in field 27's window
     // (2880 on the ONE X2), cx / cy in the 3040-wide lens half.
-    for (auto& e : c.lensesExt)
+    for (auto &e : c.lensesExt)
         e.focalRefW = 2880.0;
     orbiscore::FisheyeStitcher st;
     CHECK(st.configure(c, 2880, 2880, insta360Params()));
@@ -555,13 +551,12 @@ void testCalibrationV3()
 // sample_X4_8K_30fps (all 23 X4 sample clips carry the same): an
 // 8000x6000 frame per lens, its blocks the lenses the other way round
 // (docs/formats/insta360-x4.md).
-const char* kX4V3 =
-    "2_1.948170_4608.840_4607.510_3994.960_3021.870_-0.427_0.656_89.819_"
-    "0.000000_0.000000_0.000000_0.38217175_1.35711718_-4.04738426_"
-    "-0.00041762_0.00005786_16000_6000_71_"
-    "1.948170_4599.240_4597.920_12008.280_3010.430_0.249_0.602_89.399_"
-    "-0.001355_-0.000200_-0.031408_0.38551643_1.30710852_-3.96573710_"
-    "0.00053776_-0.00013640_16000_6000_71_197632";
+const char *kX4V3 = "2_1.948170_4608.840_4607.510_3994.960_3021.870_-0.427_0.656_89.819_"
+                    "0.000000_0.000000_0.000000_0.38217175_1.35711718_-4.04738426_"
+                    "-0.00041762_0.00005786_16000_6000_71_"
+                    "1.948170_4599.240_4597.920_12008.280_3010.430_0.249_0.602_89.399_"
+                    "-0.001355_-0.000200_-0.031408_0.38551643_1.30710852_-3.96573710_"
+                    "0.00053776_-0.00013640_16000_6000_71_197632";
 
 // The video shows a square window centred on each lens's calibration
 // frame: the whole frame where it is square, as on every camera but the
@@ -588,7 +583,7 @@ void testVideoWindow()
         const orbiscore::LensVideoWindow w = orbiscore::VideoWindowOf(raw.lensesExt[i], i);
         CHECK(w.x0 == (i == 0 ? 1000.0 : 9000.0) && w.y0 == 0.0 && w.side == 6000.0);
     }
-    for (orbiscore::LensCalibExt& e : raw.lensesExt)
+    for (orbiscore::LensCalibExt &e : raw.lensesExt)
         e.focalRefW = 5632; // field 27 at 8K
     orbiscore::CameraCalibration c = raw;
     orbiscore::ApplyInsvModelCalibration(orbiscore::FindInsvModel("Insta360 X4"), c);
@@ -597,9 +592,9 @@ void testVideoWindow()
     for (int t = 0; t < 2; ++t) {
         // Lens t's block is the string's block 1 - t, its centre in that
         // block's own 8000-wide half.
-        const orbiscore::LensCalibExt& b = raw.lensesExt[1 - t];
+        const orbiscore::LensCalibExt &b = raw.lensesExt[1 - t];
         const double cxOwn = b.cx - (1 - t) * 8000.0;
-        const orbiscore::LensProjection& L = st.lensProjection(t);
+        const orbiscore::LensProjection &L = st.lensProjection(t);
         CHECK(near(L.cx, (cxOwn - 1000.0) * 3840.0 / 6000.0, 1e-9));
         CHECK(near(L.cy, b.cy * 3840.0 / 6000.0, 1e-9));
         CHECK(near(L.fx, b.fx * 3840.0 / 5632.0, 1e-9));
@@ -624,15 +619,15 @@ void testExtrinsicsOrder()
         "1.5_3754.8_3755.1_7875.9_2606.2_-179.449_-89.922_89.441_-0.0001_0.00002_"
         "-0.071_-0.050_0.170_-0.499_0.0001_0.00003_10496_5248_155_197632",
         c));
-    for (auto& e : c.lensesExt)
+    for (auto &e : c.lensesExt)
         e.focalRefW = 5248.0;
     orbiscore::FisheyeStitcher st;
     CHECK(st.configure(c, 3840, 3840, insta360Params()));
     if (!st.ready())
         return;
     // Each lens's optical axis in the world is its worldToLens's third row.
-    const double* a0 = st.lensProjection(0).worldToLens.m[2];
-    const double* a1 = st.lensProjection(1).worldToLens.m[2];
+    const double *a0 = st.lensProjection(0).worldToLens.m[2];
+    const double *a1 = st.lensProjection(1).worldToLens.m[2];
     const double dot = a0[0] * a1[0] + a0[1] * a1[1] + a0[2] * a1[2];
     const double offOppositeDeg = std::acos(std::clamp(-dot, -1.0, 1.0)) * 180.0 / M_PI;
     CHECK(offOppositeDeg < 0.3);
@@ -678,7 +673,7 @@ void testMeiProjection()
     CHECK(st.configure(c, 3840, 3840, insta360Params()));
     CHECK(st.ready());
 
-    const orbiscore::LensProjection& l0 = st.lensProjection(0);
+    const orbiscore::LensProjection &l0 = st.lensProjection(0);
     // cx/cy scaled sensor(5376) -> video(3840): 2703.31 * 3840/5376.
     CHECK(near(l0.cx, 2703.310 * 3840.0 / 5376.0, 1e-2));
     CHECK(near(l0.cy, 2684.030 * 3840.0 / 5376.0, 1e-2));
@@ -693,7 +688,7 @@ void testMeiProjection()
     CHECK(near(u, l0.cx, 15.0) && near(v, l0.cy, 15.0));
     // The lens's own optical axis (worldToLens^T * +Z) projects to the
     // principal point to sub-pixel.
-    const orbiscore::Mat3& w2l = l0.worldToLens;
+    const orbiscore::Mat3 &w2l = l0.worldToLens;
     const orbiscore::Vec3 axis{w2l.m[2][0], w2l.m[2][1], w2l.m[2][2]}; // 3rd row = w2l^T col 2
     CHECK(st.project(0, axis, u, v, theta));
     CHECK(near(theta, 0.0, 1e-6));
@@ -748,7 +743,7 @@ void testThetaPolyProjection()
     CHECK(near(st.gpuParams().k5[1], 0.00108, 1e-9));
 
     // The 1920 stream is the 3840 frame at half size.
-    const orbiscore::LensProjection& l0 = st.lensProjection(0);
+    const orbiscore::LensProjection &l0 = st.lensProjection(0);
     CHECK(near(l0.fx, 1039.390 / 2, 1e-9) && near(l0.cx, 1933.663 / 2, 1e-9));
     double u, v, theta;
     CHECK(st.project(0, orbiscore::Vec3{0, 0, 1}, u, v, theta));
@@ -766,7 +761,8 @@ void testThetaPolyProjection()
     CHECK(near(theta, th, 1e-9));
     const double t2 = th * th;
     const double td =
-        th * (1 + t2 * (0.07275 + t2 * (-0.02460 + t2 * (0.01725 + t2 * (-0.00826 + t2 * 0.00108)))));
+        th *
+        (1 + t2 * (0.07275 + t2 * (-0.02460 + t2 * (0.01725 + t2 * (-0.00826 + t2 * 0.00108)))));
     const double x = td * std::cos(ph), y = td * std::sin(ph), r2 = td * td;
     const double p1 = 0.00022, p2 = -0.00184;
     const double xd = x + 2 * p1 * x * y + p2 * (r2 + 2 * x * x);
@@ -906,7 +902,7 @@ void testLensMask()
     CHECK(w[0] > 0.0); // the plain cross-fade still has lens 0 there
     st.clearFade(masked, w);
     CHECK(w[0] == 0.0 && near(w[1], 1.0, 0.05));
-    for (const orbiscore::Vec3& d : {beside, inside, dirAt(200, 91)}) {
+    for (const orbiscore::Vec3 &d : {beside, inside, dirAt(200, 91)}) {
         st.seamBlendWeights(d, nullptr, w);
         plain.seamBlendWeights(d, nullptr, wp);
         st.clearFade(d, w);
@@ -968,7 +964,7 @@ void testLensMask()
 void testDjiModels()
 {
     bool known = false;
-    const orbiscore::DjiModel& avata = orbiscore::FindDjiModel("DJI Avata360", &known);
+    const orbiscore::DjiModel &avata = orbiscore::FindDjiModel("DJI Avata360", &known);
     CHECK(known && std::string(avata.name) == "DJI Avata 360");
     CHECK(&avata.schema() == &orbiscore::DjiSchemaEagle4() && avata.masterTrack == 0);
     CHECK(std::string(avata.imuAxes) == "y,x,-z" && avata.fovDeg == 200.0);
@@ -980,9 +976,9 @@ void testDjiModels()
           std::string(avata.captureMode(1920)) == "4K" && !*avata.captureMode(2880));
     CHECK(avata.scaledFromFrame(3000) && !avata.scaledFromFrame(3840));
 
-    const orbiscore::DjiModel& other = orbiscore::FindDjiModel("DJI Osmo 360", &known);
+    const orbiscore::DjiModel &other = orbiscore::FindDjiModel("DJI Osmo 360", &known);
     CHECK(!known && &other != &avata && !*other.name);
-    for (const orbiscore::DjiModel& row : orbiscore::DjiModels())
+    for (const orbiscore::DjiModel &row : orbiscore::DjiModels())
         CHECK(&row != &other);
     CHECK(&other.schema() == &orbiscore::DjiSchemaEagle4() && other.masterTrack == 0);
     CHECK(std::string(other.imuAxes) == avata.imuAxes && other.fovDeg == avata.fovDeg);
@@ -1011,7 +1007,7 @@ void testDjiAttitudeTrack()
     }
     const double readout = orbiscore::DjiReadoutSec(meta);
     CHECK(std::abs(readout - 2443e-9 * 3840) < 1e-15);
-    const orbiscore::DjiModel& avata = orbiscore::FindDjiModel("DJI Avata360");
+    const orbiscore::DjiModel &avata = orbiscore::FindDjiModel("DJI Avata360");
     const auto track = orbiscore::MakeDjiAttitudeTrack(frames, meta, avata, 100.0);
     CHECK(track && track->samples.empty() && track->axisMap == "y,x,-z");
     if (!track)
@@ -1020,7 +1016,7 @@ void testDjiAttitudeTrack()
     if (track->orientation.size() == 200) {
         CHECK(track->orientation[0].timestamp == 5000000 &&
               track->orientation[199].timestamp == 5000000 + 199 * 250);
-        const orbiscore::OrientationSample& o = track->orientation[0];
+        const orbiscore::OrientationSample &o = track->orientation[0];
         CHECK(o.up[0] == 0.0 && o.up[1] == 0.0 && o.up[2] == -1.0);
         CHECK(o.north[0] == 1.0 && o.north[1] == 0.0 && o.north[2] == 0.0);
     }
@@ -1086,10 +1082,10 @@ void testDjiGpsTrack()
         f[k].longitude = 18.0 + (k < 2 ? 0.0 : 0.001);
         f[k].altitudeM = 30;
     }
-    f[1].hasPosition = false;     // no fix in this frame
-    f[3] = f[2];                  // the drone's part unchanged
+    f[1].hasPosition = false; // no fix in this frame
+    f[3] = f[2];              // the drone's part unchanged
     f[3].timestampUs = 1030000;
-    f[4].velocityE = 3;           // flying east
+    f[4].velocityE = 3; // flying east
     f[4].velocityN = 4;
     const orbiscore::GpsTrack t = orbiscore::MakeDjiGpsTrack(f, 1000000);
     CHECK(t.fixes.size() == 3 && !t.clockStamped);
@@ -1129,8 +1125,8 @@ void testDjiMeta()
         const auto wrong = orbiscore::ParseDjiClipMeta(s, orbiscore::DjiSchemaOq101());
         CHECK(wrong && !wrong->calibrated);
     }
-    CHECK(orbiscore::ParseDjiClipMeta(djiFirstSample(6, true),
-                                      orbiscore::DjiSchemaOq101())->calibrated);
+    CHECK(orbiscore::ParseDjiClipMeta(djiFirstSample(6, true), orbiscore::DjiSchemaOq101())
+              ->calibrated);
 
     // A later sample: only the frame; the drone's GPS and attitude, a
     // negative attitude as int32 (a ten-byte varint).
@@ -1189,7 +1185,7 @@ void testLensProfile()
     CHECK(orbiscore::FindLensProfile(notes, "ProtectorA") != nullptr);
     CHECK(orbiscore::FindLensProfile(notes, "ProtectorX") == nullptr);
 
-    const orbiscore::LensProfile* bareProfile = orbiscore::FindLensProfile(notes, "bare");
+    const orbiscore::LensProfile *bareProfile = orbiscore::FindLensProfile(notes, "bare");
     orbiscore::StitchParams bare;
     CHECK(orbiscore::ApplyLensProfile(bare, bareProfile, nullptr));
     CHECK(!bare.accessory && near(bare.fovDeg, 200, 1e-9));
@@ -1216,10 +1212,11 @@ void testLensProfile()
     CHECK(near(sg.accessoryScale(92 * kDeg), 1.024, 0.002));
     CHECK(near(sg.accessoryScale(0.0), 0.0321906505 / 0.03159, 1e-3));
 
-    const orbiscore::LensProjection& l0 = sg.lensProjection(0);
-    const orbiscore::Mat3& w2l = l0.worldToLens;
+    const orbiscore::LensProjection &l0 = sg.lensProjection(0);
+    const orbiscore::Mat3 &w2l = l0.worldToLens;
     const orbiscore::Mat3 l2w = orbiscore::transpose(w2l);
-    const orbiscore::Vec3 at92 = orbiscore::apply(l2w, orbiscore::Vec3{std::sin(92 * kDeg), 0, std::cos(92 * kDeg)});
+    const orbiscore::Vec3 at92 =
+        orbiscore::apply(l2w, orbiscore::Vec3{std::sin(92 * kDeg), 0, std::cos(92 * kDeg)});
     double ub, vb, ug, vg, t;
     CHECK(sb.project(0, at92, ub, vb, t));
     CHECK(sg.project(0, at92, ug, vg, t));
@@ -1239,8 +1236,8 @@ void testLinearAlgebra()
 {
     // rotations are orthonormal: transpose(R) * R == I
     for (double a : {0.3, -1.2, 2.7}) {
-        for (const orbiscore::Mat3& R : {orbiscore::rotX(a), orbiscore::rotY(a),
-                                         orbiscore::rotZ(a)}) {
+        for (const orbiscore::Mat3 &R :
+             {orbiscore::rotX(a), orbiscore::rotY(a), orbiscore::rotZ(a)}) {
             const orbiscore::Mat3 I = orbiscore::mul(orbiscore::transpose(R), R);
             for (int i = 0; i < 3; ++i)
                 for (int j = 0; j < 3; ++j)
@@ -1265,7 +1262,7 @@ void testSyntheticRender()
     l0.alloc(800, 800);
     l1.alloc(800, 800);
     for (size_t i = 0; i < l0.rgb.size(); i += 3) {
-        l0.rgb[i] = 220; // R
+        l0.rgb[i] = 220;     // R
         l1.rgb[i + 2] = 220; // B
     }
 
@@ -1284,8 +1281,8 @@ void testSyntheticRender()
     // -Z-then-flipped = lens 0 (red); lon = +-180 (edge) maps to lens 1 (blue).
     const auto centre = px(eq.w / 2, eq.h / 2);
     const auto edge = px(2, eq.h / 2);
-    CHECK(centre[0] > centre[2]);         // centre is reddish
-    CHECK(edge[2] > edge[0]);             // edge is bluish
+    CHECK(centre[0] > centre[2]);                 // centre is reddish
+    CHECK(edge[2] > edge[0]);                     // edge is bluish
     CHECK(centre[0] + centre[1] + centre[2] > 0); // not a black hole
 }
 
@@ -1303,10 +1300,12 @@ void testSeamDepthGeometry()
 
     // Seam frame: orthonormal, the axis along lens 0's optical axis.
     const orbiscore::Vec3 &a = st.seamAxis(), &u = st.seamU(), &v = st.seamV();
-    auto dot = [](const orbiscore::Vec3& x, const orbiscore::Vec3& y) { return x.x * y.x + x.y * y.y + x.z * y.z; };
+    auto dot = [](const orbiscore::Vec3 &x, const orbiscore::Vec3 &y) {
+        return x.x * y.x + x.y * y.y + x.z * y.z;
+    };
     CHECK(near(dot(a, a), 1.0, 1e-9) && near(dot(u, u), 1.0, 1e-9) && near(dot(v, v), 1.0, 1e-9));
     CHECK(near(dot(a, u), 0.0, 1e-9) && near(dot(a, v), 0.0, 1e-9) && near(dot(u, v), 0.0, 1e-9));
-    const double* z0 = st.lensProjection(0).worldToLens.m[2];
+    const double *z0 = st.lensProjection(0).worldToLens.m[2];
     CHECK(dot(a, orbiscore::Vec3{z0[0], z0[1], z0[2]}) > 0.999);
 
     // Lens 0 in front along its axis, lens 1 behind: |tz| = 31.8 mm apart.
@@ -1363,7 +1362,7 @@ void testSeamPatchScore()
     double t0[N], t1[N];
     for (int s = 0; s < N; ++s)
         t0[s] = noise(), t1[s] = noise();
-    auto score = [&](auto&& x, auto&& y, bool (*keep)(int), float& ncc, float& tex) {
+    auto score = [&](auto &&x, auto &&y, bool (*keep)(int), float &ncc, float &tex) {
         double sums[orbiscore::kSeamPatchSums] = {};
         for (int s = 0; s < N; ++s)
             if (keep(s)) {
@@ -1375,13 +1374,14 @@ void testSeamPatchScore()
     };
     auto all = [](int) { return true; };
     // A corner of the patch outside the lens: the plane still comes out exactly.
-    auto corner =
-        [](int s) { return !(s % orbiscore::kSeamPatchAz < 6 && s / orbiscore::kSeamPatchAz < 6); };
+    auto corner = [](int s) {
+        return !(s % orbiscore::kSeamPatchAz < 6 && s / orbiscore::kSeamPatchAz < 6);
+    };
     float ncc, tex;
     for (auto keep : {+all, +corner}) {
         score([&](int s, double a, double e) { return 100 + 10 * t0[s] + 3 * a + 1 * e; },
-              [&](int s, double a, double e) { return 140 + 10 * t0[s] - 2 * a - 6 * e; }, keep, ncc,
-              tex);
+              [&](int s, double a, double e) { return 140 + 10 * t0[s] - 2 * a - 6 * e; }, keep,
+              ncc, tex);
         CHECK(ncc > 0.999f);
         CHECK(near(tex, 10 * std::sqrt(1.0 / 3), 0.6)); // the texture's std, not the gradient's
         score([&](int s, double, double e) { return 128 + 10 * e + 4 * t0[s]; },
@@ -1389,12 +1389,12 @@ void testSeamPatchScore()
         CHECK(std::fabs(ncc) < 0.2f);
     }
     // Flat but for the plane: no NCC; under a quarter of the samples: none at all.
-    score([](int, double a, double) { return 50 + 4 * a; }, [](int, double, double e) { return 60 + 2 * e; },
-          +all, ncc, tex);
+    score([](int, double a, double) { return 50 + 4 * a; },
+          [](int, double, double e) { return 60 + 2 * e; }, +all, ncc, tex);
     CHECK(ncc == 0.0f && tex < 0.01f);
     score([&](int s, double, double) { return 100 + 10 * t0[s]; },
-          [&](int s, double, double) { return 100 + 10 * t0[s]; }, +[](int s) { return s < N / 5; }, ncc,
-          tex);
+          [&](int s, double, double) { return 100 + 10 * t0[s]; }, +[](int s) { return s < N / 5; },
+          ncc, tex);
     CHECK(ncc < -1.5f);
 }
 
@@ -1413,7 +1413,8 @@ void testSeamDepthWindow()
             const bool textured = !(b == 55 || b == 100);
             for (int k = 0; k < K; ++k) {
                 const double dq = orbiscore::SeamCandQ(k) - truth;
-                costs->ncc[b][k] = static_cast<float>(textured ? 0.95 - 0.8 * std::min(std::fabs(dq), 1.0) : 0.0);
+                costs->ncc[b][k] =
+                    static_cast<float>(textured ? 0.95 - 0.8 * std::min(std::fabs(dq), 1.0) : 0.0);
                 costs->texture[b][k] = textured ? 30.0f : 0.5f;
             }
         }
@@ -1425,11 +1426,11 @@ void testSeamDepthWindow()
     fill(1.8);
     w.add(1000, *costs, *stats);
     CHECK(w.solve(1000, s));
-    const float* q = s.q;
+    const float *q = s.q;
     CHECK(near(q[50], 1.8, 0.1) && near(q[60], 1.8, 0.1));
-    CHECK(near(q[55], 1.8, 0.15));                    // textureless: from its neighbours
+    CHECK(near(q[55], 1.8, 0.15)); // textureless: from its neighbours
     CHECK(near(q[10], 0.0, 0.1) && near(q[100], 0.0, 0.1) && near(q[120], 0.0, 0.1));
-    CHECK(q[40 - 3] < 0.3 && q[70 + 2] < 0.3);         // the edge stays an edge
+    CHECK(q[40 - 3] < 0.3 && q[70 + 2] < 0.3); // the edge stays an edge
 
     // A rival depth that matches clearly better for one frame (the road
     // behind a crash bar) doesn't take the bins over, even at that frame:
@@ -1491,7 +1492,7 @@ void testSeamDepthUniqueness()
     auto costs = std::make_unique<orbiscore::SeamCosts>();
     auto data = std::make_unique<orbiscore::SeamDepthFrame>();
     const orbiscore::SeamDepthTuning tuning;
-    auto confidence = [&](const std::function<double(int)>& ncc) {
+    auto confidence = [&](const std::function<double(int)> &ncc) {
         for (int b = 0; b < B; ++b)
             for (int k = 0; k < K; ++k) {
                 costs->ncc[b][k] = static_cast<float>(ncc(k));
@@ -1505,7 +1506,8 @@ void testSeamDepthUniqueness()
         return 0.9 * std::exp(-dq * dq / (2 * 0.15 * 0.15));
     });
     const double ramp = confidence([](int k) { return 0.2 + 0.7 * k / (K - 1.0); });
-    const double periodic = confidence([](int k) { return 0.45 + 0.45 * std::cos(2 * std::numbers::pi * k / 8.0); });
+    const double periodic =
+        confidence([](int k) { return 0.45 + 0.45 * std::cos(2 * std::numbers::pi * k / 8.0); });
     const double scattered = confidence([](int k) {
         static const double v[] = {0.3, 0.5, 0.82, 0.4, 0.35, 0.6, 0.85, 0.3, 0.45, 0.7};
         return v[k % 10];
@@ -1520,8 +1522,8 @@ void testSeamDepthUniqueness()
     for (int b = 0; b < B; ++b)
         for (int k = 0; k < K; ++k) {
             const double q = orbiscore::SeamCandQ(k);
-            costs->ncc[b][k] = static_cast<float>(std::max(0.95 - 2.0 * std::fabs(q - 2.5),
-                                                           0.8 - 2.0 * std::fabs(q - 1.0)));
+            costs->ncc[b][k] = static_cast<float>(
+                std::max(0.95 - 2.0 * std::fabs(q - 2.5), 0.8 - 2.0 * std::fabs(q - 1.0)));
             costs->texture[b][k] = 30.0f;
         }
     float x5[B], a1[B];
@@ -1550,7 +1552,7 @@ void testSeamWindowPathIndependence()
     auto stats = std::make_unique<orbiscore::SeamCutStats>();
     orbiscore::LensColour clip;
     clip.logRatio[0] = 0.05;
-    auto frame = [&](int f, const float* qMeas) {
+    auto frame = [&](int f, const float *qMeas) {
         const double nearQ = 1.0 + 0.03 * f;
         const int from = 30 + f % 7;
         for (int b = 0; b < B; ++b) {
@@ -1562,20 +1564,22 @@ void testSeamWindowPathIndependence()
                 costs->texture[b][k] = 30.0f;
             }
             for (int r = 0; r < R; ++r) {
-                orbiscore::SeamCutStats::Cell& c = stats->cell[b][r];
+                orbiscore::SeamCutStats::Cell &c = stats->cell[b][r];
                 c.n = 64;
                 c.texture = 20;
                 // Agreement where the table measured on is right.
-                c.zsad = static_cast<float>(r == 4 ? 2.0 + 10.0 * std::fabs(qMeas[b] - truth) : 12.0);
+                c.zsad =
+                    static_cast<float>(r == 4 ? 2.0 + 10.0 * std::fabs(qMeas[b] - truth) : 12.0);
                 for (int k = 0; k < 3; ++k) {
                     c.nColour[k] = 64;
                     c.mean[1][k] = 100;
-                    c.mean[0][k] = static_cast<float>(100 + (k == 0 ? 6 + f % 5 : 0) + (b > 90 ? 8 : 0));
+                    c.mean[0][k] =
+                        static_cast<float>(100 + (k == 0 ? 6 + f % 5 : 0) + (b > 90 ? 8 : 0));
                 }
             }
         }
     };
-    auto feed = [&](orbiscore::SeamWindow& w, int from, int to) {
+    auto feed = [&](orbiscore::SeamWindow &w, int from, int to) {
         for (int f = from; f <= to; ++f) {
             float q[B];
             w.measureTable(1000 + 33 * f, q);
@@ -1584,7 +1588,7 @@ void testSeamWindowPathIndependence()
         }
     };
     orbiscore::SeamWindow played, seeked, short_;
-    for (orbiscore::SeamWindow* w : {&played, &seeked, &short_}) {
+    for (orbiscore::SeamWindow *w : {&played, &seeked, &short_}) {
         w->configure(0.032, band);
         w->setLensColour(clip);
     }
@@ -1625,8 +1629,8 @@ double seamTexture(const orbiscore::Vec3 &d, int seed)
     double v = 128.0;
     for (int j = 0; j < 7; ++j) {
         const double t = 1.7 * j + 0.9 * seed, f = 150.0 + 17.0 * ((j * 5 + seed) % 7);
-        const orbiscore::Vec3 k{std::cos(t) * std::sin(1.1 * t + 0.4), std::sin(t) * std::sin(1.1 * t + 0.4),
-                                std::cos(1.1 * t + 0.4)};
+        const orbiscore::Vec3 k{std::cos(t) * std::sin(1.1 * t + 0.4),
+                                std::sin(t) * std::sin(1.1 * t + 0.4), std::cos(1.1 * t + 0.4)};
         v += 15.0 * std::sin(f * (k.x * d.x + k.y * d.y + k.z * d.z) + 0.7 * j + seed);
     }
     return std::clamp(v, 0.0, 255.0);
@@ -1646,8 +1650,8 @@ orbiscore::Image seamLensPicture(const orbiscore::FisheyeStitcher &st, int lens,
     for (double th = 78.0; th <= 102.0; th += step)
         for (double a = 0.0; a < 360.0; a += step) {
             const orbiscore::Vec3 d = orbiscore::apply(
-                l2w, {std::cos(a * kDeg) * std::sin(th * kDeg), std::sin(a * kDeg) * std::sin(th * kDeg),
-                      std::cos(th * kDeg)});
+                l2w, {std::cos(a * kDeg) * std::sin(th * kDeg),
+                      std::sin(a * kDeg) * std::sin(th * kDeg), std::cos(th * kDeg)});
             orbiscore::Vec3 scene = d;
             if (a >= nearFrom && a < nearTo) {
                 // The point on the sphere of radius 1/q that lens `lens` sees
@@ -1689,7 +1693,8 @@ void testSeamAlignment()
             seamLensPicture(truth, 1, kSize, seed, 140.0, 220.0, 1.0 / 3.0)));
 
     const orbiscore::StitchParams none = insta360Params();
-    const orbiscore::SeamAlignmentResult r = orbiscore::EstimateSeamAlignment(cal, none, kSize, kSize, frames);
+    const orbiscore::SeamAlignmentResult r =
+        orbiscore::EstimateSeamAlignment(cal, none, kSize, kSize, frames);
     std::printf("seam alignment: %s\n", r.message.c_str());
     CHECK(r.ok);
     CHECK(r.offsetBeforeDeg > 0.3 && r.offsetAfterDeg < 0.04);
@@ -1717,14 +1722,16 @@ void testSeamAlignmentFarOff()
     CHECK(truth.configure(cal, kSize, kSize, truthParams));
     std::vector<orbiscore::SeamFrame> frames;
     for (int seed = 0; seed < 2; ++seed)
-        frames.push_back(orbiscore::MakeSeamFrame(seamLensPicture(truth, 0, kSize, seed, 0.0, 0.0, 1.0),
-                                                  seamLensPicture(truth, 1, kSize, seed, 0.0, 0.0, 1.0)));
+        frames.push_back(
+            orbiscore::MakeSeamFrame(seamLensPicture(truth, 0, kSize, seed, 0.0, 0.0, 1.0),
+                                     seamLensPicture(truth, 1, kSize, seed, 0.0, 0.0, 1.0)));
 
     const orbiscore::StitchParams none = insta360Params();
     const double before = orbiscore::MeasureSeamOffset(cal, none, kSize, kSize, frames);
     std::printf("seam offset, far off: %.3f deg\n", before);
     CHECK(before > 1.0);
-    const orbiscore::SeamAlignmentResult r = orbiscore::EstimateSeamAlignment(cal, none, kSize, kSize, frames);
+    const orbiscore::SeamAlignmentResult r =
+        orbiscore::EstimateSeamAlignment(cal, none, kSize, kSize, frames);
     std::printf("seam alignment, far off: %s\n", r.message.c_str());
     CHECK(r.ok && !r.notImproved);
     CHECK(r.offsetBeforeDeg > 1.0 && r.offsetAfterDeg < 0.05);
@@ -1779,7 +1786,8 @@ void testSeamBlend()
     for (double e : {-4.0, -1.0, 0.0, 2.0, 4.0}) {
         const orbiscore::Vec3 d = st.seamDir(phi, e * kDeg);
         st.seamBlendWeights(d, &wide, w);
-        CHECK(near(w[0], st.seamBlendWeight(0, d), 0.02) && near(w[1], st.seamBlendWeight(1, d), 0.02));
+        CHECK(near(w[0], st.seamBlendWeight(0, d), 0.02) &&
+              near(w[1], st.seamBlendWeight(1, d), 0.02));
     }
 
     // The lens colour: lens 0 20 % brighter in red, 10 % darker in blue, and
@@ -1817,14 +1825,16 @@ void testSeamBlend()
         local.local[b][1] = 0.1f;
     sc.lensLogGains(sc.seamDir(phi, 1.0 * kDeg), &local, lg, vl);
     CHECK(near(lg[1][1] - lg[0][1], 0.01 + 0.1, 1e-6));
-    sc.lensLogGains(sc.seamDir(phi, band + 0.5 * orbiscore::kLensColourLocalRampDeg * kDeg), &local, lg, vl);
+    sc.lensLogGains(sc.seamDir(phi, band + 0.5 * orbiscore::kLensColourLocalRampDeg * kDeg), &local,
+                    lg, vl);
     CHECK(near(lg[1][1] - lg[0][1], edgeG + 0.05, 1e-6));
-    sc.lensLogGains(sc.seamDir(phi, band + orbiscore::kLensColourLocalRampDeg * kDeg + 0.01), &local, lg, vl);
+    sc.lensLogGains(sc.seamDir(phi, band + orbiscore::kLensColourLocalRampDeg * kDeg + 0.01),
+                    &local, lg, vl);
     CHECK(near(lg[1][1] - lg[0][1], edgeG, 1e-6));
     local.local[3][0] = local.local[4][0] = 0.25f;
-    sc.lensLogGains(sc.seamDir((3.5 + 0.5) * 2.0 * std::numbers::pi / orbiscore::kSeamDepthBins,
-                               0.0),
-                    &local, lg, vl);
+    sc.lensLogGains(
+        sc.seamDir((3.5 + 0.5) * 2.0 * std::numbers::pi / orbiscore::kSeamDepthBins, 0.0), &local,
+        lg, vl);
     CHECK(near(lg[1][0] - lg[0][0], orbiscore::kLensColourMaxLog, 1e-6));
     CHECK(vl[0][1] == 0.0 && vl[1][1] == 0.0);
     // The veiling light likewise, to the lens that has it.
@@ -1833,9 +1843,11 @@ void testSeamBlend()
         veiled.veil[b][1] = -0.1f; // lens 1
     sc.lensLogGains(sc.seamDir(phi, 1.0 * kDeg), &veiled, lg, vl);
     CHECK(vl[0][1] == 0.0 && near(vl[1][1], 0.1, 1e-6) && vl[1][0] == 0.0);
-    sc.lensLogGains(sc.seamDir(phi, band + 0.5 * orbiscore::kLensColourLocalRampDeg * kDeg), &veiled, lg, vl);
+    sc.lensLogGains(sc.seamDir(phi, band + 0.5 * orbiscore::kLensColourLocalRampDeg * kDeg),
+                    &veiled, lg, vl);
     CHECK(near(vl[1][1], 0.05, 1e-6));
-    sc.lensLogGains(sc.seamDir(phi, -band - orbiscore::kLensColourLocalRampDeg * kDeg - 0.01), &veiled, lg, vl);
+    sc.lensLogGains(sc.seamDir(phi, -band - orbiscore::kLensColourLocalRampDeg * kDeg - 0.01),
+                    &veiled, lg, vl);
     CHECK(vl[1][1] == 0.0);
     // Taken out in linear light: a dark level loses relatively more than a
     // bright one, never below kLensVeilKeep of its light; nothing over the
@@ -1898,7 +1910,7 @@ void testSeamBlend()
     narrowFade.alloc(512, 256);
     off.renderEquirect(l0, l1, narrowFade, nullptr, nullptr, nullptr, 0, noColour.data(), &still,
                        noVeil.data());
-    auto mixed = [](const orbiscore::Image& im) {
+    auto mixed = [](const orbiscore::Image &im) {
         int n = 0;
         for (size_t i = 0; i < im.rgb.size(); i += 3)
             n += im.rgb[i] > 52 && im.rgb[i] < 198;
@@ -1923,15 +1935,16 @@ std::unique_ptr<orbiscore::SeamCosts> farCosts()
     auto c = std::make_unique<orbiscore::SeamCosts>();
     for (int b = 0; b < orbiscore::kSeamDepthBins; ++b)
         for (int k = 0; k < orbiscore::kSeamDepthCands; ++k) {
-            c->ncc[b][k] = static_cast<float>(0.95 - 0.8 * std::min(std::fabs(orbiscore::SeamCandQ(k)), 1.0));
+            c->ncc[b][k] =
+                static_cast<float>(0.95 - 0.8 * std::min(std::fabs(orbiscore::SeamCandQ(k)), 1.0));
             c->texture[b][k] = 30.0f;
         }
     return c;
 }
 
 // The state of a window holding `stats` alone, at band half-width `band`.
-orbiscore::SeamState solveOne(const orbiscore::SeamCutStats& stats, double band,
-                              const orbiscore::LensColour& clip = {})
+orbiscore::SeamState solveOne(const orbiscore::SeamCutStats &stats, double band,
+                              const orbiscore::LensColour &clip = {})
 {
     orbiscore::SeamWindow w;
     w.configure(0.032, band);
@@ -1956,7 +1969,7 @@ void testSeamCutWindow()
     auto fill = [&](int bestRow, float bestZsad) {
         for (int b = 0; b < B; ++b)
             for (int r = 0; r < R; ++r) {
-                orbiscore::SeamCutStats::Cell& cell = stats->cell[b][r];
+                orbiscore::SeamCutStats::Cell &cell = stats->cell[b][r];
                 cell.n = 64;
                 cell.texture = 20;
                 cell.zsad = (b >= 80 && b < 90) ? 40.0f : (r == bestRow ? bestZsad : 12.0f);
@@ -1964,11 +1977,11 @@ void testSeamCutWindow()
     };
     fill(6, 2.0f);
     orbiscore::SeamState s = solveOne(*stats, band);
-    const orbiscore::SeamBlend& bl = s.blend;
+    const orbiscore::SeamBlend &bl = s.blend;
     CHECK(near(bl.cut[20], orbiscore::SeamCutRowE(6, band), half) &&
           near(bl.fade[20], narrow, half));
     CHECK(near(bl.cut[84], 0.0, half) && near(bl.fade[84], band, half)); // occluded: the full fade
-    CHECK(bl.fade[79] > narrow && bl.fade[79] < band);                  // widening gradually
+    CHECK(bl.fade[79] > narrow && bl.fade[79] < band);                   // widening gradually
     CHECK(near(bl.fade[76], narrow, half));
     for (int b = 0; b < B; ++b) // inside the band
         CHECK(std::fabs(bl.cut[b]) + bl.fade[b] <= band + half);
@@ -2010,7 +2023,7 @@ void testSeamCutWindow()
     auto colours = [&](float red0) {
         for (int b = 0; b < B; ++b)
             for (int r = 0; r < R; ++r) {
-                orbiscore::SeamCutStats::Cell& cell = stats->cell[b][r];
+                orbiscore::SeamCutStats::Cell &cell = stats->cell[b][r];
                 for (int k = 0; k < 3; ++k)
                     cell.nColour[k] = b >= 20 && b < 40 ? 0.0f : 64.0f;
                 const float m0[3] = {red0, 100, 80};
@@ -2025,14 +2038,14 @@ void testSeamCutWindow()
     clip.logRatio[0] = std::log(1.15);
     clip.logRatio[2] = std::log(0.8);
     s = solveOne(*stats, band, clip);
-    const float* g = bl.colour;
+    const float *g = bl.colour;
     const double r120 = std::log(1.2 / 1.15), r100 = -std::log(1.15);
     CHECK(near(g[0], r120, half) && near(g[1], 0.0, half) && near(g[2], 0.0, half));
     // Over the frames within half a second either side: one frame of equal
     // reds among 31 moves it a 31st of the way.
     w.reset();
     w.setLensColour(clip);
-    auto run = [&](const std::function<void(int)>& frame) {
+    auto run = [&](const std::function<void(int)> &frame) {
         w.reset();
         for (int f = 0; f <= 30; ++f) {
             frame(f);
@@ -2057,7 +2070,7 @@ void testSeamCutWindow()
         if (f == 15)
             for (int b = 0; b < B; ++b)
                 for (int r = 0; r < R; ++r)
-                    for (float& n : stats->cell[b][r].nColour)
+                    for (float &n : stats->cell[b][r].nColour)
                         n = 0;
     });
     CHECK(near(g[0], r120, half));
@@ -2074,11 +2087,10 @@ void testSeamCutWindow()
 // The new stitcher's seam colour blend: the fade across the seam; a known
 // per-bin colour ratio recovered from one frame's cells, with a sky clipped
 // in blue and a flare patch on one lens; the window pooling a frame with
-// the second before it, starting afresh after a seek; the CPU stitch moving each lens half of it near the
-// seam and nothing far from it.
-// The seam flow (SeamFlow.h): the share across the seam, the grid, the
-// field's lookup, the window over frames, the warp through the stitch, and
-// the anchor on bright featureless strips.
+// the second before it, starting afresh after a seek; the CPU stitch moving each lens half of it
+// near the seam and nothing far from it. The seam flow (SeamFlow.h): the share across the seam, the
+// grid, the field's lookup, the window over frames, the warp through the stitch, and the anchor on
+// bright featureless strips.
 void testSeamFlow()
 {
     std::printf("  seam flow\n");
@@ -2122,7 +2134,7 @@ void testSeamFlow()
     f.at(-0.5, -3.0, out); // wraps round in x, clamps in y
     CHECK(near(out[0], a, 1e-7) && near(out[3], -b, 1e-7));
 
-    auto dist = [](const orbiscore::Vec3& p, const orbiscore::Vec3& q) {
+    auto dist = [](const orbiscore::Vec3 &p, const orbiscore::Vec3 &q) {
         return std::sqrt((p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y) +
                          (p.z - q.z) * (p.z - q.z));
     };
@@ -2137,8 +2149,8 @@ void testSeamFlow()
     // Half way to the reach on lens 0's side lens 0 moves less than half.
     const double e = 0.5 * reach, share = orbiscore::SeamFlowShare(e, reach);
     CHECK(share > 0.0 && share < 0.5);
-    CHECK(dist(st.seamFlowRay(0, st.seamDir(1.0, e), f), st.seamDir(1.0 + share * a, e + share * b)) <
-          1e-6);
+    CHECK(dist(st.seamFlowRay(0, st.seamDir(1.0, e), f),
+               st.seamDir(1.0 + share * a, e + share * b)) < 1e-6);
 
     // A zero field is the template, to the byte; a field moves the seam only.
     orbiscore::Image l0, l1;
@@ -2169,9 +2181,10 @@ void testSeamFlow()
             ++changed;
             const double lat = (0.5 - (y + 0.5) / 512) * std::numbers::pi;
             const double lon = ((x + 0.5) / 1024 - 0.5) * 2.0 * std::numbers::pi;
-            const orbiscore::Vec3 dir = orbiscore::apply(
-                st.outRotation(), {std::cos(lat) * std::sin(lon), std::sin(lat), -std::cos(lat) * std::cos(lon)});
-            const orbiscore::Vec3& ax = st.seamAxis();
+            const orbiscore::Vec3 dir =
+                orbiscore::apply(st.outRotation(), {std::cos(lat) * std::sin(lon), std::sin(lat),
+                                                    -std::cos(lat) * std::cos(lon)});
+            const orbiscore::Vec3 &ax = st.seamAxis();
             changedFar += std::fabs(dir.x * ax.x + dir.y * ax.y + dir.z * ax.z) >= std::sin(reach);
         }
     CHECK(changed > 1000 && changedFar == 0);
@@ -2228,7 +2241,8 @@ void testSeamFlow()
     for (int y = 0; y < AR; ++y)
         for (int x = 0; x < AC; ++x) {
             const size_t k = static_cast<size_t>(y) * AC + x;
-            const int d0 = anchored.grey[0][k] - raw.grey[0][k], d1 = anchored.grey[1][k] - raw.grey[1][k];
+            const int d0 = anchored.grey[0][k] - raw.grey[0][k],
+                      d1 = anchored.grey[1][k] - raw.grey[1][k];
             if (x >= 20 && x < 220) {
                 skySq += d0 * d0;
                 ++skyN;
@@ -2266,10 +2280,10 @@ void testSeamColourBlend()
     auto stats = std::make_unique<orbiscore::SeamCutStats>();
     // Lens 0 at exp(L / 2) of the scene, lens 1 at exp(-L / 2); the scene's
     // level changes across the band and with the channel.
-    auto fill = [&](const std::function<double(int, int)>& L) {
+    auto fill = [&](const std::function<double(int, int)> &L) {
         for (int b = 0; b < B; ++b)
             for (int r = 0; r < R; ++r) {
-                orbiscore::SeamCutStats::Cell& c = stats->cell[b][r];
+                orbiscore::SeamCutStats::Cell &c = stats->cell[b][r];
                 c.n = 64;
                 c.texture = 20;
                 c.zsad = 2;
@@ -2296,8 +2310,12 @@ void testSeamColourBlend()
     for (int b = 0; b < B; ++b)
         for (int k = 0; k < 3; ++k) {
             const double d = std::fabs(table[b * 3 + k] - truth(b, k));
-            (b < 10 && k == 2 ? worstSky : b >= 60 && b < 64 ? worstFlare : worst) =
-                std::max(b < 10 && k == 2 ? worstSky : b >= 60 && b < 64 ? worstFlare : worst, d);
+            (b < 10 && k == 2    ? worstSky
+             : b >= 60 && b < 64 ? worstFlare
+                                 : worst) = std::max(b < 10 && k == 2    ? worstSky
+                                                     : b >= 60 && b < 64 ? worstFlare
+                                                                         : worst,
+                                                     d);
         }
     // The smoothing's own loss on a 128-bin sine, more next to the stretches
     // filled from one side; blue across the 28-degree clipped sky from its
@@ -2394,8 +2412,8 @@ void testSeamColourBlend()
             const double lat = (0.5 - (y + 0.5) / 128) * std::numbers::pi;
             const double lon = ((x + 0.5) / 256 - 0.5) * 2.0 * std::numbers::pi;
             const orbiscore::Vec3 dir = orbiscore::apply(
-                st.outRotation(),
-                orbiscore::Vec3{std::cos(lat) * std::sin(lon), std::sin(lat), -std::cos(lat) * std::cos(lon)});
+                st.outRotation(), orbiscore::Vec3{std::cos(lat) * std::sin(lon), std::sin(lat),
+                                                  -std::cos(lat) * std::cos(lon)});
             double e, t;
             int i0, i1;
             st.seamPosition(dir, e, i0, i1, t);
@@ -2419,7 +2437,8 @@ void testSeamColourBlend()
     std::vector<float> veil(B * 3, 0.0f);
     orbiscore::Image unveiled;
     unveiled.alloc(256, 128);
-    st.renderEquirect(l0, l1, unveiled, nullptr, nullptr, nullptr, 0, nullptr, nullptr, veil.data());
+    st.renderEquirect(l0, l1, unveiled, nullptr, nullptr, nullptr, 0, nullptr, nullptr,
+                      veil.data());
     CHECK(unveiled.rgb == plain.rgb);
     for (int b = 0; b < B; ++b)
         veil[b * 3 + 1] = 0.04f;
@@ -2440,8 +2459,8 @@ void testSeamColourBlend()
             const double lat = (0.5 - (y + 0.5) / 128) * std::numbers::pi;
             const double lon = ((x + 0.5) / 256 - 0.5) * 2.0 * std::numbers::pi;
             const orbiscore::Vec3 dir = orbiscore::apply(
-                st.outRotation(),
-                orbiscore::Vec3{std::cos(lat) * std::sin(lon), std::sin(lat), -std::cos(lat) * std::cos(lon)});
+                st.outRotation(), orbiscore::Vec3{std::cos(lat) * std::sin(lon), std::sin(lat),
+                                                  -std::cos(lat) * std::cos(lon)});
             double e, t;
             int i0, i1;
             st.seamPosition(dir, e, i0, i1, t);
@@ -2470,12 +2489,14 @@ void testSeamFade()
     g.reachRad = static_cast<float>(8.0 * kDeg);
     const int C = g.cols, R = g.rows;
     CHECK(orbiscore::SeamFadeRows(g) == 2 * (static_cast<int>(2.0 * (R - 1) / 11.0) / 2) + 1);
-    CHECK(orbiscore::SeamFadeRowY(g, orbiscore::SeamFadeRows(g) / 2) == (R - 1) / 2); // the middle one on the seam
+    CHECK(orbiscore::SeamFadeRowY(g, orbiscore::SeamFadeRows(g) / 2) ==
+          (R - 1) / 2); // the middle one on the seam
     // A textured picture; lens 1 the same, shifted `sx` pixels along the
     // seam, times `gain`, `add` grey levels brighter in columns [a, b).
     auto picture = [&](double x, int y) { // round the seam in whole periods
         const double a = 2.0 * std::numbers::pi * x / C;
-        return 128.0 + 50.0 * std::sin(125 * a) * std::cos(y * 0.23) + 30.0 * std::sin(19 * a + y * 0.11);
+        return 128.0 + 50.0 * std::sin(125 * a) * std::cos(y * 0.23) +
+               30.0 * std::sin(19 * a + y * 0.11);
     };
     auto strips = [&](double sx, double gain, double add, int a, int b) {
         orbiscore::SeamFlowStrips s;
@@ -2505,7 +2526,8 @@ void testSeamFade()
         return f;
     };
     const std::vector<float> noColour(orbiscore::kSeamDepthBins * 3, 0.0f);
-    auto shares = [&](const orbiscore::SeamFlowStrips& s, const orbiscore::SeamFlowField& f, const float* colour) {
+    auto shares = [&](const orbiscore::SeamFlowStrips &s, const orbiscore::SeamFlowField &f,
+                      const float *colour) {
         orbiscore::SeamFadeFrame fr;
         orbiscore::MeasureSeamFadeFrame(s, f, fr);
         std::vector<float> sh;
@@ -2646,7 +2668,7 @@ void testLensColourLocal()
     auto fill = [&](double veil) {
         for (int b = 0; b < B; ++b)
             for (int r = 0; r < R; ++r) {
-                orbiscore::SeamCutStats::Cell& c = stats->cell[b][r];
+                orbiscore::SeamCutStats::Cell &c = stats->cell[b][r];
                 c.n = 64;
                 c.texture = 20;
                 c.zsad = 2;
@@ -2667,11 +2689,11 @@ void testLensColourLocal()
     w.add(1000, *costs, *stats);
     orbiscore::SeamState s;
     w.solve(1000, s);
-    const orbiscore::SeamBlend& bl = s.blend;
+    const orbiscore::SeamBlend &bl = s.blend;
     CHECK(near(bl.local[40][1], -0.2, 0.01));
     CHECK(near(bl.local[90][1], 0.0, 1e-4));
-    CHECK(bl.local[5][1] == 0.0f);         // no data of its own, out of reach: none
-    CHECK(near(bl.colour[1], 0.0, 1e-4));  // the whole seam: the rest agrees
+    CHECK(bl.local[5][1] == 0.0f);        // no data of its own, out of reach: none
+    CHECK(near(bl.colour[1], 0.0, 1e-4)); // the whole seam: the rest agrees
     // Over the frames within ~40 ms: with one 10 ms later that has none,
     // about half.
     fill(0.0);
@@ -2685,13 +2707,15 @@ void testLensColourLocal()
     for (int b = 20; b < B; ++b)
         for (int r = 0; r < R; ++r)
             for (int k = 0; k < 3; ++k)
-                stats->cell[b][r].mean[0][k] = static_cast<float>(120 * std::exp(-0.05 - 0.004 * (b - 20)));
+                stats->cell[b][r].mean[0][k] =
+                    static_cast<float>(120 * std::exp(-0.05 - 0.004 * (b - 20)));
     for (int t = 1043; t < 2000; t += 33)
         w.add(t, *costs, *stats);
     w.solve(1043 + 33 * 28, s);
     CHECK(near(bl.colour[1], 0.0, 1e-4));
     CHECK(near(bl.local[50][1], -0.05 - 0.004 * 30, 0.02) && bl.veil[50][1] == 0.0f);
-    CHECK(bl.veil[110][1] < -0.05f && bl.veil[110][0] < -0.05f && std::fabs(bl.local[110][1]) < 0.05);
+    CHECK(bl.veil[110][1] < -0.05f && bl.veil[110][0] < -0.05f &&
+          std::fabs(bl.local[110][1]) < 0.05);
 }
 
 // Veiling light in lens 1 over bins 30..49 (light added, the same at every
@@ -2709,7 +2733,7 @@ void testLensVeil()
     auto fill = [&](bool levels) {
         for (int b = 0; b < B; ++b)
             for (int r = 0; r < R; ++r) {
-                orbiscore::SeamCutStats::Cell& c = stats->cell[b][r];
+                orbiscore::SeamCutStats::Cell &c = stats->cell[b][r];
                 c.n = 64;
                 c.texture = 20;
                 c.zsad = 2;
@@ -2717,7 +2741,8 @@ void testLensVeil()
                 for (int k = 0; k < 3; ++k) {
                     c.nColour[k] = 64;
                     c.mean[0][k] = static_cast<float>(1.05 * enc(clean));
-                    c.mean[1][k] = static_cast<float>(enc(clean + (b >= 30 && b < 50 ? veil[k] : 0.0)));
+                    c.mean[1][k] =
+                        static_cast<float>(enc(clean + (b >= 30 && b < 50 ? veil[k] : 0.0)));
                 }
             }
     };
@@ -2729,7 +2754,7 @@ void testLensVeil()
         CHECK(v[90 * 3 + k] == 0.0f && v[10 * 3 + k] == 0.0f);
     }
     const orbiscore::SeamState s = solveOne(*stats, band);
-    const orbiscore::SeamBlend& bl = s.blend;
+    const orbiscore::SeamBlend &bl = s.blend;
     CHECK(near(bl.veil[40][1], -veil[1], 0.01) && bl.veil[90][1] == 0.0f);
     CHECK(near(bl.colour[1], std::log(1.05), 0.01));
     CHECK(std::fabs(bl.local[40][1]) < 0.02 && std::fabs(bl.local[90][1]) < 0.01);
@@ -2744,7 +2769,8 @@ void testLensVeil()
     CHECK(win.solve(0, table.data(), wv.data()));
     for (int k = 0; k < 3; ++k)
         CHECK(near(wv[40 * 3 + k], v[40 * 3 + k], 1e-6) && wv[90 * 3 + k] == 0.0f);
-    CHECK(near(table[40 * 3 + 1], std::log(1.05), 0.01) && near(table[90 * 3 + 1], std::log(1.05), 0.01));
+    CHECK(near(table[40 * 3 + 1], std::log(1.05), 0.01) &&
+          near(table[90 * 3 + 1], std::log(1.05), 0.01));
     for (int b = 0; b < B; ++b)
         for (int r = 0; r < R; ++r)
             for (int k = 0; k < 3; ++k)
@@ -2768,7 +2794,7 @@ void testLensColourClippedChannel()
     auto stats = std::make_unique<orbiscore::SeamCutStats>();
     for (int b = 0; b < B; ++b)
         for (int r = 0; r < R; ++r) {
-            orbiscore::SeamCutStats::Cell& c = stats->cell[b][r];
+            orbiscore::SeamCutStats::Cell &c = stats->cell[b][r];
             c.n = 64;
             c.texture = 20;
             c.zsad = 2;
@@ -2776,11 +2802,12 @@ void testLensColourClippedChannel()
             for (int k = 0; k < 3; ++k) {
                 c.nColour[k] = sky && k == 2 ? 0.0f : 64.0f;
                 c.mean[1][k] = 120;
-                c.mean[0][k] = sky && k != 2 ? 132.0f : (b >= 90 && b < 100 && k == 2 ? 150.0f : 120.0f);
+                c.mean[0][k] =
+                    sky && k != 2 ? 132.0f : (b >= 90 && b < 100 && k == 2 ? 150.0f : 120.0f);
             }
         }
     const orbiscore::SeamState s = solveOne(*stats, band);
-    const orbiscore::SeamBlend& bl = s.blend;
+    const orbiscore::SeamBlend &bl = s.blend;
     CHECK(near(bl.local[110][0], std::log(1.1), 0.01));
     CHECK(near(bl.local[95][2], std::log(1.25), 0.01));
     CHECK(bl.local[110][2] == 0.0f);
@@ -2796,7 +2823,7 @@ void testLensColourWhereTheyMeet()
     auto stats = std::make_unique<orbiscore::SeamCutStats>();
     for (int b = 0; b < B; ++b)
         for (int r = 0; r < R; ++r) {
-            orbiscore::SeamCutStats::Cell& c = stats->cell[b][r];
+            orbiscore::SeamCutStats::Cell &c = stats->cell[b][r];
             c.n = 64;
             c.texture = 20;
             c.zsad = 2;
@@ -2832,9 +2859,9 @@ void testFitLensColour()
         const bool flare = f % 6 == 2; // 4 of 24
         for (int b = 0; b < B; ++b)
             for (int r = 0; r < R; ++r) {
-                orbiscore::SeamCutStats::Cell& c = s->cell[b][r];
+                orbiscore::SeamCutStats::Cell &c = s->cell[b][r];
                 c.n = 64;
-                for (float& n : c.nColour)
+                for (float &n : c.nColour)
                     n = 64;
                 c.texture = 20;
                 c.zsad = (b * 7 + r + f) % 23 == 0 ? 30.0f : 4.0f; // some disagree
@@ -2842,10 +2869,12 @@ void testFitLensColour()
                 // Scene colour varies by bin and frame; a little noise per cell.
                 const double base = 60.0 + 100.0 * ((b * 13 + f * 5) % 17) / 17.0;
                 for (int k = 0; k < 3; ++k) {
-                    const double noise = 0.01 * (((b * 31 + r * 17 + k * 7 + f * 3) % 11) - 5) / 5.0;
+                    const double noise =
+                        0.01 * (((b * 31 + r * 17 + k * 7 + f * 3) % 11) - 5) / 5.0;
                     double L = a[k] + slope[k] * e + noise;
                     if (flare && b < 80)
-                        L -= 0.1 + 0.03 * (b % 10); // the up lens's veil, uneven, on most of the seam
+                        L -= 0.1 +
+                             0.03 * (b % 10); // the up lens's veil, uneven, on most of the seam
                     if (c.zsad > 10)
                         L += 0.4; // what disagrees is off too, and must not count
                     c.mean[1][k] = static_cast<float>(base);
@@ -2856,8 +2885,8 @@ void testFitLensColour()
             }
         frames.push_back(std::move(s));
     }
-    std::vector<const orbiscore::SeamCutStats*> ptrs;
-    for (const auto& s : frames)
+    std::vector<const orbiscore::SeamCutStats *> ptrs;
+    for (const auto &s : frames)
         ptrs.push_back(s.get());
     const orbiscore::LensColourFit r = orbiscore::FitLensColour(ptrs, band);
     std::printf("lens colour: %s\n", r.message.c_str());
@@ -2876,13 +2905,13 @@ void testFitLensColour()
 
     // A difference on one side of the seam in every frame (3 of the 8
     // stretches) doesn't move the clip's value.
-    for (const auto& s : frames)
+    for (const auto &s : frames)
         for (int b = 0; b < 48; ++b)
             for (int r = 0; r < R; ++r)
                 for (int k = 0; k < 3; ++k)
                     s->cell[b][r].mean[0][k] *= 0.85f;
     ptrs.clear();
-    for (const auto& s : frames)
+    for (const auto &s : frames)
         ptrs.push_back(s.get());
     const orbiscore::LensColourFit sided = orbiscore::FitLensColour(ptrs, band);
     std::printf("lens colour, one side darker: %s\n", sided.message.c_str());
@@ -2892,7 +2921,7 @@ void testFitLensColour()
 
     // Blue clipped over half the seam: red and green still from all of it,
     // blue from the rest.
-    for (const auto& st : frames)
+    for (const auto &st : frames)
         for (int b = 0; b < 64; ++b)
             for (int r = 0; r < R; ++r)
                 st->cell[b][r].nColour[2] = 0;
@@ -2900,7 +2929,8 @@ void testFitLensColour()
     std::printf("lens colour, blue clipped on half the seam: %s\n", clipped.message.c_str());
     CHECK(clipped.ok && clipped.cells == sided.cells);
     for (int k = 0; k < 3; ++k)
-        CHECK(near(clipped.colour.logRatio[k], a[k], 0.006) && near(clipped.colour.slope[k], slope[k], 0.001));
+        CHECK(near(clipped.colour.logRatio[k], a[k], 0.006) &&
+              near(clipped.colour.slope[k], slope[k], 0.001));
 
     // Too few frames: no fit.
     ptrs.resize(2);
@@ -2922,7 +2952,7 @@ void testSeamCutStats()
     const orbiscore::Image l1 = seamLensPicture(st, 1, kSize, 1, 140.0, 220.0, nearQ);
     // Bins whose patch lies wholly inside / outside the near stretch, by
     // lens 0's azimuth (seamLensPicture's) at the patch centre.
-    const orbiscore::Mat3& w2l = st.lensProjection(0).worldToLens;
+    const orbiscore::Mat3 &w2l = st.lensProjection(0).worldToLens;
     auto nearBin = [&](int b, int r) {
         double phi, e, lo = 400, hi = -400;
         for (int s : {0, orbiscore::kSeamCutPatchAz - 1}) {
@@ -2935,14 +2965,14 @@ void testSeamCutStats()
         }
         return hi - lo > 180 ? 0 : (lo > 142 && hi < 218) ? 1 : (hi < 138 || lo > 222) ? -1 : 0;
     };
-    auto disagreement = [&](const float* table, int want) {
+    auto disagreement = [&](const float *table, int want) {
         auto stats = std::make_unique<orbiscore::SeamCutStats>();
         orbiscore::MeasureSeamCutStats(st, l0, l1, table, *stats);
         double sum = 0;
         int n = 0;
         for (int b = 0; b < orbiscore::kSeamDepthBins; ++b)
             for (int r = 0; r < orbiscore::kSeamCutRows; ++r) {
-                const orbiscore::SeamCutStats::Cell& c = stats->cell[b][r];
+                const orbiscore::SeamCutStats::Cell &c = stats->cell[b][r];
                 if (nearBin(b, r) != want || c.n < 32)
                     continue;
                 sum += c.zsad / (c.texture + 4.0);
@@ -2956,24 +2986,26 @@ void testSeamCutStats()
         depth[b] = nearBin(b, orbiscore::kSeamCutRows / 2) >= 0 ? static_cast<float>(nearQ) : 0.0f;
     const double farAtFar = disagreement(far, -1), nearAtFar = disagreement(far, 1);
     const double nearAtDepth = disagreement(depth, 1);
-    std::printf("seam cut: disagreement far %.3f, near with the far table %.3f, with its depth %.3f\n",
-                farAtFar, nearAtFar, nearAtDepth);
+    std::printf(
+        "seam cut: disagreement far %.3f, near with the far table %.3f, with its depth %.3f\n",
+        farAtFar, nearAtFar, nearAtDepth);
     CHECK(farAtFar < 0.2 && nearAtDepth < 0.2);
     CHECK(nearAtFar > 0.5);
 
     // Lens 1 a fifth darker: the lens colour fit finds it from the lens
     // pictures, and the stitched colours of the two lenses then meet.
     orbiscore::Image dark = l1;
-    for (auto& v : dark.rgb)
+    for (auto &v : dark.rgb)
         v = static_cast<uint8_t>(std::lround(v * 0.8));
     auto stats = std::make_unique<orbiscore::SeamCutStats>();
     orbiscore::MeasureSeamCutStats(st, l0, dark, depth, *stats);
-    const std::vector<const orbiscore::SeamCutStats*> three(3, stats.get());
+    const std::vector<const orbiscore::SeamCutStats *> three(3, stats.get());
     const orbiscore::LensColourFit fit = orbiscore::FitLensColour(three, st.gpuParams().bandRad);
     std::printf("seam cut: lens colour %s\n", fit.message.c_str());
     CHECK(fit.ok);
     for (int k = 0; k < 3; ++k)
-        CHECK(near(std::exp(fit.colour.logRatio[k]), 1.25, 0.02) && std::fabs(fit.colour.slope[k]) < 0.002);
+        CHECK(near(std::exp(fit.colour.logRatio[k]), 1.25, 0.02) &&
+              std::fabs(fit.colour.slope[k]) < 0.002);
 }
 
 void testBlurQuads()
@@ -3000,7 +3032,7 @@ void testBlurQuads()
           f.cells[0] <= 4.4 * orbiscore::kBlurCellsShort);
 
     const double st[][2] = {{0.5, 0.5}, {0.1, 0.9}, {0.95, 0.02}, {0.3, 0.7}};
-    for (const auto& p : st) {
+    for (const auto &p : st) {
         double d[3], s = -1, t = -1;
         orbiscore::blurQuadDir(f, p[0], p[1], d);
         CHECK(orbiscore::blurQuadST(f, d, s, t));
@@ -3065,7 +3097,7 @@ void testBlurQuads()
     }
     // Degenerate: all corners the same.
     orbiscore::BlurQuad z;
-    for (auto& c : z.corner)
+    for (auto &c : z.corner)
         dirOf(10.0, 0.0, c);
     CHECK(!orbiscore::prepareBlurQuad(z, f));
 }
@@ -3102,7 +3134,7 @@ void testManyBlurQuads()
     CHECK(prepared.size() == quads.size());
     // A degenerate one covers nothing: it doesn't count.
     orbiscore::BlurQuad z;
-    for (auto& c : z.corner)
+    for (auto &c : z.corner)
         c[0] = 1.0f;
     quads.push_back(z);
     CHECK(orbiscore::prepareBlurQuads(quads, prepared));
@@ -3174,7 +3206,7 @@ void testOverlappingBlurQuads()
     // A 2 px checker: every cell's mean is the same grey, so a blurred pixel
     // is that grey whichever regions' colours make it.
     orbiscore::Image l0, l1;
-    for (orbiscore::Image* im : {&l0, &l1}) {
+    for (orbiscore::Image *im : {&l0, &l1}) {
         im->alloc(800, 800);
         for (int y = 0; y < 800; ++y)
             for (int x = 0; x < 800; ++x)
@@ -3185,7 +3217,7 @@ void testOverlappingBlurQuads()
     orbiscore::FisheyeStitcher st;
     CHECK(st.configure(x5Calibration(), 800, 800, insta360Params()));
     constexpr int W = 1024, H = 512;
-    auto render = [&](const std::vector<orbiscore::BlurQuad>& qs) {
+    auto render = [&](const std::vector<orbiscore::BlurQuad> &qs) {
         std::vector<orbiscore::BlurQuadFrame> f;
         CHECK(orbiscore::prepareBlurQuads(qs, f));
         orbiscore::Image eq;
@@ -3198,7 +3230,7 @@ void testOverlappingBlurQuads()
     const orbiscore::Image plain = render({}), onlyB = render({b});
     const orbiscore::Image ab = render({a, b}), ba = render({b, a});
     // Each region's weight at pixel (x, y), 0 outside it.
-    auto weight = [&](const orbiscore::BlurQuadFrame& f, int x, int y) {
+    auto weight = [&](const orbiscore::BlurQuadFrame &f, int x, int y) {
         const double lat = (0.5 - (y + 0.5) / H) * std::numbers::pi;
         const double lon = ((x + 0.5) / W - 0.5) * 2.0 * std::numbers::pi;
         const double d[3] = {std::cos(lat) * std::sin(lon), std::sin(lat),
@@ -3218,7 +3250,7 @@ void testOverlappingBlurQuads()
             const size_t i = (static_cast<size_t>(y) * W + x) * 3;
             if ((wa > 0.0) != (wb > 0.0)) {
                 ++lone;
-                const orbiscore::Image& alone = wa > 0.0 ? onlyA : onlyB;
+                const orbiscore::Image &alone = wa > 0.0 ? onlyA : onlyB;
                 for (int c = 0; c < 3; ++c)
                     loneOff +=
                         ab.rgb[i + c] != alone.rgb[i + c] || ba.rgb[i + c] != alone.rgb[i + c];
@@ -3246,10 +3278,11 @@ void testOverlappingBlurQuads()
 
 // A file that ends in a minimal Insta360 trailer holding one record:
 // `payload` with id `id`, right before the 78-byte footer (sequential layout).
-std::string writeTrailerFile(const char* name, uint16_t id, const std::vector<uint8_t>& payload)
+std::string writeTrailerFile(const char *name, uint16_t id, const std::vector<uint8_t> &payload)
 {
-    auto put32 = [](uint8_t* p, uint32_t v) {
-        for (int i = 0; i < 4; ++i) p[i] = uint8_t(v >> (8 * i));
+    auto put32 = [](uint8_t *p, uint32_t v) {
+        for (int i = 0; i < 4; ++i)
+            p[i] = uint8_t(v >> (8 * i));
     };
     std::vector<uint8_t> footer(78, 0);
     footer[0] = uint8_t(id);
@@ -3260,9 +3293,9 @@ std::string writeTrailerFile(const char* name, uint16_t id, const std::vector<ui
     const std::string path = (std::filesystem::temp_directory_path() / name).string();
     std::ofstream f(path, std::ios::binary);
     const std::vector<uint8_t> video(64, 0x11); // stands in for the MP4 boxes
-    f.write(reinterpret_cast<const char*>(video.data()), std::streamsize(video.size()));
-    f.write(reinterpret_cast<const char*>(payload.data()), std::streamsize(payload.size()));
-    f.write(reinterpret_cast<const char*>(footer.data()), std::streamsize(footer.size()));
+    f.write(reinterpret_cast<const char *>(video.data()), std::streamsize(video.size()));
+    f.write(reinterpret_cast<const char *>(payload.data()), std::streamsize(payload.size()));
+    f.write(reinterpret_cast<const char *>(footer.data()), std::streamsize(footer.size()));
     return path;
 }
 
@@ -3272,14 +3305,16 @@ void testTrailerThumbnail()
     const int w = 8, h = 4;
     std::vector<uint8_t> rec(40 + w * h * 3 / 2);
     auto put32 = [&](size_t at, uint32_t v) {
-        for (int i = 0; i < 4; ++i) rec[at + i] = uint8_t(v >> (8 * i));
+        for (int i = 0; i < 4; ++i)
+            rec[at + i] = uint8_t(v >> (8 * i));
     };
     put32(0, 1);
     put32(4, uint32_t(rec.size()));
     put32(8, 1);
     put32(16, w);
     put32(20, h);
-    for (size_t i = 40; i < rec.size(); ++i) rec[i] = uint8_t(i);
+    for (size_t i = 40; i < rec.size(); ++i)
+        rec[i] = uint8_t(i);
 
     const std::string ok = writeTrailerFile("insv_test_thumb.insv", 0x200, rec);
     const auto thumb = orbiscore::ReadInsvThumbnail(ok);
@@ -3287,7 +3322,8 @@ void testTrailerThumbnail()
     if (thumb) {
         CHECK(thumb->width == w && thumb->height == h);
         CHECK(thumb->nv12.size() == size_t(w * h * 3 / 2));
-        CHECK(!thumb->nv12.empty() && thumb->nv12.front() == 40 && thumb->nv12.back() == uint8_t(rec.size() - 1));
+        CHECK(!thumb->nv12.empty() && thumb->nv12.front() == 40 &&
+              thumb->nv12.back() == uint8_t(rec.size() - 1));
         CHECK(!thumb->flat);
         CHECK(thumb->coding.matrix == orbiscore::YcbcrMatrix::Bt601 && !thumb->coding.fullRange);
     }
@@ -3299,7 +3335,8 @@ void testTrailerThumbnail()
         const int aw = 6, ah = 4, stride = 8;
         std::vector<uint8_t> a1(64 + stride * ah * 3 / 2, 0xee);
         auto put = [&](size_t at, uint32_t v) {
-            for (int i = 0; i < 4; ++i) a1[at + i] = uint8_t(v >> (8 * i));
+            for (int i = 0; i < 4; ++i)
+                a1[at + i] = uint8_t(v >> (8 * i));
         };
         std::fill(a1.begin(), a1.begin() + 64, 0);
         put(4, 64);
@@ -3350,15 +3387,16 @@ void testTrailerThumbnail()
 std::string extendedCalibrationString()
 {
     std::string s = "2";
-    for (int i = 0; i < 60; ++i) s += "_" + std::to_string(i % 7) + "." + std::to_string(i);
+    for (int i = 0; i < 60; ++i)
+        s += "_" + std::to_string(i % 7) + "." + std::to_string(i);
     return s;
 }
 
 // A file the way the X5 writes one: MP4 boxes (`ftyp`, `moov`), then the
 // `inst` trailer to EOF with its offsets table (testtrailer::insvTrailer).
-std::string writeX5Trailer(const char* name, const std::vector<TrailerRecord>& records)
+std::string writeX5Trailer(const char *name, const std::vector<TrailerRecord> &records)
 {
-    auto box = [](const char* type, size_t payloadBytes) {
+    auto box = [](const char *type, size_t payloadBytes) {
         Bytes h;
         const uint32_t size = uint32_t(8 + payloadBytes);
         h.u8(uint8_t(size >> 24)).u8(uint8_t(size >> 16)).u8(uint8_t(size >> 8)).u8(uint8_t(size));
@@ -3367,8 +3405,8 @@ std::string writeX5Trailer(const char* name, const std::vector<TrailerRecord>& r
     };
     const std::string path = (std::filesystem::temp_directory_path() / name).string();
     std::ofstream f(path, std::ios::binary);
-    for (const auto& part : {box("ftyp", 16), box("moov", 40), insvTrailer(records, true)})
-        f.write(reinterpret_cast<const char*>(part.data()), std::streamsize(part.size()));
+    for (const auto &part : {box("ftyp", 16), box("moov", 40), insvTrailer(records, true)})
+        f.write(reinterpret_cast<const char *>(part.data()), std::streamsize(part.size()));
     return path;
 }
 
@@ -3387,7 +3425,7 @@ std::vector<uint8_t> metadataRecord(bool rawGyro)
         Bytes crop; // window_crop_info: src 5376², dst 5312²
         crop.pbVarint(1, 5376).pbVarint(2, 5376).pbVarint(3, 5312).pbVarint(4, 5312);
         m.pbBytes(27, crop.b);
-        m.pbVarint(68, 5); // a lens guard fitted
+        m.pbVarint(68, 5);  // a lens guard fitted
         m.pbVarint(104, 2); // the guard detection's finding
     }
     m.pbVarint(24, 2468081984ull);
@@ -3404,12 +3442,14 @@ std::vector<uint8_t> metadataRecord(bool rawGyro)
     {
         Bytes poly;
         poly.pbString(1, "bare");
-        for (double c : {0.0, 0.05, -1e-5, 2e-8, 0.0, 0.0}) poly.pbDouble(2, c);
+        for (double c : {0.0, 0.05, -1e-5, 2e-8, 0.0, 0.0})
+            poly.pbDouble(2, c);
         table.pbBytes(1, poly.b);
         Bytes protector;
         protector.pbString(1, "ProtectorA");
         Bytes packed;
-        for (double c : {0.0, 0.049, 0.0, 0.0, 0.0, 0.0}) packed.f64(c);
+        for (double c : {0.0, 0.049, 0.0, 0.0, 0.0, 0.0})
+            packed.f64(c);
         protector.pbBytes(2, packed.b); // packed doubles
         table.pbBytes(1, protector.b);
         Bytes fov;
@@ -3435,8 +3475,8 @@ void testGps()
         gps.raw(gpsRecord(t0 - 1000, 'V', 0, 0, 0, 0, 0, 0, 0));
     for (int i = 0; i < 30; ++i) { // three fixes, each over 10 records
         const int k = i / 10;
-        gps.raw(gpsRecord(t0 + uint64_t(k) * 1000 + 999, 'A', 33.5 + k * 0.001, 'S',
-                          70.25, k == 2 ? 'O' : 'W', 10.0 + k, 350.0 + k * 10.0, -2.5));
+        gps.raw(gpsRecord(t0 + uint64_t(k) * 1000 + 999, 'A', 33.5 + k * 0.001, 'S', 70.25,
+                          k == 2 ? 'O' : 'W', 10.0 + k, 350.0 + k * 10.0, -2.5));
     }
     for (int i = 0; i < 25; ++i) // the signal lost: the last fix repeats
         gps.raw(gpsRecord(t0 + 2999, 'A', 33.502, 'S', 70.25, 'W', 12.0, 10.0, -2.5));
@@ -3457,7 +3497,7 @@ void testGps()
     CHECK(g && g->first_frame_unix_ms == int64_t(t0 + 871));
     CHECK(g && g->fixes.size() == 4);
     if (g && g->fixes.size() == 4) {
-        const orbiscore::InsvGpsFix& a = g->fixes[0];
+        const orbiscore::InsvGpsFix &a = g->fixes[0];
         CHECK(a.unix_ms == int64_t(t0 + 999));
         CHECK(a.latitude == -33.5 && a.longitude == -70.25);
         CHECK(a.speed_mps == 10.0 && a.heading_deg == 350.0 && a.altitude_m == -2.5);
@@ -3472,8 +3512,8 @@ void testGps()
     std::filesystem::remove(path);
 
     // No field 98 (Insta360's trimmed exports), no GPS record, no trailer.
-    const std::string bare = writeX5Trailer("insv_test_gps_bare.insv",
-                                            {{0x101, metadataRecord(false)}, {0x700, gps.b}});
+    const std::string bare =
+        writeX5Trailer("insv_test_gps_bare.insv", {{0x101, metadataRecord(false)}, {0x700, gps.b}});
     const auto b = orbiscore::ReadInsvGps(bare);
     CHECK(b && b->first_frame_unix_ms == 0 && b->fixes.size() == 4);
     std::filesystem::remove(bare);
@@ -3574,17 +3614,17 @@ void testTrailerRecords()
     Bytes timeMap;
     timeMap.u32(32).u32(1).u32(3 * 16).u32(3).raw(std::vector<uint8_t>(16, 0));
     timeMap.f64(100.0).f64(2002.0).f64(2102.0);
-    for (double v : {0.0, 33.37, 66.73}) timeMap.f64(v).f64(v + 2002.0);
+    for (double v : {0.0, 33.37, 66.73})
+        timeMap.f64(v).f64(v + 2002.0);
     // An unknown record, stepped over.
     const std::vector<uint8_t> unknown(37, 0x5a);
 
-    const std::string path = writeX5Trailer(
-        "insv_test_x5.insv", {{0x101, metadataRecord(true)},
-                              {0x300, imu.b},
-                              {0x400, exposure.b},
-                              {0x1c00, unknown},
-                              {0x700, gps.b},
-                              {0x8000, timeMap.b}});
+    const std::string path = writeX5Trailer("insv_test_x5.insv", {{0x101, metadataRecord(true)},
+                                                                  {0x300, imu.b},
+                                                                  {0x400, exposure.b},
+                                                                  {0x1c00, unknown},
+                                                                  {0x700, gps.b},
+                                                                  {0x8000, timeMap.b}});
 
     // The record list a clip report shows: every record with its size, the
     // locator table too, no payload read.
@@ -3592,7 +3632,7 @@ void testTrailerRecords()
     CHECK(list.has_value());
     if (list) {
         std::vector<std::pair<uint16_t, uint32_t>> got;
-        for (const auto& r : list->records)
+        for (const auto &r : list->records)
             got.push_back({r.id, r.size});
         const auto has = [&](uint16_t id, size_t size) {
             return std::count(got.begin(), got.end(), std::make_pair(id, uint32_t(size))) == 1;
@@ -3615,10 +3655,10 @@ void testTrailerRecords()
         CHECK(notes->crop_dst_w == 5312.0);
         CHECK(notes->creation_time == 20250904193105ull);
         CHECK(notes->lens_guard_setting == 5 && notes->guard_detected == 2);
-        const orbiscore::LensProfile* bare = orbiscore::FindLensProfile(*notes, "bare");
+        const orbiscore::LensProfile *bare = orbiscore::FindLensProfile(*notes, "bare");
         CHECK(bare && near(bare->poly[1], 0.05, 1e-12) && near(bare->poly[3], 2e-8, 1e-20));
         CHECK(bare && bare->fov_deg == 200.0);
-        const orbiscore::LensProfile* protector = orbiscore::FindLensProfile(*notes, "ProtectorA");
+        const orbiscore::LensProfile *protector = orbiscore::FindLensProfile(*notes, "ProtectorA");
         CHECK(protector && near(protector->poly[1], 0.049, 1e-12) && protector->fov_deg == 195.0);
         CHECK(!orbiscore::FindLensProfile(*notes, "InvisibleDiveAir"));
     }
@@ -3644,7 +3684,8 @@ void testTrailerRecords()
         }
         CHECK(t->exposure.size() == 2);
         if (t->exposure.size() == 2)
-            CHECK(t->exposure[1].timestamp == 1033833 && t->exposure[1].exposure_time == 1.0 / 1000);
+            CHECK(t->exposure[1].timestamp == 1033833 &&
+                  t->exposure[1].exposure_time == 1.0 / 1000);
         CHECK(t->gps_records == 30 && t->gps_fixes == 20);
         CHECK(near(t->gps_rate_hz, 1.0, 1e-9) && near(t->gps_track_s, 3.0, 1e-9));
         CHECK(near(t->time_map_offset_ms, 2002.0, 1e-9));
@@ -3659,7 +3700,8 @@ void testTrailerRecords()
     // Everything after `moov`: the trailer, footer and all.
     const std::vector<uint8_t> raw = orbiscore::ExtractRawTrailer(path);
     CHECK(raw.size() == std::filesystem::file_size(path) - 24 - 48);
-    CHECK(raw.size() >= 32 && std::memcmp(raw.data() + raw.size() - 32, "8db42d694ccc418790edff439fe026bf", 32) == 0);
+    CHECK(raw.size() >= 32 &&
+          std::memcmp(raw.data() + raw.size() - 32, "8db42d694ccc418790edff439fe026bf", 32) == 0);
     std::filesystem::remove(path);
 
     // Without field 62 the IMU layout is guessed from the record length: 56
@@ -3667,23 +3709,26 @@ void testTrailerRecords()
     Bytes doubles;
     for (int i = 0; i < 2; ++i) {
         doubles.u64(5000 + uint64_t(i));
-        for (double v : {0.0, 0.0, 1.0, 0.1, 0.2, 0.3}) doubles.f64(v);
+        for (double v : {0.0, 0.0, 1.0, 0.1, 0.2, 0.3})
+            doubles.f64(v);
     }
     const std::string d = writeX5Trailer("insv_test_x5_doubles.insv",
                                          {{0x101, metadataRecord(false)}, {0x300, doubles.b}});
     const auto td = orbiscore::ReadInsvTelemetry(d);
     CHECK(td && td->imu.size() == 2);
     if (td && td->imu.size() == 2)
-        CHECK(td->imu[1].timestamp == 5001 && td->imu[1].accel[2] == 1.0 && td->imu[1].gyro[2] == 0.3);
+        CHECK(td->imu[1].timestamp == 5001 && td->imu[1].accel[2] == 1.0 &&
+              td->imu[1].gyro[2] == 0.3);
     CHECK(td && td->exposure.empty() && td->gps_records == 0 && td->time_map_offset_ms == 0.0);
     CHECK(td && td->gamma_mode.empty()); // no field 22
     const auto nd = orbiscore::ReadInsvMakerNotes(d);
-    CHECK(nd && nd->crop_dst_w == 0.0); // no field 27
+    CHECK(nd && nd->crop_dst_w == 0.0);        // no field 27
     CHECK(nd && nd->lens_guard_setting == -1); // no field 68
     std::filesystem::remove(d);
 
     // No trailer (no magic), no moov: nothing, and no crash.
-    const std::string plain = (std::filesystem::temp_directory_path() / "insv_test_plain.mp4").string();
+    const std::string plain =
+        (std::filesystem::temp_directory_path() / "insv_test_plain.mp4").string();
     {
         std::ofstream f(plain, std::ios::binary);
         const std::vector<char> junk(200, 0x33);
@@ -3717,21 +3762,24 @@ void testOneX2Trailer()
     Bytes imu; // 56-byte doubles, 2 ms apart
     for (int i = 0; i < 3; ++i) {
         imu.u64(2800 + uint64_t(i) * 2);
-        for (double v : {0.0, 0.0, 1.0, 0.1, 0.2, 0.3}) imu.f64(v);
+        for (double v : {0.0, 0.0, 1.0, 0.1, 0.2, 0.3})
+            imu.f64(v);
     }
     Bytes exposure; // one per frame, 40 ms apart
     exposure.u64(4412).f64(0.001).u64(4452).f64(0.001);
 
-    const std::string path = (std::filesystem::temp_directory_path() / "insv_test_onex2.insv").string();
+    const std::string path =
+        (std::filesystem::temp_directory_path() / "insv_test_onex2.insv").string();
     {
         std::ofstream f(path, std::ios::binary);
         const std::vector<uint8_t> video(64, 0x11); // stands in for the MP4 boxes
-        const std::vector<uint8_t> t =
-            insvTrailer({{0xa00, std::vector<uint8_t>(35, 0)}, {0x300, imu.b}, {0x400, exposure.b},
-                         {0x101, meta.b}},
-                        false);
-        f.write(reinterpret_cast<const char*>(video.data()), std::streamsize(video.size()));
-        f.write(reinterpret_cast<const char*>(t.data()), std::streamsize(t.size()));
+        const std::vector<uint8_t> t = insvTrailer({{0xa00, std::vector<uint8_t>(35, 0)},
+                                                    {0x300, imu.b},
+                                                    {0x400, exposure.b},
+                                                    {0x101, meta.b}},
+                                                   false);
+        f.write(reinterpret_cast<const char *>(video.data()), std::streamsize(video.size()));
+        f.write(reinterpret_cast<const char *>(t.data()), std::streamsize(t.size()));
     }
 
     const auto notes = orbiscore::ReadInsvMakerNotes(path);
@@ -3741,7 +3789,7 @@ void testOneX2Trailer()
     CHECK(!orbiscore::ReadInsvExtendedCalibrationString(path).has_value());
 
     bool known = false;
-    const orbiscore::InsvModel& model = orbiscore::FindInsvModel("Insta360 ONE X2", &known);
+    const orbiscore::InsvModel &model = orbiscore::FindInsvModel("Insta360 ONE X2", &known);
     CHECK(known && model.telemetryTickUs == 1000.0);
     CHECK(model.secondLensToken && std::string(model.secondLensToken) == "_10_");
     CHECK(std::string(model.captureMode(2880)) == "5.7K");
@@ -3769,9 +3817,11 @@ void testOneX2Trailer()
 void testOneRTrailer()
 {
     std::printf("  ONE R trailer\n");
-    const auto write = [](const char* name, uint64_t step, uint64_t firstFrame) {
+    const auto write = [](const char *name, uint64_t step, uint64_t firstFrame) {
         Bytes meta;
-        meta.pbString(1, "IXSE0000000002").pbString(2, "Insta360 OneR").pbString(3, "v1.2.66_build1");
+        meta.pbString(1, "IXSE0000000002")
+            .pbString(2, "Insta360 OneR")
+            .pbString(3, "v1.2.66_build1");
         meta.pbString(5, kOneRParams);
         meta.pbVarint(24, firstFrame);
         Bytes exposure; // one a frame
@@ -3781,11 +3831,11 @@ void testOneRTrailer()
         std::ofstream f(path, std::ios::binary);
         const std::vector<uint8_t> video(64, 0x11); // stands in for the MP4 boxes
         const std::vector<uint8_t> t = insvTrailer({{0x400, exposure.b}, {0x101, meta.b}}, false);
-        f.write(reinterpret_cast<const char*>(video.data()), std::streamsize(video.size()));
-        f.write(reinterpret_cast<const char*>(t.data()), std::streamsize(t.size()));
+        f.write(reinterpret_cast<const char *>(video.data()), std::streamsize(video.size()));
+        f.write(reinterpret_cast<const char *>(t.data()), std::streamsize(t.size()));
         return path;
     };
-    const std::string ms = write("insv_test_oner_ms.insv", 40, 49632);      // 25 fps, 1.x
+    const std::string ms = write("insv_test_oner_ms.insv", 40, 49632);       // 25 fps, 1.x
     const std::string us = write("insv_test_oner_us.insv", 33367, 78069087); // 29.97, 2.x
 
     const auto notes = orbiscore::ReadInsvMakerNotes(ms);
@@ -3794,7 +3844,7 @@ void testOneRTrailer()
     CHECK(!orbiscore::ReadInsvExtendedCalibrationString(ms).has_value());
 
     bool known = false;
-    const orbiscore::InsvModel& model = orbiscore::FindInsvModel("Insta360 OneR", &known);
+    const orbiscore::InsvModel &model = orbiscore::FindInsvModel("Insta360 OneR", &known);
     CHECK(known && model.telemetryTickUs == 0.0 && model.parametersFovDeg > 180.0);
     CHECK(model.secondLensToken && std::string(model.secondLensToken) == "_10_");
     CHECK(model.proxyToken && std::string(model.proxyToken) == "_11_" &&
@@ -3900,16 +3950,21 @@ void testTimelapseOrientation()
     // A turn about the record's z (world up) of 0.1 rad a frame.
     auto run = [&](double centreSec, double yaw) {
         for (int k = -5; k <= 5; ++k)
-            quats.f64(centreSec + k * 0.0021244).f64(std::cos(yaw / 2)).f64(0).f64(0).f64(std::sin(yaw / 2));
+            quats.f64(centreSec + k * 0.0021244)
+                .f64(std::cos(yaw / 2))
+                .f64(0)
+                .f64(0)
+                .f64(std::sin(yaw / 2));
     };
     run(287.0, 0.0); // stray, ~615 s early as on _091
     for (size_t n = 0; n + 1 < f.size(); ++n)
         run(f[n] * 1e-6 - 0.0005, 0.1 * static_cast<double>(n));
-    const std::string path = writeX5Trailer(
-        "insv_test_tlquat.insv", {{0x101, m.b}, {0x600, frames.b}, {0x1800, quats.b}});
+    const std::string path = writeX5Trailer("insv_test_tlquat.insv",
+                                            {{0x101, m.b}, {0x600, frames.b}, {0x1800, quats.b}});
     const auto t = orbiscore::ReadInsvTelemetry(path);
     std::filesystem::remove(path);
-    CHECK(t && t->imu.empty() && t->timelapse_quats.size() == 77 && t->frame_timestamps.size() == 7);
+    CHECK(t && t->imu.empty() && t->timelapse_quats.size() == 77 &&
+          t->frame_timestamps.size() == 7);
     if (!t)
         return;
     // Seconds to the µs of the frame times' clock.
@@ -3918,9 +3973,8 @@ void testTimelapseOrientation()
     CHECK(std::fabs(t->timelapse_quats[0].q[0] - 1.0) < 1e-12);
 
     const double fps = 30000.0 / 1001.0;
-    const orbiscore::ImuTrack track =
-        orbiscore::MakeInsvImuTrack(orbiscore::InsvTelemetry(*t), fps,
-                                    orbiscore::FindInsvModel("Insta360 X5"));
+    const orbiscore::ImuTrack track = orbiscore::MakeInsvImuTrack(
+        orbiscore::InsvTelemetry(*t), fps, orbiscore::FindInsvModel("Insta360 X5"));
     CHECK(track.samples.empty() && track.orientation.size() == 66 && track.frameTimes.size() == 6);
     CHECK(track.axisMap == std::string("y,z,x"));
     // Frame 3 is 6.1 s after frame 0, by its own entries.
@@ -3928,9 +3982,10 @@ void testTimelapseOrientation()
     CHECK(std::fabs(track.frameTimes[3].videoSec - 3.0 / fps) < 1e-12);
     // Up is the record's world z in its axes, north its world x: frame 1
     // turned 0.1 rad about up.
-    const orbiscore::OrientationSample& o = track.orientation[11 + 5];
+    const orbiscore::OrientationSample &o = track.orientation[11 + 5];
     CHECK(std::fabs(o.up[2] - 1.0) < 1e-9);
-    CHECK(std::fabs(o.north[0] - std::cos(0.1)) < 1e-9 && std::fabs(o.north[1] - std::sin(0.1)) < 1e-9);
+    CHECK(std::fabs(o.north[0] - std::cos(0.1)) < 1e-9 &&
+          std::fabs(o.north[1] - std::sin(0.1)) < 1e-9);
 
     // The motion overlays: the lean from the orientation, no G-forces.
     const orbiscore::MotionTrack motion = orbiscore::BuildMotion(track);
@@ -3963,28 +4018,32 @@ void testA1Trailer()
     Bytes imu; // 56-byte doubles, 1 ms apart
     for (int i = 0; i < 4; ++i) {
         imu.u64(1000000 + uint64_t(i) * 1000);
-        for (double v : {0.0, 0.0, 1.0, 0.1, 0.2, 0.3}) imu.f64(v);
+        for (double v : {0.0, 0.0, 1.0, 0.1, 0.2, 0.3})
+            imu.f64(v);
     }
     Bytes exposure;
     exposure.u64(1000300).f64(0.001).u64(1033667).f64(0.001);
 
-    const std::string path = (std::filesystem::temp_directory_path() / "insv_test_a1.insv").string();
+    const std::string path =
+        (std::filesystem::temp_directory_path() / "insv_test_a1.insv").string();
     {
         std::ofstream f(path, std::ios::binary);
         const std::vector<uint8_t> video(64, 0x11); // stands in for the MP4 boxes
-        const std::vector<uint8_t> t =
-            insvTrailer({{0x101, meta.b}, {0x300, imu.b}, {0x400, exposure.b},
-                         {0x2500, attitude.b}, {0x3800, std::vector<uint8_t>(40, 0x5a)}},
-                        true, 256);
-        f.write(reinterpret_cast<const char*>(video.data()), std::streamsize(video.size()));
-        f.write(reinterpret_cast<const char*>(t.data()), std::streamsize(t.size()));
+        const std::vector<uint8_t> t = insvTrailer({{0x101, meta.b},
+                                                    {0x300, imu.b},
+                                                    {0x400, exposure.b},
+                                                    {0x2500, attitude.b},
+                                                    {0x3800, std::vector<uint8_t>(40, 0x5a)}},
+                                                   true, 256);
+        f.write(reinterpret_cast<const char *>(video.data()), std::streamsize(video.size()));
+        f.write(reinterpret_cast<const char *>(t.data()), std::streamsize(t.size()));
     }
 
     const auto notes = orbiscore::ReadInsvMakerNotes(path);
     CHECK(notes && notes->model == "Antigravity A1" && notes->firmware == "10.0.397.3_5.5");
     CHECK(notes && notes->offset_v3 == kOneX2V3);
     bool known = false;
-    const orbiscore::InsvModel& model = orbiscore::FindInsvModel("Antigravity A1", &known);
+    const orbiscore::InsvModel &model = orbiscore::FindInsvModel("Antigravity A1", &known);
     CHECK(known && std::string(model.maker) == "Antigravity" && model.telemetryTickUs == 1.0);
     CHECK(!model.secondLensToken && !model.clipToken);
     CHECK(std::string(model.captureMode(3840)) == "8K");
@@ -3993,7 +4052,7 @@ void testA1Trailer()
     CHECK(std::string(model.imuAxes) == "-x,y,-z");
     // Insta360's cameras keep the stitch's default: lens 0's opposite forward.
     const orbiscore::StitchParams defaults;
-    for (const orbiscore::InsvModel& m : orbiscore::InsvModels())
+    for (const orbiscore::InsvModel &m : orbiscore::InsvModels())
         if (std::string(m.maker) == "Insta360")
             CHECK(m.mountDeg[0] == defaults.outYawDeg && m.mountDeg[1] == defaults.outPitchDeg &&
                   m.mountDeg[2] == defaults.outRollDeg);
@@ -4008,11 +4067,11 @@ void testA1Trailer()
               t->imu_mount[2] == -0.5 && t->imu_mount[3] == 0.5);
         CHECK(t->attitude.size() == 2);
         if (t->attitude.size() == 2) {
-            const orbiscore::AttitudeSample& a = t->attitude[0];
+            const orbiscore::AttitudeSample &a = t->attitude[0];
             CHECK(a.timestamp == 1000000 && a.q[0] == 1.0 && a.q[1] == 0.0 && a.q[3] == 0.0);
             CHECK(a.velocity_ned[0] == 1.5 && a.velocity_ned[1] == -2.0 &&
                   a.velocity_ned[2] == 0.25);
-            const orbiscore::AttitudeSample& b = t->attitude[1];
+            const orbiscore::AttitudeSample &b = t->attitude[1];
             CHECK(b.timestamp == 1020000 && near(b.q[0], c30, 1e-6) && near(b.q[2], s30, 1e-6));
         }
     }
@@ -4031,7 +4090,7 @@ void testGpsAlignedBySpeed()
         return t < 4.0 ? 2.0 * t : 8.0 + 3.0 * std::sin(0.4 * (t - 4.0)) * std::exp(-0.03 * t);
     };
     constexpr uint64_t kFirstFrameUs = 2000000, kFirstFrameUnixMs = 1793220455470ull;
-    const auto clip = [&](const char* name, bool hover) {
+    const auto clip = [&](const char *name, bool hover) {
         Bytes meta;
         meta.pbString(2, "Antigravity A1").pbString(54, kOneX2V3).pbVarint(24, kFirstFrameUs);
         Bytes attitude; // 50 Hz from just before the first frame, the speed north-east
@@ -4044,16 +4103,16 @@ void testGpsAlignedBySpeed()
         for (int k = 0; k < 18; ++k) {
             const double t = 1.13 + k * 1.6;
             gps.raw(testtrailer::gpsRecord(kFirstFrameUnixMs + uint64_t(std::llround(t * 1000)),
-                                           'A', 43.3, 'N', 73.6, 'W', hover ? 0.1 : speed(t),
-                                           190.0, 105.0));
+                                           'A', 43.3, 'N', 73.6, 'W', hover ? 0.1 : speed(t), 190.0,
+                                           105.0));
         }
         const std::string path = (std::filesystem::temp_directory_path() / name).string();
         std::ofstream f(path, std::ios::binary);
         const std::vector<uint8_t> video(64, 0x11);
-        const std::vector<uint8_t> t = insvTrailer(
-            {{0x101, meta.b}, {0x700, gps.b}, {0x2500, attitude.b}}, true, 256);
-        f.write(reinterpret_cast<const char*>(video.data()), std::streamsize(video.size()));
-        f.write(reinterpret_cast<const char*>(t.data()), std::streamsize(t.size()));
+        const std::vector<uint8_t> t =
+            insvTrailer({{0x101, meta.b}, {0x700, gps.b}, {0x2500, attitude.b}}, true, 256);
+        f.write(reinterpret_cast<const char *>(video.data()), std::streamsize(video.size()));
+        f.write(reinterpret_cast<const char *>(t.data()), std::streamsize(t.size()));
         return path;
     };
     const std::string flying = clip("insv_test_gps_speed.insv", false);
@@ -4090,7 +4149,7 @@ void testGpsAlignedBySpeed()
 // Samples in the sphere's axes (+X right, +Y up, -Z forward), 500 Hz.
 namespace ride {
 using M3 = std::array<std::array<double, 3>, 3>;
-M3 mul(const M3& a, const M3& b)
+M3 mul(const M3 &a, const M3 &b)
 {
     M3 c{};
     for (int i = 0; i < 3; ++i)
@@ -4099,9 +4158,18 @@ M3 mul(const M3& a, const M3& b)
                 c[i][j] += a[i][k] * b[k][j];
     return c;
 }
-M3 rotY(double a) { return {{{std::cos(a), 0, std::sin(a)}, {0, 1, 0}, {-std::sin(a), 0, std::cos(a)}}}; }
-M3 rotZ(double a) { return {{{std::cos(a), -std::sin(a), 0}, {std::sin(a), std::cos(a), 0}, {0, 0, 1}}}; }
-M3 rotX(double a) { return {{{1, 0, 0}, {0, std::cos(a), -std::sin(a)}, {0, std::sin(a), std::cos(a)}}}; }
+M3 rotY(double a)
+{
+    return {{{std::cos(a), 0, std::sin(a)}, {0, 1, 0}, {-std::sin(a), 0, std::cos(a)}}};
+}
+M3 rotZ(double a)
+{
+    return {{{std::cos(a), -std::sin(a), 0}, {std::sin(a), std::cos(a), 0}, {0, 0, 1}}};
+}
+M3 rotX(double a)
+{
+    return {{{1, 0, 0}, {0, std::cos(a), -std::sin(a)}, {0, std::sin(a), std::cos(a)}}};
+}
 
 constexpr double kG = 9.80665;
 struct Ride {
@@ -4128,7 +4196,8 @@ struct Ride {
         for (int c = 0; c < corners; ++c)
             psi += (c % 2 == 0 ? 1.0 : -1.0) * turnRate * 8.0 / kPi;
         const double u = std::min(std::fmod(t - 10.0, 10.0), 4.0);
-        return psi + (corners % 2 == 0 ? 1.0 : -1.0) * turnRate * 4.0 / kPi * (1.0 - std::cos(kPi * u / 4.0));
+        return psi + (corners % 2 == 0 ? 1.0 : -1.0) * turnRate * 4.0 / kPi *
+                         (1.0 - std::cos(kPi * u / 4.0));
     }
     double lean(double t) const { return std::atan(speed(t) * turn(t) / kG); } // positive right
     // Camera body -> world: the heading (turning right is clockwise from
@@ -4139,7 +4208,7 @@ struct Ride {
     }
 };
 
-orbiscore::ImuTrack record(const Ride& r, double seconds)
+orbiscore::ImuTrack record(const Ride &r, double seconds)
 {
     orbiscore::ImuTrack track;
     track.hasOffset = true;
@@ -4150,7 +4219,8 @@ orbiscore::ImuTrack record(const Ride& r, double seconds)
         const M3 q = r.orientation(t);
         // Specific force in g: the acceleration plus gravity's reaction (up).
         const double psi = r.heading(t);
-        const double fwd[3] = {std::sin(psi), 0, -std::cos(psi)}, right[3] = {std::cos(psi), 0, std::sin(psi)};
+        const double fwd[3] = {std::sin(psi), 0, -std::cos(psi)},
+                     right[3] = {std::cos(psi), 0, std::sin(psi)};
         const double lat = r.speed(t) * r.turn(t);
         double world[3];
         for (int k = 0; k < 3; ++k)
@@ -4213,7 +4283,8 @@ void testMotion()
     for (size_t i = 500; i + 500 < s.size(); ++i) {
         const double t = static_cast<double>(i) * s.stepSec;
         sLean = std::max(sLean, double(std::fabs(s.leanDeg[i])));
-        sFwd = std::max(sFwd, std::fabs(s.forwardG[i] - std::cos(40 * kDeg) * straight.accel(t) / ride::kG));
+        sFwd = std::max(
+            sFwd, std::fabs(s.forwardG[i] - std::cos(40 * kDeg) * straight.accel(t) / ride::kG));
         sRatio = std::max(sRatio, double(std::fabs(s.forwardG[i])));
     }
     // The level is gravity averaged over ~20 s, where 60 s of speeding up and
@@ -4221,7 +4292,7 @@ void testMotion()
     CHECK(sLean < 0.5 && sFwd < 0.015 && sRatio > 0.02);
 
     orbiscore::ImuTrack noAccel = ride::record(weave, 5.0);
-    for (orbiscore::ImuSample& x : noAccel.samples)
+    for (orbiscore::ImuSample &x : noAccel.samples)
         x.accel[0] = x.accel[1] = x.accel[2] = 0.0;
     CHECK(orbiscore::BuildMotion(noAccel).empty());
     CHECK(orbiscore::BuildMotion({}).empty());
@@ -4237,8 +4308,9 @@ void testMotion()
         ++asks;
         return false;
     });
-    const auto same = [](const std::vector<float>& a, const std::vector<float>& b) {
-        return a.size() == b.size() && std::memcmp(a.data(), b.data(), a.size() * sizeof(float)) == 0;
+    const auto same = [](const std::vector<float> &a, const std::vector<float> &b) {
+        return a.size() == b.size() &&
+               std::memcmp(a.data(), b.data(), a.size() * sizeof(float)) == 0;
     };
     CHECK(asks > 3 && same(whole.leanDeg, m.leanDeg) && same(whole.forwardG, m.forwardG) &&
           same(whole.lateralG, m.lateralG) && whole.travelFit == m.travelFit);
@@ -4253,8 +4325,8 @@ void testGpsAlignedByAcceleration()
     const double step = 0.01, seconds = 600.0;
     // A speed that changes now and then, not in a repeating pattern.
     const auto speed = [](double t) {
-        return 15.0 + 4.0 * std::sin(2 * kPi * t / 37.0) + 2.5 * std::sin(2 * kPi * t / 13.3 + 1.0) +
-               1.5 * std::sin(2 * kPi * t / 5.9 + 2.0);
+        return 15.0 + 4.0 * std::sin(2 * kPi * t / 37.0) +
+               2.5 * std::sin(2 * kPi * t / 13.3 + 1.0) + 1.5 * std::sin(2 * kPi * t / 5.9 + 2.0);
     };
     const auto behind = [&](double t) { return 2.1 - 0.6 * t / seconds; };
     std::vector<float> forwardG;
@@ -4263,7 +4335,8 @@ void testGpsAlignedByAcceleration()
     orbiscore::GpsTrack track;
     track.clockStamped = true;
     for (double t = 0.4; t < seconds; t += 1.0) // a fix a second, stamped late
-        track.fixes.push_back({std::llround((t + behind(t)) * 1e3), 45.0, 7.0, speed(t), 90.0, 10.0});
+        track.fixes.push_back(
+            {std::llround((t + behind(t)) * 1e3), 45.0, 7.0, speed(t), 90.0, 10.0});
     const auto fit = orbiscore::AlignGpsByAcceleration(track, forwardG, step);
     CHECK(fit && fit->shifts.size() >= 4);
     if (fit) {
@@ -4277,7 +4350,7 @@ void testGpsAlignedByAcceleration()
 
     // Standing still, or a steady speed: nothing to match.
     orbiscore::GpsTrack steady = track;
-    for (orbiscore::GpsFix& f : steady.fixes)
+    for (orbiscore::GpsFix &f : steady.fixes)
         f.speedMps = 0.0;
     CHECK(!orbiscore::AlignGpsByAcceleration(steady, forwardG, step));
     // A speed that has nothing to do with the IMU's.
@@ -4303,7 +4376,8 @@ void testGpsAlignedByAcceleration()
 namespace {
 
 // Big endian, as GPMF writes its numbers.
-Bytes beOf(uint64_t v, int n) {
+Bytes beOf(uint64_t v, int n)
+{
     Bytes b;
     for (int i = n - 1; i >= 0; --i)
         b.u8(uint8_t(v >> (8 * i)));
@@ -4312,12 +4386,14 @@ Bytes beOf(uint64_t v, int n) {
 Bytes be64b(uint64_t v) { return beOf(v, 8); }
 Bytes be32b(uint32_t v) { return beOf(v, 4); }
 Bytes be16b(uint16_t v) { return beOf(v, 2); }
-Bytes f32b(float f) {
+Bytes f32b(float f)
+{
     uint32_t bits;
     std::memcpy(&bits, &f, 4);
     return beOf(bits, 4);
 }
-Bytes gText(const char* s) {
+Bytes gText(const char *s)
+{
     Bytes b;
     for (; *s; ++s)
         b.u8(uint8_t(*s));
@@ -4325,7 +4401,8 @@ Bytes gText(const char* s) {
 }
 // `count` rows of three big-endian int16, each axis one greater than the last
 // so a wrong stride or byte order shows up.
-Bytes gRows(uint16_t count, int16_t base) {
+Bytes gRows(uint16_t count, int16_t base)
+{
     Bytes b;
     for (uint16_t i = 0; i < count; ++i)
         for (int k = 0; k < 3; ++k)
@@ -4334,7 +4411,8 @@ Bytes gRows(uint16_t count, int16_t base) {
 }
 
 // tag | type | bytes per sample | count (u16 BE) | payload, padded to 4.
-Bytes gScalar(const char* tag, char type, const Bytes& payload, uint16_t count = 1) {
+Bytes gScalar(const char *tag, char type, const Bytes &payload, uint16_t count = 1)
+{
     Bytes b;
     for (int i = 0; i < 4; ++i)
         b.u8(uint8_t(tag[i]));
@@ -4349,7 +4427,8 @@ Bytes gScalar(const char* tag, char type, const Bytes& payload, uint16_t count =
 // A nest: tag | 0 | structure size | repeat (u16 BE) | nested tags, the
 // payload size × repeat bytes (GoPro's framing; the body is already a
 // multiple of 4, so either structure size describes it).
-Bytes gNest(const char* tag, const Bytes& body, uint8_t structSize = 1) {
+Bytes gNest(const char *tag, const Bytes &body, uint8_t structSize = 1)
+{
     Bytes b;
     for (int i = 0; i < 4; ++i)
         b.u8(uint8_t(tag[i]));
@@ -4358,7 +4437,8 @@ Bytes gNest(const char* tag, const Bytes& body, uint8_t structSize = 1) {
     b.raw(body.b);
     return b;
 }
-Bytes gMtrx() {
+Bytes gMtrx()
+{
     const float m[9] = {0, -1, 0, 1, 0, 0, 0, 0, 1};
     Bytes b;
     for (int i = 0; i < 9; ++i)
@@ -4372,7 +4452,8 @@ Bytes gMtrx() {
 // over by its size. The gyroscope's STRM states its size in 4-byte
 // structures, the others in bytes. A later sample of the same track: its
 // streams' STMP `laterUs` on, and `before` samples' rows before it in TSMP.
-Bytes gSensorSample(int64_t laterUs = 0, uint32_t before = 0) {
+Bytes gSensorSample(int64_t laterUs = 0, uint32_t before = 0)
+{
     Bytes accBody;
     accBody.raw(gScalar("STMP", 'J', be64b(uint64_t(170287 + laterUs))).b);
     accBody.raw(gScalar("TSMP", 'L', be32b(209 * (before + 1))).b);
@@ -4413,13 +4494,12 @@ Bytes gSensorSample(int64_t laterUs = 0, uint32_t before = 0) {
 void testGoproGpmf()
 {
     const Bytes one = gSensorSample();
-    CHECK(orbiscore::WalkGpmf(one.b.data(), one.b.size(), [](const orbiscore::GpmfEvent&) {
-        return true;
-    }));
+    CHECK(orbiscore::WalkGpmf(one.b.data(), one.b.size(),
+                              [](const orbiscore::GpmfEvent &) { return true; }));
     const auto sample = orbiscore::ParseGpmfSensorSample(one.b.data(), one.b.size());
     CHECK(sample.size() == 3);
     if (sample.size() == 3) {
-        const auto& acc = sample[0];
+        const auto &acc = sample[0];
         CHECK(acc.name == "Accelerometer" && acc.unit == "m/s2");
         CHECK(acc.stmpUs == 170287 && acc.tsmp == 209 && acc.scal == 417);
         CHECK(acc.dataTag == "ACCL" && acc.count == 209);
@@ -4430,7 +4510,7 @@ void testGoproGpmf()
               acc.mtrx[4] == 0.0 && acc.mtrx[8] == 1.0);
         CHECK(sample[1].name == "Odd" && sample[1].dataTag.empty());
         // The repeat count is 16 bits: 833 rows, not the 65 of its low byte.
-        const auto& gyro = sample[2];
+        const auto &gyro = sample[2];
         CHECK(gyro.name == "Gyroscope" && gyro.unit == "rad/s");
         CHECK(gyro.stmpUs == 171973 && gyro.tsmp == 833 && gyro.scal == 939);
         CHECK(gyro.dataTag == "GYRO" && gyro.count == 833);
@@ -4450,9 +4530,8 @@ void testGoproGpmf()
     // A sample cut short: the second DEVC's size runs past the buffer, so the
     // walk stops there and the first sample is all the track gives.
     const Bytes cut{std::vector<uint8_t>(two.b.begin(), two.b.end() - 16)};
-    CHECK(!orbiscore::WalkGpmf(cut.b.data(), cut.b.size(), [](const orbiscore::GpmfEvent&) {
-        return true;
-    }));
+    CHECK(!orbiscore::WalkGpmf(cut.b.data(), cut.b.size(),
+                               [](const orbiscore::GpmfEvent &) { return true; }));
     CHECK(orbiscore::ParseGpmfSensorTrack(cut.b.data(), cut.b.size()).size() == 1);
 
     // Not GPMF at all: empty, rather than a walk off into the buffer.
@@ -4469,15 +4548,15 @@ void testGoproGpmf()
 void testGoproModes()
 {
     bool known = false;
-    const orbiscore::GoproMode& max = orbiscore::FindGoproMode("GoPro MAX", 4096, 1344, &known);
+    const orbiscore::GoproMode &max = orbiscore::FindGoproMode("GoPro MAX", 4096, 1344, &known);
     CHECK(known && std::string(max.name) == "5.6K" && std::string(max.imuAxes) == "-y,x,z");
     CHECK((max.layout == orbiscore::EacLayout{1344, 1376, 64}) && max.pictureLagSec == 0.010);
     CHECK(max.layout.fits(4096));
-    const orbiscore::GoproMode& max2 = orbiscore::FindGoproMode("GoPro Max2", 4096, 1344, &known);
+    const orbiscore::GoproMode &max2 = orbiscore::FindGoproMode("GoPro Max2", 4096, 1344, &known);
     CHECK(!known && std::string(max2.name).empty() && max2.layout.centre == 0);
     CHECK(std::string(max2.imuAxes) == "-y,x,z" && max2.pictureLagSec == 0.010);
     CHECK(max.chapterSec == 482.56 && max2.chapterSec == 0.0);
-    for (const orbiscore::GoproMode& row : orbiscore::GoproModes())
+    for (const orbiscore::GoproMode &row : orbiscore::GoproModes())
         CHECK(&row != &max2 && row.imuAxes && row.name);
     orbiscore::FindGoproMode("GoPro Max", 2944, 960, &known);
     CHECK(!known);
@@ -4508,7 +4587,7 @@ void testGoproImuTrack()
     CHECK(std::abs(orbiscore::GoproGyroRateHz(samples, ptsUs) - rate) < 1e-9);
     CHECK(orbiscore::GoproGyroRateHz({samples[0]}, {0}) == 0.0);
 
-    const orbiscore::GoproMode& max = orbiscore::FindGoproMode("GoPro Max", 4096, 1344);
+    const orbiscore::GoproMode &max = orbiscore::FindGoproMode("GoPro Max", 4096, 1344);
     std::string err;
     const auto track = orbiscore::MakeGoproImuTrack(samples, ptsUs, max, err);
     CHECK(track && err.empty());
@@ -4522,7 +4601,7 @@ void testGoproImuTrack()
     // Row 833 starts the second sample at its own STMP.
     CHECK(track->samples[833].timestamp == 171973 + 1040000);
     // MTRX turns sensor (x, y, z) into body (-y, x, z).
-    const orbiscore::ImuSample& s0 = track->samples[0];
+    const orbiscore::ImuSample &s0 = track->samples[0];
     const double kG = 9.80665;
     CHECK(std::abs(s0.gyro[0] - -54.0 / 939) < 1e-12 && std::abs(s0.gyro[1] - 53.0 / 939) < 1e-12 &&
           std::abs(s0.gyro[2] - 55.0 / 939) < 1e-12);
@@ -4539,8 +4618,8 @@ void testGoproImuTrack()
 
     // No gyroscope in the samples: nothing, and why.
     std::vector<orbiscore::GpmfSample> accelOnly = samples;
-    for (orbiscore::GpmfSample& s : accelOnly)
-        std::erase_if(s, [](const orbiscore::GpmfStream& st) { return st.dataTag == "GYRO"; });
+    for (orbiscore::GpmfSample &s : accelOnly)
+        std::erase_if(s, [](const orbiscore::GpmfStream &st) { return st.dataTag == "GYRO"; });
     CHECK(!orbiscore::MakeGoproImuTrack(accelOnly, ptsUs, max, err) && !err.empty());
 }
 
@@ -4580,12 +4659,12 @@ void testEacCube()
 
     // Each strip region a flat level, so a direction's level says which
     // stream and region it was read from.
-    auto flat = [](orbiscore::Image& img, int left, int centre, int right) {
+    auto flat = [](orbiscore::Image &img, int left, int centre, int right) {
         img.alloc(SW, SH);
         for (int y = 0; y < SH; ++y)
             for (int x = 0; x < SW; ++x) {
                 const int v = x < SIDE ? left : (x < SIDE + CENTRE ? centre : right);
-                uint8_t* p = &img.rgb[(size_t(y) * SW + x) * 3];
+                uint8_t *p = &img.rgb[(size_t(y) * SW + x) * 3];
                 p[0] = p[1] = p[2] = uint8_t(v);
             }
     };
@@ -4623,12 +4702,12 @@ void testEacCube()
     // strip it is (x in R/G, y in B, coarse), read back at a direction and
     // compared with where the measured map puts that direction. Checked at
     // the centre of each face and towards two of its edges.
-    auto coded = [](orbiscore::Image& img) {
+    auto coded = [](orbiscore::Image &img) {
         img.alloc(SW, SH);
         for (int y = 0; y < SH; ++y)
             for (int x = 0; x < SW; ++x) {
-                uint8_t* p = &img.rgb[(size_t(y) * SW + x) * 3];
-                p[0] = uint8_t(x / 16);       // 0..255 along the strip
+                uint8_t *p = &img.rgb[(size_t(y) * SW + x) * 3];
+                p[0] = uint8_t(x / 16); // 0..255 along the strip
                 p[1] = uint8_t(x % 16 * 16);
                 p[2] = uint8_t(y * 255 / (SH - 1));
             }
@@ -4637,7 +4716,9 @@ void testEacCube()
     coded(b);
     st.renderEquirect(a, b, eq, nullptr, /*blend=*/false);
     auto stripX = [&](double lon, double lat) { return eq.rgb[at(lon, lat) * 3] * 16.0; };
-    auto stripY = [&](double lon, double lat) { return eq.rgb[at(lon, lat) * 3 + 2] / 255.0 * (SH - 1); };
+    auto stripY = [&](double lon, double lat) {
+        return eq.rgb[at(lon, lat) * 3 + 2] / 255.0 * (SH - 1);
+    };
     // FRONT upright: lon runs with the strip's x, up is its first row.
     CHECK(std::abs(stripX(0, 0) - (SIDE + CENTRE / 2.0)) < 24);
     CHECK(stripX(30, 0) > stripX(-30, 0) + 400);
@@ -4663,14 +4744,14 @@ void testEacCube()
     // The cross-fade: a strip whose overlap holds 200 and is 0 elsewhere --
     // the blend reads the overlap near each lens boundary, so the picture
     // lifts there, peaks at the boundary, and nowhere on the front or back.
-    auto overlapOnly = [&](orbiscore::Image& img) {
+    auto overlapOnly = [&](orbiscore::Image &img) {
         img.alloc(SW, SH);
         for (int y = 0; y < SH; ++y)
             for (int x = 0; x < SW; ++x) {
                 const int lx = x < SIDE ? x : x - SIDE - CENTRE;
-                const bool inOv = (x < SIDE || x >= SIDE + CENTRE) && lx >= SPAN / 2 &&
-                                  lx < SPAN / 2 + OVERLAP;
-                uint8_t* p = &img.rgb[(size_t(y) * SW + x) * 3];
+                const bool inOv =
+                    (x < SIDE || x >= SIDE + CENTRE) && lx >= SPAN / 2 && lx < SPAN / 2 + OVERLAP;
+                uint8_t *p = &img.rgb[(size_t(y) * SW + x) * 3];
                 p[0] = p[1] = p[2] = inOv ? 200 : 0;
             }
     };
@@ -4679,7 +4760,7 @@ void testEacCube()
     orbiscore::Image soft, hard;
     st.renderEquirect(a, b, soft);
     st.renderEquirect(a, b, hard, nullptr, /*blend=*/false);
-    auto lv = [&](const orbiscore::Image& img, double lon, double lat) {
+    auto lv = [&](const orbiscore::Image &img, double lon, double lat) {
         return int(img.rgb[at(lon, lat) * 3]);
     };
     CHECK(lv(hard, 89, 0) == 0 && lv(hard, 91, 0) == 0); // hard cut: no overlap read
@@ -4714,10 +4795,13 @@ void testYcbcrRows()
     CHECK(near(r[2][1], 1.8556, 1e-4) && near(r[2][2], 0.0, 1e-6));
     CHECK(near(r[0][3], -1.5748 * 128.0 / 255.0, 1e-4));
 
-    struct Weights { YcbcrMatrix m; double kr, kb; };
-    for (const Weights w : {Weights{YcbcrMatrix::Bt601, 0.299, 0.114},
-                            Weights{YcbcrMatrix::Bt709, 0.2126, 0.0722},
-                            Weights{YcbcrMatrix::Bt2020, 0.2627, 0.0593}}) {
+    struct Weights {
+        YcbcrMatrix m;
+        double kr, kb;
+    };
+    for (const Weights w :
+         {Weights{YcbcrMatrix::Bt601, 0.299, 0.114}, Weights{YcbcrMatrix::Bt709, 0.2126, 0.0722},
+          Weights{YcbcrMatrix::Bt2020, 0.2627, 0.0593}}) {
         for (const bool full : {false, true}) {
             for (const int depth : {8, 10}) {
                 orbiscore::YcbcrToRgbRows({w.m, full}, depth, r);
@@ -4739,9 +4823,9 @@ void testYcbcrRows()
                     for (int i = 0; i < 3; ++i)
                         out[i] = r[i][0] * t[0] + r[i][1] * t[1] + r[i][2] * t[2] + r[i][3];
                 };
-                const double colours[][3] = {
-                    {0, 0, 0}, {1, 1, 1}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0.2, 0.5, 0.8}};
-                for (const auto& c : colours) {
+                const double colours[][3] = {{0, 0, 0}, {1, 1, 1}, {1, 0, 0},
+                                             {0, 1, 0}, {0, 0, 1}, {0.2, 0.5, 0.8}};
+                for (const auto &c : colours) {
                     double out[3];
                     roundTrip(c[0], c[1], c[2], out);
                     for (int i = 0; i < 3; ++i)
@@ -4757,7 +4841,7 @@ void testYcbcrRows()
 // small leaves' bytes kept, and where bytes stop reading as boxes.
 void testMp4BoxTree()
 {
-    const auto box = [](const char* type, const std::vector<uint8_t>& payload) {
+    const auto box = [](const char *type, const std::vector<uint8_t> &payload) {
         Bytes h;
         const uint32_t size = uint32_t(8 + payload.size());
         h.u8(uint8_t(size >> 24)).u8(uint8_t(size >> 16)).u8(uint8_t(size >> 8)).u8(uint8_t(size));
@@ -4785,7 +4869,7 @@ void testMp4BoxTree()
         (std::filesystem::temp_directory_path() / "orbis_box_tree.mp4").string();
     {
         std::ofstream f(path, std::ios::binary);
-        f.write(reinterpret_cast<const char*>(file.b.data()), std::streamsize(file.b.size()));
+        f.write(reinterpret_cast<const char *>(file.b.data()), std::streamsize(file.b.size()));
     }
     const auto tree = orbiscore::ReadMp4BoxTree(path, 600, 16, 256);
     CHECK(tree.has_value());
@@ -4794,7 +4878,7 @@ void testMp4BoxTree()
         CHECK(!tree->truncated);
         int frees = 0, summaries = 0;
         bool xyz = false, avcC = false;
-        for (const auto& b : tree->boxes) {
+        for (const auto &b : tree->boxes) {
             if (b.type == "free" && b.moreOfType == 0)
                 ++frees;
             if (b.type == "free" && b.moreOfType > 0) {
@@ -4822,48 +4906,56 @@ void testMp4BoxTree()
 void testMp4VideoFrameRate()
 {
     std::printf("  MP4 video frame rate\n");
-    const auto be32 = [](Bytes& b, uint32_t v) {
+    const auto be32 = [](Bytes &b, uint32_t v) {
         b.u8(uint8_t(v >> 24)).u8(uint8_t(v >> 16)).u8(uint8_t(v >> 8)).u8(uint8_t(v));
     };
-    const auto box = [&](const char* type, const std::vector<uint8_t>& payload) {
+    const auto box = [&](const char *type, const std::vector<uint8_t> &payload) {
         Bytes h;
         be32(h, uint32_t(8 + payload.size()));
         h.raw(std::vector<uint8_t>(type, type + 4)).raw(payload);
         return h.b;
     };
-    const auto trak = [&](const char* handler, uint8_t version, uint32_t timescale,
+    const auto trak = [&](const char *handler, uint8_t version, uint32_t timescale,
                           std::vector<std::pair<uint32_t, uint32_t>> stts) {
         Bytes hdlr;
-        hdlr.u32(0).u32(0).raw(std::vector<uint8_t>(handler, handler + 4)).raw(std::vector<uint8_t>(12, 0));
+        hdlr.u32(0)
+            .u32(0)
+            .raw(std::vector<uint8_t>(handler, handler + 4))
+            .raw(std::vector<uint8_t>(12, 0));
         Bytes mdhd;
-        mdhd.u8(version).raw(std::vector<uint8_t>(3, 0)).raw(std::vector<uint8_t>(version == 1 ? 16 : 8, 0));
+        mdhd.u8(version)
+            .raw(std::vector<uint8_t>(3, 0))
+            .raw(std::vector<uint8_t>(version == 1 ? 16 : 8, 0));
         be32(mdhd, timescale);
         mdhd.raw(std::vector<uint8_t>(version == 1 ? 8 : 4, 0)).u32(0);
         Bytes table;
         table.u32(0);
         be32(table, uint32_t(stts.size()));
-        for (const auto& [count, delta] : stts) {
+        for (const auto &[count, delta] : stts) {
             be32(table, count);
             be32(table, delta);
         }
         Bytes mdia;
-        mdia.raw(box("mdhd", mdhd.b)).raw(box("hdlr", hdlr.b))
+        mdia.raw(box("mdhd", mdhd.b))
+            .raw(box("hdlr", hdlr.b))
             .raw(box("minf", box("stbl", box("stts", table.b))));
         return box("trak", box("mdia", mdia.b));
     };
-    const auto write = [&](const char* name, const std::vector<uint8_t>& moov) {
+    const auto write = [&](const char *name, const std::vector<uint8_t> &moov) {
         Bytes file;
-        file.raw(box("ftyp", std::vector<uint8_t>(8, 'f'))).raw(box("mdat", std::vector<uint8_t>(64, 0)));
+        file.raw(box("ftyp", std::vector<uint8_t>(8, 'f')))
+            .raw(box("mdat", std::vector<uint8_t>(64, 0)));
         if (!moov.empty())
             file.raw(box("moov", moov));
         file.raw(std::vector<uint8_t>(40, 0xff)); // a trailer: no box
         const std::string path = (std::filesystem::temp_directory_path() / name).string();
         std::ofstream f(path, std::ios::binary);
-        f.write(reinterpret_cast<const char*>(file.b.data()), std::streamsize(file.b.size()));
+        f.write(reinterpret_cast<const char *>(file.b.data()), std::streamsize(file.b.size()));
         return path;
     };
     Bytes ntsc; // sound first, then 29.97 fps video with a longer first frame
-    ntsc.raw(trak("soun", 0, 48000, {{100, 1024}})).raw(trak("vide", 0, 30000, {{1, 1500}, {99, 1001}}));
+    ntsc.raw(trak("soun", 0, 48000, {{100, 1024}}))
+        .raw(trak("vide", 0, 30000, {{1, 1500}, {99, 1001}}));
     const std::string a = write("orbis_fps_ntsc.mp4", ntsc.b);
     CHECK(std::fabs(orbiscore::ReadMp4VideoFrameRate(a) - 30000.0 / 1001.0) < 1e-9);
     const std::string b = write("orbis_fps_v1.mp4", trak("vide", 1, 90000, {{50, 3600}}));
@@ -4873,7 +4965,7 @@ void testMp4VideoFrameRate()
     CHECK(orbiscore::ReadMp4VideoFrameRate(c) == 0.0);
     const std::string d = write("orbis_fps_none.mp4", {});
     CHECK(orbiscore::ReadMp4VideoFrameRate(d) == 0.0);
-    for (const std::string& p : {a, b, c, d})
+    for (const std::string &p : {a, b, c, d})
         std::filesystem::remove(p);
     CHECK(orbiscore::ReadMp4VideoFrameRate("/nonexistent/clip.mp4") == 0.0);
 }
@@ -4891,7 +4983,7 @@ void testSchemalessProtobuf()
     const auto fields = orbiscore::DecodeProtobuf(msg.b);
     CHECK(fields && fields->size() == 6);
     if (fields && fields->size() == 6) {
-        const auto& f = *fields;
+        const auto &f = *fields;
         CHECK(f[0].number == 2 && f[0].isText && !f[0].isMessage &&
               std::string(f[0].bytes.begin(), f[0].bytes.end()) == "Insta360 X5");
         CHECK(f[1].number == 24 && f[1].wireType == 0 && f[1].varint == 146623515);
@@ -4937,7 +5029,7 @@ void testAxisMapFit()
         const double Rz[9] = {c, -s, 0, s, c, 0, 0, 0, 1};
         const double vs[4][3] = {{1, 0, 0}, {0, 1, 0}, {0.3, 0.2, 0.9}, {-0.5, 0.4, 0.1}};
         double S[9] = {};
-        for (const auto& a : vs) {
+        for (const auto &a : vs) {
             double b[3];
             for (int r = 0; r < 3; ++r)
                 b[r] = Rz[3 * r] * a[0] + Rz[3 * r + 1] * a[1] + Rz[3 * r + 2] * a[2];
@@ -4954,7 +5046,8 @@ void testAxisMapFit()
     orbiscore::ImuTrack track;
     const auto omega = [](double t, double w[3]) {
         w[0] = 0.8 * std::sin(2.0 * t) * (std::fmod(t, 6.0) < 2.0 ? 1.0 : 0.2);
-        w[1] = 0.6 * std::sin(3.1 * t + 1.0) * (std::fmod(t, 6.0) >= 2.0 && std::fmod(t, 6.0) < 4.0 ? 1.0 : 0.2);
+        w[1] = 0.6 * std::sin(3.1 * t + 1.0) *
+               (std::fmod(t, 6.0) >= 2.0 && std::fmod(t, 6.0) < 4.0 ? 1.0 : 0.2);
         w[2] = 0.7 * std::sin(2.6 * t + 2.0) * (std::fmod(t, 6.0) >= 4.0 ? 1.0 : 0.2);
     };
     for (int i = 0; i < 13000; ++i) {

@@ -22,10 +22,7 @@ namespace syscheck {
 
 namespace {
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("syscheck", text);
-}
+QString tr(const char *text) { return QCoreApplication::translate("syscheck", text); }
 
 QSettings settings()
 {
@@ -38,10 +35,7 @@ const QString kHiddenKey = QStringLiteral("startupWarnings/hidden");
 
 } // namespace
 
-bool hwEncoderAvailable()
-{
-    return exportpipe::hwEncoderAvailable();
-}
+bool hwEncoderAvailable() { return exportpipe::hwEncoderAvailable(); }
 
 QString hwEncoderReport()
 {
@@ -118,7 +112,8 @@ QString plateScanUnavailableReason()
     const std::string param = privacy::defaultModelParam();
     if (privacy::modelAvailable(param))
         return {};
-    return tr("Scanning needs the plate model, which is missing or empty (%1). Reinstall orbis-reframe "
+    return tr("Scanning needs the plate model, which is missing or empty (%1). Reinstall "
+              "orbis-reframe "
               "to get it back.")
         .arg(QString::fromStdString(param));
 #else
@@ -161,8 +156,8 @@ void showStartupWarning(QWidget *parent, bool decodeMissing, bool encoderMissing
     if (ids.isEmpty())
         return;
 
-    QMessageBox box(QMessageBox::Warning, tr("orbis-reframe"),
-                    texts.join(QStringLiteral("\n\n")), QMessageBox::Ok, parent);
+    QMessageBox box(QMessageBox::Warning, tr("orbis-reframe"), texts.join(QStringLiteral("\n\n")),
+                    QMessageBox::Ok, parent);
     box.setCheckBox(new QCheckBox(tr("Don't show this again")));
     box.exec();
     if (box.checkBox()->isChecked()) {

@@ -33,7 +33,7 @@ namespace {
 
 namespace render::shaders {
 
-#define ORBIS_SPIRV(fn, array) \
+#define ORBIS_SPIRV(fn, array)                                                                     \
     Spirv fn() { return {array, sizeof(array)}; }
 
 ORBIS_SPIRV(equirectVert, kSpv_equirect_vert)

@@ -39,7 +39,7 @@ struct LensColour {
     // above it is taken for flare (LensColourResidual).
     double spread = 0;
 
-    bool operator==(const LensColour&) const = default;
+    bool operator==(const LensColour &) const = default;
 };
 
 // The estimator that measured a stored lens colour. One from an older one is
@@ -61,7 +61,7 @@ constexpr double kLensColourKneeHi = 250.0;
 
 // L_c(e) (log lens 0 / lens 1) for elevation eRad (radians) in a blend band
 // of half-width bandRad, plus `residual` (log, per channel; null = none).
-void LensColourLog(const LensColour& c, double eRad, double bandRad, const double* residual,
+void LensColourLog(const LensColour &c, double eRad, double bandRad, const double *residual,
                    double out[3]);
 
 // The gain on a lens's channel of value v (0..255) for a log gain lg: exp(lg),
@@ -83,7 +83,7 @@ struct LensColourFit {
 // off the frame's ratio) are left out, cells the lenses disagree on, clipped
 // or dark ones are too, and per row across the band the median over the
 // rest is taken before the line is fitted.
-LensColourFit FitLensColour(const std::vector<const SeamCutStats*>& frames, double bandRad);
+LensColourFit FitLensColour(const std::vector<const SeamCutStats *> &frames, double bandRad);
 
 // Where the difference changes round the seam within a frame -- a low sun's
 // veiling light in one lens on one side of the seam -- a local correction
@@ -103,9 +103,9 @@ constexpr double kLensColourLocalRampDeg = 10.0;
 // usable in, unless most of its weight is in cells with one clipped. With
 // `spread`, how far the bin's cells are off its median there (their
 // weighted median distance from it, log; 0 with fewer than two cells).
-void LensColourPerBin(const SeamCutStats& stats, double bandRad, const LensColour& c,
-                      const double residual[3], const float* meetRad, const float* reachRad,
-                      float* value, float* weight, float* spread = nullptr);
+void LensColourPerBin(const SeamCutStats &stats, double bandRad, const LensColour &c,
+                      const double residual[3], const float *meetRad, const float *reachRad,
+                      float *value, float *weight, float *spread = nullptr);
 
 // Veiling light: the sun in or near one lens scatters inside it and lays a
 // haze over its picture -- light added, about the same amount on dark and
@@ -131,17 +131,17 @@ double LensVeilRemove(double v, double veil);
 // veil[bin * 3 + channel]: linear, lens 0 less lens 1 -- > 0 lens 0 has it,
 // < 0 lens 1 -- bounded by kLensVeilMax; 0 where there is none or the bin
 // can't tell it from a difference in gain (cells all about as bright).
-void LensVeilPerBin(const SeamCutStats& stats, float* veil);
+void LensVeilPerBin(const SeamCutStats &stats, float *veil);
 
 // `stats` with `veil` (LensVeilPerBin's layout) taken out of the cell means
 // of the lens that has it.
-void RemoveLensVeil(SeamCutStats& stats, const float* veil);
+void RemoveLensVeil(SeamCutStats &stats, const float *veil);
 
 // One frame's departure from the clip's lens colour `c`: the median over its
 // usable cells of the measured log ratio less L_c(e), per channel. False
 // (and `out` untouched) when the frame has too few usable cells or looks
 // like flare against the clip's spread.
-bool LensColourResidual(const SeamCutStats& stats, double bandRad, const LensColour& c,
+bool LensColourResidual(const SeamCutStats &stats, double bandRad, const LensColour &c,
                         double out[3]);
 
 } // namespace orbiscore

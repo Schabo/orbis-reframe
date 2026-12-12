@@ -17,12 +17,12 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
-    do {                                                                                            \
-        if (!(cond)) {                                                                              \
+#define CHECK(cond)                                                                                \
+    do {                                                                                           \
+        if (!(cond)) {                                                                             \
             std::fprintf(stderr, "%s:%d: CHECK(%s) failed\n", __FILE__, __LINE__, #cond);          \
-            ++g_failures;                                                                           \
-        }                                                                                           \
+            ++g_failures;                                                                          \
+        }                                                                                          \
     } while (0)
 
 constexpr double kFps = 30.0; // frames at 0, 33, 67, 100, ... 967, 1000
@@ -116,7 +116,8 @@ void testEndOnAFrame()
 {
     for (const auto &[endMs, layerLast, first] :
          {std::tuple<int64_t, int64_t, int64_t>{967, 933, 967}, {968, 967, 1000}}) {
-        auto lease = std::make_shared<LayerLease>(7, 800, endMs, true, render(), nullptr); // a frame at 967
+        auto lease =
+            std::make_shared<LayerLease>(7, 800, endMs, true, render(), nullptr); // a frame at 967
         lease->lend(source(800));
         exportpipe::VideoFrame f;
         int64_t last = -1;
@@ -133,7 +134,10 @@ void testEndOnAFrame()
 // source refuses them (stitch::IStitchSource::ReadFailure) and is past each.
 class BusySource : public BlankClipSource {
 public:
-    BusySource() : BlankClipSource(kFps, 60000, false) {}
+    BusySource()
+        : BlankClipSource(kFps, 60000, false)
+    {
+    }
     stitch::Frame ReadFrame() override
     {
         stitch::Frame f = BlankClipSource::ReadFrame();

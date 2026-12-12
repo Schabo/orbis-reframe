@@ -7,7 +7,8 @@
 #include <cmath>
 #include <utility>
 
-ClipViewSource::ClipViewSource(Spec spec) : m_spec(std::move(spec))
+ClipViewSource::ClipViewSource(Spec spec)
+    : m_spec(std::move(spec))
 {
     // Known before prepare(): LentClipView asks for its frames, half a frame
     // ahead, before the stabilizer is built.
@@ -106,7 +107,7 @@ bool ClipViewSource::readFrom(stitch::NativeStitchSource &src, exportpipe::Video
     stitch::Frame f;
     if (src.GpuViewAvailable()) {
         ReframeExportController::applyPanes(src, job, m_w, m_h); // at this size
-        f = src.ReadViewFrame(m_w, m_h, poseAt, &grade); // poseAt sets its frame
+        f = src.ReadViewFrame(m_w, m_h, poseAt, &grade);         // poseAt sets its frame
     } else {
         const stitch::Frame eq = src.ReadFrame();
         if (!eq.rgba.empty()) {
@@ -121,10 +122,9 @@ bool ClipViewSource::readFrom(stitch::NativeStitchSource &src, exportpipe::Video
                 exportpipe::RenderRectilinear(eq.rgba.data(), eq.width, eq.height, f.rgba.data(),
                                               m_w, m_h, view);
             else
-                exportpipe::RenderRectilinearPanes(eq.rgba.data(), eq.width, eq.height,
-                                                   f.rgba.data(), m_w, m_h, panes,
-                                                   ReframeExportController::fillRgba(job.split),
-                                                   view);
+                exportpipe::RenderRectilinearPanes(
+                    eq.rgba.data(), eq.width, eq.height, f.rgba.data(), m_w, m_h, panes,
+                    ReframeExportController::fillRgba(job.split), view);
             f.width = m_w;
             f.height = m_h;
             f.timestamp_ms = eq.timestamp_ms;
@@ -155,7 +155,8 @@ const exportpipe::VideoFrame *ClipViewSource::frameAtUs(int64_t us)
     // exact frame.
     if (!m_haveCur || us + halfFrameUs < m_cur.ptsUs || us > m_cur.ptsUs + 1000000) {
         m_haveCur = m_haveNext = false;
-        if (!m_src->SeekTo(std::max<int64_t>(0, int64_t(std::floor((us - halfFrameUs) / 1000.0))))) {
+        if (!m_src->SeekTo(
+                std::max<int64_t>(0, int64_t(std::floor((us - halfFrameUs) / 1000.0))))) {
             m_error = m_src->GetLastError();
             return nullptr;
         }

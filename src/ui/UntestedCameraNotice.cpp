@@ -12,10 +12,7 @@ namespace untestedcamera {
 
 namespace {
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("UntestedCameraNotice", text);
-}
+QString tr(const char *text) { return QCoreApplication::translate("UntestedCameraNotice", text); }
 
 QSettings settings()
 {
@@ -30,9 +27,9 @@ const QString kHiddenKey = QStringLiteral("untestedCameras/hidden");
 
 QUrl sampleClipsUrl()
 {
-    return QUrl(QStringLiteral(
-        "https://github.com/Schabo/orbis-reframe/blob/main/docs/formats/README.md"
-        "#sample-clips-wanted"));
+    return QUrl(
+        QStringLiteral("https://github.com/Schabo/orbis-reframe/blob/main/docs/formats/README.md"
+                       "#sample-clips-wanted"));
 }
 
 QString Untested::key() const
@@ -63,8 +60,8 @@ QString noticeText(const QList<Untested> &untested)
         if (u.mode.isEmpty()) {
             names << model;
         } else {
-            names << tr("%1 at %2").arg(model,
-                                        QStringLiteral("<b>%1</b>").arg(u.mode.toHtmlEscaped()));
+            names << tr("%1 at %2")
+                         .arg(model, QStringLiteral("<b>%1</b>").arg(u.mode.toHtmlEscaped()));
             modes = true;
         }
     }
@@ -112,8 +109,8 @@ void tell(QWidget *parent, const QList<Untested> &untested)
     if (now.isEmpty())
         return;
     const bool one = now.size() == 1;
-    const bool modes = std::any_of(now.begin(), now.end(),
-                                   [](const Untested &u) { return !u.mode.isEmpty(); });
+    const bool modes =
+        std::any_of(now.begin(), now.end(), [](const Untested &u) { return !u.mode.isEmpty(); });
     QMessageBox box(QMessageBox::Information,
                     modes ? (one ? tr("Untested camera mode") : tr("Untested cameras or modes"))
                           : tr("Untested camera"),

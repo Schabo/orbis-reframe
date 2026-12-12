@@ -19,21 +19,21 @@ public:
         int maxFeatures = 1200;
         double qualityLevel = 0.005;
         double minDistancePx = 7.0;
-        double fwdBwdTolPx = 1.0;   // forward-backward LK consistency
+        double fwdBwdTolPx = 1.0;     // forward-backward LK consistency
         double poleMarginFrac = 0.14; // ignore the distorted equirect caps
         // Only features whose de-rotated frame-N+1 direction points into the
         // forward hemisphere (dir.z < forwardZMax) feed the pan estimate --
         // that is the part of the sphere a reframe actually shows.
         double forwardZMax = -0.5;
-        int minMatches = 10; // below this, the interval contributes no delta
+        int minMatches = 10;               // below this, the interval contributes no delta
         double maxPanPerFrameRad = 0.0175; // ~1 deg; clamp implausible medians
     };
 
     ResidualPanEstimator();
-    explicit ResidualPanEstimator(const Params& params);
+    explicit ResidualPanEstimator(const Params &params);
     ~ResidualPanEstimator();
-    ResidualPanEstimator(const ResidualPanEstimator&) = delete;
-    ResidualPanEstimator& operator=(const ResidualPanEstimator&) = delete;
+    ResidualPanEstimator(const ResidualPanEstimator &) = delete;
+    ResidualPanEstimator &operator=(const ResidualPanEstimator &) = delete;
 
     // Feed consecutive equirect frames in play order. `gray`: 8-bit single
     // channel, w x h, a 2:1 equirect (any analysis resolution). `gyro`:
@@ -42,17 +42,17 @@ public:
     // The first call just stores the frame; each later call measures the
     // inter-frame forward-hemisphere pan of the gyro-de-rotated sphere and
     // accumulates it.
-    void addFrame(const uint8_t* gray, int w, int h, double tSec, const float gyro[3][3]);
+    void addFrame(const uint8_t *gray, int w, int h, double tSec, const float gyro[3][3]);
 
-    int intervalCount() const;      // measured frame-to-frame intervals
-    double medianMatches() const;   // features surviving per interval (diagnostic)
+    int intervalCount() const;    // measured frame-to-frame intervals
+    double medianMatches() const; // features surviving per interval (diagnostic)
 
     // The raw (un-smoothed) accumulated apparent forward-view pan path, radians,
     // one entry per measured interval. Same length as times(). For diagnostics
     // and PR2's cache.
-    const std::vector<double>& accumulatedYaw() const;
-    const std::vector<double>& accumulatedPitch() const;
-    const std::vector<double>& times() const;
+    const std::vector<double> &accumulatedYaw() const;
+    const std::vector<double> &accumulatedPitch() const;
+    const std::vector<double> &times() const;
 
     // High-pass the accumulated pan path into a correction track: for each
     // interval, dyaw/dpitch = smoothed(path) - path, where the smoothing window

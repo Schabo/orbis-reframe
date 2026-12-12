@@ -110,7 +110,7 @@ struct StabConfig {
     // Fills windows / lock amount for a named mode; leaves axis map / offsets.
     static StabConfig preset(StabMode m);
 
-    bool operator==(const StabConfig& o) const
+    bool operator==(const StabConfig &o) const
     {
         return mode == o.mode && windowYawSec == o.windowYawSec &&
                windowPitchSec == o.windowPitchSec && windowRollSec == o.windowRollSec &&
@@ -121,22 +121,27 @@ struct StabConfig {
                gyroAxes == o.gyroAxes && gyroScale == o.gyroScale &&
                timeOffsetSec == o.timeOffsetSec;
     }
-    bool operator!=(const StabConfig& o) const { return !(*this == o); }
+    bool operator!=(const StabConfig &o) const { return !(*this == o); }
 };
 
 // StabMode <-> stable string tokens, for JSON / config.
-inline const char* stabModeToString(StabMode m)
+inline const char *stabModeToString(StabMode m)
 {
     switch (m) {
-    case StabMode::LeanFollow: return "leanFollow";
-    case StabMode::HorizonLock: return "horizonLock";
-    case StabMode::Custom: return "custom";
-    case StabMode::DirectionLock: return "directionLock";
-    case StabMode::Off: break;
+    case StabMode::LeanFollow:
+        return "leanFollow";
+    case StabMode::HorizonLock:
+        return "horizonLock";
+    case StabMode::Custom:
+        return "custom";
+    case StabMode::DirectionLock:
+        return "directionLock";
+    case StabMode::Off:
+        break;
     }
     return "off";
 }
-inline StabMode stabModeFromString(const std::string& s)
+inline StabMode stabModeFromString(const std::string &s)
 {
     if (s == "leanFollow")
         return StabMode::LeanFollow;
@@ -163,7 +168,7 @@ struct AxisMap {
     }
 };
 // Empty or malformed: identity.
-AxisMap ParseAxisMap(const std::string& s);
+AxisMap ParseAxisMap(const std::string &s);
 
 // Lean-follow "Strength" (0..1) <-> the shared per-axis smoothing window, seconds.
 // The UI exposes one Strength slider instead of three raw windows; this is the
@@ -192,7 +197,7 @@ public:
     // hundred k samples); safe to call again to rebuild on a settings change.
     // A track with < 2 samples, or mode == Off, leaves the stabilizer
     // not-ready (identity).
-    void build(const std::vector<orbiscore::ImuSample>& imu, const StabConfig& cfg);
+    void build(const std::vector<orbiscore::ImuSample> &imu, const StabConfig &cfg);
 
     // As above, on a camera's track lined up with the video by its reader:
     // its axis map, video->IMU offset, capture scale, frame-clock rate and
@@ -212,7 +217,7 @@ public:
     // the track's map. `syncAdjustSec` is added to the track's offset (not to
     // an override): the clip's measured fine-tune (orbiscore::SyncEstimator /
     // stitch::MeasureClipSync), since the file only pins the sync to a few ms.
-    void build(const ImuTrack& track, const StabConfig& cfg, double syncAdjustSec = 0.0);
+    void build(const ImuTrack &track, const StabConfig &cfg, double syncAdjustSec = 0.0);
 
     // How far the camera turned between video times tSec and tSec + dtSec, as
     // a rotation vector (axis * angle, rad) in the body (= stitched sphere)
@@ -252,9 +257,9 @@ public:
     // stabilization and IMU/optical fusion, which produce the
     // track by other means. `tSec` and `qBodyToWorld` must be the same length
     // (>= 2); mode == Off or a length mismatch leaves it not-ready (identity).
-    void buildFromOrientation(const std::vector<double>& tSec,
-                              const std::vector<std::array<double, 4>>& qBodyToWorld,
-                              const StabConfig& cfg);
+    void buildFromOrientation(const std::vector<double> &tSec,
+                              const std::vector<std::array<double, 4>> &qBodyToWorld,
+                              const StabConfig &cfg);
 
     bool ready() const { return m_ready; }
     StabMode mode() const { return m_cfg.mode; }
@@ -272,11 +277,11 @@ public:
 private:
     // Both build()s: `ref` is the track's ImuTrack::orientation (empty:
     // level against the accelerometer, the heading the gyro's alone).
-    void buildTrack(const std::vector<orbiscore::ImuSample>& imu,
-                    const std::vector<OrientationSample>& ref, const StabConfig& cfg);
+    void buildTrack(const std::vector<orbiscore::ImuSample> &imu,
+                    const std::vector<OrientationSample> &ref, const StabConfig &cfg);
     // build(ImuTrack, ...) on a track with an orientation and no samples:
     // the orientation itself (its up and north) is the raw track.
-    void buildOrientationOnly(const std::vector<OrientationSample>& ref, const StabConfig& cfg);
+    void buildOrientationOnly(const std::vector<OrientationSample> &ref, const StabConfig &cfg);
     // m_levelFwd / m_mountLevel from the mount's mean up in the body, the
     // sum of `n` up vectors (unit, or the accelerometer's ~1 g); unchanged
     // when that isn't ~1 per vector.
@@ -284,7 +289,7 @@ private:
 
     bool m_ready = false;
     StabConfig m_cfg;
-    std::vector<double> m_t;                  // sample time, seconds, gyro-relative
+    std::vector<double> m_t;                   // sample time, seconds, gyro-relative
     std::vector<std::array<double, 4>> m_qRaw; // integrated body->world orientation {w,x,y,z}
     // Body direction whose horizontal heading the horizon-lock camera follows:
     // body forward with the mount's mean "up" removed (set by build()).
@@ -295,7 +300,7 @@ private:
     // Device frame clock vs nominal video time: 0 = nominal.
     double m_clockRate = 0.0;
     double m_captureScale = 1.0; // see captureScale()
-    double m_readoutSec = 0.0; // see readoutSec()
+    double m_readoutSec = 0.0;   // see readoutSec()
     // ImuTrack::frameTimes (increasing in both), and the track's own offset
     // they were given with: gyroTime() shifts them by what the offset
     // build() used adds to it (the sync fine-tune, an override).
@@ -346,6 +351,6 @@ private:
 // Convention matches src/export/ReframeRenderer.cpp:  world = Ry(yaw) Rx(pitch) Rz(roll) v .
 
 void YawPitchRollToMatrix(float yaw, float pitch, float roll, float m[3][3]);
-void MatrixToYawPitchRoll(const float m[3][3], float& yaw, float& pitch, float& roll);
+void MatrixToYawPitchRoll(const float m[3][3], float &yaw, float &pitch, float &roll);
 
 } // namespace orbiscore

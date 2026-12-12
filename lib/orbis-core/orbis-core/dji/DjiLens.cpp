@@ -12,7 +12,8 @@ constexpr double kDeg = std::numbers::pi / 180.0;
 
 } // namespace
 
-LensPose DjiLensPose(const DjiDewarp& d) {
+LensPose DjiLensPose(const DjiDewarp &d)
+{
     const Mat3 camFromRig =
         mul(mul(rotY(d.yaw * kDeg), rotZ(d.roll * kDeg)), rotX((d.pitch - 90.0) * kDeg));
     const Mat3 flip = rotZ(std::numbers::pi);
@@ -25,9 +26,10 @@ LensPose DjiLensPose(const DjiDewarp& d) {
     return p;
 }
 
-DjiLens MakeDjiLens(const DjiDewarp& d, int index) {
+DjiLens MakeDjiLens(const DjiDewarp &d, int index)
+{
     DjiLens l;
-    LensCalibExt& e = l.calibration;
+    LensCalibExt &e = l.calibration;
     e.fx = d.fx;
     e.fy = d.fy;
     e.cx = d.cx + index * d.width;

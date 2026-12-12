@@ -26,10 +26,7 @@ Yuv toYuv(float r, float g, float b) // [0,1] rgb
             128.0f + 224.0f * (r - l) / (2.0f * (1.0f - kKr))};
 }
 
-uint8_t clamp8(float v)
-{
-    return static_cast<uint8_t>(std::clamp(std::lround(v), 0L, 255L));
-}
+uint8_t clamp8(float v) { return static_cast<uint8_t>(std::clamp(std::lround(v), 0L, 255L)); }
 
 // The output frame's samples, read and written as values on the 8-bit scale
 // (Y 16-235, as toYuv): NV12's bytes as they are, or P010's 16-bit words
@@ -51,8 +48,7 @@ struct P010Samples {
 };
 
 // Sample x of row `row` (stride in bytes) of a plane of S::T.
-template <typename S>
-typename S::T &at(uint8_t *plane, int stride, int row, int x)
+template <typename S> typename S::T &at(uint8_t *plane, int stride, int row, int x)
 {
     return reinterpret_cast<typename S::T *>(plane + size_t(row) * stride)[x];
 }
@@ -83,8 +79,7 @@ float sampleBilinear(const uint8_t *rgba, int w, int h, double fx, double fy, fl
 
 // fn(begin, end) over rows [y0, y1) in bands of whole `step`s, across the
 // cores; on this thread alone for a small area.
-template <typename Fn>
-void parallelRows(int y0, int y1, int step, int64_t pixels, Fn fn)
+template <typename Fn> void parallelRows(int y0, int y1, int step, int64_t pixels, Fn fn)
 {
     const unsigned hw = std::thread::hardware_concurrency();
     int workers = static_cast<int>(hw == 0 ? 4u : hw);
@@ -152,8 +147,8 @@ void blendYuv(const uint8_t *rgba, int picW, int picH, const inset::Rect &r, flo
 {
     if (r.empty() || opacity <= 0.0f || picW <= 0 || picH <= 0)
         return;
-    const Yuv border = toYuv(((borderRgb >> 16) & 0xff) / 255.0f, ((borderRgb >> 8) & 0xff) / 255.0f,
-                             (borderRgb & 0xff) / 255.0f);
+    const Yuv border = toYuv(((borderRgb >> 16) & 0xff) / 255.0f,
+                             ((borderRgb >> 8) & 0xff) / 255.0f, (borderRgb & 0xff) / 255.0f);
     // Chroma blocks (2x2 luma) touching the rect.
     const int x0 = std::max(0, static_cast<int>(std::floor(r.x)) & ~1);
     const int y0 = std::max(0, static_cast<int>(std::floor(r.y)) & ~1);
@@ -229,7 +224,10 @@ struct InsetCompositor::State {
 };
 
 InsetCompositor::InsetCompositor(std::vector<InsetClipJob> jobs, int outW, int outH, double fps)
-    : m_jobs(std::move(jobs)), m_outW(outW), m_outH(outH), m_fps(fps)
+    : m_jobs(std::move(jobs))
+    , m_outW(outW)
+    , m_outH(outH)
+    , m_fps(fps)
 {
     for (size_t i = 0; i < m_jobs.size(); ++i)
         m_states.push_back(std::make_unique<State>());
@@ -291,8 +289,8 @@ bool InsetCompositor::layerAt(size_t i, const TimelineTime &at, bool nv12, Layer
     if (rect.empty() || look.opacity <= 0.0f)
         return false;
     if (j.still) { // blended, never copied
-        layer = {still.rgba, still.rgba->data(), nullptr, still.width, still.height, rect,
-                 look.opacity, 0};
+        layer = {still.rgba, still.rgba->data(), nullptr, still.width, still.height,
+                 rect,       look.opacity,       0};
         return true;
     }
     if (j.picture) { // a 360 clip's view, rendered at the rect's size
@@ -301,8 +299,9 @@ bool InsetCompositor::layerAt(size_t i, const TimelineTime &at, bool nv12, Layer
             if (!s.picture || !s.picture->open(err, m_cancel)) {
                 const bool cancelled = m_cancel && m_cancel->load();
                 err = j.path + ": " +
-                      (cancelled ? std::string("cancelled")
-                                 : err.empty() ? std::string("can't be read") : err);
+                      (cancelled     ? std::string("cancelled")
+                       : err.empty() ? std::string("can't be read")
+                                     : err);
                 s.picture.reset();
                 s.failed = true;
                 return false;
@@ -316,8 +315,8 @@ bool InsetCompositor::layerAt(size_t i, const TimelineTime &at, bool nv12, Layer
                 err = j.path + ": " + s.picture->lastError();
             return false;
         }
-        layer = {{}, f->rgba.data(), nullptr, f->width, f->height, rect, look.opacity,
-                 j.frame.borderRgb};
+        layer = {{},        f->rgba.data(), nullptr,      f->width,
+                 f->height, rect,           look.opacity, j.frame.borderRgb};
         return true;
     }
     if (!s.reader) {
@@ -443,13 +442,13 @@ bool InsetCompositor::compositeRgb(const TimelineTime &at, uint8_t *rgb, int str
 }
 
 void InsetCompositor::blendRgb(const uint8_t *rgba, int picW, int picH, const inset::Rect &r,
-                               float opacity, uint32_t borderRgb, uint8_t *out, int stride,
-                               int bpp, int outW, int outH)
+                               float opacity, uint32_t borderRgb, uint8_t *out, int stride, int bpp,
+                               int outW, int outH)
 {
     if (r.empty() || opacity <= 0.0f || picW <= 0 || picH <= 0)
         return;
-    const float border[3] = {((borderRgb >> 16) & 0xff) / 255.0f, ((borderRgb >> 8) & 0xff) / 255.0f,
-                             (borderRgb & 0xff) / 255.0f};
+    const float border[3] = {((borderRgb >> 16) & 0xff) / 255.0f,
+                             ((borderRgb >> 8) & 0xff) / 255.0f, (borderRgb & 0xff) / 255.0f};
     const int x0 = std::max(0, static_cast<int>(std::floor(r.x)));
     const int y0 = std::max(0, static_cast<int>(std::floor(r.y)));
     const int x1 = std::min(outW, static_cast<int>(std::ceil(r.x + r.w)) + 1);

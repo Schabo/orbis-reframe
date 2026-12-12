@@ -16,15 +16,53 @@ namespace testtrailer {
 // Little-endian / protobuf writers for building trailer records.
 struct Bytes {
     std::vector<uint8_t> b;
-    Bytes& u8(uint8_t v) { b.push_back(v); return *this; }
-    Bytes& u16(uint16_t v) { for (int i = 0; i < 2; ++i) b.push_back(uint8_t(v >> (8 * i))); return *this; }
-    Bytes& u32(uint32_t v) { for (int i = 0; i < 4; ++i) b.push_back(uint8_t(v >> (8 * i))); return *this; }
-    Bytes& u64(uint64_t v) { for (int i = 0; i < 8; ++i) b.push_back(uint8_t(v >> (8 * i))); return *this; }
-    Bytes& f64(double v) { uint64_t u; std::memcpy(&u, &v, 8); return u64(u); }
-    Bytes& f32(float v) { uint32_t u; std::memcpy(&u, &v, 4); return u32(u); }
-    Bytes& raw(const std::vector<uint8_t>& v) { b.insert(b.end(), v.begin(), v.end()); return *this; }
-    Bytes& str(const std::string& v) { b.insert(b.end(), v.begin(), v.end()); return *this; }
-    Bytes& varint(uint64_t v) {
+    Bytes &u8(uint8_t v)
+    {
+        b.push_back(v);
+        return *this;
+    }
+    Bytes &u16(uint16_t v)
+    {
+        for (int i = 0; i < 2; ++i)
+            b.push_back(uint8_t(v >> (8 * i)));
+        return *this;
+    }
+    Bytes &u32(uint32_t v)
+    {
+        for (int i = 0; i < 4; ++i)
+            b.push_back(uint8_t(v >> (8 * i)));
+        return *this;
+    }
+    Bytes &u64(uint64_t v)
+    {
+        for (int i = 0; i < 8; ++i)
+            b.push_back(uint8_t(v >> (8 * i)));
+        return *this;
+    }
+    Bytes &f64(double v)
+    {
+        uint64_t u;
+        std::memcpy(&u, &v, 8);
+        return u64(u);
+    }
+    Bytes &f32(float v)
+    {
+        uint32_t u;
+        std::memcpy(&u, &v, 4);
+        return u32(u);
+    }
+    Bytes &raw(const std::vector<uint8_t> &v)
+    {
+        b.insert(b.end(), v.begin(), v.end());
+        return *this;
+    }
+    Bytes &str(const std::string &v)
+    {
+        b.insert(b.end(), v.begin(), v.end());
+        return *this;
+    }
+    Bytes &varint(uint64_t v)
+    {
         do {
             uint8_t c = v & 0x7f;
             v >>= 7;
@@ -33,12 +71,16 @@ struct Bytes {
         return *this;
     }
     // Protobuf fields.
-    Bytes& key(uint32_t field, int wt) { return varint((uint64_t(field) << 3) | uint64_t(wt)); }
-    Bytes& pbVarint(uint32_t field, uint64_t v) { return key(field, 0).varint(v); }
-    Bytes& pbDouble(uint32_t field, double v) { return key(field, 1).f64(v); }
-    Bytes& pbFloat(uint32_t field, float v) { return key(field, 5).f32(v); }
-    Bytes& pbBytes(uint32_t field, const std::vector<uint8_t>& v) { return key(field, 2).varint(v.size()).raw(v); }
-    Bytes& pbString(uint32_t field, const std::string& v) {
+    Bytes &key(uint32_t field, int wt) { return varint((uint64_t(field) << 3) | uint64_t(wt)); }
+    Bytes &pbVarint(uint32_t field, uint64_t v) { return key(field, 0).varint(v); }
+    Bytes &pbDouble(uint32_t field, double v) { return key(field, 1).f64(v); }
+    Bytes &pbFloat(uint32_t field, float v) { return key(field, 5).f32(v); }
+    Bytes &pbBytes(uint32_t field, const std::vector<uint8_t> &v)
+    {
+        return key(field, 2).varint(v.size()).raw(v);
+    }
+    Bytes &pbString(uint32_t field, const std::string &v)
+    {
         return pbBytes(field, std::vector<uint8_t>(v.begin(), v.end()));
     }
 };
@@ -47,8 +89,8 @@ struct Bytes {
 // §8): Unix time, 'A' / 'V', latitude and longitude as positive degrees with
 // their hemisphere letters, speed m/s, heading, altitude m.
 inline std::vector<uint8_t> gpsRecord(uint64_t unixMs, char status, double latitude, char ns,
-                                      double longitude, char ew, double speedMps,
-                                      double headingDeg, double altitudeM)
+                                      double longitude, char ew, double speedMps, double headingDeg,
+                                      double altitudeM)
 {
     Bytes r;
     r.u64(unixMs / 1000).u16(uint16_t(unixMs % 1000)).u8(uint8_t(status));
@@ -70,14 +112,14 @@ struct TrailerRecord {
 // table): as the Antigravity A1 writes it, each record at the start of a slot
 // this size and no header after it, the rest of the slot filled with bytes
 // that read as a bogus header.
-inline std::vector<uint8_t> insvTrailer(const std::vector<TrailerRecord>& records,
+inline std::vector<uint8_t> insvTrailer(const std::vector<TrailerRecord> &records,
                                         bool offsetsTable, size_t slotBytes = 0)
 {
     Bytes trailer;
     Bytes footer;
     if (offsetsTable) {
         Bytes table;
-        for (const TrailerRecord& r : records) {
+        for (const TrailerRecord &r : records) {
             const uint32_t offset = uint32_t(trailer.b.size());
             trailer.raw(r.payload);
             if (slotBytes == 0) {
@@ -87,7 +129,10 @@ inline std::vector<uint8_t> insvTrailer(const std::vector<TrailerRecord>& record
                     trailer.u8(0xa5);
             }
             // Table entries spell the id the other way round: {type, format}.
-            table.u8(uint8_t(r.id >> 8)).u8(uint8_t(r.id)).u32(uint32_t(r.payload.size())).u32(offset);
+            table.u8(uint8_t(r.id >> 8))
+                .u8(uint8_t(r.id))
+                .u32(uint32_t(r.payload.size()))
+                .u32(offset);
         }
         table.u8(0).u8(0).u32(0).u32(0); // an empty placeholder, skipped
         trailer.raw(table.b);
@@ -115,7 +160,7 @@ inline std::vector<uint8_t> insvTrailer(const std::vector<TrailerRecord>& record
 // orbiscore::ReadInsvHeldName), naming the file `name`. The `moov` must be the
 // file's last box, as FFmpeg writes it and before a trailer is appended:
 // nothing after it moves, so no chunk offset changes. False otherwise.
-inline bool holdName(const std::string& path, const std::string& name)
+inline bool holdName(const std::string &path, const std::string &name)
 {
     std::vector<uint8_t> file;
     {
@@ -131,7 +176,7 @@ inline bool holdName(const std::string& path, const std::string& name)
         for (int i = 0; i < 4; ++i)
             file[at + i] = uint8_t(v >> (24 - 8 * i));
     };
-    const auto box = [](const char* type, const std::vector<uint8_t>& payload) {
+    const auto box = [](const char *type, const std::vector<uint8_t> &payload) {
         Bytes b;
         const uint32_t n = uint32_t(8 + payload.size());
         b.u8(uint8_t(n >> 24)).u8(uint8_t(n >> 16)).u8(uint8_t(n >> 8)).u8(uint8_t(n));
@@ -165,7 +210,7 @@ inline bool holdName(const std::string& path, const std::string& name)
     }
     grow(moov, held.b.size());
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
-    out.write(reinterpret_cast<const char*>(file.data()), std::streamsize(file.size()));
+    out.write(reinterpret_cast<const char *>(file.data()), std::streamsize(file.size()));
     return bool(out);
 }
 

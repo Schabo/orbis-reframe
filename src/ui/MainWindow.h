@@ -17,26 +17,26 @@
 #include <vector>
 
 #include <orbis-core/stab/GyroStabilizer.h> // orbiscore::GyroStabilizer / StabConfig
-#include <MediaInfo.h>   // camera::MediaInfo
+#include <MediaInfo.h>                      // camera::MediaInfo
 
-#include "PrivacyBlur.h"              // PrivacyBlur
+#include "PrivacyBlur.h" // PrivacyBlur
 #ifdef ORBIS_REFRAME_HAVE_PLATE_SCAN
-#include "PlateScanJob.h"             // platescan::Request, Result, FollowResult
+#include "PlateScanJob.h" // platescan::Request, Result, FollowResult
 #endif
 #ifdef ORBIS_REFRAME_HAVE_TRACKING
-#include "SubjectTrackJob.h"          // subjecttrack::Result
+#include "SubjectTrackJob.h" // subjecttrack::Result
 #endif
-#include "ClipBackend.h"              // ClipBackend
-#include "ShortcutHelp.h"             // KeyHelp
-#include "StabilizerCache.h"          // StabilizerCache
-#include "FrameViewCache.h"           // FrameViewCache
+#include "ClipBackend.h"             // ClipBackend
+#include "ShortcutHelp.h"            // KeyHelp
+#include "StabilizerCache.h"         // StabilizerCache
+#include "FrameViewCache.h"          // FrameViewCache
 #include "ReframeExportController.h" // ReframeExportController::ClipJob
-#include "RenderJobs.h"               // renderjobs::FieldSources
-#include "ExportOptionsDialog.h"      // ExportOptionsDialog::Scope
-#include "../core/ClipItem.h"         // ColorGrade (the copied grade)
-#include "../core/InsetGeometry.h"    // inset::Look (overlays)
-#include "../core/OpenRange.h"        // openrange::Asked (--in / --out)
-#include "../core/ProjectFolder.h"    // projectfolder::LutUse
+#include "RenderJobs.h"              // renderjobs::FieldSources
+#include "ExportOptionsDialog.h"     // ExportOptionsDialog::Scope
+#include "../core/ClipItem.h"        // ColorGrade (the copied grade)
+#include "../core/InsetGeometry.h"   // inset::Look (overlays)
+#include "../core/OpenRange.h"       // openrange::Asked (--in / --out)
+#include "../core/ProjectFolder.h"   // projectfolder::LutUse
 
 class QAction;
 class QTimer;
@@ -99,8 +99,7 @@ class EditToolbar;
 struct Track;
 struct TrackClip;
 
-class MainWindow : public QMainWindow
-{
+class MainWindow : public QMainWindow {
     Q_OBJECT
 
 public:
@@ -381,7 +380,13 @@ private:
     // The playback keys and buttons in the file shown: a frame, a second,
     // its start / end, its highlight marks. False (nothing done) when the
     // timeline is shown.
-    enum class SourceStep { Frame, Second, Edge, Mark, None };
+    enum class SourceStep {
+        Frame,
+        Second,
+        Edge,
+        Mark,
+        None
+    };
     bool stepSource(SourceStep step, int direction);
     void seekSource(qint64 sourceMs, bool pause);
     // Transitions (MainWindowTransitions.cpp). Select the one at the cut
@@ -430,11 +435,13 @@ private:
     // camera and `guard`, if it was made against the calibration its file
     // carries; what a clip whose guard changes to `guard` gets in place of
     // `current` (a clip on the file's stays on it).
-    std::optional<stitch::LensCalibration> storedLensCalibration(
-        const QString &sourcePath, stitch::PreviewStitchConfig::LensGuard guard) const;
-    std::optional<stitch::LensCalibration> lensCalibrationForGuard(
-        const QString &sourcePath, const std::optional<stitch::LensCalibration> &current,
-        stitch::PreviewStitchConfig::LensGuard guard) const;
+    std::optional<stitch::LensCalibration>
+    storedLensCalibration(const QString &sourcePath,
+                          stitch::PreviewStitchConfig::LensGuard guard) const;
+    std::optional<stitch::LensCalibration>
+    lensCalibrationForGuard(const QString &sourcePath,
+                            const std::optional<stitch::LensCalibration> &current,
+                            stitch::PreviewStitchConfig::LensGuard guard) const;
     void openLensCalibration();
     // Privacy blur (Privacy panel): the panel for the clip being edited;
     // every source's blur (and "Show regions" outlines) to playback.
@@ -596,11 +603,9 @@ private:
     // The timeline's rectangle selection: one clip becomes the active one for
     // the panels; several leave no active clip, while the widget keeps the
     // set the menus and Delete work on.
-    void selectTimelineClips(const QVector<int> &mainClipIds,
-                             const QVector<int> &trackClipIds);
+    void selectTimelineClips(const QVector<int> &mainClipIds, const QVector<int> &trackClipIds);
     // Remove the selected clips from the timeline (linked audio included).
-    void removeTimelineClips(const QVector<int> &mainClipIds,
-                             const QVector<int> &trackClipIds);
+    void removeTimelineClips(const QVector<int> &mainClipIds, const QVector<int> &trackClipIds);
     // The same, and their take files go to the trash / are deleted for good
     // after asking. Nothing changes when another clip still uses a file.
     void removeTimelineClipsFromDisk(const QVector<int> &mainClipIds,
@@ -718,9 +723,9 @@ private:
     QList<QShortcut *> m_editorShortcuts;
     QActionGroup *m_previewSize = nullptr;
     bool m_playFromProxies = false; // View ▸ Play from preview files (QSettings player/proxies)
-    QActionGroup *m_proxyGroup = nullptr; // its Never / Always
+    QActionGroup *m_proxyGroup = nullptr;     // its Never / Always
     ProxyOfferBar *m_proxyOfferBar = nullptr; // offers it when the full files are too slow
-    bool m_proxyOfferAnswered = false; // Not now: not again this session
+    bool m_proxyOfferAnswered = false;        // Not now: not again this session
 
     ClipBackend m_clipBackend;
     EquirectViewportWindow *m_viewport = nullptr;
@@ -739,13 +744,13 @@ private:
     QHash<QString, int> m_audioTrackCounts; // source path -> audio stream count
     ColourPanel *m_colourPanel = nullptr;
     ClipEffectsPanel *m_clipEffectsPanel = nullptr;
-    OverlayPanel *m_overlayPanel = nullptr;        // overlay videos
+    OverlayPanel *m_overlayPanel = nullptr;            // overlay videos
     AnimationPanel *m_overlayAnimationPanel = nullptr; // ... how they come and go
-    TitleTextPanel *m_titleTextPanel = nullptr;     // the Overlay tab: a title's text
-    TitleLookPanel *m_titleLookPanel = nullptr;     // ... and how it's drawn
-    AnimationPanel *m_titleAnimationPanel = nullptr; // ... how it comes and goes
-    OverlayPanel *m_titlePlacementPanel = nullptr;  // ... and its position and timing
-    TransitionPanel *m_transitionPanel = nullptr;   // the selected transition
+    TitleTextPanel *m_titleTextPanel = nullptr;        // the Overlay tab: a title's text
+    TitleLookPanel *m_titleLookPanel = nullptr;        // ... and how it's drawn
+    AnimationPanel *m_titleAnimationPanel = nullptr;   // ... how it comes and goes
+    OverlayPanel *m_titlePlacementPanel = nullptr;     // ... and its position and timing
+    TransitionPanel *m_transitionPanel = nullptr;      // the selected transition
     MediaInfoPanel *m_mediaInfoPanel = nullptr;
     QHash<QString, camera::MediaInfo> m_mediaInfo; // source path -> probe
     // Source path -> recording start (recordedTimes), also when unknown: a
@@ -760,9 +765,9 @@ private:
     Autosave *m_autosave = nullptr; // the recovery file of unsaved changes
     Timeline *m_timeline = nullptr;
     int m_clipId = 0;
-    int m_selectedTrackClipId = -1; // an audio clip selected on the timeline
-    int m_selectedClipId = 0;       // a video clip selected on the timeline
-    int m_selectedTransition = 0;   // a transition selected: the clip before its cut
+    int m_selectedTrackClipId = -1;           // an audio clip selected on the timeline
+    int m_selectedClipId = 0;                 // a video clip selected on the timeline
+    int m_selectedTransition = 0;             // a transition selected: the clip before its cut
     std::unique_ptr<TrackFiles> m_trackFiles; // audio files and overlay videos onto tracks
     WaveformCache *m_waveforms = nullptr;
     ClipFactsCache *m_clipFacts = nullptr; // each 360 file's guard profiles and marks
@@ -788,18 +793,18 @@ private:
     // The background sync / seam measurements. A result that lands while
     // playing is applied at the next pause (the re-stitch is a seek).
     ClipMeasurements *m_measurements = nullptr;
-    bool m_playing = false;    // the controller's playingChanged
-    double m_previewRate = 1.0; // the player bar's speed; the sound plays at 1x only
-    bool m_fullScreen = false;  // setFullScreenView()
-    bool m_wasMaximized = false; // before full screen
-    bool m_startMaximized = false; // saved state, applied after show()
+    bool m_playing = false;          // the controller's playingChanged
+    double m_previewRate = 1.0;      // the player bar's speed; the sound plays at 1x only
+    bool m_fullScreen = false;       // setFullScreenView()
+    bool m_wasMaximized = false;     // before full screen
+    bool m_startMaximized = false;   // saved state, applied after show()
     bool m_restartRequested = false; // View ▸ Graphics card: Restart now
     // The window's size and place while it's neither maximized nor in full
     // screen; the next start applies them before a saved maximized state.
     QRect m_normalGeometry;
     QTimer *m_normalGeometryTimer = nullptr; // commits a move or resize after it settles
-    QTimer *m_playerBarHide = nullptr; // full screen: hides the player bar
-    QTimer *m_mediaCheck = nullptr; // recheckMissingMedia() while the app is in front
+    QTimer *m_playerBarHide = nullptr;       // full screen: hides the player bar
+    QTimer *m_mediaCheck = nullptr;          // recheckMissingMedia() while the app is in front
     // A sync / seam result arrived while playing; applied on the next pause.
     bool m_measuredWhilePlaying = false;
     // The file previewed (previewMedia; empty: the timeline is shown), its
@@ -826,7 +831,7 @@ private:
     // Audio playback -- a slave of m_controller's clock, not a separate
     // playback path; see AudioPlayer's own comment.
     AudioPlayer *m_audioPlayer = nullptr;
-    bool m_noSoundNoticeShown = false; // "No sound output found", once a session
+    bool m_noSoundNoticeShown = false;  // "No sound output found", once a session
     QSet<QString> m_gpuFallbackNoticed; // files said to play slowly, once a session each
     QAction *m_exportAction = nullptr;
     // The clip under the playhead, remembered so the export can re-open it
@@ -844,7 +849,7 @@ private:
     QString m_plateJobSource;
     int m_plateJobClipId = 0;
     qint64 m_plateJobFromMs = 0, m_plateJobToMs = 0;
-    bool m_plateSelecting = false;       // "Blur a plate…" is waiting for its box
+    bool m_plateSelecting = false;   // "Blur a plate…" is waiting for its box
     bool m_showPlateRegions = false; // Privacy panel "Show regions" (a view setting)
     bool m_trackSelecting = false;
     // Last playhead position, in the current clip's source time, so the
@@ -865,10 +870,10 @@ private:
     // menu, a clip menu's selection, or the Reframe section); kept for the
     // session, not in the project.
     QVector<ReframeKey> m_copiedReframeKeys;
-    QString m_lastLutDir; // where Load LUT... last found one
+    QString m_lastLutDir;                              // where Load LUT... last found one
     std::optional<orbiscore::StabConfig> m_copiedStab; // Copy / Paste stabilization
     QString m_copiedStabSource;                        // ... and the file it was copied from
-    QList<KeyHelp> m_keyHelp; // shortcuts made by addKey(), in order
+    QList<KeyHelp> m_keyHelp;                          // shortcuts made by addKey(), in order
     QAction *m_redoAction = nullptr;
     // Reframe authoring armed (drag/zoom writes a keyframe); viewport drag in
     // progress (suspend pushing the sampled pose).

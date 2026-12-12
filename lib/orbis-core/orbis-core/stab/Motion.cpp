@@ -16,31 +16,31 @@ namespace {
 
 using V3 = std::array<double, 3>;
 
-double dot(const V3& a, const V3& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-V3 cross(const V3& a, const V3& b)
+double dot(const V3 &a, const V3 &b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+V3 cross(const V3 &a, const V3 &b)
 {
     return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
 }
-V3 scaled(const V3& a, double s) { return {a[0] * s, a[1] * s, a[2] * s}; }
-V3 minus(const V3& a, const V3& b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
-V3 normalized(const V3& a)
+V3 scaled(const V3 &a, double s) { return {a[0] * s, a[1] * s, a[2] * s}; }
+V3 minus(const V3 &a, const V3 &b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
+V3 normalized(const V3 &a)
 {
     const double m = std::sqrt(dot(a, a));
     return m > 0.0 ? scaled(a, 1.0 / m) : a;
 }
 // `a` with its part along unit `n` taken out, normalized.
-V3 across(const V3& a, const V3& n) { return normalized(minus(a, scaled(n, dot(a, n)))); }
+V3 across(const V3 &a, const V3 &n) { return normalized(minus(a, scaled(n, dot(a, n)))); }
 
 using M3 = std::array<V3, 3>;
 // The body->world matrix of a unit {w,x,y,z}.
-M3 matrixOf(const std::array<double, 4>& q)
+M3 matrixOf(const std::array<double, 4> &q)
 {
     double m[3][3];
     QuatToMatrix(q.data(), m);
     return {V3{m[0][0], m[0][1], m[0][2]}, V3{m[1][0], m[1][1], m[1][2]},
             V3{m[2][0], m[2][1], m[2][2]}};
 }
-V3 transposedTimes(const M3& m, const V3& v)
+V3 transposedTimes(const M3 &m, const V3 &v)
 {
     return {m[0][0] * v[0] + m[1][0] * v[1] + m[2][0] * v[2],
             m[0][1] * v[0] + m[1][1] * v[1] + m[2][1] * v[2],
@@ -60,7 +60,7 @@ constexpr double kMinTurnRms = 0.02;
 
 } // namespace
 
-MotionTrack BuildMotion(const ImuTrack& track, const std::function<bool()>& stop)
+MotionTrack BuildMotion(const ImuTrack &track, const std::function<bool()> &stop)
 {
     MotionTrack out;
     // Asked between the steps, and every few thousand rounds of a loop.
@@ -72,7 +72,7 @@ MotionTrack BuildMotion(const ImuTrack& track, const std::function<bool()>& stop
     if (track.samples.size() < 2 && !orientationOnly)
         return out;
     const bool anyAccel =
-        std::any_of(track.samples.begin(), track.samples.end(), [](const ImuSample& x) {
+        std::any_of(track.samples.begin(), track.samples.end(), [](const ImuSample &x) {
             return x.accel[0] != 0.0 || x.accel[1] != 0.0 || x.accel[2] != 0.0;
         });
     if (!anyAccel && !orientationOnly)
@@ -87,21 +87,21 @@ MotionTrack BuildMotion(const ImuTrack& track, const std::function<bool()>& stop
 
     std::vector<ImuSample> s = track.samples;
     std::sort(s.begin(), s.end(),
-              [](const ImuSample& a, const ImuSample& b) { return a.timestamp < b.timestamp; });
+              [](const ImuSample &a, const ImuSample &b) { return a.timestamp < b.timestamp; });
     const AxisMap axes = ParseAxisMap(track.axisMap);
     const double t0 = s.empty() ? 0.0 : static_cast<double>(s.front().timestamp);
-    const auto videoTime = [&](const ImuSample& x) {
+    const auto videoTime = [&](const ImuSample &x) {
         return level.videoTime((static_cast<double>(x.timestamp) - t0) * 1e-6);
     };
     // The orientation's span in video time (its times are relative to its
     // earliest sample).
     double oStart = 0.0, oEnd = 0.0;
     if (orientationOnly) {
-        const auto [lo, hi] = std::minmax_element(
-            track.orientation.begin(), track.orientation.end(),
-            [](const OrientationSample& a, const OrientationSample& b) {
-                return a.timestamp < b.timestamp;
-            });
+        const auto [lo, hi] =
+            std::minmax_element(track.orientation.begin(), track.orientation.end(),
+                                [](const OrientationSample &a, const OrientationSample &b) {
+                                    return a.timestamp < b.timestamp;
+                                });
         oStart = level.videoTime(0.0);
         oEnd = level.videoTime(static_cast<double>(hi->timestamp - lo->timestamp) * 1e-6);
     }
@@ -215,10 +215,10 @@ MotionTrack BuildMotion(const ImuTrack& track, const std::function<bool()>& stop
             const double along = c1 * c1 * s11 + 2.0 * c1 * c2 * s12 + c2 * c2 * s22;
             const double fit = along > 0.0 ? (c1 * s1t + c2 * s2t) / std::sqrt(along * stt) : 0.0;
             if (fit >= kMinTravelFit) {
-                right = normalized(scaled({c1 * forward[0] + c2 * right[0],
-                                           c1 * forward[1] + c2 * right[1],
-                                           c1 * forward[2] + c2 * right[2]},
-                                          -1.0));
+                right = normalized(
+                    scaled({c1 * forward[0] + c2 * right[0], c1 * forward[1] + c2 * right[1],
+                            c1 * forward[2] + c2 * right[2]},
+                           -1.0));
                 forward = cross(meanUp, right);
                 out.travelFit = fit;
             }

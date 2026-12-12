@@ -18,15 +18,15 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
-    do {                                                                                            \
-        if (!(cond)) {                                                                              \
+#define CHECK(cond)                                                                                \
+    do {                                                                                           \
+        if (!(cond)) {                                                                             \
             std::fprintf(stderr, "%s:%d: CHECK(%s) failed\n", __FILE__, __LINE__, #cond);          \
-            ++g_failures;                                                                           \
-        }                                                                                           \
+            ++g_failures;                                                                          \
+        }                                                                                          \
     } while (0)
 
-bool contains(const std::string& s, const std::string& part)
+bool contains(const std::string &s, const std::string &part)
 {
     return s.find(part) != std::string::npos;
 }
@@ -34,9 +34,12 @@ bool contains(const std::string& s, const std::string& part)
 // `count` grey frames, 1000/30 ms apart, level.
 class BlankFrames : public privacy::FrameSource {
 public:
-    explicit BlankFrames(int count) : m_count(count) {}
+    explicit BlankFrames(int count)
+        : m_count(count)
+    {
+    }
 
-    bool next(int64_t& tMs, float level[9], std::string&) override
+    bool next(int64_t &tMs, float level[9], std::string &) override
     {
         if (m_frame >= m_count)
             return false;
@@ -46,8 +49,8 @@ public:
             level[i] = i % 4 == 0 ? 1.0f : 0.0f;
         return true;
     }
-    bool render(int canvasW, int canvasH, const std::vector<privacy::ScanView>&, std::vector<uint8_t>& rgba,
-                std::string&) override
+    bool render(int canvasW, int canvasH, const std::vector<privacy::ScanView> &,
+                std::vector<uint8_t> &rgba, std::string &) override
     {
         rgba.assign(size_t(canvasW) * canvasH * 4, 114);
         return true;
@@ -69,7 +72,7 @@ privacy::ScanParams params()
     return p;
 }
 
-const char* kHeads[3] = {"out0", "out1", "out2"};
+const char *kHeads[3] = {"out0", "out1", "out2"};
 
 void testControl()
 {
@@ -120,7 +123,8 @@ void testFollowFault()
     std::string err;
     CHECK(s.init(params(), err));
     orbiscore::BlurQuad seed;
-    const float corners[4][3] = {{-0.05f, 0.02f, -1}, {0.05f, 0.02f, -1}, {0.05f, -0.02f, -1}, {-0.05f, -0.02f, -1}};
+    const float corners[4][3] = {
+        {-0.05f, 0.02f, -1}, {0.05f, 0.02f, -1}, {0.05f, -0.02f, -1}, {-0.05f, -0.02f, -1}};
     for (int c = 0; c < 4; ++c)
         for (int i = 0; i < 3; ++i)
             seed.corner[c][i] = corners[c][i];
@@ -150,7 +154,8 @@ void testMissingHead()
     std::ofstream(p) << param;
     std::string bin = PLATE_MODEL_PARAM;
     bin = bin.substr(0, bin.size() - 6) + ".bin";
-    std::filesystem::copy_file(bin, dir / "renamed.ncnn.bin", std::filesystem::copy_options::overwrite_existing);
+    std::filesystem::copy_file(bin, dir / "renamed.ncnn.bin",
+                               std::filesystem::copy_options::overwrite_existing);
 
     privacy::ScanParams sp = params();
     sp.modelParam = p.string();

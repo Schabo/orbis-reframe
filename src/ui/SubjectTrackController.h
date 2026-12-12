@@ -7,7 +7,7 @@
 #include <functional>
 #include <memory>
 
-#include "SubjectTrackJob.h"       // subjecttrack::Request, Result
+#include "SubjectTrackJob.h"      // subjecttrack::Request, Result
 #include "../core/ReframeTrack.h" // ReframePose
 
 class QThread;

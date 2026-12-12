@@ -48,22 +48,19 @@ struct ImageTurnTracker::Impl {
     std::vector<ImageTurn> turns;
 };
 
-ImageTurnTracker::ImageTurnTracker() : m(std::make_unique<Impl>()) {}
+ImageTurnTracker::ImageTurnTracker()
+    : m(std::make_unique<Impl>())
+{
+}
 ImageTurnTracker::~ImageTurnTracker() = default;
 
-void ImageTurnTracker::beginWindow()
-{
-    m->havePrev = false;
-}
+void ImageTurnTracker::beginWindow() { m->havePrev = false; }
 
-const std::vector<ImageTurn>& ImageTurnTracker::turns() const
-{
-    return m->turns;
-}
+const std::vector<ImageTurn> &ImageTurnTracker::turns() const { return m->turns; }
 
-void ImageTurnTracker::addFrame(const uint8_t* gray, int w, int h, double tSec)
+void ImageTurnTracker::addFrame(const uint8_t *gray, int w, int h, double tSec)
 {
-    const cv::Mat cur = cv::Mat(h, w, CV_8UC1, const_cast<uint8_t*>(gray)).clone();
+    const cv::Mat cur = cv::Mat(h, w, CV_8UC1, const_cast<uint8_t *>(gray)).clone();
     if (!m->havePrev || cur.size() != m->prev.size()) {
         m->prev = cur;
         m->prevT = tSec;
@@ -118,7 +115,8 @@ void ImageTurnTracker::addFrame(const uint8_t* gray, int w, int h, double tSec)
         for (size_t i = 0; i < a.size(); ++i) {
             double e = 0;
             for (int r = 0; r < 3; ++r) {
-                const double ra = R[3 * r] * a[i][0] + R[3 * r + 1] * a[i][1] + R[3 * r + 2] * a[i][2];
+                const double ra =
+                    R[3 * r] * a[i][0] + R[3 * r + 1] * a[i][1] + R[3 * r + 2] * a[i][2];
                 e += (ra - b[i][r]) * (ra - b[i][r]);
             }
             miss[i] = std::sqrt(e);
@@ -139,7 +137,7 @@ void ImageTurnTracker::addFrame(const uint8_t* gray, int w, int h, double tSec)
     t.t0 = t0;
     t.t1 = tSec;
     rotationVector(R, t.rot);
-    for (double& v : t.rot)
+    for (double &v : t.rot)
         v = -v;
     m->turns.push_back(t);
 }

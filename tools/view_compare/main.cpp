@@ -48,8 +48,8 @@ bool g_seamFlow = true;           // --no-seam-flow turns it off
 
 // One NV12 render of the frame at `atMs`: fused (eqW unused) or via an eqW
 // equirect. `p010`: the fused render as P010.
-std::vector<uint8_t> renderView(const std::string& path, int64_t atMs, bool fused, int eqW,
-                                const view::Pose& pose, bool p010 = false)
+std::vector<uint8_t> renderView(const std::string &path, int64_t atMs, bool fused, int eqW,
+                                const view::Pose &pose, bool p010 = false)
 {
     stitch::NativeStitchSource src;
     stitch::PreviewStitchConfig cfg;
@@ -94,7 +94,7 @@ struct DepthCheck {
     int maxDiff8 = 0;
     double fineShare = 0.0;
 };
-DepthCheck checkP010(const std::vector<uint8_t>& p010, const std::vector<uint8_t>& nv12)
+DepthCheck checkP010(const std::vector<uint8_t> &p010, const std::vector<uint8_t> &nv12)
 {
     DepthCheck c;
     const size_t n = nv12.size();
@@ -116,7 +116,7 @@ DepthCheck checkP010(const std::vector<uint8_t>& p010, const std::vector<uint8_t
     return c;
 }
 
-double psnrY(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b)
+double psnrY(const std::vector<uint8_t> &a, const std::vector<uint8_t> &b)
 {
     double se = 0.0;
     for (int i = 0; i < kW * kH; ++i) {
@@ -128,7 +128,7 @@ double psnrY(const std::vector<uint8_t>& a, const std::vector<uint8_t>& b)
 }
 
 // Mean |grad Y| over the interior -- a crude but monotone sharpness figure.
-double sharpness(const std::vector<uint8_t>& y)
+double sharpness(const std::vector<uint8_t> &y)
 {
     double sum = 0.0;
     for (int r = 1; r < kH - 1; ++r)
@@ -155,7 +155,7 @@ const char kUsage[] =
 
 } // namespace
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
@@ -194,8 +194,7 @@ int main(int argc, char** argv)
                 g_colour.logRatio[k] = std::log1p(v[k] * 0.01);
                 g_colour.slope[k] = v[3 + k] * 0.01;
             }
-        }
-        else
+        } else
             clip = a;
     }
     if (clip.empty()) {
@@ -204,7 +203,7 @@ int main(int argc, char** argv)
     }
 
     struct Pose {
-        const char* name;
+        const char *name;
         view::Pose p;
     };
     const float deg = std::numbers::pi_v<float> / 180.0f;
@@ -229,12 +228,13 @@ int main(int argc, char** argv)
         {"panini_p100", {0.0f, 0.0f, 0.0f, vert(100.0f, 1.0f, 1.0f), 1.0f, 1.0f}},
         // Fisheye: half way there on a Natural view, the equidistant fisheye,
         // and the mirror ball, its disc on black.
-        {"natfish_f50", {20.0f * deg, -10.0f * deg, 0.0f, vert(110.0f, 1.0f, 1.0f), 1.0f, 1.0f, 0.5f}},
+        {"natfish_f50",
+         {20.0f * deg, -10.0f * deg, 0.0f, vert(110.0f, 1.0f, 1.0f), 1.0f, 1.0f, 0.5f}},
         {"fisheye_f100", {0.0f, 0.0f, 0.0f, vert(100.0f, 1.0f), 1.0f, 0.0f, 1.0f}},
         {"mirror_f200", {0.0f, 0.0f, 0.0f, vert(200.0f, 1.0f), 1.0f, 0.0f, 2.0f}},
     };
     struct Path {
-        const char* name;
+        const char *name;
         bool fused;
         int eqW;
     };
@@ -246,25 +246,24 @@ int main(int argc, char** argv)
     std::printf("%s @ %lld ms, %dx%d view; reference = eq %d\n", clip.c_str(),
                 static_cast<long long>(atMs), kW, kH, kRefEq);
     bool depthOk = true;
-    for (const Pose& pose : poses) {
+    for (const Pose &pose : poses) {
         const std::vector<uint8_t> ref = renderView(clip, atMs, false, kRefEq, pose.p);
         if (ref.empty())
             return 1;
-        std::printf("\n  %-12s  eq%d        sharpness %5.2f\n", pose.name, kRefEq,
-                    sharpness(ref));
-        auto dump = [&](const char* name, const std::vector<uint8_t>& img) {
+        std::printf("\n  %-12s  eq%d        sharpness %5.2f\n", pose.name, kRefEq, sharpness(ref));
+        auto dump = [&](const char *name, const std::vector<uint8_t> &img) {
             if (outDir.empty())
                 return;
             std::ofstream(outDir + "/" + pose.name + "_" + name + ".nv12", std::ios::binary)
-                .write(reinterpret_cast<const char*>(img.data()), std::streamsize(img.size()));
+                .write(reinterpret_cast<const char *>(img.data()), std::streamsize(img.size()));
         };
         dump("eq7680", ref);
-        for (const Path& p : paths) {
+        for (const Path &p : paths) {
             const std::vector<uint8_t> img = renderView(clip, atMs, p.fused, p.eqW, pose.p);
             if (img.empty())
                 return 1;
-            std::printf("  %-12s  %-11s  sharpness %5.2f  PSNR-Y vs ref %5.1f dB\n", "",
-                        p.name, sharpness(img), psnrY(img, ref));
+            std::printf("  %-12s  %-11s  sharpness %5.2f  PSNR-Y vs ref %5.1f dB\n", "", p.name,
+                        sharpness(img), psnrY(img, ref));
             dump(p.name, img);
             if (!p.fused)
                 continue;
@@ -281,7 +280,7 @@ int main(int argc, char** argv)
                         "", "fused P010", c.maxDiff8, 100.0 * c.fineShare, ok ? "ok" : "FAIL");
             if (!outDir.empty())
                 std::ofstream(outDir + "/" + pose.name + "_fused.p010", std::ios::binary)
-                    .write(reinterpret_cast<const char*>(deep.data()),
+                    .write(reinterpret_cast<const char *>(deep.data()),
                            std::streamsize(deep.size()));
         }
         std::fflush(stdout);

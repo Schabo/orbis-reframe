@@ -8,10 +8,7 @@
 namespace titlepresets {
 namespace {
 
-QString tr(const char *text)
-{
-    return QCoreApplication::translate("TitlePresets", text);
-}
+QString tr(const char *text) { return QCoreApplication::translate("TitlePresets", text); }
 
 inset::Look at(float x, float y, float size)
 {
@@ -106,8 +103,7 @@ QList<Preset> make()
     list.push_back(lower);
 
     Preset bar{QStringLiteral("lower-third-bar"), tr("Lower third, bar"),
-               tr("One line in the lower left on a solid coloured bar.") + QLatin1Char(' ') +
-                   hint};
+               tr("One line in the lower left on a solid coloured bar.") + QLatin1Char(' ') + hint};
     bar.style.text = tr("Name");
     bar.style.align = title::Align::Left;
     bar.style.letterSpacing = 0.03f;
@@ -188,8 +184,8 @@ QList<Preset> make()
     const QString gpsHint = tr("The values come from the GPS track of the clip under it, where "
                                "the camera recorded one; without one they show --.");
     Preset speed{QStringLiteral("speed"), tr("Speed"),
-                 tr("The speed in the lower left, running as the clip plays.") +
-                     QLatin1Char(' ') + gpsHint + QLatin1Char(' ') + hint};
+                 tr("The speed in the lower left, running as the clip plays.") + QLatin1Char(' ') +
+                     gpsHint + QLatin1Char(' ') + hint};
     speed.style.text = title::kSpeedField;
     speed.style.align = title::Align::Left;
     speed.style.shadow = softShadow(0.7f, 0.05f, 0.06f);

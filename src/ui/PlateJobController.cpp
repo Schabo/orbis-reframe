@@ -2,7 +2,10 @@
 
 #include <QThread>
 
-PlateJobController::PlateJobController(QObject *parent) : QObject(parent) {}
+PlateJobController::PlateJobController(QObject *parent)
+    : QObject(parent)
+{
+}
 
 PlateJobController::~PlateJobController()
 {
@@ -13,18 +16,20 @@ PlateJobController::~PlateJobController()
     }
 }
 
-template <typename Job, typename Done>
-void PlateJobController::launch(Job job, Done done)
+template <typename Job, typename Done> void PlateJobController::launch(Job job, Done done)
 {
     m_stop = false;
     m_thread = QThread::create([this, job, done] {
         auto r = job();
-        QMetaObject::invokeMethod(this, [this, r, done] {
-            m_thread->wait(); // its function has just returned
-            m_thread->deleteLater();
-            m_thread = nullptr;
-            done(r);
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            this,
+            [this, r, done] {
+                m_thread->wait(); // its function has just returned
+                m_thread->deleteLater();
+                m_thread = nullptr;
+                done(r);
+            },
+            Qt::QueuedConnection);
     });
     m_thread->start();
 }
@@ -35,10 +40,13 @@ bool PlateJobController::startScan(const platescan::Request &req)
         return false;
     m_following = false;
     auto progress = [this](int64_t tMs, double fps) {
-        QMetaObject::invokeMethod(this, [this, tMs, fps] {
-            if (m_thread)
-                emit scanProgress(tMs, fps);
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            this,
+            [this, tMs, fps] {
+                if (m_thread)
+                    emit scanProgress(tMs, fps);
+            },
+            Qt::QueuedConnection);
     };
     launch(
         [this, req, progress] {
@@ -55,10 +63,13 @@ bool PlateJobController::startFollow(const platescan::Request &req, const orbisc
         return false;
     m_following = true;
     auto progress = [this](int64_t tMs, bool backward) {
-        QMetaObject::invokeMethod(this, [this, tMs, backward] {
-            if (m_thread)
-                emit followProgress(tMs, backward);
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            this,
+            [this, tMs, backward] {
+                if (m_thread)
+                    emit followProgress(tMs, backward);
+            },
+            Qt::QueuedConnection);
     };
     launch(
         [this, req, seed, backToMs, progress] {

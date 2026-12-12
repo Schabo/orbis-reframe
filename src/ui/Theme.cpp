@@ -145,7 +145,9 @@ const QHash<QString, Member> &tokenMembers()
 // cached by size and colour, so a theme change just makes new ones.
 class TintedSvgEngine : public QIconEngine {
 public:
-    TintedSvgEngine(const QString &name, IconTone tone) : m_name(name), m_tone(tone)
+    TintedSvgEngine(const QString &name, IconTone tone)
+        : m_name(name)
+        , m_tone(tone)
     {
         QFile f(QStringLiteral(":/icons/%1.svg").arg(name));
         if (f.open(QIODevice::ReadOnly))
@@ -237,7 +239,11 @@ QString cssColor(const QColor &c)
 {
     if (c.alpha() == 255)
         return c.name();
-    return QStringLiteral("rgba(%1, %2, %3, %4)").arg(c.red()).arg(c.green()).arg(c.blue()).arg(c.alpha());
+    return QStringLiteral("rgba(%1, %2, %3, %4)")
+        .arg(c.red())
+        .arg(c.green())
+        .arg(c.blue())
+        .arg(c.alpha());
 }
 
 // A bundled icon in one colour as an SVG file, for the stylesheet's image
@@ -334,7 +340,7 @@ void apply(QApplication &app, const Theme &theme)
         pal.setColor(QPalette::Disabled, role, c.textDisabled);
     QApplication::setPalette(pal);
     app.setStyleSheet(styleSheet(c));
-    emit notifier()->changed();
+    emit notifier() -> changed();
 }
 
 QIcon icon(const QString &name, IconTone tone) { return QIcon(new TintedSvgEngine(name, tone)); }

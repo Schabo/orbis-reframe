@@ -18,10 +18,10 @@ struct Q {
     double w = 1, x = 0, y = 0, z = 0;
 };
 
-Q toQ(const std::array<double, 4>& a) { return {a[0], a[1], a[2], a[3]}; }
-std::array<double, 4> fromQ(const Q& q) { return {q.w, q.x, q.y, q.z}; }
+Q toQ(const std::array<double, 4> &a) { return {a[0], a[1], a[2], a[3]}; }
+std::array<double, 4> fromQ(const Q &q) { return {q.w, q.x, q.y, q.z}; }
 
-Q qmul(const Q& a, const Q& b)
+Q qmul(const Q &a, const Q &b)
 {
     return {a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
             a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
@@ -29,9 +29,9 @@ Q qmul(const Q& a, const Q& b)
             a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w};
 }
 
-Q qconj(const Q& q) { return {q.w, -q.x, -q.y, -q.z}; }
+Q qconj(const Q &q) { return {q.w, -q.x, -q.y, -q.z}; }
 
-double qdot(const Q& a, const Q& b) { return a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z; }
+double qdot(const Q &a, const Q &b) { return a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z; }
 
 Q qnorm(Q q)
 {
@@ -41,7 +41,7 @@ Q qnorm(Q q)
     return {q.w / n, q.x / n, q.y / n, q.z / n};
 }
 
-Q qneg(const Q& q) { return {-q.w, -q.x, -q.y, -q.z}; }
+Q qneg(const Q &q) { return {-q.w, -q.x, -q.y, -q.z}; }
 
 // exp map: rotation vector (axis * angle, rad) -> unit quaternion.
 Q qexp(double rx, double ry, double rz)
@@ -71,7 +71,7 @@ Q qslerp(Q a, Q b, double t)
 }
 
 // Row-major matrix for `world = M v`.
-void qToMat(const Q& q, double m[3][3]) { QuatToMatrix(q.w, q.x, q.y, q.z, m); }
+void qToMat(const Q &q, double m[3][3]) { QuatToMatrix(q.w, q.x, q.y, q.z, m); }
 
 // Rotation matrix (row-major, world = M v) -> unit quaternion (Shepperd).
 Q matToQ(const double m[3][3])
@@ -95,7 +95,7 @@ Q matToQ(const double m[3][3])
 }
 
 // Decompose to the renderer's convention:  M == Ry(yaw) Rx(pitch) Rz(roll).
-void matYPR(const double m[3][3], double& yaw, double& pitch, double& roll)
+void matYPR(const double m[3][3], double &yaw, double &pitch, double &roll)
 {
     pitch = std::asin(std::clamp(-m[1][2], -1.0, 1.0));
     roll = std::atan2(m[1][0], m[1][1]);
@@ -110,14 +110,14 @@ Q qFromYPR(double yaw, double pitch, double roll)
     return qnorm(qmul(qmul(qy, qx), qz)); // Ry * Rx * Rz
 }
 
-void qDecomposeYPR(const Q& q, double& yaw, double& pitch, double& roll)
+void qDecomposeYPR(const Q &q, double &yaw, double &pitch, double &roll)
 {
     double m[3][3];
     qToMat(q, m);
     matYPR(m, yaw, pitch, roll);
 }
 
-Q sampleTrack(const std::vector<double>& ts, const std::vector<std::array<double, 4>>& qs, double t)
+Q sampleTrack(const std::vector<double> &ts, const std::vector<std::array<double, 4>> &qs, double t)
 {
     if (qs.empty())
         return {};
@@ -135,7 +135,7 @@ Q sampleTrack(const std::vector<double>& ts, const std::vector<std::array<double
     return qslerp(toQ(qs[lo]), toQ(qs[hi]), f);
 }
 
-size_t lowerBound(const std::vector<double>& ts, double v)
+size_t lowerBound(const std::vector<double> &ts, double v)
 {
     size_t a = 0, b = ts.size();
     while (a < b) {
@@ -163,8 +163,8 @@ struct BiasFit {
     double gw[3] = {0, 1, 0};
 };
 
-BiasFit fitGyroBias(const std::vector<std::array<double, 3>>& rate, const std::vector<double>& dt,
-                    const std::vector<std::array<double, 3>>& up, const std::vector<size_t>& sel)
+BiasFit fitGyroBias(const std::vector<std::array<double, 3>> &rate, const std::vector<double> &dt,
+                    const std::vector<std::array<double, 3>> &up, const std::vector<size_t> &sel)
 {
     BiasFit fit;
     const size_t m = sel.size();
@@ -179,26 +179,26 @@ BiasFit fitGyroBias(const std::vector<std::array<double, 3>>& rate, const std::v
     for (size_t i = 1; i < rate.size(); ++i) {
         if (dt[i] <= 0.0 || dt[i] >= 0.2)
             continue;
-        auto& bl = blk[i / kBlock];
+        auto &bl = blk[i / kBlock];
         for (int a = 0; a < 3; ++a)
             bl[a] += rate[i][a] * dt[i];
         bl[3] += dt[i];
     }
     // World up (unit, R u) at each selected sample (taken at the end of its
     // block) for bias b, minus their mean; returns the cost, mean in g.
-    auto eval = [&](const double b[3], std::vector<double>& r, double g[3]) {
+    auto eval = [&](const double b[3], std::vector<double> &r, double g[3]) {
         r.assign(3 * m, 0.0);
         Q q{1, 0, 0, 0};
         size_t k = 0;
         for (size_t j = 0; j < nb && k < m; ++j) {
-            const auto& bl = blk[j];
+            const auto &bl = blk[j];
             q = qnorm(qmul(q, Q{1.0, 0.5 * (bl[0] - b[0] * bl[3]), 0.5 * (bl[1] - b[1] * bl[3]),
                                 0.5 * (bl[2] - b[2] * bl[3])}));
             if (k < m && sel[k] / kBlock == j) {
                 double R[3][3];
                 qToMat(q, R);
                 for (; k < m && sel[k] / kBlock == j; ++k) {
-                    const auto& u = up[sel[k]];
+                    const auto &u = up[sel[k]];
                     for (int a = 0; a < 3; ++a)
                         r[3 * k + a] = R[a][0] * u[0] + R[a][1] * u[1] + R[a][2] * u[2];
                 }
@@ -315,7 +315,7 @@ BiasFit fitGyroBias(const std::vector<std::array<double, 3>>& rate, const std::v
 
 // Three box blurs of width w (~ a Gaussian of sigma w/2), in place; edges
 // sum only what's there. Prefix sums, so O(n) whatever the width.
-void boxBlur3(std::vector<std::array<double, 4>>& v, size_t w)
+void boxBlur3(std::vector<std::array<double, 4>> &v, size_t w)
 {
     const size_t n = v.size();
     if (n < 2 || w < 2)
@@ -342,8 +342,8 @@ void boxBlur3(std::vector<std::array<double, 4>>& v, size_t w)
 // a lean the turn gate missed) and smooth again, then turn the track at each
 // time by the small world rotation that takes the smoothed up onto +Y. Gaps
 // with no quiet samples hold the clip-wide mean.
-void levelTrack(const std::vector<double>& tSec, std::vector<std::array<double, 4>>& qTrack,
-                const std::vector<std::array<double, 3>>& up, const std::vector<char>& quiet,
+void levelTrack(const std::vector<double> &tSec, std::vector<std::array<double, 4>> &qTrack,
+                const std::vector<std::array<double, 3>> &up, const std::vector<char> &quiet,
                 double sigmaSec, double outlierDeg)
 {
     constexpr double kBinSec = 0.1;
@@ -413,7 +413,6 @@ void levelTrack(const std::vector<double>& tSec, std::vector<std::array<double, 
     }
 }
 
-
 // Hold an integrated, levelled track's heading to a reference that doesn't
 // drift, non-causally, as levelTrack holds its up: the reference's north,
 // w = R(t) n(t), would keep one direction about +Y if the track were exact;
@@ -423,8 +422,8 @@ void levelTrack(const std::vector<double>& tSec, std::vector<std::array<double, 
 // drift), what's left smoothed over +-sigmaSec -- a window cut off at the
 // clip's ends would bend a ramp there -- and the track turned at each time
 // about +Y by the sum. The clip's mean heading stays where the gyro put it.
-void headTrack(const std::vector<double>& tSec, std::vector<std::array<double, 4>>& qTrack,
-               const std::vector<std::array<double, 3>>& north, const std::vector<char>& ok,
+void headTrack(const std::vector<double> &tSec, std::vector<std::array<double, 4>> &qTrack,
+               const std::vector<std::array<double, 3>> &north, const std::vector<char> &ok,
                double sigmaSec)
 {
     constexpr double kBinSec = 0.1;
@@ -440,7 +439,7 @@ void headTrack(const std::vector<double>& tSec, std::vector<std::array<double, 4
             continue;
         double R[3][3];
         qToMat(toQ(qTrack[i]), R);
-        const double* v = north[i].data();
+        const double *v = north[i].data();
         const double wx = R[0][0] * v[0] + R[0][1] * v[1] + R[0][2] * v[2];
         const double wz = R[2][0] * v[0] + R[2][1] * v[1] + R[2][2] * v[2];
         const double h = std::sqrt(wx * wx + wz * wz);
@@ -504,7 +503,10 @@ namespace {
 // maxSec whose exponent puts 0.5 exactly on midSec (the mode's default).
 struct StrengthCurve {
     float minSec, midSec, maxSec;
-    float exponent() const { return std::log((midSec - minSec) / (maxSec - minSec)) / std::log(0.5f); }
+    float exponent() const
+    {
+        return std::log((midSec - minSec) / (maxSec - minSec)) / std::log(0.5f);
+    }
     float window(float s) const
     {
         s = std::clamp(s, 0.0f, 1.0f);
@@ -516,11 +518,11 @@ struct StrengthCurve {
         return std::clamp(std::pow(f, 1.0f / exponent()), 0.0f, 1.0f);
     }
 };
-constexpr StrengthCurve kLeanCurve{0.20f, 0.90f, 5.0f};    // Lean follow, shared window
+constexpr StrengthCurve kLeanCurve{0.20f, 0.90f, 5.0f};     // Lean follow, shared window
 constexpr StrengthCurve kHorizonCurve{0.30f, 1.50f, 10.0f}; // Horizon lock heading
 } // namespace
 
-AxisMap ParseAxisMap(const std::string& s)
+AxisMap ParseAxisMap(const std::string &s)
 {
     AxisMap am;
     if (s.empty())
@@ -590,7 +592,7 @@ StabConfig StabConfig::preset(StabMode m)
     return c;
 }
 
-void GyroStabilizer::build(const ImuTrack& track, const StabConfig& cfg, double syncAdjustSec)
+void GyroStabilizer::build(const ImuTrack &track, const StabConfig &cfg, double syncAdjustSec)
 {
     StabConfig c = cfg;
     if (c.gyroAxes.empty())
@@ -610,8 +612,9 @@ void GyroStabilizer::build(const ImuTrack& track, const StabConfig& cfg, double 
     // is left out: the map has to be invertible).
     m_frameVideo.clear();
     m_frameTrack.clear();
-    for (const FrameTime& f : track.frameTimes)
-        if (m_frameVideo.empty() || (f.videoSec > m_frameVideo.back() && f.trackSec > m_frameTrack.back())) {
+    for (const FrameTime &f : track.frameTimes)
+        if (m_frameVideo.empty() ||
+            (f.videoSec > m_frameVideo.back() && f.trackSec > m_frameTrack.back())) {
             m_frameVideo.push_back(f.videoSec);
             m_frameTrack.push_back(f.trackSec);
         }
@@ -629,8 +632,8 @@ double GyroStabilizer::gyroTime(double tSec) const
         return tSec * m_captureScale * (1.0 + m_clockRate) + m_cfg.timeOffsetSec;
     const double rate = m_captureScale * (1.0 + m_clockRate);
     const double shift = m_cfg.timeOffsetSec - m_frameOffset;
-    const std::vector<double>& v = m_frameVideo;
-    const std::vector<double>& g = m_frameTrack;
+    const std::vector<double> &v = m_frameVideo;
+    const std::vector<double> &g = m_frameTrack;
     if (tSec <= v.front())
         return g.front() + (tSec - v.front()) * rate + shift;
     if (tSec >= v.back())
@@ -646,8 +649,8 @@ double GyroStabilizer::videoTime(double gyroSec) const
         return (gyroSec - m_cfg.timeOffsetSec) / (1.0 + m_clockRate) / m_captureScale;
     const double rate = m_captureScale * (1.0 + m_clockRate);
     const double t = gyroSec - (m_cfg.timeOffsetSec - m_frameOffset);
-    const std::vector<double>& v = m_frameVideo;
-    const std::vector<double>& g = m_frameTrack;
+    const std::vector<double> &v = m_frameVideo;
+    const std::vector<double> &g = m_frameTrack;
     if (t <= g.front())
         return v.front() + (t - g.front()) / rate;
     if (t >= g.back())
@@ -657,11 +660,11 @@ double GyroStabilizer::videoTime(double gyroSec) const
     return v[hi - 1] + f * (v[hi] - v[hi - 1]);
 }
 
-void GyroStabilizer::buildOrientationOnly(const std::vector<OrientationSample>& ref,
-                                          const StabConfig& cfg)
+void GyroStabilizer::buildOrientationOnly(const std::vector<OrientationSample> &ref,
+                                          const StabConfig &cfg)
 {
     std::vector<OrientationSample> s = ref;
-    std::sort(s.begin(), s.end(), [](const OrientationSample& a, const OrientationSample& b) {
+    std::sort(s.begin(), s.end(), [](const OrientationSample &a, const OrientationSample &b) {
         return a.timestamp < b.timestamp;
     });
     const AxisMap am = ParseAxisMap(cfg.gyroAxes);
@@ -671,14 +674,14 @@ void GyroStabilizer::buildOrientationOnly(const std::vector<OrientationSample>& 
     qTrack.reserve(s.size());
     double sumUp[3] = {0, 0, 0};
     long upN = 0;
-    for (const OrientationSample& o : s) {
+    for (const OrientationSample &o : s) {
         // Up and north in the sphere's axes, north made level against up.
         double u[3], n[3];
         am.apply(o.up, u);
         const double un = std::sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]);
         if (un < 0.5)
             continue;
-        for (double& c : u)
+        for (double &c : u)
             c /= un;
         // A source that knows only up (a series of photos, ImuTrack::
         // orientation): the heading is the camera's own -- its forward, else
@@ -686,8 +689,8 @@ void GyroStabilizer::buildOrientationOnly(const std::vector<OrientationSample>& 
         // and turns with it, and no heading is held against it.
         const bool upOnly = o.north[0] == 0.0 && o.north[1] == 0.0 && o.north[2] == 0.0;
         double nn = 0.0;
-        for (const std::array<double, 3>& own : {std::array<double, 3>{0.0, 0.0, -1.0},
-                                                 std::array<double, 3>{0.0, 1.0, 0.0}}) {
+        for (const std::array<double, 3> &own :
+             {std::array<double, 3>{0.0, 0.0, -1.0}, std::array<double, 3>{0.0, 1.0, 0.0}}) {
             if (upOnly)
                 std::copy(own.begin(), own.end(), n);
             else
@@ -701,7 +704,7 @@ void GyroStabilizer::buildOrientationOnly(const std::vector<OrientationSample>& 
         }
         if (nn < 0.5) // up along north
             continue;
-        for (double& c : n)
+        for (double &c : n)
             c /= nn;
         // Body -> world, world +Y up and north at -Z: the rows are each world
         // axis in the body, +X = +Y x +Z.
@@ -722,15 +725,15 @@ void GyroStabilizer::buildOrientationOnly(const std::vector<OrientationSample>& 
     lockHeading();
 }
 
-void GyroStabilizer::build(const std::vector<orbiscore::ImuSample>& imu, const StabConfig& cfg)
+void GyroStabilizer::build(const std::vector<orbiscore::ImuSample> &imu, const StabConfig &cfg)
 {
     buildTrack(imu, {}, cfg);
 }
 
-void GyroStabilizer::buildTrack(const std::vector<orbiscore::ImuSample>& imu,
-                                const std::vector<OrientationSample>& ref, const StabConfig& cfg)
+void GyroStabilizer::buildTrack(const std::vector<orbiscore::ImuSample> &imu,
+                                const std::vector<OrientationSample> &ref, const StabConfig &cfg)
 {
-    m_clockRate = 0.0; // build(ImuTrack, ...) sets it after this returns
+    m_clockRate = 0.0;    // build(ImuTrack, ...) sets it after this returns
     m_captureScale = 1.0; // as m_clockRate
     m_readoutSec = 0.0;
     m_frameVideo.clear(); // as m_clockRate
@@ -747,12 +750,13 @@ void GyroStabilizer::buildTrack(const std::vector<orbiscore::ImuSample>& imu,
 
     const bool fuse = cfg.horizonLockAmount > 0.0f;
     const auto [lo, hi] = std::minmax_element(
-        imu.begin(), imu.end(),
-        [](const orbiscore::ImuSample& a, const orbiscore::ImuSample& b) { return a.timestamp < b.timestamp; });
+        imu.begin(), imu.end(), [](const orbiscore::ImuSample &a, const orbiscore::ImuSample &b) {
+            return a.timestamp < b.timestamp;
+        });
     const size_t upN = ref.size() >= 2 ? ref.size() : 0;
     const uint64_t upFirst = upN ? ref.front().timestamp : 0;
     const uint64_t upLast = upN ? ref.back().timestamp : 0;
-    TrackCache& tc = m_cache;
+    TrackCache &tc = m_cache;
     if (tc.valid && tc.fuse == fuse && tc.n == imu.size() && tc.tFirst == lo->timestamp &&
         tc.tLast == hi->timestamp && tc.axes == cfg.gyroAxes && tc.scale == cfg.gyroScale &&
         tc.lowPassHz == cfg.accelLowPassHz && tc.gain == cfg.horizonGain && tc.upN == upN &&
@@ -765,7 +769,7 @@ void GyroStabilizer::buildTrack(const std::vector<orbiscore::ImuSample>& imu,
     }
 
     std::vector<orbiscore::ImuSample> s = imu;
-    std::sort(s.begin(), s.end(), [](const orbiscore::ImuSample& a, const orbiscore::ImuSample& b) {
+    std::sort(s.begin(), s.end(), [](const orbiscore::ImuSample &a, const orbiscore::ImuSample &b) {
         return a.timestamp < b.timestamp;
     });
 
@@ -795,16 +799,17 @@ void GyroStabilizer::buildTrack(const std::vector<orbiscore::ImuSample>& imu,
                 continue;
             while (j + 2 < ref.size() && ref[j + 1].timestamp <= ts)
                 ++j;
-            const OrientationSample& a = ref[j];
-            const OrientationSample& b = ref[j + 1];
-            const double span = (static_cast<double>(b.timestamp) -
-                                 static_cast<double>(a.timestamp)) * tScale;
+            const OrientationSample &a = ref[j];
+            const OrientationSample &b = ref[j + 1];
+            const double span =
+                (static_cast<double>(b.timestamp) - static_cast<double>(a.timestamp)) * tScale;
             if (span > kRefGapSec)
                 continue;
-            const double f = span > 0.0 ? (static_cast<double>(ts) -
-                                           static_cast<double>(a.timestamp)) * tScale / span
-                                        : 0.0;
-            const auto lerp = [&](const double* va, const double* vb, std::array<double, 3>& out) {
+            const double f =
+                span > 0.0
+                    ? (static_cast<double>(ts) - static_cast<double>(a.timestamp)) * tScale / span
+                    : 0.0;
+            const auto lerp = [&](const double *va, const double *vb, std::array<double, 3> &out) {
                 double v[3];
                 for (int k = 0; k < 3; ++k) {
                     const int src = am.idx[k];
@@ -824,7 +829,7 @@ void GyroStabilizer::buildTrack(const std::vector<orbiscore::ImuSample>& imu,
     // Body-frame gyro rate (axis-mapped) at sample i; 0.5*(prev+cur), rad/s,
     // minus the fitted residual bias (horizon leveling only; see fitGyroBias).
     double gyroBias[3] = {0, 0, 0};
-    auto gyroRate = [&](size_t i, double& wx, double& wy, double& wz) {
+    auto gyroRate = [&](size_t i, double &wx, double &wy, double &wz) {
         double g0[3], g1[3];
         for (int k = 0; k < 3; ++k) {
             g0[k] = am.sign[k] * s[i - 1].gyro[am.idx[k]];
@@ -847,7 +852,7 @@ void GyroStabilizer::buildTrack(const std::vector<orbiscore::ImuSample>& imu,
     const double accelFc = std::max(0.0f, cfg.accelLowPassHz);
     double aLP[3] = {0, 0, 0};
     bool aLPInit = false;
-    auto accelUp = [&](size_t i, double dt, double u[3], double* mag = nullptr) -> bool {
+    auto accelUp = [&](size_t i, double dt, double u[3], double *mag = nullptr) -> bool {
         double a[3];
         for (int k = 0; k < 3; ++k)
             a[k] = am.sign[k] * s[i].accel[am.idx[k]];
@@ -890,7 +895,7 @@ void GyroStabilizer::buildTrack(const std::vector<orbiscore::ImuSample>& imu,
     //     when the specific force isn't ~1 g, and the track is seeded level
     //     from the first half second of accel instead of converging from
     //     identity. Insta360 Studio's leveling behaves the same way.
-    constexpr double kAccelGain = 0.05;     // rad/s per rad of tilt error at horizonGain 1
+    constexpr double kAccelGain = 0.05; // rad/s per rad of tilt error at horizonGain 1
     // Turning: the vehicle's lateral acceleration is speed x yaw rate, so a
     // threshold on the yaw rate alone lets fast bends through -- at 0.08 rad/s
     // a 20 m/s sweeper (0.16 g) counted as level and leaned the horizon a
@@ -950,8 +955,9 @@ void GyroStabilizer::buildTrack(const std::vector<orbiscore::ImuSample>& imu,
                 lp[0] = a[0], lp[1] = a[1], lp[2] = a[2];
                 continue;
             }
-            const double dt = (static_cast<double>(s[i].timestamp) -
-                               static_cast<double>(s[i - 1].timestamp)) * tScale;
+            const double dt =
+                (static_cast<double>(s[i].timestamp) - static_cast<double>(s[i - 1].timestamp)) *
+                tScale;
             dts[i] = dt;
             if (dt <= 0.0 || dt >= 0.2)
                 continue;
@@ -1021,7 +1027,7 @@ void GyroStabilizer::buildTrack(const std::vector<orbiscore::ImuSample>& imu,
     // first 0.5 s (the stick resonance averages out over 0.5 s).
     Q q{1, 0, 0, 0};
     if (fitted) {
-        const double* u0 = fitUp;
+        const double *u0 = fitUp;
         // axis = u0 x +Y, angle = acos(u0 . +Y): takes u0 onto +Y.
         const double ax = -u0[2], az = u0[0];
         const double sn = std::sqrt(ax * ax + az * az);
@@ -1080,7 +1086,8 @@ void GyroStabilizer::buildTrack(const std::vector<orbiscore::ImuSample>& imu,
     for (size_t i = 1; i < s.size(); ++i) {
         const double t = (static_cast<double>(s[i].timestamp) - t0) * tScale;
         const double dt =
-            (static_cast<double>(s[i].timestamp) - static_cast<double>(s[i - 1].timestamp)) * tScale;
+            (static_cast<double>(s[i].timestamp) - static_cast<double>(s[i - 1].timestamp)) *
+            tScale;
 
         if (dt > 0 && dt < 0.2) {
             double wx, wy, wz;
@@ -1111,11 +1118,11 @@ void GyroStabilizer::buildTrack(const std::vector<orbiscore::ImuSample>& imu,
                 yawLp += (1.0 - std::exp(-kTwoPi * kTurnLpHz * dt)) * (worldYaw - yawLp);
                 const bool turning = !haveRef && std::fabs(yawLp) > kTurnYawRate;
                 if (haveUp && !turning && std::fabs(mag - 1.0) < kOneGTolerance) {
-                    const double v[3] = {R[1][0], R[1][1], R[1][2]}; // estimated up, body (R^T*(0,1,0))
+                    const double v[3] = {R[1][0], R[1][1],
+                                         R[1][2]}; // estimated up, body (R^T*(0,1,0))
                     // e = u x v : a body rate that rotates the estimated up toward
                     // the measured up (dv/dt ~ kp*(u - v)).
-                    const double e[3] = {u[1] * v[2] - u[2] * v[1],
-                                         u[2] * v[0] - u[0] * v[2],
+                    const double e[3] = {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2],
                                          u[0] * v[1] - u[1] * v[0]};
                     wx += kp * e[0];
                     wy += kp * e[1];
@@ -1146,9 +1153,10 @@ void GyroStabilizer::buildTrack(const std::vector<orbiscore::ImuSample>& imu,
     m_mountLevel = {1.0, 0.0, 0.0, 0.0};
     setMountLevel(sumAccel, accelN);
 
-    tc = {true, fuse, imu.size(), lo->timestamp, hi->timestamp, cfg.gyroAxes, cfg.gyroScale,
-          cfg.accelLowPassHz, cfg.horizonGain, upN, upFirst, upLast, std::move(tSec),
-          std::move(qTrack), m_levelFwd, m_mountLevel};
+    tc = {true,         fuse,          imu.size(),         lo->timestamp,     hi->timestamp,
+          cfg.gyroAxes, cfg.gyroScale, cfg.accelLowPassHz, cfg.horizonGain,   upN,
+          upFirst,      upLast,        std::move(tSec),    std::move(qTrack), m_levelFwd,
+          m_mountLevel};
     buildFromOrientation(tc.t, tc.q, cfg); // resets both
     m_levelFwd = tc.levelFwd;
     m_mountLevel = tc.mountLevel;
@@ -1168,21 +1176,20 @@ void GyroStabilizer::setMountLevel(const double sumUp[3], long n)
         const double nh = std::sqrt(h[0] * h[0] + h[1] * h[1] + h[2] * h[2]);
         if (nh > 0.1) { // the mount isn't looking straight up/down
             m_levelFwd = {h[0] / nh, h[1] / nh, h[2] / nh};
-            const double* f = m_levelFwd.data();
+            const double *f = m_levelFwd.data();
             // Columns: right = up x back, up, back = -forward.
             const double right[3] = {-(bu[1] * f[2] - bu[2] * f[1]), -(bu[2] * f[0] - bu[0] * f[2]),
                                      -(bu[0] * f[1] - bu[1] * f[0])};
-            const double M[3][3] = {{right[0], bu[0], -f[0]},
-                                    {right[1], bu[1], -f[1]},
-                                    {right[2], bu[2], -f[2]}};
+            const double M[3][3] = {
+                {right[0], bu[0], -f[0]}, {right[1], bu[1], -f[1]}, {right[2], bu[2], -f[2]}};
             m_mountLevel = fromQ(matToQ(M));
         }
     }
 }
 
-void GyroStabilizer::buildFromOrientation(const std::vector<double>& tSec,
-                                          const std::vector<std::array<double, 4>>& qBodyToWorld,
-                                          const StabConfig& cfg)
+void GyroStabilizer::buildFromOrientation(const std::vector<double> &tSec,
+                                          const std::vector<std::array<double, 4>> &qBodyToWorld,
+                                          const StabConfig &cfg)
 {
     m_ready = false;
     m_cfg = cfg;
@@ -1206,7 +1213,7 @@ void GyroStabilizer::buildFromOrientation(const std::vector<double>& tSec,
 
     m_t = tSec;
     m_qRaw.reserve(qBodyToWorld.size());
-    for (const auto& a : qBodyToWorld)
+    for (const auto &a : qBodyToWorld)
         m_qRaw.push_back(fromQ(qnorm(toQ(a)))); // defensive: an integrated track can drift off unit
     m_ready = true;
     lockHeading();
@@ -1214,14 +1221,14 @@ void GyroStabilizer::buildFromOrientation(const std::vector<double>& tSec,
 
 double GyroStabilizer::smoothedHeading(double t) const
 {
-    auto heading = [this](const Q& q, double fallback) {
+    auto heading = [this](const Q &q, double fallback) {
         double R[3][3];
         qToMat(q, R);
-        const double* h = m_levelFwd.data();
+        const double *h = m_levelFwd.data();
         const double fx = R[0][0] * h[0] + R[0][1] * h[1] + R[0][2] * h[2];
         const double fz = R[2][0] * h[0] + R[2][1] * h[1] + R[2][2] * h[2];
         if (fx * fx + fz * fz < 1e-6)
-            return fallback; // pointing straight up/down: heading undefined
+            return fallback;         // pointing straight up/down: heading undefined
         return std::atan2(-fx, -fz); // Ry(psi) * (0,0,-1) = (-sin psi, 0, -cos psi)
     };
     constexpr double kPi = std::numbers::pi;
@@ -1245,8 +1252,8 @@ double GyroStabilizer::smoothedHeading(double t) const
 
 void GyroStabilizer::lockHeading()
 {
-    m_lockedHeading = m_ready && m_cfg.lockDirection ? smoothedHeading(gyroTime(m_cfg.directionSec))
-                                                     : 0.0;
+    m_lockedHeading =
+        m_ready && m_cfg.lockDirection ? smoothedHeading(gyroTime(m_cfg.directionSec)) : 0.0;
 }
 
 void GyroStabilizer::bodyRotation(double tSec, double dtSec, float r[3]) const
@@ -1386,7 +1393,7 @@ void YawPitchRollToMatrix(float yaw, float pitch, float roll, float m[3][3])
     m[2][2] = cy * cp;
 }
 
-void MatrixToYawPitchRoll(const float m[3][3], float& yaw, float& pitch, float& roll)
+void MatrixToYawPitchRoll(const float m[3][3], float &yaw, float &pitch, float &roll)
 {
     pitch = std::asin(std::clamp(-m[1][2], -1.0f, 1.0f));
     roll = std::atan2(m[1][0], m[1][1]);

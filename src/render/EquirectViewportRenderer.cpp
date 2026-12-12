@@ -108,8 +108,10 @@ void EquirectViewportRenderer::createDescriptorSet()
     VkResult r = vkCreateDescriptorSetLayout(m_window->device(), &layoutInfo, nullptr,
                                              &m_descriptorSetLayout);
     if (r != VK_SUCCESS) {
-        std::fprintf(stderr, "[viewport] vkCreateDescriptorSetLayout failed (VkResult %d); the "
-                             "equirect preview and insets won't show\n", r);
+        std::fprintf(stderr,
+                     "[viewport] vkCreateDescriptorSetLayout failed (VkResult %d); the "
+                     "equirect preview and insets won't show\n",
+                     r);
         m_descriptorSetLayout = VK_NULL_HANDLE;
         return;
     }
@@ -125,8 +127,10 @@ void EquirectViewportRenderer::createDescriptorSet()
     poolInfo.pPoolSizes = &poolSize;
     r = vkCreateDescriptorPool(m_window->device(), &poolInfo, nullptr, &m_descriptorPool);
     if (r != VK_SUCCESS) {
-        std::fprintf(stderr, "[viewport] vkCreateDescriptorPool failed (VkResult %d); the "
-                             "equirect preview won't show\n", r);
+        std::fprintf(stderr,
+                     "[viewport] vkCreateDescriptorPool failed (VkResult %d); the "
+                     "equirect preview won't show\n",
+                     r);
         m_descriptorPool = VK_NULL_HANDLE;
         return;
     }
@@ -138,14 +142,17 @@ void EquirectViewportRenderer::createDescriptorSet()
     allocInfo.pSetLayouts = &m_descriptorSetLayout;
     r = vkAllocateDescriptorSets(m_window->device(), &allocInfo, &m_descriptorSet);
     if (r != VK_SUCCESS) {
-        std::fprintf(stderr, "[viewport] vkAllocateDescriptorSets failed (VkResult %d); the "
-                             "equirect preview won't show\n", r);
+        std::fprintf(stderr,
+                     "[viewport] vkAllocateDescriptorSets failed (VkResult %d); the "
+                     "equirect preview won't show\n",
+                     r);
         m_descriptorSet = VK_NULL_HANDLE;
     }
 }
 
-VkPipeline EquirectViewportRenderer::makePipeline(render::shaders::Spirv frag, VkPipelineLayout layout,
-                                                  bool blend, VkRenderPass pass)
+VkPipeline EquirectViewportRenderer::makePipeline(render::shaders::Spirv frag,
+                                                  VkPipelineLayout layout, bool blend,
+                                                  VkRenderPass pass)
 {
     VkShaderModule vertShader = loadShader(render::shaders::equirectVert());
     VkShaderModule fragShader = loadShader(frag);
@@ -191,8 +198,8 @@ VkPipeline EquirectViewportRenderer::makePipeline(render::shaders::Spirv frag, V
     depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
 
     VkPipelineColorBlendAttachmentState blendAttachment{};
-    blendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT
-        | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    blendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+                                     VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
     if (blend) {
         blendAttachment.blendEnable = VK_TRUE;
         blendAttachment.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
@@ -208,7 +215,8 @@ VkPipeline EquirectViewportRenderer::makePipeline(render::shaders::Spirv frag, V
     colorBlend.attachmentCount = 1;
     colorBlend.pAttachments = &blendAttachment;
 
-    static const VkDynamicState dynamicStates[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+    static const VkDynamicState dynamicStates[] = {VK_DYNAMIC_STATE_VIEWPORT,
+                                                   VK_DYNAMIC_STATE_SCISSOR};
     VkPipelineDynamicStateCreateInfo dynamicState{};
     dynamicState.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
     dynamicState.dynamicStateCount = 2;
@@ -231,7 +239,7 @@ VkPipeline EquirectViewportRenderer::makePipeline(render::shaders::Spirv frag, V
 
     VkPipeline pipeline = VK_NULL_HANDLE;
     const VkResult r = vkCreateGraphicsPipelines(m_window->device(), VK_NULL_HANDLE, 1,
-                                                             &pipelineInfo, nullptr, &pipeline);
+                                                 &pipelineInfo, nullptr, &pipeline);
     vkDestroyShaderModule(m_window->device(), vertShader, nullptr);
     vkDestroyShaderModule(m_window->device(), fragShader, nullptr);
     return r == VK_SUCCESS ? pipeline : VK_NULL_HANDLE;
@@ -255,8 +263,7 @@ void EquirectViewportRenderer::createPipeline()
     layoutInfo.pPushConstantRanges = &pushConstantRange;
     vkCreatePipelineLayout(m_window->device(), &layoutInfo, nullptr, &m_pipelineLayout);
 
-    m_pipeline = makePipeline(render::shaders::equirectFrag(),
-                              m_pipelineLayout);
+    m_pipeline = makePipeline(render::shaders::equirectFrag(), m_pipelineLayout);
     if (m_pipeline == VK_NULL_HANDLE)
         qFatal("Failed to create equirect graphics pipeline");
 }
@@ -290,10 +297,13 @@ VkPipeline EquirectViewportRenderer::viewPipeline(bool lens, bool shaped, bool e
                          lens ? m_lensPipelineLayout : m_pipelineLayout);
         failed = p == VK_NULL_HANDLE;
         if (failed)
-            std::fprintf(stderr, "[viewport] the %s view's %s build failed; views are drawn "
-                                 "without %s\n",
+            std::fprintf(stderr,
+                         "[viewport] the %s view's %s build failed; views are drawn "
+                         "without %s\n",
                          lens ? "lens" : "equirect",
-                         v == 1 ? "view-shape" : v == 2 ? "effects" : "view-shape effects",
+                         v == 1   ? "view-shape"
+                         : v == 2 ? "effects"
+                                  : "view-shape effects",
                          v == 1 ? "Natural and Fisheye" : "their clip's effects");
     }
     if (p)
@@ -367,7 +377,8 @@ void EquirectViewportRenderer::createLensResources()
     VkDescriptorSetLayoutBinding b[kBindings]{};
     b[0] = {0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     for (uint32_t i = 1; i < kImageBindings; ++i)
-        b[i] = {i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
+        b[i] = {i, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT,
+                nullptr};
     b[kImageBindings] = {kImageBindings, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1,
                          VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo sli{};
@@ -378,10 +389,10 @@ void EquirectViewportRenderer::createLensResources()
         return;
 
     const uint32_t frames = static_cast<uint32_t>(std::max(1, m_window->concurrentFrameCount()));
-    VkDescriptorPoolSize ps[3] = {{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, frames},
-                                  {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-                                   (kImageBindings - 1) * frames},
-                                  {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, frames}};
+    VkDescriptorPoolSize ps[3] = {
+        {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, frames},
+        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, (kImageBindings - 1) * frames},
+        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, frames}};
     VkDescriptorPoolCreateInfo dpi{};
     dpi.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
     dpi.maxSets = frames;
@@ -426,8 +437,8 @@ void EquirectViewportRenderer::createLensResources()
     m_lensBlur.assign(frames, VK_NULL_HANDLE);
     m_lensBlurMem.assign(frames, VK_NULL_HANDLE);
     m_lensBlurMap.assign(frames, nullptr);
-    constexpr VkDeviceSize kBlurBytes = sizeof(float) * render::LensFrame::kBlurQuadFloats *
-                                        render::LensSlot::kBlurCellsH;
+    constexpr VkDeviceSize kBlurBytes =
+        sizeof(float) * render::LensFrame::kBlurQuadFloats * render::LensSlot::kBlurCellsH;
     for (uint32_t i = 0; i < frames; ++i)
         if (!makeMapped(render::LensFrame::kParamsBytes, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
                         m_lensUbo[i], m_lensUboMem[i], m_lensUboMap[i]) ||
@@ -445,8 +456,7 @@ void EquirectViewportRenderer::createLensResources()
     pli.pPushConstantRanges = &pcr;
     if (vkCreatePipelineLayout(device, &pli, nullptr, &m_lensPipelineLayout) != VK_SUCCESS)
         return;
-    m_lensPipeline = makePipeline(render::shaders::fisheyeViewFrag(),
-                                  m_lensPipelineLayout);
+    m_lensPipeline = makePipeline(render::shaders::fisheyeViewFrag(), m_lensPipelineLayout);
     if (m_lensPipeline == VK_NULL_HANDLE)
         return;
 
@@ -739,8 +749,8 @@ void EquirectViewportRenderer::createInsetResources()
         pli.pushConstantRangeCount = 1;
         pli.pPushConstantRanges = &pcr;
         vkCreatePipelineLayout(device, &pli, nullptr, &m_insetPipelineLayout);
-        m_insetPipeline = makePipeline(render::shaders::insetFrag(),
-                                       m_insetPipelineLayout, /*blend=*/true);
+        m_insetPipeline =
+            makePipeline(render::shaders::insetFrag(), m_insetPipelineLayout, /*blend=*/true);
         if (m_insetPipeline == VK_NULL_HANDLE)
             std::fprintf(stderr, "[viewport] inset pipeline failed; insets won't show\n");
     }
@@ -751,8 +761,8 @@ void EquirectViewportRenderer::createInsetResources()
     mpli.pushConstantRangeCount = 1;
     mpli.pPushConstantRanges = &mpcr;
     vkCreatePipelineLayout(device, &mpli, nullptr, &m_markerPipelineLayout);
-    m_markerPipeline = makePipeline(render::shaders::markerFrag(),
-                                    m_markerPipelineLayout, /*blend=*/true);
+    m_markerPipeline =
+        makePipeline(render::shaders::markerFrag(), m_markerPipelineLayout, /*blend=*/true);
     if (m_markerPipeline == VK_NULL_HANDLE)
         std::fprintf(stderr, "[viewport] marker pipeline failed; the tracking box won't show\n");
 
@@ -794,12 +804,12 @@ void EquirectViewportRenderer::createInsetResources()
         rpli.pSetLayouts = &m_regionSetLayout;
         rpli.pushConstantRangeCount = 1;
         rpli.pPushConstantRanges = &rpcr;
-        regionOk = vkCreatePipelineLayout(device, &rpli, nullptr, &m_regionPipelineLayout) ==
-                   VK_SUCCESS;
+        regionOk =
+            vkCreatePipelineLayout(device, &rpli, nullptr, &m_regionPipelineLayout) == VK_SUCCESS;
     }
     if (regionOk)
-        m_regionPipeline = makePipeline(render::shaders::regionFrag(),
-                                        m_regionPipelineLayout, /*blend=*/true);
+        m_regionPipeline =
+            makePipeline(render::shaders::regionFrag(), m_regionPipelineLayout, /*blend=*/true);
     if (m_regionPipeline == VK_NULL_HANDLE)
         std::fprintf(stderr, "[viewport] region pipeline failed; the blur regions won't show\n");
 }
@@ -937,8 +947,10 @@ EquirectViewportRenderer::InsetSlot *EquirectViewportRenderer::insetSlot(const I
                 slot.set = VK_NULL_HANDLE;
         }
         if (slot.set == VK_NULL_HANDLE) {
-            std::fprintf(stderr, "[viewport] no descriptor set for an inset (VkResult %d); it "
-                                 "won't show\n", r);
+            std::fprintf(stderr,
+                         "[viewport] no descriptor set for an inset (VkResult %d); it "
+                         "won't show\n",
+                         r);
             return nullptr;
         }
     }
@@ -1058,17 +1070,17 @@ bool EquirectViewportRenderer::ensureInsetSlot(InsetSlot &slot, uint32_t w, uint
         bai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
         bai.allocationSize = br.size;
         bai.memoryTypeIndex = m_window->hostVisibleMemoryIndex();
-        ok = vkAllocateMemory(device, &bai, nullptr, &slot.stagingMem[i]) == VK_SUCCESS &&
-             vkBindBufferMemory(device, slot.staging[i], slot.stagingMem[i], 0) == VK_SUCCESS &&
-             vkMapMemory(device, slot.stagingMem[i], 0, bytes, 0, &slot.stagingMap[i]) ==
-                 VK_SUCCESS;
+        ok =
+            vkAllocateMemory(device, &bai, nullptr, &slot.stagingMem[i]) == VK_SUCCESS &&
+            vkBindBufferMemory(device, slot.staging[i], slot.stagingMem[i], 0) == VK_SUCCESS &&
+            vkMapMemory(device, slot.stagingMem[i], 0, bytes, 0, &slot.stagingMap[i]) == VK_SUCCESS;
     }
     if (!ok) {
         // Out of graphics memory, most likely: this overlay is left out of
         // the preview (the export draws it on the CPU), the others still
         // show.
-        std::fprintf(stderr, "[viewport] no graphics memory for a %ux%u inset; it won't show\n",
-                     w, h);
+        std::fprintf(stderr, "[viewport] no graphics memory for a %ux%u inset; it won't show\n", w,
+                     h);
         destroyInsetSlot(slot);
         slot.failedW = w;
         slot.failedH = h;
@@ -1128,8 +1140,9 @@ void EquirectViewportRenderer::preInitResources()
         VkPhysicalDeviceProperties props{};
         vkGetPhysicalDeviceProperties(pd, &props);
         if (r > 0)
-            std::fprintf(stderr, "[viewport] the chosen GPU can't show this window; drawing on %s, "
-                                 "playback takes the slower path\n",
+            std::fprintf(stderr,
+                         "[viewport] the chosen GPU can't show this window; drawing on %s, "
+                         "playback takes the slower path\n",
                          props.deviceName);
         else
             core::log::Info("[viewport] drawing on %s\n", props.deviceName);

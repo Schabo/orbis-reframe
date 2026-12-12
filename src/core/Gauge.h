@@ -20,19 +20,25 @@
 namespace gauge {
 
 enum class Kind {
-    Dial, // round, a needle over a scale, the number in the middle
-    Bar,  // the number, a bar filling along a scale under it
-    Tape, // the heading: a compass strip sliding under a marker
-    Lean, // the lean: a half dial, upright at the top, the degrees in the middle
+    Dial,   // round, a needle over a scale, the number in the middle
+    Bar,    // the number, a bar filling along a scale under it
+    Tape,   // the heading: a compass strip sliding under a marker
+    Lean,   // the lean: a half dial, upright at the top, the degrees in the middle
     GForce, // the acceleration: a dot in a circle, across and along the travel
     Route,  // the trip's path seen from above, north up, a dot where it is
 };
 // What a dial or a bar shows; the other kinds show one thing each.
-enum class Reads { Speed, Altitude };
+enum class Reads {
+    Speed,
+    Altitude
+};
 // How a route is seen: the road around the camera turning with it, the way
 // it travels up, a little behind and some time ahead; or the whole trip,
 // north up.
-enum class RouteView { Ahead, Trip };
+enum class RouteView {
+    Ahead,
+    Trip
+};
 
 struct Style {
     Kind kind = Kind::Dial;
@@ -50,7 +56,7 @@ struct Style {
     uint32_t accent = 0xff9f1c; // the needle, the bar, the tape's marker
     uint32_t face = 0x000000;   // behind it
     float faceOpacity = 0.5f;
-    uint32_t text = 0xffffff;   // the scale and the numbers
+    uint32_t text = 0xffffff; // the scale and the numbers
     QString font = QStringLiteral("Sans Serif");
 
     static constexpr double kLimit = 100000.0; // either end, either sign
@@ -89,21 +95,24 @@ struct Style {
 
 // Does a gauge of this kind read the clip's motion (lean, G-forces), not
 // its GPS?
-inline bool readsMotion(Kind k)
-{
-    return k == Kind::Lean || k == Kind::GForce;
-}
+inline bool readsMotion(Kind k) { return k == Kind::Lean || k == Kind::GForce; }
 
 // The picture's width over its height.
 inline double aspect(Kind k)
 {
     switch (k) {
-    case Kind::Dial: return 1.0;
-    case Kind::Bar: return 3.0;
-    case Kind::Tape: return 3.5;
-    case Kind::Lean: return 1.8;
-    case Kind::GForce: return 1.0;
-    case Kind::Route: return 1.0;
+    case Kind::Dial:
+        return 1.0;
+    case Kind::Bar:
+        return 3.0;
+    case Kind::Tape:
+        return 3.5;
+    case Kind::Lean:
+        return 1.8;
+    case Kind::GForce:
+        return 1.0;
+    case Kind::Route:
+        return 1.0;
     }
     return 1.0;
 }

@@ -119,15 +119,15 @@ struct Entry {
 
 struct Options {
     std::string outDir, baseline, only;
-    int width = 3840;  // the whole-sphere measurements
-    int every = 10;    // ... on every N-th frame
+    int width = 3840; // the whole-sphere measurements
+    int every = 10;   // ... on every N-th frame
     double videoPxDeg = 6;
     bool video = true;
     bool live = false; // current: no seam analysis first
     bool fitTime = false;
 };
 
-bool ParseList(const std::string& path, std::vector<Entry>& out, std::string& err)
+bool ParseList(const std::string &path, std::vector<Entry> &out, std::string &err)
 {
     std::ifstream in(path);
     if (!in) {
@@ -203,8 +203,8 @@ bool ParseList(const std::string& path, std::vector<Entry>& out, std::string& er
                 e.seamFlow = v != "off";
             } else if (key == "seam") {
                 double a[6];
-                if (std::sscanf(v.c_str(), "%lf,%lf,%lf,%lf,%lf,%lf", &a[0], &a[1], &a[2], &a[3], &a[4],
-                                &a[5]) != 6) {
+                if (std::sscanf(v.c_str(), "%lf,%lf,%lf,%lf,%lf,%lf", &a[0], &a[1], &a[2], &a[3],
+                                &a[4], &a[5]) != 6) {
                     err = where + "seam= wants Y,P,R,CU,CV,S";
                     return false;
                 }
@@ -217,8 +217,8 @@ bool ParseList(const std::string& path, std::vector<Entry>& out, std::string& er
                 e.seam = s;
             } else if (key == "colour") {
                 double a[7];
-                if (std::sscanf(v.c_str(), "%lf,%lf,%lf,%lf,%lf,%lf,%lf", &a[0], &a[1], &a[2], &a[3],
-                                &a[4], &a[5], &a[6]) != 7) {
+                if (std::sscanf(v.c_str(), "%lf,%lf,%lf,%lf,%lf,%lf,%lf", &a[0], &a[1], &a[2],
+                                &a[3], &a[4], &a[5], &a[6]) != 7) {
                     err = where + "colour= wants R,G,B,SR,SG,SB,SPREAD";
                     return false;
                 }
@@ -261,25 +261,25 @@ bool ParseList(const std::string& path, std::vector<Entry>& out, std::string& er
     return true;
 }
 
-const char* GuardName(LensGuard g)
+const char *GuardName(LensGuard g)
 {
     return g == LensGuard::None ? "none" : g == LensGuard::Standard ? "standard" : "premium";
 }
 
-const char* MethodName(Method m)
+const char *MethodName(Method m)
 {
     return m == Method::DepthSeam ? "depth" : m == Method::FixedSeam ? "fixed" : "new";
 }
 
 // --- the seam frame from the file ------------------------------------------
 
-bench::V3 ToBench(const orbiscore::Vec3& v) { return {v.x, v.y, v.z}; }
+bench::V3 ToBench(const orbiscore::Vec3 &v) { return {v.x, v.y, v.z}; }
 
 // The band and the lenses' axes in the sphere frame, from the calibration
 // and the guard alone: no seam correction, nothing measured, so every
 // stitcher of the clip is measured on the same grid.
-bool SeamFrameOf(const Entry& e, bench::SeamFrame& out, std::shared_ptr<const camera::ClipMetadata>& meta,
-                 std::string& err)
+bool SeamFrameOf(const Entry &e, bench::SeamFrame &out,
+                 std::shared_ptr<const camera::ClipMetadata> &meta, std::string &err)
 {
     orbiscore::CameraCalibration calib;
     orbiscore::StitchParams params;
@@ -297,7 +297,7 @@ bool SeamFrameOf(const Entry& e, bench::SeamFrame& out, std::shared_ptr<const ca
     out.u = ToBench(orbiscore::apply(toSphere, st.seamU()));
     out.v = ToBench(orbiscore::apply(toSphere, st.seamV()));
     for (int i = 0; i < 2; ++i) {
-        const orbiscore::Mat3& w2l = st.lensProjection(i).worldToLens; // the lens's +z is its axis
+        const orbiscore::Mat3 &w2l = st.lensProjection(i).worldToLens; // the lens's +z is its axis
         out.lensAxis[i] =
             ToBench(orbiscore::apply(toSphere, {w2l.m[2][0], w2l.m[2][1], w2l.m[2][2]}));
     }
@@ -322,7 +322,7 @@ struct Picture {
 class Stitcher {
 public:
     virtual ~Stitcher() = default;
-    virtual bool next(Picture& out) = 0; // false at the stretch's end or on error
+    virtual bool next(Picture &out) = 0; // false at the stretch's end or on error
     std::string error;
 };
 
@@ -330,10 +330,11 @@ public:
 // correction, lens colour and capture timing set as the app sets them.
 class CurrentStitcher : public Stitcher {
 public:
-    bool open(const Entry& e, const Options& opt, const camera::ClipMetadata& meta, std::string& info)
+    bool open(const Entry &e, const Options &opt, const camera::ClipMetadata &meta,
+              std::string &info)
     {
         endMs_ = e.endMs;
-        const stitch::LensCalibration* cal = e.calibration ? &*e.calibration : nullptr;
+        const stitch::LensCalibration *cal = e.calibration ? &*e.calibration : nullptr;
         orbiscore::SeamCorrection seam;
         std::string seamFrom = "list", colourFrom = "list";
         if (e.method == Method::New) {
@@ -362,19 +363,19 @@ public:
                       "seam=%.4f,%.4f,%.4f,%.4f,%.4f,%.4f (%s)  "
                       "colour=%.3f,%.3f,%.3f,%.4f,%.4f,%.4f,%.4f (%s)",
                       seam.lens1RotDeg[0], seam.lens1RotDeg[1], seam.lens1RotDeg[2],
-                      seam.lens1Centre[0] * 100, seam.lens1Centre[1] * 100, (seam.radialScale - 1) * 100,
-                      seamFrom.c_str(), std::expm1(colour.logRatio[0]) * 100,
-                      std::expm1(colour.logRatio[1]) * 100, std::expm1(colour.logRatio[2]) * 100,
-                      colour.slope[0] * 100, colour.slope[1] * 100, colour.slope[2] * 100, colour.spread,
+                      seam.lens1Centre[0] * 100, seam.lens1Centre[1] * 100,
+                      (seam.radialScale - 1) * 100, seamFrom.c_str(),
+                      std::expm1(colour.logRatio[0]) * 100, std::expm1(colour.logRatio[1]) * 100,
+                      std::expm1(colour.logRatio[2]) * 100, colour.slope[0] * 100,
+                      colour.slope[1] * 100, colour.slope[2] * 100, colour.spread,
                       colourFrom.c_str());
         info = buf;
         if (cal)
             info += "\n  lens calibration " + cal->serial + " " + cal->created;
 
         if (e.method == Method::DepthSeam && !opt.live) {
-            const stitch::SeamAnalysisResult r =
-                stitch::AnalyseClipSeam({e.clip, e.guard, seam, colour, e.calibration}, e.startMs,
-                                        e.endMs);
+            const stitch::SeamAnalysisResult r = stitch::AnalyseClipSeam(
+                {e.clip, e.guard, seam, colour, e.calibration}, e.startMs, e.endMs);
             info += "\n  seam analysis: " + r.message;
             if (!r.ok) {
                 error = "seam analysis: " + r.message;
@@ -408,7 +409,9 @@ public:
             stitch::CaptureTiming t;
             t.readoutSec[0] = t.readoutSec[1] = stab_->readoutSec();
             auto s = stab_;
-            t.rotationAt = [s](double tSec, double dtSec, float r[3]) { s->bodyRotation(tSec, dtSec, r); };
+            t.rotationAt = [s](double tSec, double dtSec, float r[3]) {
+                s->bodyRotation(tSec, dtSec, r);
+            };
             src_.SetCaptureTiming(std::move(t));
         } else if (e.captureTiming) {
             info += "\n  (no gyro: no capture-time correction)";
@@ -422,13 +425,14 @@ public:
         return true;
     }
 
-    bool next(Picture& out) override
+    bool next(Picture &out) override
     {
         const stitch::Frame f = src_.ReadFrame();
         if (f.rgba.empty() || f.timestamp_ms > endMs_)
             return false;
         out.clipMs = f.timestamp_ms;
-        out.rgba = cv::Mat(f.height, f.width, CV_8UC4, const_cast<uint8_t*>(f.rgba.data())).clone();
+        out.rgba =
+            cv::Mat(f.height, f.width, CV_8UC4, const_cast<uint8_t *>(f.rgba.data())).clone();
         return true;
     }
 
@@ -442,7 +446,7 @@ private:
 // timing (its frame at clip time refStart + pts) and in its sphere.
 class VideoStitcher : public Stitcher {
 public:
-    bool open(const std::string& path, const Entry& e)
+    bool open(const std::string &path, const Entry &e)
     {
         endMs_ = e.endMs;
         refStartMs_ = e.refStartMs;
@@ -456,7 +460,7 @@ public:
         return true;
     }
 
-    bool next(Picture& out) override
+    bool next(Picture &out) override
     {
         exportpipe::VideoFrame f;
         while (reader_.readNext(f)) {
@@ -494,7 +498,7 @@ public:
 // time, the first at clip time refstart.
 class VideoReference : public Reference {
 public:
-    bool open(const Entry& e, std::string& err)
+    bool open(const Entry &e, std::string &err)
     {
         if (!reader_.open(e.ref, err))
             return false;
@@ -507,10 +511,10 @@ public:
         const double want = double(clipMs) - startMs_;
         if (want < -frameMs_ / 2)
             return {};
-        const exportpipe::VideoFrame* f = reader_.frameAtUs(std::llround(want * 1000.0)); // nearest
+        const exportpipe::VideoFrame *f = reader_.frameAtUs(std::llround(want * 1000.0)); // nearest
         if (!f || std::fabs(double(f->ptsUs) * 1e-3 - want) > frameMs_ / 2 + 1)
             return {};
-        return cv::Mat(f->height, f->width, CV_8UC4, const_cast<uint8_t*>(f->rgba.data()));
+        return cv::Mat(f->height, f->width, CV_8UC4, const_cast<uint8_t *>(f->rgba.data()));
     }
     bool refFrame() const override { return true; }
     double frameMs() const { return frameMs_; }
@@ -528,7 +532,8 @@ private:
 // construction: the reference for clips without a Studio export.
 class TemplateReference : public Reference {
 public:
-    bool open(const Entry& e, const Options& opt, const camera::ClipMetadata& meta, std::string& err)
+    bool open(const Entry &e, const Options &opt, const camera::ClipMetadata &meta,
+              std::string &err)
     {
         Entry t = e;
         t.method = Method::New;
@@ -571,7 +576,7 @@ std::string Num(double v)
     return b;
 }
 
-std::string Str(const std::string& v)
+std::string Str(const std::string &v)
 {
     std::string o = "\"";
     for (char c : v) {
@@ -586,7 +591,7 @@ std::string Str(const std::string& v)
     return o + "\"";
 }
 
-std::string Arr(const std::vector<double>& v)
+std::string Arr(const std::vector<double> &v)
 {
     std::string o = "[";
     for (size_t i = 0; i < v.size(); ++i)
@@ -596,7 +601,7 @@ std::string Arr(const std::vector<double>& v)
 
 using Summary = std::vector<std::pair<std::string, double>>;
 
-std::map<std::string, double> ReadSummary(const std::string& path)
+std::map<std::string, double> ReadSummary(const std::string &path)
 {
     std::map<std::string, double> out;
     std::ifstream in(path);
@@ -621,17 +626,18 @@ std::map<std::string, double> ReadSummary(const std::string& path)
 // ffplay, needs no encoder. BT.601 limited range, what players assume.
 class Y4mWriter {
 public:
-    bool open(const std::string& path, int w, int h, double fps)
+    bool open(const std::string &path, int w, int h, double fps)
     {
         f_ = std::fopen(path.c_str(), "wb");
         if (!f_)
             return false;
         w_ = w;
         h_ = h;
-        std::fprintf(f_, "YUV4MPEG2 W%d H%d F%d:1000 Ip A1:1 C444\n", w, h, int(std::lround(fps * 1000)));
+        std::fprintf(f_, "YUV4MPEG2 W%d H%d F%d:1000 Ip A1:1 C444\n", w, h,
+                     int(std::lround(fps * 1000)));
         return true;
     }
-    void write(const cv::Mat& rgb) // CV_8UC3, w x h
+    void write(const cv::Mat &rgb) // CV_8UC3, w x h
     {
         std::vector<uint8_t> plane(size_t(w_) * h_ * 3);
         uint8_t *Y = plane.data(), *U = Y + size_t(w_) * h_, *V = U + size_t(w_) * h_;
@@ -654,18 +660,19 @@ public:
     }
 
 private:
-    std::FILE* f_ = nullptr;
+    std::FILE *f_ = nullptr;
     int w_ = 0, h_ = 0;
 };
 
 // The rows of a strip within +-halfDeg of the seam, resized to pxDeg, RGB.
-cv::Mat VideoRow(const cv::Mat& stripRgba, const bench::StripGrid& g, double halfDeg, double pxDeg)
+cv::Mat VideoRow(const cv::Mat &stripRgba, const bench::StripGrid &g, double halfDeg, double pxDeg)
 {
     const int r0 = int(std::lround((g.halfDeg - halfDeg) * g.pxDeg));
     const int r1 = int(std::lround((g.halfDeg + halfDeg) * g.pxDeg));
     cv::Mat rgb, out;
     cv::cvtColor(stripRgba.rowRange(r0, r1), rgb, cv::COLOR_RGBA2RGB);
-    cv::resize(rgb, out, cv::Size(int(std::lround(360 * pxDeg)), int(std::lround(2 * halfDeg * pxDeg))), 0, 0,
+    cv::resize(rgb, out,
+               cv::Size(int(std::lround(360 * pxDeg)), int(std::lround(2 * halfDeg * pxDeg))), 0, 0,
                cv::INTER_AREA);
     return out;
 }
@@ -674,9 +681,11 @@ cv::Mat VideoRow(const cv::Mat& stripRgba, const bench::StripGrid& g, double hal
 
 struct Series {
     std::vector<double> t, psnr, bandPsnr, psnrGain, bandPsnrGain, gain[3];
-    std::vector<double> geomBandMed, geomBandP95, geomNearMed, geomNearP95, geomBodyMed, geomBodyP95;
-    std::vector<double> rot[3];               // the suggested refrot, z y x
-    std::vector<double> radial[2][bench::GeometryResult::kBins], tangential[2][bench::GeometryResult::kBins];
+    std::vector<double> geomBandMed, geomBandP95, geomNearMed, geomNearP95, geomBodyMed,
+        geomBodyP95;
+    std::vector<double> rot[3]; // the suggested refrot, z y x
+    std::vector<double> radial[2][bench::GeometryResult::kBins],
+        tangential[2][bench::GeometryResult::kBins];
     std::vector<double> sharpBand, sharpBeside, ownSharp;
     std::vector<double> alive, aliveP90, aliveCtl;
     std::vector<double> colourSeam, colourSeamP90, colourControl, colourStep10, colourStep10P90;
@@ -700,10 +709,11 @@ double BinsMedian(const std::vector<double> (&bins)[bench::GeometryResult::kBins
     return bench::Median(per);
 }
 
-bool RunEntry(const Entry& e, const Options& opt, std::string& err)
+bool RunEntry(const Entry &e, const Options &opt, std::string &err)
 {
-    std::printf("== %s: %s %.3f-%.3f s, %s%s%s\n", e.name.c_str(), e.clip.c_str(), e.startMs / 1000.0,
-                e.endMs / 1000.0, e.stitcher.c_str(), e.note.empty() ? "" : " -- ", e.note.c_str());
+    std::printf("== %s: %s %.3f-%.3f s, %s%s%s\n", e.name.c_str(), e.clip.c_str(),
+                e.startMs / 1000.0, e.endMs / 1000.0, e.stitcher.c_str(),
+                e.note.empty() ? "" : " -- ", e.note.c_str());
     std::fflush(stdout);
     const auto wall0 = std::chrono::steady_clock::now();
 
@@ -734,7 +744,7 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         std::printf("  %s\n", info.c_str());
 
     std::unique_ptr<Reference> ref;
-    VideoReference* videoRef = nullptr;
+    VideoReference *videoRef = nullptr;
     if (e.ref == "template") {
         auto t = std::make_unique<TemplateReference>();
         if (!t->open(e, opt, *meta, err))
@@ -749,7 +759,7 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
     }
     const bool hasRef = ref != nullptr;
     const bench::M3 toRef = bench::RefRotation(e.refRotDeg[0], e.refRotDeg[1], e.refRotDeg[2]);
-    const bench::M3* refRot = hasRef && ref->refFrame() ? &toRef : nullptr;
+    const bench::M3 *refRot = hasRef && ref->refFrame() ? &toRef : nullptr;
 
     const bench::StripGrid grid{20, 30};
     const bench::StripGrid half = grid.scaled(0.5);
@@ -788,7 +798,7 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         const bench::Maps om = bench::EquirectMaps(fw, fh, pic.rgba.cols, pic.rgba.rows,
                                                    pic.refFrame ? toRef : bench::M3{});
         const cv::Mat og = bench::Grey(bench::Remap(pic.rgba, om));
-        VideoReference& ref = *videoRef;
+        VideoReference &ref = *videoRef;
         const double given = ref.startMs();
         double best = -1, bestStart = given;
         for (int k = -6; k <= 6; ++k) {
@@ -806,8 +816,8 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         }
         ref.setStartMs(bestStart);
         timeFitMs = bestStart;
-        std::printf("  refstart fit: %.3f s (%+.0f frames; luma PSNR %.2f dB)\n", bestStart / 1000.0,
-                    (bestStart - given) / ref.frameMs(), best);
+        std::printf("  refstart fit: %.3f s (%+.0f frames; luma PSNR %.2f dB)\n",
+                    bestStart / 1000.0, (bestStart - given) / ref.frameMs(), best);
     }
 
     for (; have; have = stitcher->next(pic)) {
@@ -834,7 +844,7 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         s.t.push_back(double(pic.clipMs));
         // The colour round the seam against the reference's, and its change
         // over 10 frames (a missing reference frame breaks the chain).
-        std::optional<bench::SeamColourBlocks>& colour10 = colourRing[n % colourRing.size()];
+        std::optional<bench::SeamColourBlocks> &colour10 = colourRing[n % colourRing.size()];
         if (rf) {
             if (oursColour.x.empty()) {
                 oursColour = bench::StripMaps(frame, colourGrid, pic.rgba.cols, pic.rgba.rows,
@@ -854,7 +864,7 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
             }
             colour10 = std::move(cb);
         } else {
-            for (auto& c : colourRing)
+            for (auto &c : colourRing)
                 c.reset();
         }
         // Alive: the offset from the reference along the seam against the
@@ -875,7 +885,8 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         const bench::GradientEnergy ge = bench::MeasureGradientEnergy(oGrey, grid, frame.bandDeg);
         s.ownSharp.push_back(ge.band / ge.beside);
         if (rf) {
-            const bench::GradientEnergy rge = bench::MeasureGradientEnergy(rGrey, grid, frame.bandDeg);
+            const bench::GradientEnergy rge =
+                bench::MeasureGradientEnergy(rGrey, grid, frame.bandDeg);
             s.sharpBand.push_back(ge.band / rge.band);
             s.sharpBeside.push_back(ge.beside / rge.beside);
         }
@@ -892,7 +903,8 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
                 if (oursEq.x.empty())
                     oursEq = bench::EquirectMaps(pic.rgba.cols, pic.rgba.rows, pic.rgba.cols,
                                                  pic.rgba.rows, toRef);
-                cv::resize(bench::Remap(pic.rgba, oursEq), oEq, cv::Size(mW, mH), 0, 0, cv::INTER_AREA);
+                cv::resize(bench::Remap(pic.rgba, oursEq), oEq, cv::Size(mW, mH), 0, 0,
+                           cv::INTER_AREA);
             } else {
                 cv::resize(pic.rgba, oEq, cv::Size(mW, mH), 0, 0, cv::INTER_AREA);
             }
@@ -945,8 +957,9 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         }
         ++n;
         if (n % 30 == 0) {
-            std::printf("  %d frames, %.0f s\n", n,
-                        std::chrono::duration<double>(std::chrono::steady_clock::now() - wall0).count());
+            std::printf(
+                "  %d frames, %.0f s\n", n,
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - wall0).count());
             std::fflush(stdout);
         }
     }
@@ -958,7 +971,8 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         err = "no frames in the stretch";
         return false;
     }
-    const double wallSec = std::chrono::duration<double>(std::chrono::steady_clock::now() - wall0).count();
+    const double wallSec =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - wall0).count();
 
     using bench::Median;
     using bench::Percentile;
@@ -999,7 +1013,7 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
     sum.emplace_back("own_sharp_band_beside", Median(s.ownSharp));
     if (hasRef) {
         // Means over frames: the moments the seam jumps are what is seen.
-        auto mean = [](const std::vector<double>& v) {
+        auto mean = [](const std::vector<double> &v) {
             double t = 0;
             int k = 0;
             for (double x : v)
@@ -1027,9 +1041,10 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
       << ",\n  \"band_deg\": " << Num(frame.bandDeg) << ",\n  \"wall_s\": " << Num(wallSec)
       << ",\n  \"summary\": {\n";
     for (size_t i = 0; i < sum.size(); ++i)
-        j << "    \"" << sum[i].first << "\": " << Num(sum[i].second) << (i + 1 < sum.size() ? ",\n" : "\n");
+        j << "    \"" << sum[i].first << "\": " << Num(sum[i].second)
+          << (i + 1 < sum.size() ? ",\n" : "\n");
     j << "  }";
-    auto series = [&](const char* k, const std::vector<double>& v) {
+    auto series = [&](const char *k, const std::vector<double> &v) {
         j << ",\n  \"" << k << "\": " << Arr(v);
     };
     series("t_ms", s.t);
@@ -1057,13 +1072,14 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
         if (base.empty())
             std::printf("  (no baseline for %s)\n", e.name.c_str());
     }
-    for (const auto& [k, v] : sum) {
+    for (const auto &[k, v] : sum) {
         const auto it = base.find(k);
         const std::string now = Num(v);
         if (it == base.end() || Num(it->second) == now)
             std::printf("  %-24s %s\n", k.c_str(), now.c_str());
         else
-            std::printf("  %-24s %s  (was %s)  *\n", k.c_str(), now.c_str(), Num(it->second).c_str());
+            std::printf("  %-24s %s  (was %s)  *\n", k.c_str(), now.c_str(),
+                        Num(it->second).c_str());
     }
     std::printf("  %d frames in %.0f s\n", n, wallSec);
     std::fflush(stdout);
@@ -1072,7 +1088,7 @@ bool RunEntry(const Entry& e, const Options& opt, std::string& err)
 
 } // namespace
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
     Options opt;
     std::string list;
@@ -1129,7 +1145,7 @@ int main(int argc, char** argv)
         return 1;
     }
     int failed = 0, ran = 0;
-    for (const Entry& e : entries) {
+    for (const Entry &e : entries) {
         if (!opt.only.empty() && e.name.find(opt.only) == std::string::npos)
             continue;
         ++ran;

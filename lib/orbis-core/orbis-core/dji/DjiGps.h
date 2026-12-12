@@ -14,6 +14,6 @@ namespace orbiscore {
 // `f` are every sample's frame metadata; `firstFrameUs` is the clip's first
 // frame's device time (DjiClipMeta::clipTimestampUs), which video time
 // counts from.
-GpsTrack MakeDjiGpsTrack(const std::vector<DjiFrameMeta>& f, uint64_t firstFrameUs);
+GpsTrack MakeDjiGpsTrack(const std::vector<DjiFrameMeta> &f, uint64_t firstFrameUs);
 
 } // namespace orbiscore

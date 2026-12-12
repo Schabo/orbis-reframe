@@ -21,7 +21,11 @@ namespace title {
 // How the lines line up, and which point of the text the look's centreX is:
 // a left-aligned title keeps its left edge put as its text changes (see
 // drawnLook). Vertically the look's centre is always the text's middle.
-enum class Align { Left, Centre, Right };
+enum class Align {
+    Left,
+    Centre,
+    Right
+};
 
 // Drawn round each letter, under the fill: `width` em outside the letter's
 // edge.
@@ -61,13 +65,23 @@ struct Box {
 
 // How a clock field writes the hours (title::withFields): as the system's
 // locale does, or always 24-hour / 12-hour.
-enum class Hours { System, H24, H12 };
+enum class Hours {
+    System,
+    H24,
+    H12
+};
 
 // The units a title's GPS fields write their values in (title::withFields).
 // A new title takes the system's (defaultUnits); a plain Style's are metric,
 // so a project reads the same on any computer.
-enum class SpeedUnit { Kmh, Mph };
-enum class AltitudeUnit { Metres, Feet };
+enum class SpeedUnit {
+    Kmh,
+    Mph
+};
+enum class AltitudeUnit {
+    Metres,
+    Feet
+};
 struct Units {
     SpeedUnit speed = SpeedUnit::Kmh;
     AltitudeUnit altitude = AltitudeUnit::Metres;
@@ -85,14 +99,8 @@ inline double altitudeIn(double metres, AltitudeUnit unit)
 {
     return unit == AltitudeUnit::Feet ? metres / 0.3048 : metres;
 }
-inline const char *unitName(SpeedUnit unit)
-{
-    return unit == SpeedUnit::Mph ? "mph" : "km/h";
-}
-inline const char *unitName(AltitudeUnit unit)
-{
-    return unit == AltitudeUnit::Feet ? "ft" : "m";
-}
+inline const char *unitName(SpeedUnit unit) { return unit == SpeedUnit::Mph ? "mph" : "km/h"; }
+inline const char *unitName(AltitudeUnit unit) { return unit == AltitudeUnit::Feet ? "ft" : "m"; }
 
 struct Style {
     QString text;

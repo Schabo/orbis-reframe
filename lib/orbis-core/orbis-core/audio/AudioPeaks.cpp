@@ -9,8 +9,8 @@
 
 namespace orbiscore {
 
-AudioPeaks ComputeAudioPeaks(const std::vector<AudioPart>& parts, int stream,
-                             const std::atomic<bool>* cancel)
+AudioPeaks ComputeAudioPeaks(const std::vector<AudioPart> &parts, int stream,
+                             const std::atomic<bool> *cancel)
 {
     // Decoded at 16 kHz stereo: plenty for a picture of the level, and a
     // third of the work of the source rate.
@@ -19,8 +19,8 @@ AudioPeaks ComputeAudioPeaks(const std::vector<AudioPart>& parts, int stream,
     AudioPeaks out;
     for (size_t k = 0; k < parts.size(); ++k) {
         const int64_t start = parts[k].startUs * kRate / 1000000; // in frames, clip time
-        const int64_t end = k + 1 < parts.size() ? parts[k + 1].startUs * kRate / 1000000
-                                                 : INT64_MAX;
+        const int64_t end =
+            k + 1 < parts.size() ? parts[k + 1].startUs * kRate / 1000000 : INT64_MAX;
         AudioDemux d;
         std::string err;
         if (!d.open(parts[k].path, kRate, kCh, err, stream))
@@ -49,7 +49,7 @@ AudioPeaks ComputeAudioPeaks(const std::vector<AudioPart>& parts, int stream,
                 if (static_cast<size_t>(slice) >= out.peaks.size())
                     out.peaks.resize(static_cast<size_t>(slice) + 1, 0.0f);
                 const float v = std::max(std::abs(chunk[i * kCh]), std::abs(chunk[i * kCh + 1]));
-                float& p = out.peaks[static_cast<size_t>(slice)];
+                float &p = out.peaks[static_cast<size_t>(slice)];
                 p = std::max(p, std::min(v, 1.0f));
             }
             if (first >= end)

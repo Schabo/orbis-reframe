@@ -41,7 +41,6 @@ struct PushConstants {
     float colorLut[4];   // render::VulkanLutStore::pushValues
 };
 
-
 // inset.frag's push constants.
 struct InsetPushConstants {
     float rect[4];   // x, y, w, h in output-rect px
@@ -69,9 +68,9 @@ static_assert(sizeof(MarkerPushConstants) == 48, "MarkerPushConstants must match
 struct RegionPushConstants {
     float origin[2]; // output rect's top-left, framebuffer px
     float border;
-    int32_t count;   // points in the polygon
-    float color[4];  // rgb, a = opacity
-    int32_t first;   // its first point in the buffer
+    int32_t count;  // points in the polygon
+    float color[4]; // rgb, a = opacity
+    int32_t first;  // its first point in the buffer
 };
 static_assert(sizeof(RegionPushConstants) == 36, "RegionPushConstants must match region.frag");
 
@@ -118,8 +117,8 @@ private:
     // `blend`: straight alpha blending over what's drawn (the insets).
     // `pass`: for that render pass (single-sampled, one colour attachment,
     // no depth), not the window's.
-    VkPipeline makePipeline(render::shaders::Spirv frag, VkPipelineLayout layout, bool blend = false,
-                            VkRenderPass pass = VK_NULL_HANDLE);
+    VkPipeline makePipeline(render::shaders::Spirv frag, VkPipelineLayout layout,
+                            bool blend = false, VkRenderPass pass = VK_NULL_HANDLE);
     // The equirect (`lens` false) or lens pipeline for a view: `shaped`
     // (view::Lens::shaped) the shader's view-shape build, `effects`
     // (fx::Render::any) its effects build (EmbeddedShaders.h), made the first
@@ -149,8 +148,8 @@ private:
         std::vector<void *> stagingMap;
         VkDescriptorSet set = VK_NULL_HANDLE;
         VkDescriptorPool pool = VK_NULL_HANDLE; // the set's
-        uint64_t key = 0; // frameKey of the picture in `img`
-        uint64_t lastUsed = 0; // m_frameCounter
+        uint64_t key = 0;                       // frameKey of the picture in `img`
+        uint64_t lastUsed = 0;                  // m_frameCounter
         // The size that couldn't be made (out of memory): not tried again
         // until the picture's size changes.
         uint32_t failedW = 0, failedH = 0;
@@ -372,7 +371,7 @@ private:
     render::VulkanSharpen m_sharpen;
     VkRenderPass m_canvasPass = VK_NULL_HANDLE;
     Canvas m_canvas;
-    VkPipeline m_canvasPipelines[4] = {};    // by lens | shaped << 1
+    VkPipeline m_canvasPipelines[4] = {}; // by lens | shaped << 1
     bool m_canvasPipelineFailed[4] = {};
     VkPipeline m_insetCanvasPipeline = VK_NULL_HANDLE;
     bool m_insetCanvasPipelineFailed = false;

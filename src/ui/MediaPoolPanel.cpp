@@ -129,8 +129,7 @@ void paintFileThumb(QPainter *p, const QRectF &thumbRect, const QModelIndex &ind
 {
     const bool missing = index.data(MediaPoolPanel::MissingRole).toBool();
     const auto kind = MediaItem::Kind(index.data(MediaPoolPanel::KindRole).toInt());
-    const auto preview =
-        MediaPoolPanel::Preview(index.data(MediaPoolPanel::PreviewRole).toInt());
+    const auto preview = MediaPoolPanel::Preview(index.data(MediaPoolPanel::PreviewRole).toInt());
     p->save();
     QPainterPath shape;
     shape.addRoundedRect(thumbRect, kRadius, kRadius);
@@ -237,9 +236,9 @@ public:
         const int markW = inUse ? 18 : 0;
         QRect line(left, top, r.right() - kPad - left - markW, lineH);
         p->setPen(missing ? tc.error : tc.text);
-        p->drawText(line, Qt::AlignLeft | Qt::AlignVCenter,
-                    fm.elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideMiddle,
-                                  line.width()));
+        p->drawText(
+            line, Qt::AlignLeft | Qt::AlignVCenter,
+            fm.elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideMiddle, line.width()));
         if (inUse)
             theme::icon(QStringLiteral("circle-check"), theme::IconTone::Accent)
                 .paint(p, QRect(r.right() - kPad - 14, top + (lineH - 14) / 2, 14, 14));
@@ -304,9 +303,9 @@ public:
         const int left = r.left() + kPad + 2;
         QRect line(left, int(thumbRect.bottom()) + 4, r.right() - kPad - left, kGridLineH);
         p->setPen(missing ? tc.error : tc.text);
-        p->drawText(line, Qt::AlignLeft | Qt::AlignVCenter,
-                    fm.elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideMiddle,
-                                  line.width()));
+        p->drawText(
+            line, Qt::AlignLeft | Qt::AlignVCenter,
+            fm.elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideMiddle, line.width()));
         line.translate(0, kGridLineH);
         p->setPen(missing ? tc.error : tc.textDim);
         p->drawText(line, Qt::AlignLeft | Qt::AlignVCenter,
@@ -334,15 +333,15 @@ bool isMoveToTrashKey(const QKeyEvent *k)
 bool isDeletePermanentlyKey(const QKeyEvent *k)
 {
     return k->key() == Qt::Key_Delete &&
-           (k->modifiers() & ~Qt::KeypadModifier) ==
-               (Qt::ControlModifier | Qt::ShiftModifier);
+           (k->modifiers() & ~Qt::KeypadModifier) == (Qt::ControlModifier | Qt::ShiftModifier);
 }
 
 } // namespace
 
 // ---------------------------------------------------------------------------
 
-MediaPoolList::MediaPoolList(QWidget *parent) : QTreeWidget(parent)
+MediaPoolList::MediaPoolList(QWidget *parent)
+    : QTreeWidget(parent)
 {
     setObjectName(QStringLiteral("mediaPoolList"));
     setHeaderHidden(true);
@@ -540,7 +539,8 @@ void MediaPoolList::paintEvent(QPaintEvent *e)
 
 // ---------------------------------------------------------------------------
 
-MediaPoolGrid::MediaPoolGrid(QWidget *parent) : DoubleClickToAddList(parent)
+MediaPoolGrid::MediaPoolGrid(QWidget *parent)
+    : DoubleClickToAddList(parent)
 {
     setObjectName(QStringLiteral("mediaPoolGrid"));
     setViewMode(QListView::IconMode);
@@ -733,7 +733,9 @@ void MediaPoolGrid::paintEvent(QPaintEvent *e)
 
 // ---------------------------------------------------------------------------
 
-MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent) : QWidget(parent), m_pool(pool)
+MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent)
+    : QWidget(parent)
+    , m_pool(pool)
 {
     setObjectName(QStringLiteral("mediaPoolPanel"));
     setAttribute(Qt::WA_StyledBackground);
@@ -790,12 +792,10 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent) : QWidget(paren
     m_backupAudio->setAutoRaise(true);
     m_backupAudio->setCheckable(true);
     m_backupAudio->setIcon(theme::icon(QStringLiteral("mic")));
-    m_backupAudio->setToolTip(
-        tr("Show the cameras' backup audio files (a clip's …_backup.wav). "
-           "A backup file used on the timeline always shows."));
+    m_backupAudio->setToolTip(tr("Show the cameras' backup audio files (a clip's …_backup.wav). "
+                                 "A backup file used on the timeline always shows."));
     m_backupAudio->setFocusPolicy(Qt::NoFocus);
-    connect(m_backupAudio, &QToolButton::toggled, this,
-            &MediaPoolPanel::setBackupAudioShown);
+    connect(m_backupAudio, &QToolButton::toggled, this, &MediaPoolPanel::setBackupAudioShown);
 
     auto *header = new QHBoxLayout;
     header->setContentsMargins(0, 0, 6, 0);
@@ -893,8 +893,8 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent) : QWidget(paren
         if (!paths.isEmpty())
             emit addToTimelineRequested(paths);
     });
-    m_locateAction = new QAction(theme::icon(QStringLiteral("folder-open")), tr("&Locate file…"),
-                                 this);
+    m_locateAction =
+        new QAction(theme::icon(QStringLiteral("folder-open")), tr("&Locate file…"), this);
     m_locateAction->setObjectName(QStringLiteral("mediaLocateAction"));
     m_locateAction->setToolTip(tr("Find a moved or renamed file. Other missing files with "
                                   "the same names in that folder are found too."));
@@ -915,8 +915,8 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent) : QWidget(paren
         if (paths.size() == 1)
             emit clipReportRequested(paths.first());
     });
-    m_removeAction = new QAction(theme::icon(QStringLiteral("x")), tr("&Remove from project"),
-                                 this);
+    m_removeAction =
+        new QAction(theme::icon(QStringLiteral("x")), tr("&Remove from project"), this);
     m_removeAction->setObjectName(QStringLiteral("mediaRemoveAction"));
     // The keys show in the menu; the views handle them (removeKeyPressed),
     // also when a file in use leaves the action off, so Delete never falls
@@ -926,8 +926,7 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent) : QWidget(paren
     connect(m_removeAction, &QAction::triggered, this, &MediaPoolPanel::removeSelected);
     // The files themselves: to the trash, or gone for good. MainWindow asks
     // first and deletes a take's other files too.
-    m_trashAction =
-        new QAction(theme::icon(QStringLiteral("trash-2")), tr("Move to &trash"), this);
+    m_trashAction = new QAction(theme::icon(QStringLiteral("trash-2")), tr("Move to &trash"), this);
     m_trashAction->setObjectName(QStringLiteral("mediaMoveToTrashAction"));
     m_trashAction->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_Delete));
     m_trashAction->setShortcutContext(Qt::WidgetShortcut);
@@ -952,16 +951,14 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent) : QWidget(paren
     // The views claim Shift+Delete / Ctrl+Shift+Delete for the file actions,
     // so the timeline's window shortcuts don't match as well.
     connect(m_list, &MediaPoolList::moveToTrashKeyPressed, m_trashAction, &QAction::trigger);
-    connect(m_list, &MediaPoolList::deletePermanentlyKeyPressed, m_deleteAction,
-            &QAction::trigger);
+    connect(m_list, &MediaPoolList::deletePermanentlyKeyPressed, m_deleteAction, &QAction::trigger);
     connect(m_grid, &MediaPoolGrid::moveToTrashKeyPressed, m_trashAction, &QAction::trigger);
-    connect(m_grid, &MediaPoolGrid::deletePermanentlyKeyPressed, m_deleteAction,
-            &QAction::trigger);
+    connect(m_grid, &MediaPoolGrid::deletePermanentlyKeyPressed, m_deleteAction, &QAction::trigger);
     // The same actions on both views: context menu and keys (Shift+Delete)
     // follow whichever is shown.
-    const QList<QAction *> actions{m_addAction,     m_locateAction, m_showAction,
-                                   m_reportAction,  separator,      m_removeAction,
-                                   fileSeparator,   m_trashAction,  m_deleteAction};
+    const QList<QAction *> actions{m_addAction,    m_locateAction, m_showAction,
+                                   m_reportAction, separator,      m_removeAction,
+                                   fileSeparator,  m_trashAction,  m_deleteAction};
     m_list->addActions(actions);
     m_list->setContextMenuPolicy(Qt::ActionsContextMenu);
     m_grid->addActions(actions);
@@ -1048,8 +1045,9 @@ void MediaPoolPanel::setInUse(const QSet<QString> &paths)
 
 void MediaPoolPanel::setPreview(const QString &path, bool playing)
 {
-    const Preview preview =
-        path.isEmpty() ? Preview::None : playing ? Preview::Playing : Preview::Paused;
+    const Preview preview = path.isEmpty() ? Preview::None
+                            : playing      ? Preview::Playing
+                                           : Preview::Paused;
     if (path == m_previewPath && preview == m_preview)
         return;
     m_previewPath = path;
@@ -1170,8 +1168,7 @@ void MediaPoolPanel::rebuild()
 {
     const QStringList selected = selectedPaths();
     const int scroll = m_list->verticalScrollBar() ? m_list->verticalScrollBar()->value() : 0;
-    const int gridScroll =
-        m_grid->verticalScrollBar() ? m_grid->verticalScrollBar()->value() : 0;
+    const int gridScroll = m_grid->verticalScrollBar() ? m_grid->verticalScrollBar()->value() : 0;
     m_list->clear();
     m_grid->clear();
 
@@ -1179,8 +1176,8 @@ void MediaPoolPanel::rebuild()
     QList<MediaItem> items = m_pool->items();
     std::sort(items.begin(), items.end(), [](const MediaItem &a, const MediaItem &b) {
         const QFileInfo fa(a.path), fb(b.path);
-        const int byFolder = QString::compare(fa.absolutePath(), fb.absolutePath(),
-                                              Qt::CaseInsensitive);
+        const int byFolder =
+            QString::compare(fa.absolutePath(), fb.absolutePath(), Qt::CaseInsensitive);
         if (byFolder != 0)
             return byFolder < 0;
         return QString::compare(fa.fileName(), fb.fileName(), Qt::CaseInsensitive) < 0;
@@ -1293,9 +1290,9 @@ void MediaPoolPanel::updateActions()
         canRemoveFiles ? tr("Move the selected files to the trash, where you can put them back.")
                        : fileReason);
     m_deleteAction->setEnabled(canRemoveFiles);
-    m_deleteAction->setToolTip(
-        canRemoveFiles ? tr("Delete the selected files for good. This can't be undone.")
-                       : fileReason);
+    m_deleteAction->setToolTip(canRemoveFiles
+                                   ? tr("Delete the selected files for good. This can't be undone.")
+                                   : fileReason);
 }
 
 QSize MediaPoolPanel::thumbnailRequestSize() const

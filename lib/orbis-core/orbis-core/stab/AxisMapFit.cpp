@@ -27,7 +27,8 @@ std::array<double, 4> topEigenvector(double a[4][4])
                 if (std::fabs(a[p][q]) < 1e-300)
                     continue;
                 const double theta = (a[q][q] - a[p][p]) / (2 * a[p][q]);
-                const double t = (theta >= 0 ? 1 : -1) / (std::fabs(theta) + std::sqrt(theta * theta + 1));
+                const double t =
+                    (theta >= 0 ? 1 : -1) / (std::fabs(theta) + std::sqrt(theta * theta + 1));
                 const double c = 1 / std::sqrt(t * t + 1), s = t * c;
                 for (int k = 0; k < 4; ++k) {
                     const double akp = a[k][p], akq = a[k][q];
@@ -56,21 +57,21 @@ std::array<double, 4> topEigenvector(double a[4][4])
 // Seconds after the track's earliest sample of video time `v`, as the
 // stabilizer lines them up.
 struct Clock {
-    const ImuTrack& t;
+    const ImuTrack &t;
     double slope() const { return t.captureScale * (1.0 + t.clockRate); }
     double at(double v) const
     {
-        const auto& f = t.frameTimes;
+        const auto &f = t.frameTimes;
         if (f.size() < 2)
             return t.offsetSec + v * slope();
         if (v <= f.front().videoSec)
             return f.front().trackSec + (v - f.front().videoSec) * slope();
         if (v >= f.back().videoSec)
             return f.back().trackSec + (v - f.back().videoSec) * slope();
-        const auto it = std::upper_bound(f.begin(), f.end(), v,
-                                         [](double x, const FrameTime& ft) { return x < ft.videoSec; });
-        const FrameTime& b = *it;
-        const FrameTime& a = *(it - 1);
+        const auto it = std::upper_bound(
+            f.begin(), f.end(), v, [](double x, const FrameTime &ft) { return x < ft.videoSec; });
+        const FrameTime &b = *it;
+        const FrameTime &a = *(it - 1);
         const double u = (v - a.videoSec) / (b.videoSec - a.videoSec);
         return a.trackSec + u * (b.trackSec - a.trackSec);
     }
@@ -80,7 +81,7 @@ struct Clock {
 struct Integral {
     std::vector<double> t;
     std::vector<std::array<double, 3>> c;
-    explicit Integral(const std::vector<ImuSample>& s)
+    explicit Integral(const std::vector<ImuSample> &s)
     {
         if (s.empty())
             return;
@@ -99,7 +100,7 @@ struct Integral {
             c.push_back(next);
         }
     }
-    bool at(double x, std::array<double, 3>& out) const
+    bool at(double x, std::array<double, 3> &out) const
     {
         if (t.size() < 2 || x < t.front() || x > t.back())
             return false;
@@ -112,22 +113,20 @@ struct Integral {
     }
 };
 
-double norm(const double v[3])
-{
-    return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-}
+double norm(const double v[3]) { return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
 
 // The 24 signed permutations that are rotations, row-major: sphere = P sensor.
 std::vector<std::array<double, 9>> properPermutations()
 {
     std::vector<std::array<double, 9>> out;
     const int perms[6][3] = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
-    for (const auto& p : perms)
+    for (const auto &p : perms)
         for (int signs = 0; signs < 8; ++signs) {
             std::array<double, 9> m{};
             for (int r = 0; r < 3; ++r)
                 m[3 * r + p[r]] = (signs >> r) & 1 ? -1.0 : 1.0;
-            const double det = m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) +
+            const double det = m[0] * (m[4] * m[8] - m[5] * m[7]) -
+                               m[1] * (m[3] * m[8] - m[5] * m[6]) +
                                m[2] * (m[3] * m[7] - m[4] * m[6]);
             if (det > 0)
                 out.push_back(m);
@@ -135,7 +134,7 @@ std::vector<std::array<double, 9>> properPermutations()
     return out;
 }
 
-std::string mapString(const std::array<double, 9>& m)
+std::string mapString(const std::array<double, 9> &m)
 {
     std::string s;
     for (int r = 0; r < 3; ++r) {
@@ -174,7 +173,7 @@ void BestRotation(const double S[9], double R[9])
     R[8] = w * w - x * x - y * y + z * z;
 }
 
-AxisMapFitResult FitImuAxisMap(const ImuTrack& track, const std::vector<ImageTurn>& turns,
+AxisMapFitResult FitImuAxisMap(const ImuTrack &track, const std::vector<ImageTurn> &turns,
                                double searchMs, double stepMs, double minTurnDeg)
 {
     AxisMapFitResult out;
@@ -184,25 +183,26 @@ AxisMapFitResult FitImuAxisMap(const ImuTrack& track, const std::vector<ImageTur
     }
     std::vector<ImuSample> samples = track.samples;
     std::sort(samples.begin(), samples.end(),
-              [](const ImuSample& a, const ImuSample& b) { return a.timestamp < b.timestamp; });
+              [](const ImuSample &a, const ImuSample &b) { return a.timestamp < b.timestamp; });
     const Integral integral(samples);
     const Clock clock{track};
     const double minTurn = minTurnDeg * std::numbers::pi / 180.0;
-    std::vector<const ImageTurn*> used;
-    for (const ImageTurn& t : turns)
+    std::vector<const ImageTurn *> used;
+    for (const ImageTurn &t : turns)
         if (norm(t.rot) >= minTurn && t.t1 > t.t0)
             used.push_back(&t);
     if (used.size() < 30) {
-        out.message = "too few frame intervals with a turn to see (" + std::to_string(used.size()) + ")";
+        out.message =
+            "too few frame intervals with a turn to see (" + std::to_string(used.size()) + ")";
         return out;
     }
 
     // The gyro's turn over each interval at lag `lag` seconds.
-    const auto gyroTurns = [&](double lag, std::vector<std::array<double, 3>>& g,
-                               std::vector<const ImageTurn*>& with) {
+    const auto gyroTurns = [&](double lag, std::vector<std::array<double, 3>> &g,
+                               std::vector<const ImageTurn *> &with) {
         g.clear();
         with.clear();
-        for (const ImageTurn* t : used) {
+        for (const ImageTurn *t : used) {
             std::array<double, 3> a, b;
             if (!integral.at(clock.at(t->t0) + lag, a) || !integral.at(clock.at(t->t1) + lag, b))
                 continue;
@@ -214,7 +214,7 @@ AxisMapFitResult FitImuAxisMap(const ImuTrack& track, const std::vector<ImageTur
     // The lag first, from the turns' sizes alone, which no map changes.
     double bestLag = 0, bestCorr = -2;
     std::vector<std::array<double, 3>> g;
-    std::vector<const ImageTurn*> with;
+    std::vector<const ImageTurn *> with;
     for (double ms = -searchMs; ms <= searchMs + 1e-9; ms += stepMs) {
         gyroTurns(ms * 1e-3, g, with);
         if (g.size() < 30)
@@ -261,7 +261,7 @@ AxisMapFitResult FitImuAxisMap(const ImuTrack& track, const std::vector<ImageTur
     BestRotation(S, R);
     std::array<double, 9> best{};
     double bestScore = -1e300;
-    for (const auto& p : properPermutations()) {
+    for (const auto &p : properPermutations()) {
         // sum_i rot_i . (P g_i) = trace(P S^T)
         double score = 0;
         for (int r = 0; r < 3; ++r)

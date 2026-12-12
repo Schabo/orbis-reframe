@@ -55,10 +55,7 @@ TimelineWidget::TimelineWidget(QWidget *parent)
     layoutRows();
 }
 
-int TimelineWidget::mainTop() const
-{
-    return kRulerH - m_viewTopPx;
-}
+int TimelineWidget::mainTop() const { return kRulerH - m_viewTopPx; }
 
 void TimelineWidget::layoutRows()
 {
@@ -132,12 +129,16 @@ QString TimelineWidget::layerToolTip(int trackIndex) const
         return tr("Layer 1: the only overlay track, drawn over the main video.");
     if (layer == 1)
         return tr("Layer 1 of %1: drawn in front of the other overlays. Send it backward from "
-                  "the right-click menu or by dragging this header down.").arg(count);
+                  "the right-click menu or by dragging this header down.")
+            .arg(count);
     if (layer == count)
         return tr("Layer %1 of %1: drawn behind the other overlays. Bring it forward from the "
-                  "right-click menu or by dragging this header up.").arg(count);
+                  "right-click menu or by dragging this header up.")
+            .arg(count);
     return tr("Layer %1 of %2: drawn behind the overlay tracks above it and in front of those "
-              "below. Lower numbers are in front.").arg(layer).arg(count);
+              "below. Lower numbers are in front.")
+        .arg(layer)
+        .arg(count);
 }
 
 void TimelineWidget::setSoundCollapsed(int videoTrackId, bool collapsed)
@@ -162,10 +163,7 @@ void TimelineWidget::toggleSound(int trackIndex)
     emit soundCollapsedToggled(id, collapsed);
 }
 
-int TimelineWidget::trackH(int index) const
-{
-    return m_tracks[index].video ? kOverlayH : kTrackH;
-}
+int TimelineWidget::trackH(int index) const { return m_tracks[index].video ? kOverlayH : kTrackH; }
 
 int TimelineWidget::trackTop(int trackIndex) const
 {
@@ -195,20 +193,14 @@ int TimelineWidget::rowsHeight() const
     return trackTop(static_cast<int>(m_tracks.size())) + m_viewTopPx - kRulerH + 2;
 }
 
-int TimelineWidget::scrollBarTop() const
-{
-    return std::max(kRulerH, height() - kScrollH);
-}
+int TimelineWidget::scrollBarTop() const { return std::max(kRulerH, height() - kScrollH); }
 
 int TimelineWidget::maxViewTop() const
 {
     return std::max(0, rowsHeight() - (scrollBarTop() - kRulerH));
 }
 
-QSize TimelineWidget::sizeHint() const
-{
-    return QSize(480, kRulerH + rowsHeight() + kScrollH + 6);
-}
+QSize TimelineWidget::sizeHint() const { return QSize(480, kRulerH + rowsHeight() + kScrollH + 6); }
 
 QSize TimelineWidget::minimumSizeHint() const
 {
@@ -392,20 +384,11 @@ void TimelineWidget::setPlayhead(qint64 timelineMs)
     update();
 }
 
-void TimelineWidget::setCanPasteGrade(bool canPaste)
-{
-    m_canPasteGrade = canPaste;
-}
+void TimelineWidget::setCanPasteGrade(bool canPaste) { m_canPasteGrade = canPaste; }
 
-void TimelineWidget::setCanPasteStabilization(bool canPaste)
-{
-    m_canPasteStab = canPaste;
-}
+void TimelineWidget::setCanPasteStabilization(bool canPaste) { m_canPasteStab = canPaste; }
 
-void TimelineWidget::setReframeKeysCopied(int count)
-{
-    m_copiedKeys = count;
-}
+void TimelineWidget::setReframeKeysCopied(int count) { m_copiedKeys = count; }
 
 void TimelineWidget::setActiveClip(int clipId)
 {
@@ -513,10 +496,7 @@ bool TimelineWidget::selectionHasFiles() const
     return any;
 }
 
-void TimelineWidget::resizeEvent(QResizeEvent *)
-{
-    rebuildLayout();
-}
+void TimelineWidget::resizeEvent(QResizeEvent *) { rebuildLayout(); }
 
 void TimelineWidget::rebuildLayout()
 {
@@ -546,10 +526,7 @@ void TimelineWidget::rebuildLayout()
     }
 }
 
-int TimelineWidget::contentLeft() const
-{
-    return kHeaderW + kMarginX;
-}
+int TimelineWidget::contentLeft() const { return kHeaderW + kMarginX; }
 
 int TimelineWidget::contentWidth() const
 {
@@ -582,7 +559,8 @@ void TimelineWidget::clampView()
     const qint64 ext = std::max<qint64>(m_extentMs, 1);
     if (m_visibleMs >= ext)
         m_visibleMs = 0; // zoomed out to (or past) the whole: fit
-    m_viewStartMs = std::clamp<qint64>(m_viewStartMs, 0, std::max<qint64>(0, ext - visibleSpanMs()));
+    m_viewStartMs =
+        std::clamp<qint64>(m_viewStartMs, 0, std::max<qint64>(0, ext - visibleSpanMs()));
     if (!zoomed())
         m_viewStartMs = 0;
 }
@@ -636,7 +614,8 @@ void TimelineWidget::zoomBy(double factor, int anchorX)
     const qint64 span = std::clamp<qint64>(std::llround(visibleSpanMs() / factor),
                                            std::min(kMinVisibleMs, ext), ext);
     m_visibleMs = span >= ext ? 0 : span;
-    m_viewStartMs = std::llround(anchorMs - double(anchorX - contentLeft()) * span / contentWidth());
+    m_viewStartMs =
+        std::llround(anchorMs - double(anchorX - contentLeft()) * span / contentWidth());
     rebuildLayout();
     update();
 }
@@ -997,8 +976,8 @@ const TimelineWidget::TrackClipView *TimelineWidget::trackClipById(int id, int *
 // The stretches tinted in a key lane after a Ctrl sweep over `swept` flips
 // the keys in it: what was tinted outside the sweep, and what of the sweep
 // wasn't -- so the tint still covers exactly the selected keys.
-static QVector<std::pair<qint64, qint64>>
-flipSpans(QVector<std::pair<qint64, qint64>> spans, std::pair<qint64, qint64> swept)
+static QVector<std::pair<qint64, qint64>> flipSpans(QVector<std::pair<qint64, qint64>> spans,
+                                                    std::pair<qint64, qint64> swept)
 {
     std::sort(spans.begin(), spans.end());
     QVector<std::pair<qint64, qint64>> merged; // the tint as disjoint stretches

@@ -36,8 +36,7 @@ void MainWindow::connectPrivacy()
             m_timeline->setClipBlurPlates(id, on);
     });
     connect(m_privacyPanel, &PrivacyPanel::scanRequested, this, &MainWindow::startPlateScan);
-    connect(m_privacyPanel, &PrivacyPanel::plateButtonClicked, this,
-            &MainWindow::togglePlateBlur);
+    connect(m_privacyPanel, &PrivacyPanel::plateButtonClicked, this, &MainWindow::togglePlateBlur);
     connect(m_privacyPanel, &PrivacyPanel::restoreRemovedRequested, this, [this] {
         if (const int id = editClipId())
             m_timeline->setClipBlurRemovals(id, {});
@@ -56,16 +55,18 @@ void MainWindow::connectPrivacy()
     });
     connect(m_plateJobs, &PlateJobController::scanFinished, this,
             [this](std::shared_ptr<const platescan::Result> r) { finishPlateScan(*r); });
-    connect(m_plateJobs, &PlateJobController::followProgress, this, [this](qint64 tMs, bool backward) {
-        const int idx = m_timeline->indexOfId(m_plateJobClipId);
-        if (idx >= 0)
-            showPlayhead(
-                m_timeline->clipToTimeline(idx, m_timeline->clipAt(idx).localAtSourceMs(tMs)));
-        const qint64 from = m_plateJobFromMs;
-        m_privacyPanel->setScanStatus(
-            backward ? tr("Following the plate back… %1 s before").arg((from - tMs) / 1000.0, 0, 'f', 1)
-                     : tr("Following the plate… %1 s").arg((tMs - from) / 1000.0, 0, 'f', 1));
-    });
+    connect(
+        m_plateJobs, &PlateJobController::followProgress, this, [this](qint64 tMs, bool backward) {
+            const int idx = m_timeline->indexOfId(m_plateJobClipId);
+            if (idx >= 0)
+                showPlayhead(
+                    m_timeline->clipToTimeline(idx, m_timeline->clipAt(idx).localAtSourceMs(tMs)));
+            const qint64 from = m_plateJobFromMs;
+            m_privacyPanel->setScanStatus(
+                backward ? tr("Following the plate back… %1 s before")
+                               .arg((from - tMs) / 1000.0, 0, 'f', 1)
+                         : tr("Following the plate… %1 s").arg((tMs - from) / 1000.0, 0, 'f', 1));
+        });
     connect(m_plateJobs, &PlateJobController::followFinished, this,
             [this](std::shared_ptr<const platescan::FollowResult> r) { finishPlateFollow(*r); });
 #endif
@@ -100,10 +101,7 @@ bool MainWindow::confirmStalePrivacy(const QString &title, const QStringList &wa
     return box.clickedButton() == go;
 }
 
-void MainWindow::pushBlur()
-{
-    m_privacy.pushTo(*m_controller, *m_timeline, m_showPlateRegions);
-}
+void MainWindow::pushBlur() { m_privacy.pushTo(*m_controller, *m_timeline, m_showPlateRegions); }
 
 void MainWindow::showPictureMenu(const QPoint &globalPos, const std::array<float, 3> &dir)
 {
@@ -145,7 +143,7 @@ void MainWindow::showPictureMenu(const QPoint &globalPos, const std::array<float
                 return;
             m_timeline->setClipBlurRemovals(clipId, *all);
             m_editToolbar->showNotice(tr("Blur removed. Right-click it with Show regions on to "
-                                       "restore it, or undo."));
+                                         "restore it, or undo."));
         };
         menu.addAction(tr("Remove this blur"), this, [remove] { remove(INT64_MIN); })
             ->setToolTip(tr("A false hit: drop this region in every frame of its track."));
@@ -175,7 +173,8 @@ void MainWindow::syncPrivacyPanel()
     QString status = m_privacy.status(*c, from, to);
     if (!cantScan.isEmpty())
         status += QLatin1Char(' ') + cantScan;
-    m_privacyPanel->setState(c->blurPlates, status, canScan, static_cast<int>(c->blurRemovals.size()));
+    m_privacyPanel->setState(c->blurPlates, status, canScan,
+                             static_cast<int>(c->blurRemovals.size()));
     m_privacyPanel->setWarning(m_privacy.staleness(*c, from, to, false));
 }
 
@@ -215,7 +214,8 @@ void MainWindow::setPlateSelecting(bool on)
     if (on && m_trackSelecting)
         setTrackSelecting(false);
     m_plateSelecting = on;
-    m_privacyPanel->setPlateState(on ? PrivacyPanel::PlateState::Selecting : PrivacyPanel::PlateState::Idle);
+    m_privacyPanel->setPlateState(on ? PrivacyPanel::PlateState::Selecting
+                                     : PrivacyPanel::PlateState::Idle);
     m_viewport->SetBoxSelectMode(on);
     if (on) {
         // A still frame to draw on.
@@ -223,8 +223,8 @@ void MainWindow::setPlateSelecting(bool on)
         m_viewport->ClearMarker();
         m_viewport->requestActivate(); // so Esc reaches it
         m_editToolbar->showNotice(tr("Drag a box around the plate to blur (Esc cancels). It is "
-                                   "followed from this frame on, then back from it."),
-                                true);
+                                     "followed from this frame on, then back from it."),
+                                  true);
     } else {
         m_viewport->ClearMarker();
         m_editToolbar->showNotice(QString());
@@ -275,7 +275,8 @@ void MainWindow::startPlateFollow(const QRectF &box)
     m_plateJobs->startFollow(req, seed, back);
     m_privacyPanel->setPlateState(PrivacyPanel::PlateState::Running);
     m_privacyPanel->setScanStatus(tr("Following the plate…"));
-    m_editToolbar->showNotice(tr("Following the plate. Stop following in the Privacy panel ends it."), true);
+    m_editToolbar->showNotice(
+        tr("Following the plate. Stop following in the Privacy panel ends it."), true);
     syncPrivacyPanel();
 #else
     Q_UNUSED(box);
@@ -297,16 +298,18 @@ void MainWindow::finishPlateFollow(const platescan::FollowResult &r)
     const int idx = m_timeline->indexOfId(clipId);
     auto settle = [this, idx](qint64 sourceMs) {
         if (idx >= 0)
-            navigateTo(m_timeline->clipToTimeline(idx, m_timeline->clipAt(idx).localAtSourceMs(sourceMs)),
-                       true);
+            navigateTo(
+                m_timeline->clipToTimeline(idx, m_timeline->clipAt(idx).localAtSourceMs(sourceMs)),
+                true);
     };
     // A failed backward pass keeps the forward one (and says so below).
     if (frames.empty() || idx < 0) {
         m_editToolbar->showNotice(QString());
         settle(from);
         if (!r.error.empty())
-            QMessageBox::warning(this, tr("Blur a plate"),
-                                 tr("Following the plate failed: %1").arg(QString::fromStdString(r.error)));
+            QMessageBox::warning(
+                this, tr("Blur a plate"),
+                tr("Following the plate failed: %1").arg(QString::fromStdString(r.error)));
         return;
     }
     // The playhead first: the change re-shows the paused frame there --
@@ -327,8 +330,8 @@ void MainWindow::finishPlateFollow(const platescan::FollowResult &r)
                 .arg(secs, before),
             true);
     else
-        m_editToolbar->showNotice(tr("Blurred the plate for %1 s (%2 s of it before the box).")
-                                    .arg(secs, before));
+        m_editToolbar->showNotice(
+            tr("Blurred the plate for %1 s (%2 s of it before the box).").arg(secs, before));
     if (!r.error.empty())
         QMessageBox::warning(this, tr("Blur a plate"),
                              tr("Following the plate failed part of the way: %1")
@@ -364,8 +367,8 @@ void MainWindow::finishPlateScan(const platescan::Result &r)
     const QString source = m_plateJobSource;
     m_privacyPanel->setScanRunning(false);
     core::log::Info("[plates] %s: %zu frames, %d plates, %.1f fps on %s%s\n",
-                    source.toUtf8().constData(), r.scan.frames.size(), r.scan.plates,
-                    r.fpsAchieved, r.device.c_str(), r.stopped ? ", stopped" : "");
+                    source.toUtf8().constData(), r.scan.frames.size(), r.scan.plates, r.fpsAchieved,
+                    r.device.c_str(), r.stopped ? ", stopped" : "");
     if (!r.error.empty()) {
         syncPrivacyPanel();
         QMessageBox::warning(this, tr("Scan for plates"),
@@ -406,7 +409,7 @@ void MainWindow::finishPlateScan(const platescan::Result &r)
         return;
     }
     m_editToolbar->showNotice(r.stopped ? tr("Plate scan stopped; the part scanned is kept.")
-                                      : tr("Plate scan done."));
+                                        : tr("Plate scan done."));
 }
 #endif
 

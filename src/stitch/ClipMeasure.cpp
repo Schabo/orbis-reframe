@@ -7,12 +7,12 @@
 
 namespace stitch {
 
-MeasureFailure PrepareClipMeasurement(const std::string& clipPath,
+MeasureFailure PrepareClipMeasurement(const std::string &clipPath,
                                       PreviewStitchConfig::LensGuard lensGuard,
-                                      const LensCalibration* calibration,
-                                      orbiscore::CameraCalibration& calib,
-                                      orbiscore::StitchParams& params, std::string& err,
-                                      std::shared_ptr<const camera::ClipMetadata>* clip)
+                                      const LensCalibration *calibration,
+                                      orbiscore::CameraCalibration &calib,
+                                      orbiscore::StitchParams &params, std::string &err,
+                                      std::shared_ptr<const camera::ClipMetadata> *clip)
 {
     camera::ReadFailure why = camera::ReadFailure::Unreadable;
     const auto meta = camera::ReadClipMetadata(clipPath, &err, &why);
@@ -26,9 +26,8 @@ MeasureFailure PrepareClipMeasurement(const std::string& clipPath,
     return MeasureFailure::None;
 }
 
-std::shared_ptr<const orbiscore::ImuTrack> MeasurementImu(const std::string& clipPath,
-                                                          const ImuWait& wait,
-                                                          const std::atomic<bool>* cancel)
+std::shared_ptr<const orbiscore::ImuTrack>
+MeasurementImu(const std::string &clipPath, const ImuWait &wait, const std::atomic<bool> *cancel)
 {
     if (wait)
         return wait([cancel](double) { return !cancel || !cancel->load(); });
@@ -38,7 +37,7 @@ std::shared_ptr<const orbiscore::ImuTrack> MeasurementImu(const std::string& cli
     return std::make_shared<const orbiscore::ImuTrack>(std::move(*imu));
 }
 
-int64_t MeasureFrameMs(const camera::ClipMetadata& clip, int64_t ms, double fps)
+int64_t MeasureFrameMs(const camera::ClipMetadata &clip, int64_t ms, double fps)
 {
     return clip.photoCount > 0 ? ms : orbiscore::SnapToKeyframeMs(ms, fps);
 }

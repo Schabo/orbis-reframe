@@ -81,13 +81,13 @@ public:
     // Item data roles of a card.
     enum Role {
         PathRole = Qt::UserRole + 1,
-        SummaryReadRole,  // bool: the summary below has arrived
-        DetailsRole,      // QString: "3 clips · 4:12"
-        WhenRole,         // QString: "Opened today 14:32"
-        ProblemRole,      // QString: missing media / file / unreadable, empty if fine
-        ThumbnailRole,    // QImage
-        FirstClipRole,    // QString: the first clip's file (re-reads the thumbnail)
-        FlatClipRole,     // bool: the first clip is a flat video
+        SummaryReadRole, // bool: the summary below has arrived
+        DetailsRole,     // QString: "3 clips · 4:12"
+        WhenRole,        // QString: "Opened today 14:32"
+        ProblemRole,     // QString: missing media / file / unreadable, empty if fine
+        ThumbnailRole,   // QImage
+        FirstClipRole,   // QString: the first clip's file (re-reads the thumbnail)
+        FlatClipRole,    // bool: the first clip is a flat video
     };
 
 signals:

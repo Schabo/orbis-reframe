@@ -30,8 +30,8 @@ public:
 
     WindReducer(int sampleRate, int channels);
     ~WindReducer() override;
-    WindReducer(const WindReducer&) = delete;
-    WindReducer& operator=(const WindReducer&) = delete;
+    WindReducer(const WindReducer &) = delete;
+    WindReducer &operator=(const WindReducer &) = delete;
 
     // 0 = no change at all (the gust cut scales down with it below the
     // default), 1 = the full cut. Takes effect from the next frame.
@@ -45,7 +45,7 @@ public:
 
     // `frames` interleaved frames in, the same number out (`in` == `out` is
     // allowed).
-    void process(const float* in, float* out, int frames) override;
+    void process(const float *in, float *out, int frames) override;
 
 private:
     struct Impl;

@@ -75,8 +75,7 @@ public:
     // where it has fewer panes). Keys trimmed out of view are skipped, and so
     // is one within a few ms of `timelineMs` (the playhead already on it).
     // Returns `timelineMs` if there is none that way.
-    qint64 adjacentKey(qint64 timelineMs, int direction, int overlayClipId = 0,
-                       int pane = 0) const;
+    qint64 adjacentKey(qint64 timelineMs, int direction, int overlayClipId = 0, int pane = 0) const;
     // The nearest highlight mark strictly after / before `timelineMs`, in
     // timeline ms, over the main track's clips: each clip's shown marks
     // (ClipItem::shownMarks) -- its own, and its file's camera marks
@@ -98,7 +97,12 @@ public:
     // half of either clip, so the transitions at a
     // clip's two ends never meet. `limit` says what shortened it.
     struct TransitionSpan {
-        enum class Limit { None, FootageBefore, FootageAfter, ClipLength };
+        enum class Limit {
+            None,
+            FootageBefore,
+            FootageAfter,
+            ClipLength
+        };
         qint64 cutMs = 0;
         qint64 durationMs = 0; // even; < Transition::kMinMs => it doesn't play
         Limit limit = Limit::None;
@@ -175,9 +179,9 @@ public slots:
     // Its sound: addClipSound with `audioStreams`, the source's audio stream count (AudioDemux::
     // countAudioStreams; 0 = none, or added by the caller -- a project load).
     // Returns the new clip's id.
-    int insertClip(int index, const QString &sourcePath, qint64 sourceDurationMs,
-                   double fps, int sourceWidth = 0, int sourceHeight = 0,
-                   int audioStreams = 0, bool flat = false,
+    int insertClip(int index, const QString &sourcePath, qint64 sourceDurationMs, double fps,
+                   int sourceWidth = 0, int sourceHeight = 0, int audioStreams = 0,
+                   bool flat = false,
                    stitch::LensGuardProfiles lensGuards = stitch::LensGuardProfiles::all());
     // The clip insertClip would put in at `index`, without its id and sound,
     // and without putting it in: what the Media tab's preview plays a file
@@ -449,7 +453,7 @@ public slots:
     // Measured seam fine-tune (SourceMeasured::seamCorrection / seamAdjustGuard) for
     // every clip cut from `sourcePath`.
     void setSourceSeamCorrection(const QString &sourcePath, const orbiscore::SeamCorrection &seam,
-                             int lensGuard);
+                                 int lensGuard);
     // Measured lens colour (SourceMeasured::lensColour / lensColourGuard) for every
     // clip cut from `sourcePath`. Emits clipSeamChanged per clip that changed.
     void setSourceLensColour(const QString &sourcePath, const orbiscore::LensColour &colour,

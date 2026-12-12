@@ -18,7 +18,7 @@ constexpr int kHop = kFft / 4; // StftStream: sqrt-Hann in and out, 75 % overlap
 constexpr int kBins = kFft / 2 + 1;
 constexpr int kLatency = kFft;
 
-constexpr float kMaxCutDb = 24.0f;   // at strength 1
+constexpr float kMaxCutDb = 24.0f;    // at strength 1
 constexpr float kMinWindowSec = 1.5f; // the noise estimate: quietest over this long
 constexpr int kSubWindows = 8;        // ... kept as this many sub-window minima
 constexpr float kDdAlpha = 0.98f;     // decision-directed SNR smoothing
@@ -32,9 +32,9 @@ constexpr int kHumFft = 32768; // 1.46 Hz bins, 0.68 s at 48 kHz
 constexpr int kHumHop = 4096;  // a detection every ~85 ms
 constexpr int kHumMaxHarmonics = 20;
 constexpr float kHumMaxHz = 1000.0f;
-constexpr float kHumSearchHz = 0.3f;  // mains frequency tolerance
-constexpr float kHumSteadyHz = 0.1f; // max wander over the last second
-constexpr int kHumSteadyN = 12;       // detections in that second
+constexpr float kHumSearchHz = 0.3f;    // mains frequency tolerance
+constexpr float kHumSteadyHz = 0.1f;    // max wander over the last second
+constexpr int kHumSteadyN = 12;         // detections in that second
 constexpr float kHumMaxDepthDb = 40.0f; // at strength 1
 
 } // namespace
@@ -49,12 +49,12 @@ struct HissHumReducer::Impl {
     StftStream stft; // its input is after the hum notches
 
     std::vector<float> power, powerSm, floorP, noise, cleanPrev, rawGain, gain;
-    std::vector<float> subMin;                // this sub-window's minimum
-    std::vector<std::vector<float>> subMins;  // the last kSubWindows' minima
-    int subFill = 0;                          // frames in subMin
-    int subCount = 0;                         // valid entries in subMins
-    int subNext = 0;                          // ring position in subMins
-    bool primed = false;                      // powerSm has a first frame
+    std::vector<float> subMin;               // this sub-window's minimum
+    std::vector<std::vector<float>> subMins; // the last kSubWindows' minima
+    int subFill = 0;                         // frames in subMin
+    int subCount = 0;                        // valid entries in subMins
+    int subNext = 0;                         // ring position in subMins
+    bool primed = false;                     // powerSm has a first frame
     // After rewind(): the noise estimate and the hum are held until the
     // input passes this frame (what the first pass saw); the next frame's
     // SNR starts without history.
@@ -80,25 +80,27 @@ struct HissHumReducer::Impl {
         float b0 = 0, a1 = 0, a2 = 0; // band-pass, b1 = 0, b2 = -b0
     };
     std::array<Coef, kHumMaxHarmonics> coef{};
-    int humHarmonics = 0;                                 // notches running
+    int humHarmonics = 0;                                   // notches running
     std::vector<std::array<float, 2 * kHumMaxHarmonics>> z; // per channel
     std::vector<float> frameBuf; // one frame on its way through the notches
 
     Impl(int r, int ch)
         : rate(r)
         , channels(std::max(1, ch))
-        , minHalf(std::max(1, static_cast<int>(std::lround(70.0f / (static_cast<float>(r) / kFft)))))
+        , minHalf(
+              std::max(1, static_cast<int>(std::lround(70.0f / (static_cast<float>(r) / kFft)))))
         , subLen(std::max(1, static_cast<int>(std::lround(kMinWindowSec * r / kHop / kSubWindows))))
         , stft(kFft, kLatency, channels)
     {
-        for (auto* v : {&power, &powerSm, &floorP, &noise, &cleanPrev, &rawGain, &gain})
+        for (auto *v : {&power, &powerSm, &floorP, &noise, &cleanPrev, &rawGain, &gain})
             v->assign(kBins, 0.0f);
         subMin.assign(kBins, std::numeric_limits<float>::max());
         subMins.assign(kSubWindows, std::vector<float>(kBins, 0.0f));
 
         humWin.resize(kHumFft);
         for (int i = 0; i < kHumFft; ++i)
-            humWin[i] = static_cast<float>(0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * i / kHumFft));
+            humWin[i] =
+                static_cast<float>(0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * i / kHumFft));
         humPow.assign(kHumFft / 2 + 1, 0.0f);
         humRing.assign(kHumFft, 0.0f);
         z.assign(channels, {});
@@ -125,7 +127,7 @@ struct HissHumReducer::Impl {
         depthSm.fill(0.0f);
         depth.fill(0.0f);
         humHarmonics = 0;
-        for (auto& s : z)
+        for (auto &s : z)
             s.fill(0.0f);
     }
 
@@ -138,7 +140,7 @@ struct HissHumReducer::Impl {
         ddFresh = true;
         std::fill(humRing.begin(), humRing.end(), 0.0f);
         humCount = 0;
-        for (auto& s : z)
+        for (auto &s : z)
             s.fill(0.0f);
     }
 
@@ -183,8 +185,7 @@ struct HissHumReducer::Impl {
     }
 
     // The n-th largest of `v` (1-based): "at least n of these stand out".
-    template <size_t N>
-    static float nthLargest(std::array<float, N> v, int n)
+    template <size_t N> static float nthLargest(std::array<float, N> v, int n)
     {
         std::nth_element(v.begin(), v.begin() + (n - 1), v.end(), std::greater<float>());
         return v[static_cast<size_t>(n - 1)];
@@ -282,7 +283,7 @@ struct HissHumReducer::Impl {
             humPow[k] = humTx.cplx[k].re * humTx.cplx[k].re + humTx.cplx[k].im * humTx.cplx[k].im;
 
         const Candidate c50 = evaluate(50.0f), c60 = evaluate(60.0f);
-        const Candidate* pick = c60.conf > c50.conf ? &c60 : &c50;
+        const Candidate *pick = c60.conf > c50.conf ? &c60 : &c50;
         const int pickBase = pick == &c60 ? 60 : 50;
         if (humBase != 0 && pickBase != humBase && humConf > 0.05f)
             pick = humBase == 60 ? &c60 : &c50; // keep the hum we have until it fades
@@ -304,7 +305,7 @@ struct HissHumReducer::Impl {
             humBase = base; // a new hum (or the first): start the notches afresh
             humF = pick->f;
             depthSm.fill(0.0f);
-            for (auto& s : z)
+            for (auto &s : z)
                 s.fill(0.0f);
         }
         if (base == humBase) {
@@ -323,7 +324,8 @@ struct HissHumReducer::Impl {
         const float maxDepth = 1.0f - std::pow(10.0f, -kHumMaxDepthDb * strength / 20.0f);
         for (int k = 0; k < kHumMaxHarmonics; ++k) {
             const bool own = base == humBase && k < pick->harmonics;
-            const float t = own ? humConf * std::clamp((pick->prom[k] - 4.0f) / 8.0f, 0.0f, 1.0f) : 0.0f;
+            const float t =
+                own ? humConf * std::clamp((pick->prom[k] - 4.0f) / 8.0f, 0.0f, 1.0f) : 0.0f;
             const float a = t > depthSm[k] ? rise : fall;
             depthSm[k] = a * depthSm[k] + (1 - a) * t;
             depth[k] = k < humHarmonics ? depthSm[k] * maxDepth : 0.0f;
@@ -343,13 +345,13 @@ struct HissHumReducer::Impl {
     }
 
     // One frame, all channels, through the notches in place.
-    void notch(float* x)
+    void notch(float *x)
     {
         for (int c = 0; c < channels; ++c) {
             float v = x[c];
-            float* s = z[c].data();
+            float *s = z[c].data();
             for (int k = 0; k < humHarmonics; ++k) {
-                const Coef& q = coef[k];
+                const Coef &q = coef[k];
                 const float bp = q.b0 * v + s[2 * k];
                 s[2 * k] = -q.a1 * bp + s[2 * k + 1];
                 s[2 * k + 1] = -q.b0 * v - q.a2 * bp;
@@ -363,15 +365,15 @@ struct HissHumReducer::Impl {
 
     // The gains for the frame at `start`, whose spectra are in
     // stft.spectra().
-    const float* frameGains(int64_t start, float strength)
+    const float *frameGains(int64_t start, float strength)
     {
-        const auto& spec = stft.spectra();
+        const auto &spec = stft.spectra();
         std::fill(power.begin(), power.end(), 0.0f);
         for (int c = 0; c < channels; ++c) {
             for (int k = 0; k < kBins; ++k)
                 power[k] += spec[c][k].re * spec[c][k].re + spec[c][k].im * spec[c][k].im;
         }
-        for (float& p : power)
+        for (float &p : power)
             p /= static_cast<float>(channels);
 
         const float frameSec = static_cast<float>(kHop) / rate;
@@ -432,17 +434,18 @@ struct HissHumReducer::Impl {
         // Each bin gets the largest gain of itself and its neighbours: a
         // tone spreads over ~3 bins, and cutting its sides cuts the tone.
         for (int k = 0; k < kBins; ++k)
-            gain[k] = std::max({rawGain[std::max(0, k - 1)], rawGain[k], rawGain[std::min(kBins - 1, k + 1)]});
+            gain[k] = std::max(
+                {rawGain[std::max(0, k - 1)], rawGain[k], rawGain[std::min(kBins - 1, k + 1)]});
 
         return gain.data();
     }
 
     // Detection runs at fixed input positions (every kHumHop frames), so the
     // output doesn't depend on the block sizes.
-    void push(const float* pcm, int frames, float strength)
+    void push(const float *pcm, int frames, float strength)
     {
         for (int i = 0; i < frames; ++i) {
-            const float* x = pcm + static_cast<size_t>(i) * channels;
+            const float *x = pcm + static_cast<size_t>(i) * channels;
             float mono = 0.0f;
             for (int c = 0; c < channels; ++c)
                 mono += x[c];
@@ -465,39 +468,21 @@ HissHumReducer::HissHumReducer(int sampleRate, int channels)
 
 HissHumReducer::~HissHumReducer() = default;
 
-void HissHumReducer::setStrength(float strength)
-{
-    m_strength = std::clamp(strength, 0.0f, 1.0f);
-}
+void HissHumReducer::setStrength(float strength) { m_strength = std::clamp(strength, 0.0f, 1.0f); }
 
-void HissHumReducer::reset()
-{
-    m_impl->reset();
-}
+void HissHumReducer::reset() { m_impl->reset(); }
 
-void HissHumReducer::rewind()
-{
-    m_impl->rewind();
-}
+void HissHumReducer::rewind() { m_impl->rewind(); }
 
-int HissHumReducer::latency() const
-{
-    return kLatency;
-}
+int HissHumReducer::latency() const { return kLatency; }
 
-float HissHumReducer::humHz() const
-{
-    return m_impl->humConf > 0.05f ? m_impl->humF : 0.0f;
-}
+float HissHumReducer::humHz() const { return m_impl->humConf > 0.05f ? m_impl->humF : 0.0f; }
 
-float HissHumReducer::humConfidence() const
-{
-    return m_impl->humConf;
-}
+float HissHumReducer::humConfidence() const { return m_impl->humConf; }
 
-void HissHumReducer::process(const float* in, float* out, int frames)
+void HissHumReducer::process(const float *in, float *out, int frames)
 {
-    StftStream& stft = m_impl->stft;
+    StftStream &stft = m_impl->stft;
     if (!stft.ok() || !m_impl->humTx.ok()) { // no FFT (never seen): silence
         std::fill(out, out + static_cast<size_t>(frames) * m_impl->channels, 0.0f);
         return;

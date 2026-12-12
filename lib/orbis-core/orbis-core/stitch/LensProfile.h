@@ -23,6 +23,11 @@ struct LensProfile {
 // What a camera's own lens-guard setting says was in front of its lenses:
 // nothing, a guard without saying which, or the guard by name. A camera's
 // reader takes it from the file where the file records it.
-enum class LensGuardSetting { Bare, Fitted, Standard, Premium };
+enum class LensGuardSetting {
+    Bare,
+    Fitted,
+    Standard,
+    Premium
+};
 
 } // namespace orbiscore

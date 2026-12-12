@@ -49,8 +49,7 @@ namespace {
 // Qt word-wraps a tooltip only when it is rich text; a long plain one is shown
 // as one line, as wide as the screen. Turn every long plain tooltip into rich
 // text as it is set, keeping its line breaks.
-class ToolTipWrapper : public QObject
-{
+class ToolTipWrapper : public QObject {
 public:
     using QObject::QObject;
 
@@ -130,12 +129,13 @@ int clipReportCommand(int argc, char *argv[], int at)
         diag.push_back("GPU: none found (no Vulkan device)");
     for (int i : choice.order) {
         const core::GpuInfo &gpu = choice.gpus[static_cast<size_t>(i)];
-        diag.push_back(std::string(i == choice.bestIndex() ? "Decode and stitch on: " : "Also found: ") +
-                       core::describeGpu(gpu) + (i == choice.bestIndex()
-                                                     ? std::string(", Vulkan video decode: H.264 ") +
-                                                           (gpu.decodeH264 ? "yes" : "no") + ", H.265 " +
-                                                           (gpu.decodeH265 ? "yes" : "no")
-                                                     : std::string()));
+        diag.push_back(
+            std::string(i == choice.bestIndex() ? "Decode and stitch on: " : "Also found: ") +
+            core::describeGpu(gpu) +
+            (i == choice.bestIndex()
+                 ? std::string(", Vulkan video decode: H.264 ") + (gpu.decodeH264 ? "yes" : "no") +
+                       ", H.265 " + (gpu.decodeH265 ? "yes" : "no")
+                 : std::string()));
     }
     diag.push_back("Made on the command line: no viewport, no encoders checked");
     camera::ClipReport report = camera::MakeClipReport(files, diag);
@@ -155,7 +155,8 @@ int clipReportCommand(int argc, char *argv[], int at)
         std::fprintf(stderr, "orbis-reframe: can't write %s\n", out.c_str());
         return 1;
     }
-    std::fprintf(stderr, "Clip report written to %s (%zu KB)\n", out.c_str(), (text.size() + 1023) / 1024);
+    std::fprintf(stderr, "Clip report written to %s (%zu KB)\n", out.c_str(),
+                 (text.size() + 1023) / 1024);
     // The pictures beside it, named after it.
     std::string stem = out;
     if (stem.size() > 5 && stem.compare(stem.size() - 5, 5, ".json") == 0)
@@ -163,7 +164,8 @@ int clipReportCommand(int argc, char *argv[], int at)
     for (const camera::ClipReport::Picture &p : report.pictures) {
         const std::string name = stem + "-" + p.name;
         std::ofstream pf(name, std::ios::binary);
-        pf.write(reinterpret_cast<const char *>(p.jpeg.data()), static_cast<std::streamsize>(p.jpeg.size()));
+        pf.write(reinterpret_cast<const char *>(p.jpeg.data()),
+                 static_cast<std::streamsize>(p.jpeg.size()));
         if (!pf) {
             std::fprintf(stderr, "orbis-reframe: can't write %s\n", name.c_str());
             return 1;
@@ -185,28 +187,30 @@ int main(int argc, char *argv[])
             return 0;
         }
         if (std::strcmp(argv[i], "--help") == 0 || std::strcmp(argv[i], "-h") == 0) {
-            std::printf("Usage: orbis-reframe [clip.insv | project.orp]\n"
-                        "       orbis-reframe [--in SECONDS] [--out SECONDS] clip.insv\n"
-                        "       orbis-reframe --clip-report FILE... [--measure] [--pictures] [-o report.json]\n"
-                        "\n"
-                        "Video editor for 360-degree camera footage.\n"
-                        "\n"
-                        "  --in, --out SECONDS    open the clip trimmed to start or end there:\n"
-                        "                         seconds from the first frame of the file named,\n"
-                        "                         with '.' as the decimal point (12.345). The clip\n"
-                        "                         starts with the frame at --in (or the next one)\n"
-                        "                         and ends just before the frame at --out. Only\n"
-                        "                         with a clip. A time past either end of the clip\n"
-                        "                         is moved to that end; an --out not after --in\n"
-                        "                         opens the whole clip\n"
-                        "  --clip-report FILE...  write a clip report on FILE's recording (its\n"
-                        "                         files, metadata and what the app makes of it;\n"
-                        "                         no pictures, positions or folder names) to\n"
-                        "                         stdout, or to the file -o names. --measure\n"
-                        "                         adds the app's measurements (uses the GPU),\n"
-                        "                         --pictures a few small frames beside it\n"
-                        "  --version              print the version and exit\n"
-                        "  -h, --help             print this help and exit\n");
+            std::printf(
+                "Usage: orbis-reframe [clip.insv | project.orp]\n"
+                "       orbis-reframe [--in SECONDS] [--out SECONDS] clip.insv\n"
+                "       orbis-reframe --clip-report FILE... [--measure] [--pictures] [-o "
+                "report.json]\n"
+                "\n"
+                "Video editor for 360-degree camera footage.\n"
+                "\n"
+                "  --in, --out SECONDS    open the clip trimmed to start or end there:\n"
+                "                         seconds from the first frame of the file named,\n"
+                "                         with '.' as the decimal point (12.345). The clip\n"
+                "                         starts with the frame at --in (or the next one)\n"
+                "                         and ends just before the frame at --out. Only\n"
+                "                         with a clip. A time past either end of the clip\n"
+                "                         is moved to that end; an --out not after --in\n"
+                "                         opens the whole clip\n"
+                "  --clip-report FILE...  write a clip report on FILE's recording (its\n"
+                "                         files, metadata and what the app makes of it;\n"
+                "                         no pictures, positions or folder names) to\n"
+                "                         stdout, or to the file -o names. --measure\n"
+                "                         adds the app's measurements (uses the GPU),\n"
+                "                         --pictures a few small frames beside it\n"
+                "  --version              print the version and exit\n"
+                "  -h, --help             print this help and exit\n");
             return 0;
         }
         if (std::strcmp(argv[i], "--clip-report") == 0)
@@ -277,10 +281,10 @@ int main(int argc, char *argv[])
     // The theme: palette and stylesheet from one set of colour tokens
     // (Theme.h). No system theme under the target Wayland / Sway setup; the
     // user picks one under View ▸ Theme.
-    theme::apply(app, theme::byId(QSettings(QStringLiteral("orbis-reframe"),
-                                            QStringLiteral("orbis-reframe"))
-                                      .value(QStringLiteral("ui/theme"))
-                                      .toString()));
+    theme::apply(
+        app, theme::byId(QSettings(QStringLiteral("orbis-reframe"), QStringLiteral("orbis-reframe"))
+                             .value(QStringLiteral("ui/theme"))
+                             .toString()));
     app.installEventFilter(new ToolTipWrapper(&app));
     // The graphics card picked under View ▸ Graphics card, before anything
     // asks which GPU to run on (the viewport, the encoder probe below).
@@ -303,20 +307,22 @@ int main(int argc, char *argv[])
     // re-signalled while a present may still hold it. That is inside Qt and
     // not fixable through its API; hide just that report (swapchain-related
     // VUID-vkQueueSubmit-pSignalSemaphores-00067) so real ones stay visible.
-    vulkanInstance.installDebugOutputFilter(
-        [](QVulkanInstance::DebugMessageSeverityFlags, QVulkanInstance::DebugMessageTypeFlags,
-           const void *message) {
-            const auto *data = static_cast<const VkDebugUtilsMessengerCallbackDataEXT *>(message);
-            return data->pMessageIdName
-                && std::strcmp(data->pMessageIdName, "VUID-vkQueueSubmit-pSignalSemaphores-00067") == 0
-                && data->pMessage && std::strstr(data->pMessage, "VkSwapchainKHR");
-        });
+    vulkanInstance.installDebugOutputFilter([](QVulkanInstance::DebugMessageSeverityFlags,
+                                               QVulkanInstance::DebugMessageTypeFlags,
+                                               const void *message) {
+        const auto *data = static_cast<const VkDebugUtilsMessengerCallbackDataEXT *>(message);
+        return data->pMessageIdName &&
+               std::strcmp(data->pMessageIdName, "VUID-vkQueueSubmit-pSignalSemaphores-00067") ==
+                   0 &&
+               data->pMessage && std::strstr(data->pMessage, "VkSwapchainKHR");
+    });
 #endif
     // No Vulkan, or Vulkan without a GPU: say so in a window, not just on a
     // terminal the user may not have.
     QString vulkanProblem;
     if (!vulkanInstance.create()) {
-        vulkanProblem = QObject::tr("Vulkan couldn't be started (error %1).").arg(vulkanInstance.errorCode());
+        vulkanProblem =
+            QObject::tr("Vulkan couldn't be started (error %1).").arg(vulkanInstance.errorCode());
     } else {
         uint32_t devices = 0;
         vkEnumeratePhysicalDevices(vulkanInstance.vkInstance(), &devices, nullptr);

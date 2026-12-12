@@ -70,10 +70,7 @@ qint64 Timeline::clipToTimeline(int clipIndex, qint64 clipLocalMs) const
 
 namespace {
 
-double framePeriodMs(const ClipItem &c)
-{
-    return 1000.0 / c.fps;
-}
+double framePeriodMs(const ClipItem &c) { return 1000.0 / c.fps; }
 
 // A paused seek to source ms t shows the first frame at or after t (the
 // decoders keep a frame whose pts + 1 ms reaches the target), so frame k's
@@ -175,8 +172,8 @@ qint64 Timeline::adjacentKey(qint64 timelineMs, int direction, int overlayClipId
         for (const ClipItem &c : m_clips) {
             for (const ReframeKey &k : c.paneTrack(pane < c.paneCount() ? pane : 0).keys())
                 if (k.timeMs >= c.trimInMs && k.timeMs <= c.trimOutMs)
-                    points.push_back(acc + std::min(c.localAtSourceMs(k.timeMs),
-                                                    c.timelineDurationMs() - 1));
+                    points.push_back(
+                        acc + std::min(c.localAtSourceMs(k.timeMs), c.timelineDurationMs() - 1));
             acc += c.timelineDurationMs();
         }
     }
@@ -199,8 +196,7 @@ qint64 Timeline::adjacentMark(qint64 timelineMs, int direction, const MarksOf &m
     qint64 acc = 0;
     for (const ClipItem &c : m_clips) {
         const qint64 span = c.timelineDurationMs();
-        for (const ClipItem::Mark &m :
-             c.shownMarks(c.flat ? QList<qint64>() : of(c.sourcePath))) {
+        for (const ClipItem::Mark &m : c.shownMarks(c.flat ? QList<qint64>() : of(c.sourcePath))) {
             const qint64 ms = m.sourceMs;
             if (ms < c.trimInMs || ms > c.trimOutMs)
                 continue;
@@ -218,13 +214,13 @@ qint64 Timeline::adjacentMark(qint64 timelineMs, int direction, const MarksOf &m
     return best;
 }
 
-int Timeline::insertClip(int index, const QString &sourcePath, qint64 sourceDurationMs,
-                         double fps, int sourceWidth, int sourceHeight, int audioStreams,
-                         bool flat, stitch::LensGuardProfiles lensGuards)
+int Timeline::insertClip(int index, const QString &sourcePath, qint64 sourceDurationMs, double fps,
+                         int sourceWidth, int sourceHeight, int audioStreams, bool flat,
+                         stitch::LensGuardProfiles lensGuards)
 {
     index = std::clamp(index, 0, static_cast<int>(m_clips.size()));
-    ClipItem c = newClip(index, sourcePath, sourceDurationMs, fps, sourceWidth, sourceHeight,
-                         flat, lensGuards);
+    ClipItem c = newClip(index, sourcePath, sourceDurationMs, fps, sourceWidth, sourceHeight, flat,
+                         lensGuards);
     c.id = m_nextId++;
     m_clips.insert(index, c);
 
@@ -319,8 +315,8 @@ int Timeline::splitClip(int clipId, qint64 atSourceMs)
     if (i < 0)
         return 0;
     ClipItem &left = m_clips[i];
-    if (atSourceMs <= left.trimInMs + ClipItem::kMinTrimMs
-        || atSourceMs >= left.trimOutMs - ClipItem::kMinTrimMs)
+    if (atSourceMs <= left.trimInMs + ClipItem::kMinTrimMs ||
+        atSourceMs >= left.trimOutMs - ClipItem::kMinTrimMs)
         return 0;
 
     ClipItem right = left; // same source / metadata, each half its own keys
@@ -1356,9 +1352,8 @@ int Timeline::addVideoClip(int trackId, const QString &sourcePath, qint64 source
     return insertTrackClip(trackId, c);
 }
 
-int Timeline::addTitleClip(int trackId, qint64 startMs, const title::Style &style,
-                           qint64 spanMs, const inset::Look &look,
-                           const inset::Motion &motion)
+int Timeline::addTitleClip(int trackId, qint64 startMs, const title::Style &style, qint64 spanMs,
+                           const inset::Look &look, const inset::Motion &motion)
 {
     const Track *t = trackById(trackId);
     if (!t || t->kind != Track::Kind::Video)
@@ -1368,15 +1363,15 @@ int Timeline::addTitleClip(int trackId, qint64 startMs, const title::Style &styl
     c.sourceDurationMs = title::kSourceMs;
     c.startMs = startMs;
     c.trimInMs = title::kSourceMs / 2;
-    c.trimOutMs = c.trimInMs + std::clamp<qint64>(spanMs, TrackClip::kMinTrimMs, title::kSourceMs / 2);
+    c.trimOutMs =
+        c.trimInMs + std::clamp<qint64>(spanMs, TrackClip::kMinTrimMs, title::kSourceMs / 2);
     c.look = look.clamped();
     c.motion = motion.clamped();
     return insertTrackClip(trackId, c);
 }
 
-int Timeline::addGaugeClip(int trackId, qint64 startMs, const gauge::Style &style,
-                           qint64 spanMs, const inset::Look &look,
-                           const inset::Motion &motion)
+int Timeline::addGaugeClip(int trackId, qint64 startMs, const gauge::Style &style, qint64 spanMs,
+                           const inset::Look &look, const inset::Motion &motion)
 {
     const Track *t = trackById(trackId);
     if (!t || t->kind != Track::Kind::Video)
@@ -1386,7 +1381,8 @@ int Timeline::addGaugeClip(int trackId, qint64 startMs, const gauge::Style &styl
     c.sourceDurationMs = title::kSourceMs;
     c.startMs = startMs;
     c.trimInMs = title::kSourceMs / 2;
-    c.trimOutMs = c.trimInMs + std::clamp<qint64>(spanMs, TrackClip::kMinTrimMs, title::kSourceMs / 2);
+    c.trimOutMs =
+        c.trimInMs + std::clamp<qint64>(spanMs, TrackClip::kMinTrimMs, title::kSourceMs / 2);
     c.look = look.clamped();
     c.motion = motion.clamped();
     return insertTrackClip(trackId, c);
@@ -1473,8 +1469,9 @@ bool Timeline::canHoldClip(int trackId, int clipId) const
         }
         const Track *owner = trackById(to->ownerTrackId);
         return a->stream < 0 && owner &&
-               std::any_of(owner->clips.begin(), owner->clips.end(),
-                           [&](const TrackClip &o) { return o.sourcePath == a->sourcePath; });
+               std::any_of(
+                   owner->clips.begin(), owner->clips.end(),
+                   [&](const TrackClip &o) { return o.sourcePath == a->sourcePath; });
     };
     // The main video's sound: a stream track of its mic.
     const auto streamSound = [&] {
@@ -1548,7 +1545,7 @@ int Timeline::splitTrackClip(int clipId, qint64 atMs)
     c->trimOutMs = atSrc;
     c->fadeOutMs = 0;
     c->motion.out = {};
-    c->setFades(c->fadeInMs, 0);     // clamp to the shorter span
+    c->setFades(c->fadeInMs, 0); // clamp to the shorter span
     right.setFades(0, right.fadeOutMs);
     c->removeKeysOutsideTrim();
     right.removeKeysOutsideTrim();
@@ -1743,8 +1740,7 @@ bool Timeline::linkAudioClip(int audioClipId, int videoClipId)
     a->speed = v.speed;
     // Where the link alone would put it; the difference is the sync offset,
     // so linking doesn't move anything in time.
-    a->syncOffsetMs =
-        a->startMs - (v.startMs + std::llround((a->trimInMs - v.trimInMs) / v.speed));
+    a->syncOffsetMs = a->startMs - (v.startMs + std::llround((a->trimInMs - v.trimInMs) / v.speed));
     // The main video's sound back onto its stream track (an overlay's:
     // relinkAudio).
     if (const Track::Role role = streamRole(*a);
@@ -1900,9 +1896,8 @@ bool Timeline::removeLinkedAudio(int videoClipId, QList<int> *tracks)
 {
     bool changed = false;
     for (Track &t : m_tracks)
-        if (t.clips.removeIf([videoClipId](const TrackClip &a) {
-                return a.linkedClipId == videoClipId;
-            }) > 0) {
+        if (t.clips.removeIf(
+                [videoClipId](const TrackClip &a) { return a.linkedClipId == videoClipId; }) > 0) {
             changed = true;
             if (tracks)
                 tracks->append(t.id);

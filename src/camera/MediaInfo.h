@@ -16,7 +16,7 @@ struct MediaVideoStream {
     int width = 0;
     int height = 0;
     double fps = 0.0;
-    int64_t bitRate = 0; // bits/s, 0 if unknown
+    int64_t bitRate = 0;     // bits/s, 0 if unknown
     std::string pixelFormat; // "yuvj420p"
     int bitDepth = 0;
     std::string chroma; // "4:2:0"
@@ -62,7 +62,7 @@ struct MediaInfo {
     std::string firmware;
     bool untestedModel = false; // ClipMetadata::untestedModel
     std::string untestedMode;   // ClipMetadata::untestedMode
-    double imuRateHz = 0.0; // 0 if the file has no IMU track
+    double imuRateHz = 0.0;     // 0 if the file has no IMU track
     // No IMU, but the camera's orientation per frame (ClipMetadata::orientationPerFrame),
     // in a series of photos which way is up alone (`heading` false).
     bool orientationPerFrame = false;
@@ -81,9 +81,9 @@ struct MediaInfo {
     std::string hdrFormat;
     // GPS track: presence only, never positions -- the panel is what people
     // screenshot for bug reports.
-    int64_t gpsRecords = 0; // 0 if the file has no GPS track
-    int64_t gpsFixes = 0;   // records with an acquired position
-    double gpsRateHz = 0.0; // position updates per second
+    int64_t gpsRecords = 0;   // 0 if the file has no GPS track
+    int64_t gpsFixes = 0;     // records with an acquired position
+    double gpsRateHz = 0.0;   // position updates per second
     double gpsTrackSec = 0.0; // seconds of track, gaps left out
     // The highlight marks set while recording (ClipMetadata::highlightMs).
     int64_t highlightMarks = 0;
@@ -117,6 +117,6 @@ struct MediaInfo {
 };
 
 // Returns false with `err` set if the file can't be opened as media.
-bool ProbeMediaInfo(const std::string& path, MediaInfo& out, std::string& err);
+bool ProbeMediaInfo(const std::string &path, MediaInfo &out, std::string &err);
 
 } // namespace camera

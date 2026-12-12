@@ -26,10 +26,7 @@ constexpr int kHandleRadius = 5; // the playhead's dot on the progress strip
 constexpr int kDragSlopPx = 3;   // a click's jitter isn't a drag
 constexpr int kMarkHitPx = 5;    // a mark's dot, for the mouse
 
-QString speedText(double speed)
-{
-    return QString::number(speed, 'g', 3) + QStringLiteral("×");
-}
+QString speedText(double speed) { return QString::number(speed, 'g', 3) + QStringLiteral("×"); }
 
 } // namespace
 
@@ -45,15 +42,9 @@ PlayerProgress::PlayerProgress(QWidget *parent)
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 }
 
-QSize PlayerProgress::sizeHint() const
-{
-    return {400, 2 * kHandleRadius + 8};
-}
+QSize PlayerProgress::sizeHint() const { return {400, 2 * kHandleRadius + 8}; }
 
-QSize PlayerProgress::minimumSizeHint() const
-{
-    return {80, 2 * kHandleRadius + 8};
-}
+QSize PlayerProgress::minimumSizeHint() const { return {80, 2 * kHandleRadius + 8}; }
 
 void PlayerProgress::setDuration(qint64 durationMs)
 {
@@ -203,8 +194,7 @@ void PlayerProgress::mouseMoveEvent(QMouseEvent *e)
                                : tr("Camera mark. Click to go to it; Right-click to hide it."),
                            this);
     else if (m_durationMs > 0)
-        QToolTip::showText(e->globalPosition().toPoint(),
-                           PlayerBar::formatTime(timeAt(x), m_fps),
+        QToolTip::showText(e->globalPosition().toPoint(), PlayerBar::formatTime(timeAt(x), m_fps),
                            this);
     if (!m_pressed)
         return;
@@ -342,7 +332,8 @@ std::optional<qint64> PlayerBar::parseTime(const QString &text, double fps)
             whole(frac, &okFrac);
         if (!ok || !okFrac)
             return std::nullopt;
-        seconds = double(intPart) + (frac.isEmpty() ? 0.0 : frac.toDouble() / std::pow(10.0, frac.size()));
+        seconds = double(intPart) +
+                  (frac.isEmpty() ? 0.0 : frac.toDouble() / std::pow(10.0, frac.size()));
     } else {
         seconds = double(whole(last, &ok));
     }
@@ -462,7 +453,8 @@ PlayerBar::PlayerBar(QWidget *parent)
                                       tr("Previous cut or clip edge  ( ↑ )"));
     QToolButton *frameBack = makeButton("playerFrameBackButton", QStringLiteral("chevron-left"),
                                         tr("One frame back  ( ← ; Shift+← one second )"));
-    auto *play = makeButton("playerPlayButton", QStringLiteral("play"), tr("Play / pause  ( Space )"));
+    auto *play =
+        makeButton("playerPlayButton", QStringLiteral("play"), tr("Play / pause  ( Space )"));
     play->setIcon(theme::icon(QStringLiteral("play"), theme::IconTone::Accent));
     play->setIconSize(QSize(22, 22));
     m_playButton = play;
@@ -470,8 +462,8 @@ PlayerBar::PlayerBar(QWidget *parent)
                                        tr("One frame forward  ( → ; Shift+→ one second )"));
     QToolButton *nextCut = makeButton("playerNextCutButton", QStringLiteral("skip-forward"),
                                       tr("Next cut or clip edge  ( ↓ )"));
-    QToolButton *toEnd = makeButton("playerToEndButton", QStringLiteral("chevron-last"),
-                                    tr("To the end  ( End )"));
+    QToolButton *toEnd =
+        makeButton("playerToEndButton", QStringLiteral("chevron-last"), tr("To the end  ( End )"));
     // Holding a step button repeats it, like holding its key.
     for (QToolButton *b : {frameBack, frameFwd}) {
         b->setAutoRepeat(true);
@@ -486,14 +478,16 @@ PlayerBar::PlayerBar(QWidget *parent)
     connect(nextCut, &QToolButton::clicked, this, &PlayerBar::nextCutClicked);
     connect(toEnd, &QToolButton::clicked, this, &PlayerBar::toEndClicked);
 
-    m_screenshotButton = makeButton("playerScreenshotButton", QStringLiteral("camera"),
+    m_screenshotButton = makeButton(
+        "playerScreenshotButton", QStringLiteral("camera"),
         tr("Screenshot  ( Ctrl+Shift+P ): save the frame at the playhead as a PNG, at the "
            "project's size"));
     m_screenshotButton->setEnabled(false);
     connect(m_screenshotButton, &QToolButton::clicked, this, &PlayerBar::screenshotRequested);
 
-    m_muteButton = makeButton("playerMuteButton", QStringLiteral("volume-2"),
-                              tr("Mute the preview  ( only what you hear here, never the export )"));
+    m_muteButton =
+        makeButton("playerMuteButton", QStringLiteral("volume-2"),
+                   tr("Mute the preview  ( only what you hear here, never the export )"));
     connect(m_muteButton, &QToolButton::clicked, this, [this] { setMuted(!m_muted); });
     m_volumeSlider = new QSlider(Qt::Horizontal, this);
     m_volumeSlider->setObjectName(QStringLiteral("playerVolume"));
@@ -509,8 +503,9 @@ PlayerBar::PlayerBar(QWidget *parent)
         emit volumeChanged(v);
     });
 
-    m_fullScreenButton = makeButton("playerFullScreenButton", QStringLiteral("maximize"),
-                                    tr("Full screen  ( F11 or double-click the picture; Esc leaves )"));
+    m_fullScreenButton =
+        makeButton("playerFullScreenButton", QStringLiteral("maximize"),
+                   tr("Full screen  ( F11 or double-click the picture; Esc leaves )"));
     connect(m_fullScreenButton, &QToolButton::clicked, this, &PlayerBar::fullScreenClicked);
 
     // Over both rows while a Media tab file plays (setSource).
@@ -577,11 +572,11 @@ PlayerBar::PlayerBar(QWidget *parent)
     bottomRow->setContentsMargins(0, 0, 0, 0);
     bottomRow->setSpacing(2);
     bottomRow->addWidget(left, 1);
-    for (QAbstractButton *b : {static_cast<QAbstractButton *>(toStart), static_cast<QAbstractButton *>(prevCut),
-                               static_cast<QAbstractButton *>(frameBack), m_playButton,
-                               static_cast<QAbstractButton *>(frameFwd),
-                               static_cast<QAbstractButton *>(nextCut),
-                               static_cast<QAbstractButton *>(toEnd)})
+    for (QAbstractButton *b :
+         {static_cast<QAbstractButton *>(toStart), static_cast<QAbstractButton *>(prevCut),
+          static_cast<QAbstractButton *>(frameBack), m_playButton,
+          static_cast<QAbstractButton *>(frameFwd), static_cast<QAbstractButton *>(nextCut),
+          static_cast<QAbstractButton *>(toEnd)})
         bottomRow->addWidget(b);
     bottomRow->addWidget(right, 1);
 
@@ -603,10 +598,7 @@ void PlayerBar::setSource(const QString &name)
     m_sourceLabel->setToolTip(name);
 }
 
-int PlayerBar::volume() const
-{
-    return m_volumeSlider->value();
-}
+int PlayerBar::volume() const { return m_volumeSlider->value(); }
 
 void PlayerBar::setDuration(qint64 durationMs)
 {
@@ -639,10 +631,7 @@ void PlayerBar::setBuffering(bool buffering)
     }
 }
 
-void PlayerBar::setFromProxy(bool fromProxy)
-{
-    m_proxyLabel->setVisible(fromProxy);
-}
+void PlayerBar::setFromProxy(bool fromProxy) { m_proxyLabel->setVisible(fromProxy); }
 
 void PlayerBar::setFrameRate(double fps)
 {
@@ -651,27 +640,21 @@ void PlayerBar::setFrameRate(double fps)
     updateTime();
 }
 
-void PlayerBar::setCuts(const QList<qint64> &cutsMs)
-{
-    m_progress->setCuts(cutsMs);
-}
+void PlayerBar::setCuts(const QList<qint64> &cutsMs) { m_progress->setCuts(cutsMs); }
 
 void PlayerBar::setMarks(const QList<highlight::Mark> &marks, int hiddenCount)
 {
     m_progress->setMarks(marks, hiddenCount);
 }
 
-void PlayerBar::setScreenshotEnabled(bool enabled)
-{
-    m_screenshotButton->setEnabled(enabled);
-}
+void PlayerBar::setScreenshotEnabled(bool enabled) { m_screenshotButton->setEnabled(enabled); }
 
 void PlayerBar::tintSpeed()
 {
     // Off 1× the speed stands out: the sound is off then.
-    m_speedButton->setStyleSheet(m_speed != 1.0 ? QStringLiteral("color: %1;").arg(
-                                                      theme::cssColor(theme::colors().accent))
-                                                : QString());
+    m_speedButton->setStyleSheet(
+        m_speed != 1.0 ? QStringLiteral("color: %1;").arg(theme::cssColor(theme::colors().accent))
+                       : QString());
 }
 
 void PlayerBar::setSpeed(double speed)
@@ -758,8 +741,8 @@ void PlayerBar::finishTimeEdit(bool apply)
     if (apply) {
         const std::optional<qint64> ms = parseTime(m_timeEdit->text(), m_fps);
         if (!ms) { // keep it open to fix
-            m_timeEdit->setStyleSheet(QStringLiteral("border-color: %1;")
-                                          .arg(theme::cssColor(theme::colors().error)));
+            m_timeEdit->setStyleSheet(
+                QStringLiteral("border-color: %1;").arg(theme::cssColor(theme::colors().error)));
             return;
         }
         emit seekRequested(std::clamp<qint64>(*ms, 0, m_durationMs));

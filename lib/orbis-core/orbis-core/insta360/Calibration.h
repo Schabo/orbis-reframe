@@ -26,7 +26,7 @@ LensPose Insta360LensPose(int lens);
 // false and leaves `out` unchanged if the string doesn't hold `1 + 2*27` numeric
 // tokens with both per-lens `xi`/`fx`/`fy`/`w` in a sane range -- so a caller can
 // unconditionally try it on any candidate string.
-bool ParseExtendedCalibrationString(const std::string& s, CameraCalibration& out);
+bool ParseExtendedCalibrationString(const std::string &s, CameraCalibration &out);
 
 // Parses the 40-token `offset_v3` string (metadata field 54) into
 // `out.lensesExt`: the same MEI model in a shorter layout, a leading count,
@@ -38,7 +38,7 @@ bool ParseExtendedCalibrationString(const std::string& s, CameraCalibration& out
 // and no thin-prism terms: those are 0. The ONE X2 carries only this one;
 // the X5 carries both, and the 56-token string is the one to use there.
 // Same sanity checks and contract as ParseExtendedCalibrationString.
-bool ParseCalibrationV3String(const std::string& s, CameraCalibration& out);
+bool ParseCalibrationV3String(const std::string &s, CameraCalibration &out);
 
 // Parses the "Parameters" string (metadata field 5) into `out.lensesExt` as
 // equidistant lenses, LensModel::ThetaPoly with no distortion terms: a
@@ -54,6 +54,6 @@ bool ParseCalibrationV3String(const std::string& s, CameraCalibration& out);
 // (InsvModel::parametersFovDeg), and fx = fy = radius / (fovDeg / 2 in
 // radians). Same contract as ParseExtendedCalibrationString: false, `out`
 // unchanged, unless both radii, the frame and `fovDeg` are in range.
-bool ParseParametersString(const std::string& s, double fovDeg, CameraCalibration& out);
+bool ParseParametersString(const std::string &s, double fovDeg, CameraCalibration &out);
 
 } // namespace orbiscore

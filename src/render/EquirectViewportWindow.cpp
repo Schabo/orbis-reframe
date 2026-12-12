@@ -20,9 +20,9 @@
 
 namespace {
 
-constexpr float kMaxPitch = 1.55334f;             // ~89 degrees
-constexpr float kMouseSensitivity = 0.005f;        // radians per pixel dragged
-constexpr double kWheelFovStep = 0.035;            // field of view change per wheel notch, log
+constexpr float kMaxPitch = 1.55334f;       // ~89 degrees
+constexpr float kMouseSensitivity = 0.005f; // radians per pixel dragged
+constexpr double kWheelFovStep = 0.035;     // field of view change per wheel notch, log
 
 } // namespace
 
@@ -138,7 +138,8 @@ bool EquirectViewportWindow::TakePendingFrame(int &width, int &height, std::vect
                                               std::shared_ptr<const render::LensFrame> &lens)
 {
     QMutexLocker lock(&m_frameMutex);
-    if (!m_framePending) return false;
+    if (!m_framePending)
+        return false;
     width = m_pendingWidth;
     height = m_pendingHeight;
     rgba = std::move(m_pendingRgba);
@@ -178,8 +179,9 @@ void EquirectViewportWindow::SetPose(const view::Pose &pose)
     m_pose.yaw = pose.yaw;
     m_pose.pitch = std::clamp(pose.pitch, -kMaxPitch, kMaxPitch);
     m_pose.roll = pose.roll;
-    m_pose.distortion = pose.distortionIsAuto() ? view::kAutoDistortion
-                                                : std::clamp(pose.distortion, 0.0f, view::kMaxDistortion);
+    m_pose.distortion = pose.distortionIsAuto()
+                            ? view::kAutoDistortion
+                            : std::clamp(pose.distortion, 0.0f, view::kMaxDistortion);
     m_pose.panini = std::clamp(pose.panini, 0.0f, 1.0f);
     m_pose.fisheye = std::clamp(pose.fisheye, 0.0f, view::kMaxFisheye);
     m_pose.fov = std::clamp(pose.fov, view::kMinFov, view::maxFov(m_pose));
@@ -463,9 +465,8 @@ int EquirectViewportWindow::insetAt(QPointF pos) const
         const InsetDraw &d = insets[size_t(i)];
         if (d.look.opacity <= 0.0f || d.locked)
             continue;
-        const inset::Rect r =
-            inset::place(d.look, d.frame, d.aspect, int(std::lround(out.width())),
-                         int(std::lround(out.height())));
+        const inset::Rect r = inset::place(d.look, d.frame, d.aspect, int(std::lround(out.width())),
+                                           int(std::lround(out.height())));
         const double x = pos.x() - out.x(), y = pos.y() - out.y();
         if (!r.empty() && inset::shade(x, y, r).alpha > 0.5f)
             return d.clipId;
@@ -558,8 +559,9 @@ void EquirectViewportWindow::mouseMoveEvent(QMouseEvent *event)
         if (m_boxDragging) {
             const QRectF out = paneRect(EffectiveActivePane());
             auto frac = [&out](QPointF p) {
-                return QPointF(std::clamp((p.x() - out.x()) / std::max(1.0, out.width()), 0.0, 1.0),
-                               std::clamp((p.y() - out.y()) / std::max(1.0, out.height()), 0.0, 1.0));
+                return QPointF(
+                    std::clamp((p.x() - out.x()) / std::max(1.0, out.width()), 0.0, 1.0),
+                    std::clamp((p.y() - out.y()) / std::max(1.0, out.height()), 0.0, 1.0));
             };
             SetMarker(QRectF(frac(m_boxStart), frac(event->position())).normalized());
         }
@@ -586,7 +588,8 @@ void EquirectViewportWindow::mouseMoveEvent(QMouseEvent *event)
         setCursor(insetAt(event->position()) ? Qt::SizeAllCursor : Qt::ArrowCursor);
         return;
     }
-    if (!m_dragging) return;
+    if (!m_dragging)
+        return;
     const QPoint delta = event->pos() - m_lastMousePos;
     m_lastMousePos = event->pos();
 
@@ -624,15 +627,15 @@ void EquirectViewportWindow::mouseReleaseEvent(QMouseEvent *event)
             if (m_insetDragMoved) {
                 m_clearOverride = true; // until the model's position comes back
                 m_clearOverrideTicks = 0;
-            }
-            else
+            } else
                 m_overrideClipId = 0;
         }
         if (m_insetDragMoved)
             emit insetMoved(clipId, cx, cy);
         return;
     }
-    if (!m_dragging) return;
+    if (!m_dragging)
+        return;
     m_dragging = false;
     emit draggingChanged(false);
     if (m_pose.yaw != m_pressYaw || m_pose.pitch != m_pressPitch) {

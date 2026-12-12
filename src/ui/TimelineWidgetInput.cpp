@@ -23,9 +23,9 @@
 #include <cmath>
 
 #include "../core/ClipEffects.h" // fx::kMimeType
-#include "../core/MediaPool.h"  // media::extensions
-#include "../core/Title.h"      // title::kMimeType
-#include "../core/Transition.h" // Transition::kMimeType
+#include "../core/MediaPool.h"   // media::extensions
+#include "../core/Title.h"       // title::kMimeType
+#include "../core/Transition.h"  // Transition::kMimeType
 
 // The timeline's input: files dropped on it, the mouse (select, seek, trim,
 // move, reorder, scrub, scroll near the edges), renaming a track, tooltips
@@ -37,9 +37,10 @@ QStringList TimelineWidget::droppableFiles(const QMimeData *mime, DropKind kind)
 {
     // Flat video for an overlay or the main track (dropTo decides which);
     // 360 clips (the master, not the .lrv proxy) for the main track.
-    const QStringList &ext = media::extensions(kind == DropKind::Clip      ? MediaItem::Kind::Clip360
-                                               : kind == DropKind::Overlay ? MediaItem::Kind::Video
-                                                                           : MediaItem::Kind::Audio);
+    const QStringList &ext =
+        media::extensions(kind == DropKind::Clip      ? MediaItem::Kind::Clip360
+                          : kind == DropKind::Overlay ? MediaItem::Kind::Video
+                                                      : MediaItem::Kind::Audio);
     QStringList out;
     if (!mime || !mime->hasUrls())
         return out;
@@ -62,10 +63,10 @@ void TimelineWidget::dragEnterEvent(QDragEnterEvent *e)
     const bool transition = e->mimeData()->hasFormat(QString::fromLatin1(Transition::kMimeType));
     // An effect: onto a clip.
     const bool effect = e->mimeData()->hasFormat(QString::fromLatin1(fx::kMimeType));
-    if (effect ? m_rows.isEmpty()
+    if (effect       ? m_rows.isEmpty()
         : transition ? m_rows.size() < 2
-        : title    ? m_rows.isEmpty()
-                   : !clip && !video && (m_rows.isEmpty() || !audio)) {
+        : title      ? m_rows.isEmpty()
+                     : !clip && !video && (m_rows.isEmpty() || !audio)) {
         e->ignore();
         return;
     }
@@ -119,8 +120,9 @@ void TimelineWidget::dropTo(QPoint pos)
         m_dropMs = m_dropIndex < m_rows.size() ? m_rows[m_dropIndex].startMs : m_totalMs;
     } else {
         m_dropTrack = trackAtY(pos.y());
-        if (m_dropTrack >= 0 && (m_dropVideo ? !m_tracks[m_dropTrack].video
-                                             : m_tracks[m_dropTrack].group != TrackView::Group::Audio))
+        if (m_dropTrack >= 0 &&
+            (m_dropVideo ? !m_tracks[m_dropTrack].video
+                         : m_tracks[m_dropTrack].group != TrackView::Group::Audio))
             m_dropTrack = -1; // not a track for these files: a video's own sound, or the other kind
         m_dropMs = std::min(snapMs(timelineMsAt(pos.x()), -1), m_totalMs);
     }
@@ -147,9 +149,8 @@ void TimelineWidget::dropEvent(QDropEvent *e)
         if (m_dropIndex < 0 || m_dropIndex >= m_rows.size())
             return;
         e->acceptProposedAction();
-        emit effectDropped(
-            m_rows[m_dropIndex].clip.id,
-            QString::fromLatin1(e->mimeData()->data(QString::fromLatin1(fx::kMimeType))));
+        emit effectDropped(m_rows[m_dropIndex].clip.id, QString::fromLatin1(e->mimeData()->data(
+                                                            QString::fromLatin1(fx::kMimeType))));
         return;
     }
     if (active && m_dropTransition) {
@@ -177,7 +178,8 @@ void TimelineWidget::dropEvent(QDropEvent *e)
     // next: the drag's press left the focus in the Media tab, where Space
     // would preview the file instead of playing the edit.
     setFocus(Qt::OtherFocusReason);
-    const int trackId = m_dropTrack >= 0 && m_dropTrack < m_tracks.size() ? m_tracks[m_dropTrack].id : 0;
+    const int trackId =
+        m_dropTrack >= 0 && m_dropTrack < m_tracks.size() ? m_tracks[m_dropTrack].id : 0;
     // Clips first: audio and overlays dropped with them start where they do.
     if (!clips.isEmpty())
         emit clipFilesDropped(clips, m_dropIndex);
@@ -273,7 +275,7 @@ void TimelineWidget::mousePressEvent(QMouseEvent *e)
             return;
         }
         if (m_tracks[h.track].overlayAudio)
-            return; // it moves with its overlay track
+            return;               // it moves with its overlay track
         m_drag = Drag::TrackMove; // a drag up / down reorders
         m_dragTrackIndex = h.track;
         m_trackGap = -1;
@@ -496,10 +498,10 @@ QPoint TimelineWidget::edgeScrollStep(QPoint pos) const
     // track, a header drag, and a file drag that lands on a track. Not on a
     // press's jitter: a click near the bottom shouldn't scroll.
     const bool canChangeTrack = m_drag == Drag::AudioMove && !m_dragAudioOrig.moveTargets.isEmpty();
-    const bool vertical =
-        m_dropActive ? !m_dropClip && !m_dropTransition
-                     : m_dragMoved && (canChangeTrack || m_drag == Drag::TrackMove ||
-                                       m_drag == Drag::RubberBand);
+    const bool vertical = m_dropActive
+                              ? !m_dropClip && !m_dropTransition
+                              : m_dragMoved && (canChangeTrack || m_drag == Drag::TrackMove ||
+                                                m_drag == Drag::RubberBand);
     const int top = kRulerH + kEdgeScrollBand, bottom = scrollBarTop() - kEdgeScrollBand;
     if (vertical && maxViewTop() > 0 && (pos.y() < top || pos.y() > bottom)) {
         // From a couple of pixels a tick at the band's inner edge to most of
@@ -614,8 +616,9 @@ void TimelineWidget::dragTo(QPoint pos)
         const TrackClipView &o = m_dragAudioOrig;
         const qint64 newStart = snapMs(timelineMsAt(pos.x()), o.id);
         const qint64 lo = std::max<qint64>(0, o.trimInMs - std::llround(o.startMs * o.speed));
-        const qint64 in = std::clamp<qint64>(
-            o.trimInMs + std::llround((newStart - o.startMs) * o.speed), lo, o.trimOutMs - kMinTrimMs);
+        const qint64 in =
+            std::clamp<qint64>(o.trimInMs + std::llround((newStart - o.startMs) * o.speed), lo,
+                               o.trimOutMs - kMinTrimMs);
         m_dragAudio.trimInMs = in;
         m_dragAudio.startMs = o.startMs + std::llround((in - o.trimInMs) / o.speed);
         update();
@@ -625,9 +628,9 @@ void TimelineWidget::dragTo(QPoint pos)
         const TrackClipView &o = m_dragAudioOrig;
         const qint64 newEnd = snapMs(timelineMsAt(pos.x()), o.id);
         const qint64 hi = o.sourceDurationMs > 0 ? o.sourceDurationMs : o.trimOutMs;
-        m_dragAudio.trimOutMs = std::clamp<qint64>(
-            o.trimInMs + std::llround((newEnd - o.startMs) * o.speed), o.trimInMs + kMinTrimMs,
-            std::max(hi, o.trimInMs + kMinTrimMs));
+        m_dragAudio.trimOutMs =
+            std::clamp<qint64>(o.trimInMs + std::llround((newEnd - o.startMs) * o.speed),
+                               o.trimInMs + kMinTrimMs, std::max(hi, o.trimInMs + kMinTrimMs));
         update();
         break;
     }
@@ -953,11 +956,10 @@ bool TimelineWidget::event(QEvent *e)
                                    : tr("Camera mark. Click to go to it; Right-click to hide it."),
                                this);
         } else if (k.index >= 0)
-            QToolTip::showText(he->globalPos(),
-                               tr("Click to go to this keyframe."), this);
+            QToolTip::showText(he->globalPos(), tr("Click to go to this keyframe."), this);
         else if (h.kind == Hit::Header &&
-            (h.track < 0 ? hasOwnSound(-1)
-                         : hasOwnSound(h.track) && foldBox(h.track).contains(he->pos())))
+                 (h.track < 0 ? hasOwnSound(-1)
+                              : hasOwnSound(h.track) && foldBox(h.track).contains(he->pos())))
             QToolTip::showText(he->globalPos(),
                                tr("Click to fold its sound tracks away or show them again. "
                                   "Folded tracks still play and export."),
@@ -967,11 +969,10 @@ bool TimelineWidget::event(QEvent *e)
             QToolTip::showText(he->globalPos(), layerToolTip(h.track), this);
         else if (h.kind == Hit::Transition)
             QToolTip::showText(he->globalPos(), m_transitions[h.row].toolTip, this);
-        else if (const Clip::Gap *g =
-                     h.kind == Hit::MainClip && !m_rows[h.row].clip.missing
-                         ? m_rows[h.row].clip.gapAt(timelineMsAt(he->pos().x()) -
-                                                    m_rows[h.row].startMs)
-                         : nullptr)
+        else if (const Clip::Gap *g = h.kind == Hit::MainClip && !m_rows[h.row].clip.missing
+                                          ? m_rows[h.row].clip.gapAt(timelineMsAt(he->pos().x()) -
+                                                                     m_rows[h.row].startMs)
+                                          : nullptr)
             QToolTip::showText(he->globalPos(),
                                (g->file.isEmpty()
                                     ? tr("A file of this recording isn't there.")
@@ -988,7 +989,8 @@ bool TimelineWidget::event(QEvent *e)
                                tr("Drag along the keyframes to select them (Ctrl+drag adds or "
                                   "takes out more), then press Delete to remove them."),
                                this);
-        else if (h.kind == Hit::TrackClip && !m_tracks[h.track].clips[h.clip].keySourceMs.isEmpty() &&
+        else if (h.kind == Hit::TrackClip &&
+                 !m_tracks[h.track].clips[h.clip].keySourceMs.isEmpty() &&
                  inOverlayLane(h.track, h.clip, he->pos()))
             QToolTip::showText(he->globalPos(),
                                tr("Drag along the keyframes to select them (Ctrl+drag adds or "
@@ -1133,8 +1135,8 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
             menu.addSeparator();
         QAction *split = menu.addAction(tr("Split here"));
         split->setObjectName(QStringLiteral("clipSplitAction"));
-        split->setEnabled(single && splitSrc > r.clip.trimInMs + kMinTrimMs
-                          && splitSrc < r.clip.trimOutMs - kMinTrimMs);
+        split->setEnabled(single && splitSrc > r.clip.trimInMs + kMinTrimMs &&
+                          splitSrc < r.clip.trimOutMs - kMinTrimMs);
 
         // Playback speed. Slow motion: 4K 120 fps at 0.25x shows every
         // source frame at a 30 fps output. Fast forward up to 16x, for the
@@ -1144,8 +1146,8 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
         speedMenu->setEnabled(single);
         QList<QAction *> speedActions;
         for (double sp : {0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 4.0, 8.0, 16.0}) {
-            QAction *a = speedMenu->addAction(sp == 1.0 ? tr("1× (normal)")
-                                                        : QStringLiteral("%1×").arg(sp));
+            QAction *a =
+                speedMenu->addAction(sp == 1.0 ? tr("1× (normal)") : QStringLiteral("%1×").arg(sp));
             a->setCheckable(true);
             a->setChecked(std::abs(r.clip.speed - sp) < 1e-6);
             a->setData(sp);
@@ -1190,8 +1192,8 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
         QAction *moveR = menu.addAction(tr("Move right"));
         moveR->setEnabled(single && h.row < m_rows.size() - 1);
         menu.addSeparator();
-        QAction *remove = menu.addAction(
-            multi ? tr("Remove selected clips (%1)").arg(selectedCount) : tr("Remove clip"));
+        QAction *remove = menu.addAction(multi ? tr("Remove selected clips (%1)").arg(selectedCount)
+                                               : tr("Remove clip"));
         remove->setObjectName(QStringLiteral("clipRemoveAction"));
         menu.addSeparator();
         const bool files = selectionHasFiles();
@@ -1304,10 +1306,9 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
         }
         const bool wasLinked = c.linked;
         menu.addSeparator();
-        QAction *remove =
-            menu.addAction(multi ? tr("Remove selected clips (%1)").arg(selectedCount)
-                                 : m_tracks[h.track].video ? tr("Remove overlay clip")
-                                                           : tr("Remove audio clip"));
+        QAction *remove = menu.addAction(multi ? tr("Remove selected clips (%1)").arg(selectedCount)
+                                         : m_tracks[h.track].video ? tr("Remove overlay clip")
+                                                                   : tr("Remove audio clip"));
         remove->setObjectName(QStringLiteral("clipRemoveAction"));
         menu.addSeparator();
         const bool files = selectionHasFiles();
@@ -1432,11 +1433,11 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
     else if (chosen == removeTrack)
         emit trackRemoveRequested(trackId);
     else if (chosen == zin)
-        zoomBy(kWheelZoom, e->pos().x() >= contentLeft() ? e->pos().x()
-                                                         : contentLeft() + contentWidth() / 2);
+        zoomBy(kWheelZoom,
+               e->pos().x() >= contentLeft() ? e->pos().x() : contentLeft() + contentWidth() / 2);
     else if (chosen == zout)
-        zoomBy(1.0 / kWheelZoom, e->pos().x() >= contentLeft() ? e->pos().x()
-                                                               : contentLeft() + contentWidth() / 2);
+        zoomBy(1.0 / kWheelZoom,
+               e->pos().x() >= contentLeft() ? e->pos().x() : contentLeft() + contentWidth() / 2);
     else if (chosen == zfit)
         zoomToFit();
 }

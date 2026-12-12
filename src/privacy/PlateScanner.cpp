@@ -29,7 +29,7 @@ using namespace plates;
 
 namespace {
 
-constexpr const char* kModelFile = "yolo_v9_s_608_license_plates_heads.ncnn.param";
+constexpr const char *kModelFile = "yolo_v9_s_608_license_plates_heads.ncnn.param";
 
 using Clock = std::chrono::steady_clock;
 double msSince(Clock::time_point t0)
@@ -52,11 +52,12 @@ struct TileDet {
 // Greedy NMS over one tile's boxes.
 std::vector<TileDet> nms(std::vector<TileDet> d, float iouThr)
 {
-    std::sort(d.begin(), d.end(), [](const TileDet& a, const TileDet& b) { return a.score > b.score; });
+    std::sort(d.begin(), d.end(),
+              [](const TileDet &a, const TileDet &b) { return a.score > b.score; });
     std::vector<TileDet> out;
-    for (const TileDet& x : d) {
+    for (const TileDet &x : d) {
         bool keep = true;
-        for (const TileDet& o : out) {
+        for (const TileDet &o : out) {
             const float inter = (x.box & o.box).area();
             if (inter / (x.box.area() + o.box.area() - inter) > iouThr) {
                 keep = false;
@@ -70,7 +71,7 @@ std::vector<TileDet> nms(std::vector<TileDet> d, float iouThr)
 }
 
 // Tile box -> sphere box (levelled frame).
-SphereBox toSphere(const View& v, const cv::Rect2f& b, float score)
+SphereBox toSphere(const View &v, const cv::Rect2f &b, float score)
 {
     const double cxp = b.x + 0.5 * b.width, cyp = b.y + 0.5 * b.height;
     SphereBox s;
@@ -87,13 +88,13 @@ SphereBox toSphere(const View& v, const cv::Rect2f& b, float score)
 // region missed the plate), else the higher score.
 std::vector<SphereBox> mergeDuplicates(std::vector<SphereBox> in)
 {
-    std::sort(in.begin(), in.end(), [](const SphereBox& a, const SphereBox& b) {
+    std::sort(in.begin(), in.end(), [](const SphereBox &a, const SphereBox &b) {
         return a.cut != b.cut ? !a.cut : a.score > b.score;
     });
     std::vector<SphereBox> out;
-    for (const SphereBox& b : in) {
+    for (const SphereBox &b : in) {
         bool dup = false;
-        for (const SphereBox& o : out)
+        for (const SphereBox &o : out)
             if (angleBetween(b, o) < 0.5 * std::max(std::max(b.w, b.h), std::max(o.w, o.h))) {
                 dup = true;
                 break;
@@ -108,10 +109,10 @@ std::vector<SphereBox> mergeDuplicates(std::vector<SphereBox> in)
 // the class logit; cells over the logit threshold decode to boxes in input
 // pixels (the model's own decoding, cut off for any input size).
 // `m` is checked to be the head's shape first (headError).
-void decodeHead(const ncnn::Mat& m, int stride, float logitThr, std::vector<TileDet>& out)
+void decodeHead(const ncnn::Mat &m, int stride, float logitThr, std::vector<TileDet> &out)
 {
     const int W = m.w, H = m.h;
-    const float* cls = m.channel(64);
+    const float *cls = m.channel(64);
     for (int gy = 0; gy < H; ++gy)
         for (int gx = 0; gx < W; ++gx) {
             const int i = gy * W + gx;
@@ -121,7 +122,7 @@ void decodeHead(const ncnn::Mat& m, int stride, float logitThr, std::vector<Tile
             for (int side = 0; side < 4; ++side) {
                 float mx = -1e30f, v[16];
                 for (int k = 0; k < 16; ++k) {
-                    v[k] = static_cast<const float*>(m.channel(side * 16 + k))[i];
+                    v[k] = static_cast<const float *>(m.channel(side * 16 + k))[i];
                     mx = std::max(mx, v[k]);
                 }
                 float sum = 0, acc = 0;
@@ -135,7 +136,8 @@ void decodeHead(const ncnn::Mat& m, int stride, float logitThr, std::vector<Tile
             const float ax = gx + 0.5f, ay = gy + 0.5f;
             const float x1 = (ax - dist[0]) * stride, y1 = (ay - dist[1]) * stride;
             const float x2 = (ax + dist[2]) * stride, y2 = (ay + dist[3]) * stride;
-            out.push_back({cv::Rect2f(x1, y1, x2 - x1, y2 - y1), 1.0f / (1.0f + std::exp(-cls[i]))});
+            out.push_back(
+                {cv::Rect2f(x1, y1, x2 - x1, y2 - y1), 1.0f / (1.0f + std::exp(-cls[i]))});
         }
 }
 
@@ -143,7 +145,7 @@ void decodeHead(const ncnn::Mat& m, int stride, float logitThr, std::vector<Tile
 // channels (decodeHead) of the input's size over the stride. Anything else --
 // an empty Mat from a failed extraction above all -- would decode to no
 // plates, which must not pass for a frame without any.
-std::string headError(const ncnn::Mat& m, int stride, int W, int H)
+std::string headError(const ncnn::Mat &m, int stride, int W, int H)
 {
     const int w = (W + stride - 1) / stride, h = (H + stride - 1) / stride;
     if (m.empty() || m.dims != 3 || m.elemsize != 4 || m.elempack != 1 || m.c < 65 || m.w != w ||
@@ -185,12 +187,12 @@ struct Pending {
 
 std::string defaultModelParam()
 {
-    if (const char* env = std::getenv("ORBIS_PLATE_MODEL"); env && *env)
+    if (const char *env = std::getenv("ORBIS_PLATE_MODEL"); env && *env)
         return env;
     return core::paths::modelDir("plates") + "/" + kModelFile;
 }
 
-bool modelAvailable(const std::string& param)
+bool modelAvailable(const std::string &param)
 {
     if (param.size() < 6 || param.compare(param.size() - 6, 6, ".param") != 0)
         return false;
@@ -227,21 +229,21 @@ struct PlateScanner::Impl {
     // boxes over `conf`, in its pixels, not NMS'd, into `all`. False (+ err)
     // when ncnn fails on the input or a head: no boxes then is not "no
     // plates".
-    bool infer(const uint8_t* rgba, int stride, int W, int H, float conf, std::vector<TileDet>& all,
-               std::string& err, bool faulty = false)
+    bool infer(const uint8_t *rgba, int stride, int W, int H, float conf, std::vector<TileDet> &all,
+               std::string &err, bool faulty = false)
     {
         all.clear();
         // RGBA8 -> the model's planar RGB in 0..1, in one pass over many
         // threads (ncnn's from_pixels + normalize is single-threaded: ~10 ms
         // for the mosaic).
         ncnn::Mat in(W, H, 3);
-        cv::parallel_for_(cv::Range(0, H), [&](const cv::Range& r) {
+        cv::parallel_for_(cv::Range(0, H), [&](const cv::Range &r) {
             constexpr float k = 1.0f / 255.0f;
             for (int y = r.start; y < r.end; ++y) {
-                const uint8_t* src = rgba + size_t(y) * stride * 4;
-                float* pr = in.channel(0).row(y);
-                float* pg = in.channel(1).row(y);
-                float* pb = in.channel(2).row(y);
+                const uint8_t *src = rgba + size_t(y) * stride * 4;
+                float *pr = in.channel(0).row(y);
+                float *pg = in.channel(1).row(y);
+                float *pb = in.channel(2).row(y);
                 for (int x = 0; x < W; ++x) {
                     pr[x] = src[4 * x] * k;
                     pg[x] = src[4 * x + 1] * k;
@@ -255,7 +257,7 @@ struct PlateScanner::Impl {
             return false;
         }
         const float logitThr = std::log(conf / (1.0f - conf));
-        const char* names[3] = {"out0", "out1", "out2"};
+        const char *names[3] = {"out0", "out1", "out2"};
         for (int k = 0; k < 3; ++k) {
             ncnn::Mat out;
             const int r = faulty && k == faultHead ? -100 : ex.extract(names[k], out);
@@ -265,7 +267,8 @@ struct PlateScanner::Impl {
                 return false;
             }
             if (const std::string bad = headError(out, 8 << k, W, H); !bad.empty()) {
-                err = std::string("the plate detector's head ") + names[k] + " is the wrong shape: " + bad;
+                err = std::string("the plate detector's head ") + names[k] +
+                      " is the wrong shape: " + bad;
                 return false;
             }
             decodeHead(out, 8 << k, logitThr, all);
@@ -275,7 +278,7 @@ struct PlateScanner::Impl {
 
     // The plates on the tile mosaic `canvas`, on the sphere. False (+ err)
     // when the detector fails (infer).
-    bool detect(const std::vector<uint8_t>& canvas, std::vector<SphereBox>& boxes, std::string& err,
+    bool detect(const std::vector<uint8_t> &canvas, std::vector<SphereBox> &boxes, std::string &err,
                 bool faulty = false)
     {
         boxes.clear();
@@ -285,7 +288,7 @@ struct PlateScanner::Impl {
         // Back to the tiles: a box belongs to the tile its centre is in;
         // one that reaches past the tile is clipped to it.
         std::vector<std::vector<TileDet>> perTile(tiles.size());
-        for (const TileDet& d : all) {
+        for (const TileDet &d : all) {
             const float cx = d.box.x + 0.5f * d.box.width, cy = d.box.y + 0.5f * d.box.height;
             const int col = static_cast<int>(cx) / cell, row = static_cast<int>(cy) / cell;
             if (cx < 0 || cy < 0 || col >= kCols || row >= kRows)
@@ -302,19 +305,21 @@ struct PlateScanner::Impl {
             perTile[ti].push_back({b, d.score});
         }
         for (size_t i = 0; i < perTile.size(); ++i)
-            for (const TileDet& td : nms(std::move(perTile[i]), 0.45f)) {
+            for (const TileDet &td : nms(std::move(perTile[i]), 0.45f)) {
                 boxes.push_back(toSphere(tiles[i], td.box, td.score));
                 // Cut off by the tile's edge: the neighbouring tile (they
                 // overlap by 10 deg) sees the whole plate.
                 const float e = 2.0f;
-                boxes.back().cut = td.box.x < e || td.box.y < e || td.box.x + td.box.width > px - e ||
+                boxes.back().cut = td.box.x < e || td.box.y < e ||
+                                   td.box.x + td.box.width > px - e ||
                                    td.box.y + td.box.height > px - e;
             }
         boxes = mergeDuplicates(std::move(boxes));
         if (p.maxBoxDeg > 0)
-            boxes.erase(std::remove_if(boxes.begin(), boxes.end(),
-                                       [&](const SphereBox& b) { return b.w * kRadToDeg > p.maxBoxDeg; }),
-                        boxes.end());
+            boxes.erase(
+                std::remove_if(boxes.begin(), boxes.end(),
+                               [&](const SphereBox &b) { return b.w * kRadToDeg > p.maxBoxDeg; }),
+                boxes.end());
         return true;
     }
 
@@ -336,15 +341,16 @@ struct PlateScanner::Impl {
 
     // The quad views for the next frame: every live quad's, and one around
     // each plate detected on the last settled frame that has none yet.
-    bool renderQuadViews(FrameSource& src, Pending& pf, std::string& err)
+    bool renderQuadViews(FrameSource &src, Pending &pf, std::string &err)
     {
         pf.views.clear();
         std::vector<std::pair<int, View>> want;
-        for (const QuadTracker& t : quads)
+        for (const QuadTracker &t : quads)
             if (t.holdLeft < 0)
                 want.push_back({t.track, viewForQuad(t.q)});
-        for (const auto& [tid, b] : lastDetected) {
-            const bool has = std::any_of(want.begin(), want.end(), [tid = tid](const auto& w) { return w.first == tid; });
+        for (const auto &[tid, b] : lastDetected) {
+            const bool has = std::any_of(want.begin(), want.end(),
+                                         [tid = tid](const auto &w) { return w.first == tid; });
             if (!has)
                 want.push_back({tid, viewForQuad(quadFromBox(b))});
         }
@@ -352,7 +358,7 @@ struct PlateScanner::Impl {
             return true;
         std::vector<ScanView> sv;
         for (size_t i = 0; i < want.size(); ++i) {
-            const View& v = want[i].second;
+            const View &v = want[i].second;
             ScanView s;
             s.lonDeg = v.lonDeg;
             s.latDeg = v.latDeg;
@@ -368,7 +374,8 @@ struct PlateScanner::Impl {
         const cv::Mat all(kQuadPx * static_cast<int>(want.size()), kQuadPx, CV_8UC4, rgba.data());
         for (size_t i = 0; i < want.size(); ++i) {
             cv::Mat g;
-            cv::cvtColor(all(cv::Rect(0, static_cast<int>(i) * kQuadPx, kQuadPx, kQuadPx)), g, cv::COLOR_RGBA2GRAY);
+            cv::cvtColor(all(cv::Rect(0, static_cast<int>(i) * kQuadPx, kQuadPx, kQuadPx)), g,
+                         cv::COLOR_RGBA2GRAY);
             pf.views[want[i].first] = {want[i].second, g};
         }
         return true;
@@ -376,7 +383,7 @@ struct PlateScanner::Impl {
 
     // Link this frame's detections to the tracks (greedy by cost, constant
     // angular velocity prediction); returns each detection's track.
-    std::vector<int> link(int f, const std::vector<SphereBox>& dets)
+    std::vector<int> link(int f, const std::vector<SphereBox> &dets)
     {
         struct Cand {
             double cost;
@@ -384,21 +391,21 @@ struct PlateScanner::Impl {
         };
         std::vector<Cand> cands;
         for (int t = 0; t < static_cast<int>(tracks.size()); ++t) {
-            const auto& last = tracks[t].obs.back();
+            const auto &last = tracks[t].obs.back();
             const int gap = f - last.first;
             if (gap > p.maxGap + 1)
                 continue;
             SphereBox pred = last.second;
             const bool hasVel = tracks[t].obs.size() >= 2;
             if (hasVel) {
-                const auto& prev = tracks[t].obs[tracks[t].obs.size() - 2];
+                const auto &prev = tracks[t].obs[tracks[t].obs.size() - 2];
                 const double dl = std::remainder(last.second.lon - prev.second.lon, 2 * kPi);
                 const double k = double(gap) / (last.first - prev.first);
                 pred.lon = last.second.lon + dl * k;
                 pred.lat = last.second.lat + (last.second.lat - prev.second.lat) * k;
             }
             for (int d = 0; d < static_cast<int>(dets.size()); ++d) {
-                const SphereBox& b = dets[d];
+                const SphereBox &b = dets[d];
                 // Allowed miss: one box size, plus what the plate can move in
                 // `gap` frames -- up to ~1.5 deg/frame (a vehicle passing
                 // close) before a velocity is known, ~0.3 deg/frame of
@@ -410,10 +417,11 @@ struct PlateScanner::Impl {
                     cands.push_back({cost, d, t});
             }
         }
-        std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.cost < b.cost; });
+        std::sort(cands.begin(), cands.end(),
+                  [](const Cand &a, const Cand &b) { return a.cost < b.cost; });
         std::vector<int> trackOf(dets.size(), -1);
         std::vector<char> tUsed(tracks.size(), 0);
-        for (const Cand& c : cands) {
+        for (const Cand &c : cands) {
             if (trackOf[c.d] >= 0 || tUsed[c.t])
                 continue;
             trackOf[c.d] = c.t;
@@ -429,9 +437,9 @@ struct PlateScanner::Impl {
     }
 
     // While the detector works on `pf`: each live quad's provisional step.
-    void stepQuads(const Pending& pf)
+    void stepQuads(const Pending &pf)
     {
-        for (QuadTracker& t : quads) {
+        for (QuadTracker &t : quads) {
             t.stepOk = false;
             if (t.holdLeft >= 0)
                 continue;
@@ -442,11 +450,11 @@ struct PlateScanner::Impl {
 
     // The frame's detections are in: link them, anchor / commit / hold the
     // quads, record the frame.
-    void settle(const Pending& pf, const std::vector<SphereBox>& boxes)
+    void settle(const Pending &pf, const std::vector<SphereBox> &boxes)
     {
         const int f = static_cast<int>(frames.size());
         frames.emplace_back();
-        FrameRec& fr = frames.back();
+        FrameRec &fr = frames.back();
         fr.tMs = pf.tMs;
         std::copy(pf.M, pf.M + 9, fr.M);
         stats.detections += static_cast<int>(boxes.size());
@@ -456,12 +464,13 @@ struct PlateScanner::Impl {
         for (size_t i = 0; i < boxes.size(); ++i)
             detOf[trackOf[i]] = boxes[i];
 
-        for (QuadTracker& t : quads) {
+        for (QuadTracker &t : quads) {
             const auto v = pf.views.find(t.track);
             if (const auto it = detOf.find(t.track); it != detOf.end()) {
                 // Re-anchor in this frame's view; a box outside it drops the
                 // quad (a new one starts from the next detection).
-                if (v == pf.views.end() || !anchorQuad(t, it->second, v->second.first, v->second.second))
+                if (v == pf.views.end() ||
+                    !anchorQuad(t, it->second, v->second.first, v->second.second))
                     t.holdLeft = 0;
                 continue;
             }
@@ -481,9 +490,11 @@ struct PlateScanner::Impl {
                     ++t.sinceAnchor;
                     // Tight while verified; grows with time since the
                     // anchor and fast while unverified.
-                    const double grow = std::min(1.15 + 0.01 * t.sinceAnchor, 1.4) + 0.15 * t.unverified;
-                    fr.quads.push_back({t.track, growQuad(t.q, grow),
-                                        t.unverified ? RegionKind::Unverified : RegionKind::Tracked});
+                    const double grow =
+                        std::min(1.15 + 0.01 * t.sinceAnchor, 1.4) + 0.15 * t.unverified;
+                    fr.quads.push_back(
+                        {t.track, growQuad(t.q, grow),
+                         t.unverified ? RegionKind::Unverified : RegionKind::Tracked});
                     continue;
                 }
             }
@@ -493,12 +504,14 @@ struct PlateScanner::Impl {
                 --t.holdLeft;
             }
         }
-        quads.erase(std::remove_if(quads.begin(), quads.end(), [](const QuadTracker& t) { return t.holdLeft == 0; }),
+        quads.erase(std::remove_if(quads.begin(), quads.end(),
+                                   [](const QuadTracker &t) { return t.holdLeft == 0; }),
                     quads.end());
         // New quads: detected tracks without one, where a view was rendered
         // for them (seen on the frame before).
-        for (const auto& [tid, b] : detOf) {
-            if (std::any_of(quads.begin(), quads.end(), [tid = tid](const QuadTracker& q) { return q.track == tid; }))
+        for (const auto &[tid, b] : detOf) {
+            if (std::any_of(quads.begin(), quads.end(),
+                            [tid = tid](const QuadTracker &q) { return q.track == tid; }))
                 continue;
             const auto v = pf.views.find(tid);
             if (v == pf.views.end())
@@ -514,18 +527,15 @@ struct PlateScanner::Impl {
     }
 };
 
-PlateScanner::PlateScanner() : d(std::make_unique<Impl>()) {}
+PlateScanner::PlateScanner()
+    : d(std::make_unique<Impl>())
+{
+}
 PlateScanner::~PlateScanner() = default;
 
-const PlateScanner::Stats& PlateScanner::stats() const
-{
-    return d->stats;
-}
+const PlateScanner::Stats &PlateScanner::stats() const { return d->stats; }
 
-std::string PlateScanner::device() const
-{
-    return d->device;
-}
+std::string PlateScanner::device() const { return d->device; }
 
 void PlateScanner::failHeadForTest(int head, int fromInference)
 {
@@ -534,12 +544,12 @@ void PlateScanner::failHeadForTest(int head, int fromInference)
     d->inferences = 0;
 }
 
-bool PlateScanner::init(const ScanParams& params, std::string& err)
+bool PlateScanner::init(const ScanParams &params, std::string &err)
 {
     d->p = params;
     if (d->p.modelParam.empty())
         d->p.modelParam = defaultModelParam();
-    const std::string& param = d->p.modelParam;
+    const std::string &param = d->p.modelParam;
     if (!modelAvailable(param)) {
         err = "plate model not found: " + param;
         return false;
@@ -552,9 +562,9 @@ bool PlateScanner::init(const ScanParams& params, std::string& err)
     // give the UUID), so the scan runs where the clips decode -- not on
     // ncnn's first device, the integrated GPU of a laptop with two.
     int device = 0;
-    if (const core::GpuInfo* want = gpu ? core::gpuChoice().best() : nullptr) {
+    if (const core::GpuInfo *want = gpu ? core::gpuChoice().best() : nullptr) {
         for (int i = 0; i < ncnn::get_gpu_count(); ++i) {
-            const ncnn::GpuInfo& info = ncnn::get_gpu_info(i);
+            const ncnn::GpuInfo &info = ncnn::get_gpu_info(i);
             if (info.vendor_id() == want->vendorId && info.device_id() == want->deviceId &&
                 want->name == info.device_name()) {
                 device = i;
@@ -569,14 +579,16 @@ bool PlateScanner::init(const ScanParams& params, std::string& err)
         err = "ncnn could not load " + param;
         return false;
     }
-    d->device = gpu ? std::string("Vulkan: ") + ncnn::get_gpu_info(device).device_name() : std::string("CPU");
+    d->device = gpu ? std::string("Vulkan: ") + ncnn::get_gpu_info(device).device_name()
+                    : std::string("CPU");
     d->px = std::max(32, d->p.tilePx);
     // Grey gaps between the tiles: without them a plate near a tile's edge
     // went undetected for a few frames on the motorcycle clip.
     d->cell = (d->px + 32 + 31) / 32 * 32;
     const int nT = std::clamp(d->p.tiles, 1, kCols * kRows);
     for (int i = 0; i < nT; ++i)
-        d->tiles.push_back(View::make(-180.0 + 360.0 * i / nT, d->p.tilePitchDeg, d->p.tileFovDeg, d->px, d->px));
+        d->tiles.push_back(
+            View::make(-180.0 + 360.0 * i / nT, d->p.tilePitchDeg, d->p.tileFovDeg, d->px, d->px));
     // Warm-up: the first inference builds the pipelines -- and shows the
     // detector works before a scan relies on it.
     std::vector<SphereBox> none;
@@ -584,16 +596,16 @@ bool PlateScanner::init(const ScanParams& params, std::string& err)
                      d->nextInferenceFails());
 }
 
-bool PlateScanner::run(FrameSource& src, const std::atomic<bool>* stop,
-                       const std::function<void(int64_t tMs)>& progress, std::string& err)
+bool PlateScanner::run(FrameSource &src, const std::atomic<bool> *stop,
+                       const std::function<void(int64_t tMs)> &progress, std::string &err)
 {
-    Impl& m = *d;
+    Impl &m = *d;
     const auto wall0 = Clock::now();
     auto stopped = [stop] { return stop && stop->load(); };
     const std::vector<ScanView> tileViews = m.tileViews();
 
     // Frame -> tiles rendered (the source keeps the frame for the quad views).
-    auto begin = [&](Pending& pf) -> int { // 1 = ok, 0 = end, -1 = error
+    auto begin = [&](Pending &pf) -> int { // 1 = ok, 0 = end, -1 = error
         if (stopped())
             return 0;
         if (!src.next(pf.tMs, pf.M, err))
@@ -604,7 +616,7 @@ bool PlateScanner::run(FrameSource& src, const std::atomic<bool>* stop,
         m.stats.renderMs += msSince(t0);
         return ok ? 1 : -1;
     };
-    auto quadViews = [&](Pending& pf) {
+    auto quadViews = [&](Pending &pf) {
         const auto t0 = Clock::now();
         const bool ok = m.renderQuadViews(src, pf, err);
         src.release();
@@ -617,14 +629,15 @@ bool PlateScanner::run(FrameSource& src, const std::atomic<bool>* stop,
         bool ok = true;
         std::string err;
     };
-    auto launch = [&](const Pending& pf) {
-        return std::async(std::launch::async, [&m, tiles = pf.tiles, faulty = m.nextInferenceFails()] {
-            const auto t0 = Clock::now();
-            Detected r;
-            r.ok = m.detect(*tiles, r.boxes, r.err, faulty);
-            r.ms = msSince(t0);
-            return r;
-        });
+    auto launch = [&](const Pending &pf) {
+        return std::async(std::launch::async,
+                          [&m, tiles = pf.tiles, faulty = m.nextInferenceFails()] {
+                              const auto t0 = Clock::now();
+                              Detected r;
+                              r.ok = m.detect(*tiles, r.boxes, r.err, faulty);
+                              r.ms = msSince(t0);
+                              return r;
+                          });
     };
 
     // Two detections in flight: frame f+1's starts as soon as its tiles are
@@ -680,17 +693,17 @@ bool PlateScanner::run(FrameSource& src, const std::atomic<bool>* stop,
     return ok;
 }
 
-bool PlateScanner::follow(FrameSource& src, const orbiscore::BlurQuad& seed, const FollowParams& fp,
-                          const std::atomic<bool>* stop,
-                          const std::function<void(int64_t tMs, bool detected)>& progress, FollowResult& out,
-                          std::string& err)
+bool PlateScanner::follow(FrameSource &src, const orbiscore::BlurQuad &seed, const FollowParams &fp,
+                          const std::atomic<bool> *stop,
+                          const std::function<void(int64_t tMs, bool detected)> &progress,
+                          FollowResult &out, std::string &err)
 {
-    Impl& m = *d;
+    Impl &m = *d;
     out = FollowResult{};
     const int tilePx = std::max(32, fp.tilePx / 32 * 32);
     const int canvasW = tilePx, canvasH = tilePx + kQuadPx;
 
-    Quad cur;                 // the plate (levelled frame, not grown)
+    Quad cur;                   // the plate (levelled frame, not grown)
     std::deque<cv::Vec3d> path; // its centre on the last few frames, for the prediction
     QuadTracker t;
     bool tracking = false;
@@ -709,7 +722,7 @@ bool PlateScanner::follow(FrameSource& src, const orbiscore::BlurQuad& seed, con
         }
         if (f == 0) // the seed, into the levelled frame (M: levelled -> sphere)
             for (int k = 0; k < 4; ++k) {
-                const float* s = seed.corner[k];
+                const float *s = seed.corner[k];
                 cur[k] = cv::normalize(cv::Vec3d(M[0] * s[0] + M[3] * s[1] + M[6] * s[2],
                                                  M[1] * s[0] + M[4] * s[1] + M[7] * s[2],
                                                  M[2] * s[0] + M[5] * s[1] + M[8] * s[2]));
@@ -722,10 +735,12 @@ bool PlateScanner::follow(FrameSource& src, const orbiscore::BlurQuad& seed, con
         Quad pred = cur;
         if (path.size() >= 2) {
             const size_t k = std::min<size_t>(path.size() - 1, 4);
-            pred = rotateQuad(cur, path[path.size() - 1 - k], path.back(), 1.0 / k, 1.5 * kDegToRad);
+            pred =
+                rotateQuad(cur, path[path.size() - 1 - k], path.back(), 1.0 / k, 1.5 * kDegToRad);
         }
         const SphereBox pb = boxOfQuad(pred);
-        const double fov = std::clamp(pb.w * kRadToDeg * tilePx / fp.platePx, fp.minTileFovDeg, fp.maxTileFovDeg);
+        const double fov =
+            std::clamp(pb.w * kRadToDeg * tilePx / fp.platePx, fp.minTileFovDeg, fp.maxTileFovDeg);
         const View tile = View::make(pb.lon * kRadToDeg, pb.lat * kRadToDeg, fov, tilePx, tilePx);
         const View qv = viewForQuad(pred);
         std::vector<ScanView> sv(2);
@@ -739,19 +754,21 @@ bool PlateScanner::follow(FrameSource& src, const orbiscore::BlurQuad& seed, con
         src.release();
         m.stats.renderMs += msSince(t0);
         cv::Mat gray;
-        cv::cvtColor(cv::Mat(canvasH, canvasW, CV_8UC4, canvas.data())(cv::Rect(0, tilePx, kQuadPx, kQuadPx)), gray,
-                     cv::COLOR_RGBA2GRAY);
+        cv::cvtColor(cv::Mat(canvasH, canvasW, CV_8UC4,
+                             canvas.data())(cv::Rect(0, tilePx, kQuadPx, kQuadPx)),
+                     gray, cv::COLOR_RGBA2GRAY);
 
         if (tracking && hold < 0)
             stepQuad(t, qv, gray);
         const auto td = Clock::now();
         std::vector<TileDet> found;
-        if (!m.infer(canvas.data(), canvasW, tilePx, tilePx, fp.conf, found, err, m.nextInferenceFails())) {
+        if (!m.infer(canvas.data(), canvasW, tilePx, tilePx, fp.conf, found, err,
+                     m.nextInferenceFails())) {
             err += " at " + std::to_string(tMs) + " ms";
             return false;
         }
         std::vector<SphereBox> dets;
-        for (const TileDet& x : nms(std::move(found), 0.45f))
+        for (const TileDet &x : nms(std::move(found), 0.45f))
             dets.push_back(toSphere(tile, x.box, x.score));
         m.stats.detectMs += msSince(td);
 
@@ -764,11 +781,11 @@ bool PlateScanner::follow(FrameSource& src, const orbiscore::BlurQuad& seed, con
         // backwards: a pickup's plate, quad-tracked for 3 frames, then hidden
         // by a car crossing in front, went over to that car's plate 1.4-1.8
         // deg away).
-        const SphereBox* best = nullptr;
+        const SphereBox *best = nullptr;
         double bestCost = 1e9;
         const double size = std::max(pb.w, pb.h);
         const bool quadSure = tracking && hold < 0 && t.stepOk && t.stepNcc >= m.p.quadNcc;
-        for (const SphereBox& b : dets) {
+        for (const SphereBox &b : dets) {
             const double dist = angleBetween(b, pb);
             double allowed, cost;
             if (f == 0) {
@@ -777,7 +794,8 @@ bool PlateScanner::follow(FrameSource& src, const orbiscore::BlurQuad& seed, con
                     continue;
             } else {
                 allowed = quadSure ? 0.75 * size
-                                   : std::min(0.75 * size + 0.5 * (1 + sinceLocated) * kDegToRad, 10.0 * kDegToRad);
+                                   : std::min(0.75 * size + 0.5 * (1 + sinceLocated) * kDegToRad,
+                                              10.0 * kDegToRad);
                 if (b.w < 0.5 * pb.w || b.w > 2.0 * pb.w)
                     continue;
             }
@@ -814,7 +832,8 @@ bool PlateScanner::follow(FrameSource& src, const orbiscore::BlurQuad& seed, con
             t.gray = gray;
             ++t.sinceAnchor;
             cur = t.q;
-            region = growQuad(cur, std::min(1.15 + 0.01 * t.sinceAnchor, 1.4) + 0.15 * t.unverified);
+            region =
+                growQuad(cur, std::min(1.15 + 0.01 * t.sinceAnchor, 1.4) + 0.15 * t.unverified);
             kind = t.unverified ? RegionKind::Unverified : RegionKind::Tracked;
             sinceLocated = t.unverified ? sinceLocated + 1 : 0;
         } else {
@@ -842,8 +861,9 @@ bool PlateScanner::follow(FrameSource& src, const orbiscore::BlurQuad& seed, con
         r.kind = kind;
         for (int k = 0; k < 4; ++k)
             for (int i = 0; i < 3; ++i)
-                r.quad.corner[k][i] = static_cast<float>(M[i * 3] * region[k][0] + M[i * 3 + 1] * region[k][1] +
-                                                         M[i * 3 + 2] * region[k][2]);
+                r.quad.corner[k][i] =
+                    static_cast<float>(M[i * 3] * region[k][0] + M[i * 3 + 1] * region[k][1] +
+                                       M[i * 3 + 2] * region[k][2]);
         sf.regions.push_back(r);
         out.frames.push_back(std::move(sf));
         ++m.stats.frames;
@@ -860,10 +880,10 @@ bool PlateScanner::follow(FrameSource& src, const orbiscore::BlurQuad& seed, con
 
 PlateScan PlateScanner::finish(double fps)
 {
-    Impl& m = *d;
+    Impl &m = *d;
     PlateScan scan;
     scan.fps = fps;
-    const std::string& mp = m.p.modelParam;
+    const std::string &mp = m.p.modelParam;
     scan.model = mp.substr(mp.find_last_of('/') + 1);
     const int n = static_cast<int>(m.frames.size());
     if (n == 0)
@@ -874,12 +894,12 @@ PlateScan PlateScanner::finish(double fps)
     std::vector<std::vector<std::tuple<Quad, RegionKind, int>>> regions(n); // quad, kind, track
     std::vector<std::map<int, std::pair<Quad, RegionKind>>> quadOf(n); // per frame: track -> quad
     for (int f = 0; f < n; ++f)
-        for (const QuadRec& q : m.frames[f].quads)
+        for (const QuadRec &q : m.frames[f].quads)
             quadOf[f][q.track] = {q.q, q.kind};
 
     const double dw = m.p.dilateW, dh = m.p.dilateH;
     for (int ti = 0; ti < static_cast<int>(m.tracks.size()); ++ti) {
-        const Track& t = m.tracks[ti];
+        const Track &t = m.tracks[ti];
         if (static_cast<int>(t.obs.size()) < m.p.minHits)
             continue;
         ++scan.plates;
@@ -894,7 +914,7 @@ PlateScan PlateScanner::finish(double fps)
         for (int f = from; f <= to; ++f) {
             while (oi + 1 < t.obs.size() && t.obs[oi + 1].first <= f)
                 ++oi;
-            const auto& ob = t.obs[oi];
+            const auto &ob = t.obs[oi];
             if (ob.first == f) { // detected
                 regions[f].push_back({quadFromBox(ob.second, dw, dh), RegionKind::Detected, ti});
                 continue;
@@ -904,15 +924,18 @@ PlateScan PlateScanner::finish(double fps)
                 continue;
             }
             if (f < first) { // lead: held at the first detection
-                regions[f].push_back({quadFromBox(t.obs.front().second, dw, dh), RegionKind::Filled, ti});
+                regions[f].push_back(
+                    {quadFromBox(t.obs.front().second, dw, dh), RegionKind::Filled, ti});
             } else if (f > last) { // tail
                 if (f <= last + m.p.tail)
-                    regions[f].push_back({quadFromBox(t.obs.back().second, dw, dh), RegionKind::Filled, ti});
+                    regions[f].push_back(
+                        {quadFromBox(t.obs.back().second, dw, dh), RegionKind::Filled, ti});
             } else { // between detections ob and the next
-                const auto& nx = t.obs[oi + 1];
+                const auto &nx = t.obs[oi + 1];
                 if (nx.first - ob.first - 1 <= m.p.maxGap)
                     regions[f].push_back(
-                        {quadFromBox(lerpBox(ob.second, nx.second, double(f - ob.first) / (nx.first - ob.first)),
+                        {quadFromBox(lerpBox(ob.second, nx.second,
+                                             double(f - ob.first) / (nx.first - ob.first)),
                                      dw, dh),
                          RegionKind::Filled, ti});
             }
@@ -921,17 +944,17 @@ PlateScan PlateScanner::finish(double fps)
 
     scan.frames.resize(n);
     for (int f = 0; f < n; ++f) {
-        ScanFrame& sf = scan.frames[f];
+        ScanFrame &sf = scan.frames[f];
         sf.tMs = m.frames[f].tMs;
-        const float* M = m.frames[f].M;
-        for (const auto& [q, kind, track] : regions[f]) {
+        const float *M = m.frames[f].M;
+        for (const auto &[q, kind, track] : regions[f]) {
             BlurRegion r;
             r.kind = kind;
             r.track = track;
             for (int k = 0; k < 4; ++k)
                 for (int i = 0; i < 3; ++i)
-                    r.quad.corner[k][i] =
-                        static_cast<float>(M[i * 3] * q[k][0] + M[i * 3 + 1] * q[k][1] + M[i * 3 + 2] * q[k][2]);
+                    r.quad.corner[k][i] = static_cast<float>(
+                        M[i * 3] * q[k][0] + M[i * 3 + 1] * q[k][1] + M[i * 3 + 2] * q[k][2]);
             sf.regions.push_back(r);
         }
     }

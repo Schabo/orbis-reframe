@@ -62,10 +62,10 @@ struct LensFitResult {
 
 // `clip`: the chart clip's metadata (its file calibration is the start and
 // the reference); `obs`: its chart corners. `progress` 0..1.
-LensFitResult FitLensCalibration(const camera::ClipMetadata& clip, const ChartObservations& obs,
-                                 const LensFitOptions& opt,
-                                 const std::function<void(double)>& progress = {},
-                                 const std::atomic<bool>* cancel = nullptr);
+LensFitResult FitLensCalibration(const camera::ClipMetadata &clip, const ChartObservations &obs,
+                                 const LensFitOptions &opt,
+                                 const std::function<void(double)> &progress = {},
+                                 const std::atomic<bool> *cancel = nullptr);
 
 // What a calibration must reach to be kept: corners out to the rim on both
 // lenses, a close fit, and the two lenses agreeing on where the board is.
@@ -78,9 +78,9 @@ enum class LensFitProblem {
     TooFewFrames,  // a lens saw the still board in fewer than kMinFrames frames
     CoverageLens0, // the board never reached far enough out in lens 0
     CoverageLens1,
-    Rms,           // the model doesn't fit the corners closely enough
-    Transfer,      // the lenses disagree about where the board is
+    Rms,      // the model doesn't fit the corners closely enough
+    Transfer, // the lenses disagree about where the board is
 };
-std::vector<LensFitProblem> CheckLensFit(const LensFitResult& r);
+std::vector<LensFitProblem> CheckLensFit(const LensFitResult &r);
 
 } // namespace calib

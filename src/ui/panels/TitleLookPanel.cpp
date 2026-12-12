@@ -26,14 +26,12 @@ QFrame *separator(QWidget *parent)
     return sep;
 }
 
-QString percent(int v)
-{
-    return QStringLiteral("%1%").arg(v);
-}
+QString percent(int v) { return QStringLiteral("%1%").arg(v); }
 
 } // namespace
 
-TitleLookPanel::TitleLookPanel(QWidget *parent) : SettingsPanel(tr("Look"), parent)
+TitleLookPanel::TitleLookPanel(QWidget *parent)
+    : SettingsPanel(tr("Look"), parent)
 {
     const QString ofSize = QStringLiteral(" %");
     m_lineSpacing = numberBox(this, title::Style::kMinLineSpacing * 100.0,
@@ -106,10 +104,9 @@ TitleLookPanel::TitleLookPanel(QWidget *parent) : SettingsPanel(tr("Look"), pare
     m_boxCorners->setToolTip(tr("How round the box's corners are: 50 % makes its ends round."));
     form()->addRow(tr("Corners"), cornersRow);
 
-    m_fields = {m_lineSpacing,    m_letterSpacing, m_outline,        m_outlineColor,
-                m_outlineWidth,   m_shadow,        m_shadowColor,    shadowOpacityRow,
-                m_shadowDistance, m_shadowBlur,    m_box,            m_boxColor,
-                boxOpacityRow,    m_boxPadding,    cornersRow};
+    m_fields = {m_lineSpacing, m_letterSpacing, m_outline,        m_outlineColor,   m_outlineWidth,
+                m_shadow,      m_shadowColor,   shadowOpacityRow, m_shadowDistance, m_shadowBlur,
+                m_box,         m_boxColor,      boxOpacityRow,    m_boxPadding,     cornersRow};
 
     auto edited = [this] {
         updateEnabled();
@@ -177,12 +174,12 @@ void TitleLookPanel::updateEnabled()
         w->setEnabled(m_enabled);
     if (!m_enabled)
         return;
-    for (QWidget *w : {static_cast<QWidget *>(m_outlineColor),
-                       static_cast<QWidget *>(m_outlineWidth)})
+    for (QWidget *w :
+         {static_cast<QWidget *>(m_outlineColor), static_cast<QWidget *>(m_outlineWidth)})
         w->setEnabled(m_outline->isChecked());
-    for (QWidget *w : {static_cast<QWidget *>(m_shadowColor), m_shadowOpacity->parentWidget(),
-                       static_cast<QWidget *>(m_shadowDistance),
-                       static_cast<QWidget *>(m_shadowBlur)})
+    for (QWidget *w :
+         {static_cast<QWidget *>(m_shadowColor), m_shadowOpacity->parentWidget(),
+          static_cast<QWidget *>(m_shadowDistance), static_cast<QWidget *>(m_shadowBlur)})
         w->setEnabled(m_shadow->isChecked());
     for (QWidget *w : {static_cast<QWidget *>(m_boxColor), m_boxOpacity->parentWidget(),
                        static_cast<QWidget *>(m_boxPadding), m_boxCorners->parentWidget()})

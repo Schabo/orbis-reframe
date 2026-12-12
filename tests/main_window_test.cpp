@@ -9,9 +9,9 @@
 // adding clips, playback across a cut and stopping when the last clip goes,
 // edits by key and their undo, the media pool, audio and overlay tracks, the
 // Colour section, the View and Help menus, Save as, autosave recovery,
-// locating a moved file, and closing with unsaved changes; also full screen, overlay layers, Track subject's box
-// mode, the menu entries that ask for files, and the tiles to add on a
-// single-click desktop. Exit code is the failure count.
+// locating a moved file, and closing with unsaved changes; also full screen, overlay layers, Track
+// subject's box mode, the menu entries that ask for files, and the tiles to add on a single-click
+// desktop. Exit code is the failure count.
 
 #include "ClipBackend.h"
 #include "ClipFactsCache.h"
@@ -123,7 +123,7 @@ void watchAmbiguousShortcut(QtMsgType type, const QMessageLogContext &context, c
         g_previousMessageHandler(type, context, msg);
 }
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -174,8 +174,7 @@ bool lastOpenedWith(const QString &path, stitch::PreviewStitchConfig::LensGuard 
 {
     std::lock_guard<std::mutex> lock(g_openedMutex);
     const auto it = g_openedWith.find(path.toStdString());
-    return it != g_openedWith.end() && it->second.lensGuard == guard &&
-           it->second.method == method;
+    return it != g_openedWith.end() && it->second.lensGuard == guard && it->second.method == method;
 }
 
 // Flat grey equirect frames, small, one per 1/30 s.
@@ -459,9 +458,8 @@ void failOnDialog(int ms)
 // confirmation is a QDialog with a text label and a details editor.
 // `shows` must be in the text. `details`, `message` and `title` get the
 // details, the text and the window title when they aren't null.
-void answerMessageBox(const QString &text, const QString &shows = {},
-                      QString *details = nullptr, QString *message = nullptr,
-                      QString *title = nullptr)
+void answerMessageBox(const QString &text, const QString &shows = {}, QString *details = nullptr,
+                      QString *message = nullptr, QString *title = nullptr)
 {
     whenDialog([text, shows, details, message, title](QWidget *w) {
         auto *box = qobject_cast<QMessageBox *>(w);
@@ -495,8 +493,7 @@ void answerMessageBox(const QString &text, const QString &shows = {},
                 b->click();
                 return;
             }
-        std::printf("FAIL  no \"%s\" button in \"%s\"\n", qPrintable(text),
-                    qPrintable(boxText));
+        std::printf("FAIL  no \"%s\" button in \"%s\"\n", qPrintable(text), qPrintable(boxText));
         ++g_failures;
         w->close();
     });
@@ -549,8 +546,8 @@ void settle(const Ctx &c)
 {
     QCoreApplication::processEvents();
     if (auto *playback = c.w->findChild<QThread *>(QStringLiteral("playbackThread")))
-        QMetaObject::invokeMethod(QAbstractEventDispatcher::instance(playback), [] {},
-                                  Qt::BlockingQueuedConnection);
+        QMetaObject::invokeMethod(
+            QAbstractEventDispatcher::instance(playback), [] { }, Qt::BlockingQueuedConnection);
     QCoreApplication::processEvents();
     c.project->commitPendingUndoPoint();
 }
@@ -571,7 +568,8 @@ void testStartScreen(const Ctx &c)
 {
     auto *pages = c.w->findChild<QStackedWidget *>();
     CHECK(pages);
-    CHECK(pages && pages->currentWidget() == c.w->findChild<QWidget *>(QStringLiteral("projectLibrary")));
+    CHECK(pages &&
+          pages->currentWidget() == c.w->findChild<QWidget *>(QStringLiteral("projectLibrary")));
     // Editor-only actions wait for a project.
     if (QAction *a = action(c, "saveProjectAction"))
         CHECK(!a->isEnabled());
@@ -971,9 +969,8 @@ void testRemoveCompanions(const Ctx &c, const RemovalControls &ui)
 
     // A companion that can't be removed: the lead file goes, the item stays,
     // and the warning names the companion.
-    const QString blocked =
-        addRemovalFile(c, ui.pool, QStringLiteral("blocked.wav"),
-                       {QStringLiteral("blocked-2.wav")});
+    const QString blocked = addRemovalFile(c, ui.pool, QStringLiteral("blocked.wav"),
+                                           {QStringLiteral("blocked-2.wav")});
     const QString blockedOther = QDir(c.dir).filePath(QStringLiteral("blocked-2.wav"));
     CHECK(QFile::remove(blockedOther));
     CHECK(QDir().mkpath(blockedOther));
@@ -982,8 +979,7 @@ void testRemoveCompanions(const Ctx &c, const RemovalControls &ui)
     answerMessageBox(QStringLiteral("Delete permanently"));
     answerMessageBox(QStringLiteral("OK"), QStringLiteral("blocked-2.wav"));
     ui.wipe->trigger();
-    CHECK(!QFile::exists(blocked) && QFileInfo(blockedOther).isDir() &&
-          ui.pool->contains(blocked));
+    CHECK(!QFile::exists(blocked) && QFileInfo(blockedOther).isDir() && ui.pool->contains(blocked));
     CHECK(ui.pool->item(blocked) && ui.pool->item(blocked)->missing);
 
     // Gone between the selection and the click: treated as removed.
@@ -1023,8 +1019,7 @@ void testRemoveProxies(const Ctx &c)
     cameraTake.parts = {{cameraTake.path, 0, 1000},
                         {QDir(c.dir).filePath(QStringLiteral("take-2.insv")), 1000, 1000}};
     camera::ClipMetadata metadata;
-    metadata.proxyPath =
-        QDir(c.dir).filePath(QStringLiteral("LRV_take-1.lrv")).toStdString();
+    metadata.proxyPath = QDir(c.dir).filePath(QStringLiteral("LRV_take-1.lrv")).toStdString();
     metadata.parts.resize(2);
     metadata.parts[0].proxyLenses = {{metadata.proxyPath, 0, {}}};
     metadata.parts[1].proxyLenses = {
@@ -1052,12 +1047,11 @@ void testRemoveProxies(const Ctx &c)
     video.path = QDir(c.dir).filePath(QStringLiteral("phone.insv"));
     video.kind = MediaItem::Kind::Video;
     bool asked = false;
-    const QStringList fromVideo = mediaremoval::takeFiles(
-        video, [&](const QString &path) {
-            asked = true;
-            CHECK(path == video.path);
-            return std::make_shared<const camera::ClipMetadata>(metadata);
-        });
+    const QStringList fromVideo = mediaremoval::takeFiles(video, [&](const QString &path) {
+        asked = true;
+        CHECK(path == video.path);
+        return std::make_shared<const camera::ClipMetadata>(metadata);
+    });
     CHECK(asked);
     CHECK(fromVideo == (QStringList{video.path, proxy1}));
 
@@ -1065,11 +1059,10 @@ void testRemoveProxies(const Ctx &c)
     audio.path = QDir(c.dir).filePath(QStringLiteral("music.mp3"));
     audio.kind = MediaItem::Kind::Audio;
     int audioReads = 0;
-    const QStringList fromAudio = mediaremoval::takeFiles(
-        audio, [&](const QString &) {
-            ++audioReads;
-            return std::shared_ptr<const camera::ClipMetadata>();
-        });
+    const QStringList fromAudio = mediaremoval::takeFiles(audio, [&](const QString &) {
+        ++audioReads;
+        return std::shared_ptr<const camera::ClipMetadata>();
+    });
     CHECK(audioReads == 0);
     CHECK(fromAudio == QStringList{audio.path});
 }
@@ -1107,8 +1100,7 @@ void testRemoveNoBackupDialog(const Ctx &c, const RemovalControls &ui)
             w->findChild<QPushButton *>(QStringLiteral("mediaRemovalDetailsButton"));
         CHECK(showDetails && showDetails->isVisible());
         CHECK(showDetails && showDetails->text() == QStringLiteral("&Show details\u2026"));
-        CHECK(showDetails && showDetails->shortcut() ==
-                                QKeySequence(Qt::ALT | Qt::Key_S));
+        CHECK(showDetails && showDetails->shortcut() == QKeySequence(Qt::ALT | Qt::Key_S));
         auto *details = w->findChild<QTextEdit *>(QStringLiteral("mediaRemovalDetails"));
         CHECK(details && !details->isVisible());
         QAbstractButton *go = nullptr;
@@ -1127,20 +1119,17 @@ void testRemoveNoBackupDialog(const Ctx &c, const RemovalControls &ui)
             showDetails->click();
         CHECK(details && details->isVisible());
         CHECK(showDetails && showDetails->text() == QStringLiteral("&Hide details\u2026"));
-        CHECK(showDetails && showDetails->shortcut() ==
-                                QKeySequence(Qt::ALT | Qt::Key_H));
+        CHECK(showDetails && showDetails->shortcut() == QKeySequence(Qt::ALT | Qt::Key_H));
         if (showDetails)
             showDetails->click();
         CHECK(details && !details->isVisible());
         CHECK(showDetails && showDetails->text() == QStringLiteral("&Show details\u2026"));
-        CHECK(showDetails && showDetails->shortcut() ==
-                                QKeySequence(Qt::ALT | Qt::Key_S));
+        CHECK(showDetails && showDetails->shortcut() == QKeySequence(Qt::ALT | Qt::Key_S));
         if (showDetails)
             showDetails->click();
         CHECK(details && details->isVisible());
         CHECK(showDetails && showDetails->text() == QStringLiteral("&Hide details\u2026"));
-        CHECK(showDetails && showDetails->shortcut() ==
-                                QKeySequence(Qt::ALT | Qt::Key_H));
+        CHECK(showDetails && showDetails->shortcut() == QKeySequence(Qt::ALT | Qt::Key_H));
         if (details)
             plainDetails = details->toPlainText();
         if (showDetails && go)
@@ -1180,8 +1169,7 @@ void testRemoveBackupAudio(const Ctx &c, const RemovalControls &ui)
     // wav's own pool item goes too.
     const QString backupClip = addRemovalFile(c, ui.pool, QStringLiteral("x6.insv"));
     const QString backupWav = QDir(c.dir).filePath(QStringLiteral("x6_backup.wav"));
-    testmedia::writeWav(backupWav.toStdString(), testmedia::kWavRate,
-                        [](int) { return 0.0; });
+    testmedia::writeWav(backupWav.toStdString(), testmedia::kWavRate, [](int) { return 0.0; });
     MediaItem backupItem;
     backupItem.path = backupWav;
     backupItem.kind = MediaItem::Kind::Audio;
@@ -1211,8 +1199,8 @@ void testRemoveBackupAudio(const Ctx &c, const RemovalControls &ui)
     ui.panel->selectPaths({keptClip});
     answerMessageBox(QStringLiteral("Delete permanently"));
     ui.wipe->trigger();
-    CHECK(!QFile::exists(keptClip) && QFile::exists(keptWav) &&
-          !ui.pool->contains(keptClip) && ui.pool->contains(keptWav));
+    CHECK(!QFile::exists(keptClip) && QFile::exists(keptWav) && !ui.pool->contains(keptClip) &&
+          ui.pool->contains(keptWav));
 }
 
 void testRemoveTimelineGuard(const Ctx &c, const RemovalControls &ui)
@@ -1440,7 +1428,7 @@ void testPlayback(const Ctx &c)
     const QString start = time->text();
     play->click();
     CHECK(waitFor([&] { return time->text() != start; })); // the playhead moves
-    play->click(); // pause
+    play->click();                                         // pause
     int width = 0, height = 0;
     std::vector<uint8_t> rgba;
     std::shared_ptr<const render::LensFrame> lens;
@@ -2012,8 +2000,7 @@ void testReframeKeyPasteTrimNotice(const Ctx &c)
     const ClipItem *clip = c.timeline->clipById(b);
     CHECK(clip && clip->reframe.keyTimes() == QList<qint64>{2500});
     auto *notice = find<QLabel>(c.w, "editNotice");
-    CHECK(notice &&
-          notice->text() == "1 keyframe fell past the clip's end and wasn't pasted");
+    CHECK(notice && notice->text() == "1 keyframe fell past the clip's end and wasn't pasted");
     undo->trigger();
     CHECK(c.timeline->clipAt(1).reframe.isEmpty());
     c.timeline->setClipTrimOut(c.timeline->clipAt(1).id, kClipMs);
@@ -2417,7 +2404,7 @@ void testPreviewStitching(const Ctx &c)
     method->setCurrentIndex(int(M::FixedSeam));
     CHECK(pool->item(clipD)->stitch && pool->item(clipD)->stitch->stitchMethod == M::FixedSeam);
     CHECK(c.timeline->clipAt(0).sourceStitch == timelineA); // not the timeline's clip
-    CHECK(row->isVisibleTo(c.w));                            // still previewed
+    CHECK(row->isVisibleTo(c.w));                           // still previewed
     CHECK(waitFor([&] {
         return lastOpenedWith(clipD, c.project->fileStitch(clipD).lensGuard, M::FixedSeam);
     }));
@@ -2494,7 +2481,7 @@ void testPreviewSettings(const Ctx &c)
     // new frame comes); the timeline's clip is left alone.
     settle(c);
     viewport->TakePendingFrame(width, height, rgba, lens); // on screen by now
-    exposure->setValue(10); // +1.0 EV
+    exposure->setValue(10);                                // +1.0 EV
     const MediaItem *item = pool->item(clipE);
     CHECK(item && item->settings && std::abs(item->settings->color.exposureEv - 1.0f) < 1e-4f);
     CHECK(c.timeline->clipAt(0).color == timelineA.color);
@@ -2884,13 +2871,14 @@ void testEffects(const Ctx &c)
         return;
     clip = c.timeline->clipById(a);
     CHECK(clip->effects.grain && *clip->effects.grain == fx::Grain{} && clip->effects.vignette);
-    CHECK(grainAmount->isVisibleTo(c.w) && grainAmount->value() == 25 &&
-          amount->isVisibleTo(c.w) && amount->value() == -70);
+    CHECK(grainAmount->isVisibleTo(c.w) && grainAmount->value() == 25 && amount->isVisibleTo(c.w) &&
+          amount->value() == -70);
     settle(c);
     grainColour->setValue(40);
     CHECK(c.timeline->clipById(a)->effects.grain->colour == 40.0f &&
           c.timeline->clipById(a)->effects.vignette->amount == -70.0f);
-    CHECK(c.w->viewport()->CurrentColorGrade().effects == c.timeline->clipById(a)->effects.render());
+    CHECK(c.w->viewport()->CurrentColorGrade().effects ==
+          c.timeline->clipById(a)->effects.render());
     settle(c);
     grainRemove->click();
     CHECK(!c.timeline->clipById(a)->effects.grain && c.timeline->clipById(a)->effects.vignette &&
@@ -2919,7 +2907,8 @@ void testEffects(const Ctx &c)
     sharpenRadius->setValue(180);
     CHECK(c.timeline->clipById(a)->effects.sharpen->radius == 180.0f &&
           c.timeline->clipById(a)->effects.vignette->amount == -70.0f);
-    CHECK(c.w->viewport()->CurrentColorGrade().effects == c.timeline->clipById(a)->effects.render());
+    CHECK(c.w->viewport()->CurrentColorGrade().effects ==
+          c.timeline->clipById(a)->effects.render());
     CHECK(c.w->viewport()->CurrentColorGrade().effects.sharpens());
     settle(c);
     sharpenOn->setChecked(false);
@@ -2956,8 +2945,7 @@ void testLooks(const Ctx &c)
     auto *problem = find<QLabel>(c.w, "lookProblem");
     auto *looks = find<QListWidget>(c.w, "lookList");
     CHECK(choice && strength && remove && problem && looks && c.timeline->count() >= 2);
-    if (!undo || !choice || !strength || !remove || !problem || !looks ||
-        c.timeline->count() < 2)
+    if (!undo || !choice || !strength || !remove || !problem || !looks || c.timeline->count() < 2)
         return;
     CHECK(looks->count() == 5 && looks->item(0)->text() == QStringLiteral("Black & White") &&
           looks->item(1)->text() == QStringLiteral("Deep sky") &&
@@ -2973,7 +2961,8 @@ void testLooks(const Ctx &c)
     looks->setCurrentRow(0);
     trigger(c, "lookAddAction");
     const ClipItem *clip = c.timeline->clipById(a);
-    CHECK(clip->effects.look && clip->effects.look->preset == "bw" && clip->effects.look->lut.empty());
+    CHECK(clip->effects.look && clip->effects.look->preset == "bw" &&
+          clip->effects.look->lut.empty());
     CHECK(choice->isVisibleTo(c.w) && choice->currentText() == QStringLiteral("Black & White") &&
           strength->value() == 100 && !problem->isVisibleTo(c.w));
     color::Grade g = c.w->viewport()->CurrentColorGrade();
@@ -3037,7 +3026,8 @@ void testLooks(const Ctx &c)
     settle(c);
     emit c.timelineWidget->effectDropped(b, EffectsPanel::lookTile(QStringLiteral("bw")));
     clip = c.timeline->clipById(b);
-    CHECK(clip->effects.look && clip->effects.look->preset == "bw" && clip->effects.look->lut.empty());
+    CHECK(clip->effects.look && clip->effects.look->preset == "bw" &&
+          clip->effects.look->lut.empty());
 
     // A look file that's gone: said in the section, nothing applied.
     settle(c);
@@ -3114,9 +3104,8 @@ void testMediaPool(const Ctx &c)
     const int tracks = c.timeline->trackCount();
     settle(c);
     emit panel->addToTimelineRequested({c.wav});
-    const int audioTrack = trackIdWhere(c, [&](const Track &t) {
-        return t.group() == Track::Group::Audio && !t.clips.isEmpty();
-    });
+    const int audioTrack = trackIdWhere(
+        c, [&](const Track &t) { return t.group() == Track::Group::Audio && !t.clips.isEmpty(); });
     CHECK(audioTrack != 0);
     if (const Track *t = track(c, audioTrack)) {
         CHECK(t->clips.size() == 1);
@@ -3320,9 +3309,8 @@ void testAudioTrack(const Ctx &c)
     const int tracks = c.timeline->trackCount();
     trigger(c, "addAudioTrackAction");
     CHECK(c.timeline->trackCount() == tracks + 1);
-    const int id = trackIdWhere(c, [](const Track &t) {
-        return t.group() == Track::Group::Audio && t.clips.isEmpty();
-    });
+    const int id = trackIdWhere(
+        c, [](const Track &t) { return t.group() == Track::Group::Audio && t.clips.isEmpty(); });
     CHECK(id != 0);
     emit c.timelineWidget->audioFilesDropped({c.wav}, id, 500);
     const Track *t = track(c, id);
@@ -3357,9 +3345,8 @@ void testOverlay(const Ctx &c)
     const int tracks = c.timeline->trackCount();
     trigger(c, "addOverlayTrackAction");
     CHECK(c.timeline->trackCount() == tracks + 1);
-    const int id = trackIdWhere(c, [](const Track &t) {
-        return t.kind == Track::Kind::Video && t.clips.isEmpty();
-    });
+    const int id = trackIdWhere(
+        c, [](const Track &t) { return t.kind == Track::Kind::Video && t.clips.isEmpty(); });
     CHECK(id != 0);
     emit c.timelineWidget->videoFilesDropped({c.mp4}, id, 0);
     const Track *t = track(c, id);
@@ -3531,7 +3518,7 @@ void testMediaPreview(const Ctx &c)
     CHECK(waitFor([&] { return time->text().endsWith(PlayerBar::formatTime(kClipMs, kFps)); }));
     const QString started = time->text();
     CHECK(waitFor([&] { return time->text() != started; })); // playing
-    emit panel->previewRequested(clipC); // again: pause
+    emit panel->previewRequested(clipC);                     // again: pause
     CHECK(c.timelineWidget->playhead() == 1500 && c.timeline->count() == clips);
     // The playback keys move in the file.
     key(c, Qt::Key_Home);
@@ -3681,7 +3668,8 @@ void testTransition(const Ctx &c)
     auto *note = find<QLabel>(c.w, "transitionNote");
     CHECK(duration && duration->isEnabled() && std::abs(duration->value() - 1.0) < 1e-6);
     // Untrimmed clips: no footage past the cut, so it doesn't play.
-    CHECK(note && note->isVisibleTo(c.w) && note->text().startsWith(QStringLiteral("Doesn't play")));
+    CHECK(note && note->isVisibleTo(c.w) &&
+          note->text().startsWith(QStringLiteral("Doesn't play")));
     // With room past the trims, it plays in full.
     settle(c);
     c.timeline->setClipTrimOut(left, kClipMs - 1000);
@@ -3863,12 +3851,12 @@ void testTitlePresets(const Ctx &c)
         }
         settle(c);
         CHECK(list->isVisible());
-        const int sliding = int(titlepresets::find(QStringLiteral("lower-third-slide")) -
-                                presets.data());
+        const int sliding =
+            int(titlepresets::find(QStringLiteral("lower-third-slide")) - presets.data());
         const QImage rest = tileImage(sliding);
         const auto pointAt = [list](int row) {
-            QCursor::setPos(list->viewport()->mapToGlobal(
-                list->visualItemRect(list->item(row)).center()));
+            QCursor::setPos(
+                list->viewport()->mapToGlobal(list->visualItemRect(list->item(row)).center()));
         };
         list->scrollToItem(list->item(sliding));
         pointAt(sliding);
@@ -3990,9 +3978,9 @@ void testGaugePresets(const Ctx &c)
     CHECK(clip && clip->gauge->kind == gauge::Kind::Bar &&
           clip->gauge->reads == gauge::Reads::Altitude &&
           clip->gauge->units == title::defaultUnits() &&
-          clip->gauge->max == gauge::defaultRange(gauge::Kind::Bar, gauge::Reads::Altitude,
-                                                  title::defaultUnits())
-                                  .max);
+          clip->gauge->max ==
+              gauge::defaultRange(gauge::Kind::Bar, gauge::Reads::Altitude, title::defaultUnits())
+                  .max);
     auto *gaugePanel = c.w->findChild<GaugePanel *>(QStringLiteral("gaugePanel"));
     auto *textPanel = c.w->findChild<QWidget *>(QStringLiteral("titleTextPanel"));
     CHECK(gaugePanel && textPanel && !gaugePanel->isHidden() && textPanel->isHidden());
@@ -4038,8 +4026,7 @@ void testGaugePresets(const Ctx &c)
             view->setCurrentIndex(int(gauge::RouteView::Trip));
             emit view->activated(int(gauge::RouteView::Trip));
             settle(c);
-            CHECK(c.timeline->trackClipById(clip->id)->gauge->routeView ==
-                  gauge::RouteView::Trip);
+            CHECK(c.timeline->trackClipById(clip->id)->gauge->routeView == gauge::RouteView::Trip);
             CHECK(ahead->isHidden());
         }
     }
@@ -4283,10 +4270,12 @@ void testMeasurementFailureReasons(const Ctx &c)
     const auto status = [&](int id) { return measurements.stitchStatus(t->clipById(id)); };
     measurements.schedule();
     // The lens colour is tried after the seam, and fails for the same reason.
-    CHECK(waitFor([&] {
-        return status(garbage).contains(QStringLiteral("or match")) &&
-               status(flat).contains(QStringLiteral("or match"));
-    }, 20000));
+    CHECK(waitFor(
+        [&] {
+            return status(garbage).contains(QStringLiteral("or match")) &&
+                   status(flat).contains(QStringLiteral("or match"));
+        },
+        20000));
     CHECK(status(flat) == QStringLiteral("Couldn't align this clip's seam or match its lens "
                                          "colours (not a 360 camera file)."));
     CHECK(status(garbage) == QStringLiteral("Couldn't align this clip's seam or match its lens "
@@ -4571,15 +4560,16 @@ void testUntestedCamera(const Ctx &c)
                QList<Untested>{x4}));
         CHECK(untestedcamera::toTell({x4}, {}, told).isEmpty());
         // A mode hidden or told keeps quiet only that mode.
-        CHECK((untestedcamera::toTell({x5At, x5At2}, {x5At.key()}, told) ==
-               QList<Untested>{x5At2}));
+        CHECK(
+            (untestedcamera::toTell({x5At, x5At2}, {x5At.key()}, told) == QList<Untested>{x5At2}));
         CHECK((untestedcamera::toTell({x5At2, Untested{x5At.model, {}}}, {}, told) ==
                QList<Untested>{Untested{x5At.model, {}}}));
         const QString one = untestedcamera::noticeText({x4});
         CHECK(one.contains(QLatin1String("<b>Insta360 X4</b> isn't supported yet")) &&
               one.contains(QLatin1String("with this camera")) &&
               one.contains(untestedcamera::sampleClipsUrl().toString()));
-        const QString two = untestedcamera::noticeText({x4, Untested{QStringLiteral("A <b> Cam"), {}}});
+        const QString two =
+            untestedcamera::noticeText({x4, Untested{QStringLiteral("A <b> Cam"), {}}});
         CHECK(two.contains(QLatin1String("aren't supported yet")) &&
               two.contains(QLatin1String("these cameras.")) &&
               two.contains(QLatin1String("A &lt;b&gt; Cam")));
@@ -4645,7 +4635,8 @@ void testUntestedCamera(const Ctx &c)
     });
     importer.import({file("x4-1.insv"), file("x4-2.insv"), file("x3-1.insv")});
     CHECK(waitFor([&] { return !text.isEmpty(); }));
-    CHECK(text.contains(QLatin1String("Insta360 X4")) && text.contains(QLatin1String("Insta360 X3")) &&
+    CHECK(text.contains(QLatin1String("Insta360 X4")) &&
+          text.contains(QLatin1String("Insta360 X3")) &&
           text.count(QLatin1String("Insta360 X4")) == 1 &&
           text.contains(untestedcamera::sampleClipsUrl().toString()));
     CHECK(p.mediaPool()->contains(QDir(dir).filePath("x4-1.insv")));
@@ -4753,9 +4744,8 @@ void testReplacedOverlaySound(const Ctx &c)
     const QString video = QDir(c.dir).filePath(QStringLiteral("overlay-replaced.mp4"));
     CHECK(QFile::copy(c.mp4, video));
     trigger(c, "addOverlayTrackAction");
-    const int trackId = trackIdWhere(c, [](const Track &t) {
-        return t.kind == Track::Kind::Video && t.clips.isEmpty();
-    });
+    const int trackId = trackIdWhere(
+        c, [](const Track &t) { return t.kind == Track::Kind::Video && t.clips.isEmpty(); });
     CHECK(trackId != 0);
     emit c.timelineWidget->videoFilesDropped({video}, trackId, 0);
     const Track *t = track(c, trackId);
@@ -4845,10 +4835,10 @@ void testLoadLutFromZip(const Ctx &c)
     const QString zipFile = QDir(c.dir).filePath(QStringLiteral("Downloads/Cam_LUTs.zip"));
     QDir().mkpath(QFileInfo(zipFile).absolutePath());
     {
-        const std::string zip = testzip::makeZip(
-            {{"Cam_LUTs/Cam_to_HLG_s65.cube", "# a larger one\n# really\n" + cube},
-             {"__MACOSX/Cam_LUTs/._Cam_to_Rec709_s33.cube", "x"},
-             {"Cam_LUTs/Cam_to_Rec709_s33.cube", cube}});
+        const std::string zip =
+            testzip::makeZip({{"Cam_LUTs/Cam_to_HLG_s65.cube", "# a larger one\n# really\n" + cube},
+                              {"__MACOSX/Cam_LUTs/._Cam_to_Rec709_s33.cube", "x"},
+                              {"Cam_LUTs/Cam_to_Rec709_s33.cube", cube}});
         QFile f(zipFile);
         CHECK(f.open(QIODevice::WriteOnly));
         f.write(zip.data(), qint64(zip.size()));
@@ -5140,8 +5130,8 @@ void testProxyOffer(const Ctx &c)
         return std::make_pair(path, id);
     };
 
-    auto [first, firstId] = playIn(QStringLiteral("VID_20260101_140000") + kH264Mark +
-                                   kProxyMark + QStringLiteral("004.insv"));
+    auto [first, firstId] = playIn(QStringLiteral("VID_20260101_140000") + kH264Mark + kProxyMark +
+                                   QStringLiteral("004.insv"));
     CHECK(waitFor([&] { return !bar->isHidden(); }));
     CHECK(text->text().contains(QLatin1String("can't decode H.264 video")));
     CHECK(!notice->text().contains(QLatin1String("H.264"))); // said in the bar instead
@@ -5170,8 +5160,8 @@ void testProxyOffer(const Ctx &c)
     CHECK(!always->isChecked());
     c.timeline->removeClip(secondId);
 
-    auto [third, thirdId] = playIn(QStringLiteral("VID_20260101_142000") + kH264Mark +
-                                   kProxyMark + QStringLiteral("006.insv"));
+    auto [third, thirdId] = playIn(QStringLiteral("VID_20260101_142000") + kH264Mark + kProxyMark +
+                                   QStringLiteral("006.insv"));
     CHECK(waitFor([&] { return notice->text().contains(QLatin1String("H.264")); }));
     CHECK(bar->isHidden());
     c.timeline->removeClip(thirdId);

@@ -6,10 +6,10 @@
 #include "ReframeTrack.h"
 #include "SourceGap.h"
 #include "SourceStitch.h"
-#include <BlurAddition.h>   // privacy::BlurAddition (header-only, no deps)
-#include <BlurRemoval.h>    // privacy::BlurRemoval (header-only, no deps)
-#include <ClipEffects.h>    // fx::ClipEffects (no Qt)
-#include <ColorLut.h>       // color::Grade (no Qt)
+#include <BlurAddition.h>                   // privacy::BlurAddition (header-only, no deps)
+#include <BlurRemoval.h>                    // privacy::BlurRemoval (header-only, no deps)
+#include <ClipEffects.h>                    // fx::ClipEffects (no Qt)
+#include <ColorLut.h>                       // color::Grade (no Qt)
 #include <orbis-core/stab/GyroStabilizer.h> // orbiscore::StabConfig (POD; no FFmpeg/Qt)
 
 #include <QList>
@@ -47,9 +47,9 @@ struct ColorGrade {
 
     bool operator==(const ColorGrade &o) const
     {
-        return exposureEv == o.exposureEv && contrast == o.contrast &&
-              saturation == o.saturation && temperature == o.temperature && lut == o.lut &&
-              (lut.isEmpty() || lutStrength == o.lutStrength);
+        return exposureEv == o.exposureEv && contrast == o.contrast && saturation == o.saturation &&
+               temperature == o.temperature && lut == o.lut &&
+               (lut.isEmpty() || lutStrength == o.lutStrength);
     }
     bool operator!=(const ColorGrade &o) const { return !(*this == o); }
 
@@ -100,7 +100,10 @@ struct ClipItem {
     // How a flat clip whose shape differs from the output fills it: the
     // whole picture with black bars, or covering the frame with the
     // overhang cropped. Unused on a 360 clip.
-    enum class Fit { Bars, Fill };
+    enum class Fit {
+        Bars,
+        Fill
+    };
     Fit fit = Fit::Bars;
     // Set on project load (step 4) when sourcePath can't be found. The clip
     // stays on the timeline so the edit isn't lost.
@@ -212,7 +215,10 @@ struct ClipItem {
     // The clip's span on the timeline: the trimmed source span at `speed`.
     qint64 timelineDurationMs() const { return std::llround(trimmedDurationMs() / speed); }
     // Timeline-local ms (from the clip's start on the timeline) <-> source ms.
-    qint64 sourceAtLocalMs(qint64 localMs) const { return trimInMs + std::llround(localMs * speed); }
+    qint64 sourceAtLocalMs(qint64 localMs) const
+    {
+        return trimInMs + std::llround(localMs * speed);
+    }
     qint64 localAtSourceMs(qint64 sourceMs) const
     {
         return std::llround((sourceMs - trimInMs) / speed);
@@ -256,7 +262,7 @@ struct ClipItem {
     // The shown mark nearest `sourceMs`, within highlight::kRemoveSnapMs and
     // the trim: the user's is deleted, a camera one hidden.
     bool removeMarkNear(qint64 sourceMs, const QList<qint64> &cameraMarks = {});
-    bool removeMark(qint64 sourceMs); // the user's mark at exactly `sourceMs`
+    bool removeMark(qint64 sourceMs);                 // the user's mark at exactly `sourceMs`
     bool setMarkHidden(qint64 sourceMs, bool hidden); // a camera mark's
     bool showHiddenMarks();
 

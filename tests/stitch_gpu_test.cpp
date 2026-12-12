@@ -42,12 +42,12 @@ int submits = 0, fenceResets = 0, cmdResets = 0;
 } // namespace vkfaults
 
 extern "C" {
-VkResult __real_vkWaitForFences(VkDevice, uint32_t, const VkFence*, VkBool32, uint64_t);
-VkResult __real_vkResetFences(VkDevice, uint32_t, const VkFence*);
+VkResult __real_vkWaitForFences(VkDevice, uint32_t, const VkFence *, VkBool32, uint64_t);
+VkResult __real_vkResetFences(VkDevice, uint32_t, const VkFence *);
 VkResult __real_vkResetCommandBuffer(VkCommandBuffer, VkCommandBufferResetFlags);
-VkResult __real_vkQueueSubmit(VkQueue, uint32_t, const VkSubmitInfo*, VkFence);
+VkResult __real_vkQueueSubmit(VkQueue, uint32_t, const VkSubmitInfo *, VkFence);
 
-VkResult __wrap_vkWaitForFences(VkDevice dev, uint32_t n, const VkFence* f, VkBool32 all,
+VkResult __wrap_vkWaitForFences(VkDevice dev, uint32_t n, const VkFence *f, VkBool32 all,
                                 uint64_t timeout)
 {
     if (vkfaults::loseNext > 0) {
@@ -59,7 +59,7 @@ VkResult __wrap_vkWaitForFences(VkDevice dev, uint32_t n, const VkFence* f, VkBo
         timeout = std::min(timeout, vkfaults::waitCapNs);
     return __real_vkWaitForFences(dev, n, f, all, timeout);
 }
-VkResult __wrap_vkResetFences(VkDevice dev, uint32_t n, const VkFence* f)
+VkResult __wrap_vkResetFences(VkDevice dev, uint32_t n, const VkFence *f)
 {
     ++vkfaults::fenceResets;
     return __real_vkResetFences(dev, n, f);
@@ -69,7 +69,7 @@ VkResult __wrap_vkResetCommandBuffer(VkCommandBuffer c, VkCommandBufferResetFlag
     ++vkfaults::cmdResets;
     return __real_vkResetCommandBuffer(c, flags);
 }
-VkResult __wrap_vkQueueSubmit(VkQueue q, uint32_t n, const VkSubmitInfo* si, VkFence f)
+VkResult __wrap_vkQueueSubmit(VkQueue q, uint32_t n, const VkSubmitInfo *si, VkFence f)
 {
     ++vkfaults::submits;
     return __real_vkQueueSubmit(q, n, si, f);
@@ -80,7 +80,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -99,7 +99,7 @@ orbiscore::Image Pattern(int lens)
     im.alloc(kLens, kLens);
     for (int y = 0; y < kLens; ++y)
         for (int x = 0; x < kLens; ++x) {
-            uint8_t* p = &im.rgb[(static_cast<size_t>(y) * kLens + x) * 3];
+            uint8_t *p = &im.rgb[(static_cast<size_t>(y) * kLens + x) * 3];
             p[0] = static_cast<uint8_t>(128 + 100 * std::sin(x / 9.0 + lens));
             p[1] = static_cast<uint8_t>(128 + 100 * std::sin(y / 11.0 - lens));
             p[2] = static_cast<uint8_t>(128 + 100 * std::sin((x + y) / 15.0));
@@ -109,7 +109,7 @@ orbiscore::Image Pattern(int lens)
 
 // Mean absolute difference per channel between the CPU's equirect and the
 // GPU's (RGBA), over the pixels either path covers.
-double Compare(const orbiscore::FisheyeStitcher& st, render::VulkanFisheyeStitcher& gpu)
+double Compare(const orbiscore::FisheyeStitcher &st, render::VulkanFisheyeStitcher &gpu)
 {
     const orbiscore::Image l0 = Pattern(0), l1 = Pattern(1);
     const orbiscore::Image cpu = st.renderEquirect(l0, l1, kEqW);
@@ -124,7 +124,8 @@ double Compare(const orbiscore::FisheyeStitcher& st, render::VulkanFisheyeStitch
     size_t n = 0;
     for (size_t i = 0; i < static_cast<size_t>(cpu.w) * cpu.h; ++i)
         for (int c = 0; c < 3; ++c) {
-            sum += std::abs(static_cast<int>(cpu.rgb[i * 3 + c]) - static_cast<int>(out[i * 4 + c]));
+            sum +=
+                std::abs(static_cast<int>(cpu.rgb[i * 3 + c]) - static_cast<int>(out[i * 4 + c]));
             ++n;
         }
     return n ? sum / n : 1e9;
@@ -156,7 +157,7 @@ orbiscore::StitchParams insta360Params()
     return insta360;
 }
 
-void testMei(render::VulkanFisheyeStitcher& gpu)
+void testMei(render::VulkanFisheyeStitcher &gpu)
 {
     orbiscore::FisheyeStitcher st;
     CHECK(st.configure(x5Lenses(), kLens, kLens, insta360Params()));
@@ -168,7 +169,7 @@ void testMei(render::VulkanFisheyeStitcher& gpu)
 // The tangential terms growing with r^2 (LensCalibExt::pr, the X4 Air's
 // reading): both paths bend the lenses alike, and the terms move the
 // picture, so the comparison would see them missing on either.
-void testGrowingTangential(render::VulkanFisheyeStitcher& gpu)
+void testGrowingTangential(render::VulkanFisheyeStitcher &gpu)
 {
     orbiscore::CameraCalibration c = x5Lenses();
     const double pr[2][2] = {{0.03, -0.05}, {-0.04, 0.02}};
@@ -191,7 +192,7 @@ void testGrowingTangential(render::VulkanFisheyeStitcher& gpu)
     CHECK(diff / a.rgb.size() > 1.0);
 }
 
-void testThetaPoly(render::VulkanFisheyeStitcher& gpu)
+void testThetaPoly(render::VulkanFisheyeStitcher &gpu)
 {
     // The Avata 360's pair (docs/formats/dji-360.md §2.1), each in one half
     // of a side-by-side frame of its 3840 calibration frames, and its pose:
@@ -253,7 +254,7 @@ void testThetaPoly(render::VulkanFisheyeStitcher& gpu)
     // The same lenses read as MEI land elsewhere: the comparison would see it.
     orbiscore::StitchParams wrong = params;
     wrong.lensModel = orbiscore::LensModel::Mei;
-    for (orbiscore::LensCalibExt& e : c.lensesExt)
+    for (orbiscore::LensCalibExt &e : c.lensesExt)
         e.xi = 1.0;
     orbiscore::FisheyeStitcher meiSt;
     CHECK(meiSt.configure(c, kLens, kLens, wrong));
@@ -268,7 +269,7 @@ void testThetaPoly(render::VulkanFisheyeStitcher& gpu)
 // More privacy regions than the 64 the stitch's uniform buffer once held:
 // the GPU blurs the 200th as the CPU does, and refuses a frame with one past
 // orbiscore::kMaxBlurQuads rather than leaving any out.
-void testManyBlurRegions(render::VulkanFisheyeStitcher& gpu)
+void testManyBlurRegions(render::VulkanFisheyeStitcher &gpu)
 {
     // Region k of a grid round the sphere: 8 x 4 deg, 20 to a row 18 deg
     // apart, rows 10 deg apart from -60 deg up, none touching another.
@@ -300,7 +301,7 @@ void testManyBlurRegions(render::VulkanFisheyeStitcher& gpu)
     CHECK(st.configure(x5Lenses(), kLens, kLens, insta360Params()));
     // A fine checker, which the blur flattens.
     orbiscore::Image l0, l1;
-    for (orbiscore::Image* im : {&l0, &l1}) {
+    for (orbiscore::Image *im : {&l0, &l1}) {
         im->alloc(kLens, kLens);
         for (int y = 0; y < kLens; ++y)
             for (int x = 0; x < kLens; ++x)
@@ -308,13 +309,13 @@ void testManyBlurRegions(render::VulkanFisheyeStitcher& gpu)
                     im->rgb[(static_cast<size_t>(y) * kLens + x) * 3 + c] =
                         ((x / 3 + y / 3 + c) & 1) ? 220 : 40;
     }
-    auto cpu = [&](const std::vector<orbiscore::BlurQuadFrame>& b) {
+    auto cpu = [&](const std::vector<orbiscore::BlurQuadFrame> &b) {
         orbiscore::Image eq;
         eq.alloc(kEqW, kEqW / 2);
         st.renderEquirect(l0, l1, eq, nullptr, nullptr, b.data(), static_cast<int>(b.size()));
         return eq;
     };
-    auto gpuStitch = [&](const std::vector<orbiscore::BlurQuadFrame>& b, std::string& err) {
+    auto gpuStitch = [&](const std::vector<orbiscore::BlurQuadFrame> &b, std::string &err) {
         orbiscore::StitchGpuParams p = st.gpuParams();
         p.blur = b;
         std::vector<uint8_t> out;
@@ -326,7 +327,8 @@ void testManyBlurRegions(render::VulkanFisheyeStitcher& gpu)
     const orbiscore::Image cpuPlain = cpu({}), cpuLast = cpu(prepared(kMany - 1, kMany));
     const orbiscore::Image cpuAll = cpu(prepared(0, kMany));
     std::string err;
-    const std::vector<uint8_t> gpuPlain = gpuStitch({}, err), gpuAll = gpuStitch(prepared(0, kMany), err);
+    const std::vector<uint8_t> gpuPlain = gpuStitch({}, err),
+                               gpuAll = gpuStitch(prepared(0, kMany), err);
     CHECK(!gpuPlain.empty() && !gpuAll.empty());
     if (gpuPlain.empty() || gpuAll.empty()) {
         std::printf("FAIL  GPU stitch: %s\n", err.c_str());
@@ -339,7 +341,8 @@ void testManyBlurRegions(render::VulkanFisheyeStitcher& gpu)
     for (size_t i = 0; i < static_cast<size_t>(kEqW) * (kEqW / 2); ++i) {
         int lastMoves = 0;
         for (int c = 0; c < 3; ++c)
-            lastMoves = std::max(lastMoves, std::abs(cpuLast.rgb[i * 3 + c] - cpuPlain.rgb[i * 3 + c]));
+            lastMoves =
+                std::max(lastMoves, std::abs(cpuLast.rgb[i * 3 + c] - cpuPlain.rgb[i * 3 + c]));
         for (int c = 0; c < 3; ++c)
             all += std::abs(int(cpuAll.rgb[i * 3 + c]) - int(gpuAll[i * 4 + c]));
         if (lastMoves < 8)
@@ -364,11 +367,10 @@ void testManyBlurRegions(render::VulkanFisheyeStitcher& gpu)
     CHECK(err.find("privacy") != std::string::npos);
 }
 
-
 // Overlapping regions (orbiscore_test's testOverlappingBlurQuads on the GPU):
 // where region A's fading edge crosses region B's interior the picture is
 // fully blurred in either order, and the GPU matches the CPU.
-void testOverlappingBlurRegions(render::VulkanFisheyeStitcher& gpu)
+void testOverlappingBlurRegions(render::VulkanFisheyeStitcher &gpu)
 {
     auto dirOf = [](double lonDeg, double latDeg, float out[3]) {
         const double lon = lonDeg * std::numbers::pi / 180.0;
@@ -386,7 +388,7 @@ void testOverlappingBlurRegions(render::VulkanFisheyeStitcher& gpu)
         return q;
     };
     const orbiscore::BlurQuad a = quad(-20.0, 20.0, 10.0, -10.0), b = quad(14.0, 40.0, 5.0, -5.0);
-    auto prepared = [](const std::vector<orbiscore::BlurQuad>& qs) {
+    auto prepared = [](const std::vector<orbiscore::BlurQuad> &qs) {
         std::vector<orbiscore::BlurQuadFrame> f;
         orbiscore::prepareBlurQuads(qs, f);
         return f;
@@ -395,7 +397,7 @@ void testOverlappingBlurRegions(render::VulkanFisheyeStitcher& gpu)
     CHECK(st.configure(x5Lenses(), kLens, kLens, insta360Params()));
     // A 2 px checker: every cell's mean is the same grey.
     orbiscore::Image l0, l1;
-    for (orbiscore::Image* im : {&l0, &l1}) {
+    for (orbiscore::Image *im : {&l0, &l1}) {
         im->alloc(kLens, kLens);
         for (int y = 0; y < kLens; ++y)
             for (int x = 0; x < kLens; ++x)
@@ -403,7 +405,7 @@ void testOverlappingBlurRegions(render::VulkanFisheyeStitcher& gpu)
                     im->rgb[(static_cast<size_t>(y) * kLens + x) * 3 + c] =
                         ((x / 2 + y / 2) & 1) ? 220 : 40;
     }
-    auto gpuStitch = [&](const std::vector<orbiscore::BlurQuadFrame>& f) {
+    auto gpuStitch = [&](const std::vector<orbiscore::BlurQuadFrame> &f) {
         orbiscore::StitchGpuParams p = st.gpuParams();
         p.blur = f;
         std::vector<uint8_t> out;
@@ -425,7 +427,7 @@ void testOverlappingBlurRegions(render::VulkanFisheyeStitcher& gpu)
     const std::vector<orbiscore::BlurQuadFrame> fab = prepared({a, b});
     st.renderEquirect(l0, l1, cpuAb, nullptr, nullptr, fab.data(), static_cast<int>(fab.size()));
     const int W = kEqW, H = kEqW / 2;
-    auto weight = [&](const orbiscore::BlurQuadFrame& f, int x, int y) {
+    auto weight = [&](const orbiscore::BlurQuadFrame &f, int x, int y) {
         const double lat = (0.5 - (y + 0.5) / H) * std::numbers::pi;
         const double lon = ((x + 0.5) / W - 0.5) * 2.0 * std::numbers::pi;
         const double d[3] = {std::cos(lat) * std::sin(lon), std::sin(lat),
@@ -568,7 +570,7 @@ struct DecodedPair {
     VkDeviceMemory mem[2] = {};
     VkSemaphore sem[2] = {};
 
-    bool create(const OwnDevice& own)
+    bool create(const OwnDevice &own)
     {
         device = own.device;
         VkPhysicalDeviceMemoryProperties mp{};
@@ -639,9 +641,12 @@ struct DecodedPair {
     ~DecodedPair()
     {
         for (int i = 0; i < 2; ++i) {
-            if (sem[i]) vkDestroySemaphore(device, sem[i], nullptr);
-            if (image[i]) vkDestroyImage(device, image[i], nullptr);
-            if (mem[i]) vkFreeMemory(device, mem[i], nullptr);
+            if (sem[i])
+                vkDestroySemaphore(device, sem[i], nullptr);
+            if (image[i])
+                vkDestroyImage(device, image[i], nullptr);
+            if (mem[i])
+                vkFreeMemory(device, mem[i], nullptr);
         }
     }
 };
@@ -689,13 +694,14 @@ void testSubmitWaitGivesUp()
     CHECK(err.find("didn't finish") != std::string::npos);
     CHECK(r0.semSignalValue == 2 && r1.semSignalValue == 2);
     CHECK(r0.newLayout == read && r1.newLayout == read);
-    CHECK(r0.newAccess == VK_ACCESS_2_SHADER_READ_BIT && r1.newAccess == VK_ACCESS_2_SHADER_READ_BIT);
+    CHECK(r0.newAccess == VK_ACCESS_2_SHADER_READ_BIT &&
+          r1.newAccess == VK_ACCESS_2_SHADER_READ_BIT);
 
     const int submits = vkfaults::submits, fenceResets = vkfaults::fenceResets,
               cmdResets = vkfaults::cmdResets;
     err.clear();
-    ok = gpu->stitchVk(pair.input(0, 2, read), pair.input(1, 2, read), params, kEqW, kEqW / 2,
-                       out, &r0, &r1, err);
+    ok = gpu->stitchVk(pair.input(0, 2, read), pair.input(1, 2, read), params, kEqW, kEqW / 2, out,
+                       &r0, &r1, err);
     std::printf("next stitch while busy: %s\n", err.c_str());
     CHECK(!ok);
     CHECK(err.find("still busy") != std::string::npos);
@@ -706,8 +712,8 @@ void testSubmitWaitGivesUp()
     pair.decoded(1); // the first stitch runs now, and signals 2
     vkfaults::waitCapNs = 0;
     err.clear();
-    ok = gpu->stitchVk(pair.input(0, 2, read), pair.input(1, 2, read), params, kEqW, kEqW / 2,
-                       out, &r0, &r1, err);
+    ok = gpu->stitchVk(pair.input(0, 2, read), pair.input(1, 2, read), params, kEqW, kEqW / 2, out,
+                       &r0, &r1, err);
     if (!ok)
         std::printf("FAIL  stitch after the work finished: %s\n", err.c_str());
     CHECK(ok);
@@ -717,15 +723,15 @@ void testSubmitWaitGivesUp()
 
     vkfaults::loseNext = 1;
     err.clear();
-    ok = gpu->stitchVk(pair.input(0, 3, read), pair.input(1, 3, read), params, kEqW, kEqW / 2,
-                       out, &r0, &r1, err);
+    ok = gpu->stitchVk(pair.input(0, 3, read), pair.input(1, 3, read), params, kEqW, kEqW / 2, out,
+                       &r0, &r1, err);
     CHECK(!ok);
     CHECK(err.find("lost") != std::string::npos);
     CHECK(r0.semSignalValue == 4); // submitted before the loss showed
     const int submitsLost = vkfaults::submits;
     err.clear();
-    ok = gpu->stitchVk(pair.input(0, 4, read), pair.input(1, 4, read), params, kEqW, kEqW / 2,
-                       out, &r0, &r1, err);
+    ok = gpu->stitchVk(pair.input(0, 4, read), pair.input(1, 4, read), params, kEqW, kEqW / 2, out,
+                       &r0, &r1, err);
     CHECK(!ok);
     CHECK(err.find("lost") != std::string::npos);
     CHECK(vkfaults::submits == submitsLost);

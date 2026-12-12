@@ -33,7 +33,7 @@ namespace camera {
 constexpr int kClipReportFormat = 2;
 
 // What the report holds and leaves out, for its top and for the dialog.
-extern const char* const kClipReportPrivacy[];
+extern const char *const kClipReportPrivacy[];
 
 struct ClipReport {
     nlohmann::ordered_json json;
@@ -69,8 +69,8 @@ struct ClipReport {
 // `diagnostics`: the app's own lines (Help > About's, or on the command
 // line the GPU list). `progress` follows the long reads (the motion data);
 // returning false stops the report, which then lacks those sections.
-ClipReport MakeClipReport(const std::vector<std::string>& paths,
-                          const std::vector<std::string>& diagnostics,
-                          const ReadProgress& progress = {});
+ClipReport MakeClipReport(const std::vector<std::string> &paths,
+                          const std::vector<std::string> &diagnostics,
+                          const ReadProgress &progress = {});
 
 } // namespace camera

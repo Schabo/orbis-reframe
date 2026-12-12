@@ -21,8 +21,8 @@ struct ImuSample {
     // §6.2). Only differences matter: ImuTrack's timing is relative to the
     // earliest sample.
     uint64_t timestamp = 0;
-    double accel[3] = {0, 0, 0};  // accelerometer, g   (x, y, z)
-    double gyro[3] = {0, 0, 0};   // angular velocity, rad/s (x, y, z)
+    double accel[3] = {0, 0, 0}; // accelerometer, g   (x, y, z)
+    double gyro[3] = {0, 0, 0};  // angular velocity, rad/s (x, y, z)
 };
 
 // How the camera sat in the world at a point in time, from a source that
@@ -114,6 +114,6 @@ struct ImuTrackPart {
 // X5's 29 min 59 s), so one anchor for the whole would drift. A part
 // without frame times gives its formula's line from its start to its end.
 // The scale, clock rate, axes and readout are the first part's.
-ImuTrack JoinImuTracks(std::vector<ImuTrackPart>&& parts);
+ImuTrack JoinImuTracks(std::vector<ImuTrackPart> &&parts);
 
 } // namespace orbiscore

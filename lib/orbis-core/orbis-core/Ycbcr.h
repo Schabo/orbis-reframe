@@ -9,7 +9,11 @@
 namespace orbiscore {
 
 // The Y'CbCr -> R'G'B' matrix.
-enum class YcbcrMatrix { Bt601, Bt709, Bt2020 };
+enum class YcbcrMatrix {
+    Bt601,
+    Bt709,
+    Bt2020
+};
 
 struct YcbcrCoding {
     YcbcrMatrix matrix = YcbcrMatrix::Bt709;
@@ -21,6 +25,6 @@ struct YcbcrCoding {
 // rows[i][3], where y, cb, cr are the planes' UNORM texel values -- 8-bit
 // planes as stored, 10-bit ones P010-style in the top bits of 16. The same
 // arithmetic as a Vulkan ycbcr conversion (range expansion, then the model).
-void YcbcrToRgbRows(const YcbcrCoding& coding, int bitDepth, float rows[3][4]);
+void YcbcrToRgbRows(const YcbcrCoding &coding, int bitDepth, float rows[3][4]);
 
 } // namespace orbiscore

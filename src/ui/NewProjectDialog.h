@@ -18,7 +18,10 @@ class NewProjectDialog : public QDialog {
     Q_OBJECT
 
 public:
-    enum class Mode { NewProject, SaveAs };
+    enum class Mode {
+        NewProject,
+        SaveAs
+    };
 
     NewProjectDialog(Mode mode, const QString &location, QWidget *parent = nullptr);
 

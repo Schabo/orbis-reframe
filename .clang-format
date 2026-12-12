@@ -1,0 +1,17 @@
+BasedOnStyle: WebKit
+ColumnLimit: 100
+AlignAfterOpenBracket: Align
+AlignOperands: Align
+BreakBeforeBinaryOperators: None
+Cpp11BracedListStyle: true
+NamespaceIndentation: None
+FixNamespaceComments: true
+AllowShortFunctionsOnASingleLine: All
+AllowShortLambdasOnASingleLine: All
+AllowShortEnumsOnASingleLine: false
+IncludeBlocks: Preserve
+SpaceBeforeCpp11BracedList: false
+SortIncludes: Never
+DerivePointerAlignment: false
+PointerAlignment: Right
+AlignTrailingComments: {Kind: Always, OverEmptyLines: 0}

@@ -24,7 +24,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -142,12 +142,35 @@ void testIcons()
     const QIcon accent = theme::icon(QStringLiteral("play"), theme::IconTone::Accent);
     CHECK(near(strokeColor(accent.pixmap(32, 32, QIcon::Normal)), c.accent));
     // Every bundled icon draws (each says currentColor).
-    for (const char *name : {"arrow-left-to-line", "arrow-right-to-line", "camera", "clapperboard",
-                             "download", "upload", "eye-off", "file-plus-2", "folder-open", "info", "layers",
-                             "move-3d", "palette", "pause", "picture-in-picture-2", "rotate-ccw",
-                             "save", "trash-2", "vibrate", "volume-2", "x", "view-normal", "view-natural",
-                             "view-tiny-planet", "view-globe", "view-tunnel", "view-crystal-ball",
-                             "view-fisheye", "view-mirror-ball"}) {
+    for (const char *name : {"arrow-left-to-line",
+                             "arrow-right-to-line",
+                             "camera",
+                             "clapperboard",
+                             "download",
+                             "upload",
+                             "eye-off",
+                             "file-plus-2",
+                             "folder-open",
+                             "info",
+                             "layers",
+                             "move-3d",
+                             "palette",
+                             "pause",
+                             "picture-in-picture-2",
+                             "rotate-ccw",
+                             "save",
+                             "trash-2",
+                             "vibrate",
+                             "volume-2",
+                             "x",
+                             "view-normal",
+                             "view-natural",
+                             "view-tiny-planet",
+                             "view-globe",
+                             "view-tunnel",
+                             "view-crystal-ball",
+                             "view-fisheye",
+                             "view-mirror-ball"}) {
         const QColor s = strokeColor(theme::icon(QString::fromLatin1(name)).pixmap(24, 24));
         if (!near(s, c.icon))
             std::printf("FAIL  icon %s isn't drawn in the icon colour\n", name), ++g_failures;

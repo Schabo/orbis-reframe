@@ -30,8 +30,8 @@ uint32_t groups(int n, int size) { return uint32_t((n + size - 1) / size); }
 
 } // namespace
 
-bool VulkanSharpen::init(const Device& dev, VkDescriptorSetLayout lutLayout,
-                         VkDescriptorSetLayout effectsLayout, std::string& err)
+bool VulkanSharpen::init(const Device &dev, VkDescriptorSetLayout lutLayout,
+                         VkDescriptorSetLayout effectsLayout, std::string &err)
 {
     destroy();
     m_dev = dev;
@@ -135,8 +135,7 @@ void VulkanSharpen::destroy()
     m_dev = {};
 }
 
-bool VulkanSharpen::make(Buffer& b, VkDeviceSize bytes, VkBufferUsageFlags usage,
-                         std::string& err)
+bool VulkanSharpen::make(Buffer &b, VkDeviceSize bytes, VkBufferUsageFlags usage, std::string &err)
 {
     free(b);
     VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
@@ -171,7 +170,7 @@ bool VulkanSharpen::make(Buffer& b, VkDeviceSize bytes, VkBufferUsageFlags usage
     return true;
 }
 
-void VulkanSharpen::free(Buffer& b)
+void VulkanSharpen::free(Buffer &b)
 {
     if (b.buf)
         vkDestroyBuffer(m_dev.device, b.buf, nullptr);
@@ -187,7 +186,7 @@ bool VulkanSharpen::changes(int w, int h, VkBuffer out) const
            (out ? out != m_outside : m_out.bytes < pixels * 4);
 }
 
-bool VulkanSharpen::ensure(int w, int h, VkBuffer out, std::string& err)
+bool VulkanSharpen::ensure(int w, int h, VkBuffer out, std::string &err)
 {
     if (!ready() || w <= 0 || h <= 0) {
         err = "the sharpen pipeline isn't there";
@@ -233,7 +232,7 @@ void VulkanSharpen::writeSet()
 }
 
 void VulkanSharpen::recordFill(VkCommandBuffer cmd, int w, int h, uint32_t rgba, float white,
-                               VulkanEffectsRing& ring, VkDescriptorSet lookSet)
+                               VulkanEffectsRing &ring, VkDescriptorSet lookSet)
 {
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_pipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_pipeLayout, 0, 1, &m_set, 0,
@@ -256,9 +255,8 @@ void VulkanSharpen::recordFill(VkCommandBuffer cmd, int w, int h, uint32_t rgba,
 }
 
 void VulkanSharpen::recordSharpen(VkCommandBuffer cmd, int w, int h, Format fmt, float white,
-                                  const fx::Render& e, VulkanEffectsRing& ring,
-                                  VkDescriptorSet lookSet, int frameW, int frameH,
-                                  bool labelAlpha)
+                                  const fx::Render &e, VulkanEffectsRing &ring,
+                                  VkDescriptorSet lookSet, int frameW, int frameH, bool labelAlpha)
 {
     if (frameW <= 0 || frameH <= 0) {
         frameW = w;
@@ -269,8 +267,7 @@ void VulkanSharpen::recordSharpen(VkCommandBuffer cmd, int w, int h, Format fmt,
     VkMemoryBarrier mb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
     mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
     mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
-    vkCmdPipelineBarrier(cmd,
-                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
                          VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, nullptr, 0, nullptr);
 
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, m_pipeline);

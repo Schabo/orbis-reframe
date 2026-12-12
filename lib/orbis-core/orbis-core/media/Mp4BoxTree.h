@@ -17,9 +17,9 @@ namespace orbiscore {
 struct Mp4BoxEntry {
     // The four type bytes as they are (Apple's '\xa9xyz' keeps its byte).
     std::string type;
-    int depth = 0;       // 0 for a top-level box
-    int64_t offset = 0;  // of the box's header, from the file's start
-    int64_t size = 0;    // the whole box, header included
+    int depth = 0;      // 0 for a top-level box
+    int64_t offset = 0; // of the box's header, from the file's start
+    int64_t size = 0;   // the whole box, header included
     // The payload of a leaf box no larger than the walk's `maxContent`;
     // empty otherwise.
     std::vector<uint8_t> content;
@@ -41,7 +41,7 @@ struct Mp4BoxTree {
 // The tree of `path`; nullopt when it can't be read or doesn't start with a
 // box. At most `maxBoxes` entries; past `maxSiblings` boxes of one type
 // under one parent the rest are counted, not listed.
-std::optional<Mp4BoxTree> ReadMp4BoxTree(const std::string& path, size_t maxBoxes = 600,
+std::optional<Mp4BoxTree> ReadMp4BoxTree(const std::string &path, size_t maxBoxes = 600,
                                          size_t maxSiblings = 16, size_t maxContent = 256);
 
 } // namespace orbiscore

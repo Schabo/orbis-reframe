@@ -20,7 +20,11 @@ namespace privacy {
 // on a clip without a gyro track, which never gets it. The correction moves
 // the picture up to ~0.5 deg in fast swings, so regions found one way can
 // sit off the plates stitched the other way.
-enum class StitchTiming : uint8_t { Uncorrected = 0, Corrected = 1, NoGyro = 2 };
+enum class StitchTiming : uint8_t {
+    Uncorrected = 0,
+    Corrected = 1,
+    NoGyro = 2
+};
 
 // Whether regions found with `found` sit off the picture stitched with the
 // correction `correctedNow` (the stabilization on).
@@ -51,7 +55,10 @@ struct BlurAddition {
     // The stitch it was followed in (before it was recorded: Corrected).
     StitchTiming timing = StitchTiming::Corrected;
 
-    bool operator==(const BlurAddition &o) const { return frames == o.frames && timing == o.timing; }
+    bool operator==(const BlurAddition &o) const
+    {
+        return frames == o.frames && timing == o.timing;
+    }
 };
 
 } // namespace privacy

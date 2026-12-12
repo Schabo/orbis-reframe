@@ -9,9 +9,9 @@ class QApplication;
 
 // The app's colours. Every colour the UI uses is a named token here; a theme
 // is one set of values for all of them (adding a theme = adding a set in
-// Theme.cpp and to themes(); the user picks one under View ▸ Theme). The stylesheet (resources/theme.qss) is a template that names
-// the tokens as @token; the palette, custom painting (timeline, project
-// cards, the viewport's surround and outlines) and the icons read them too.
+// Theme.cpp and to themes(); the user picks one under View ▸ Theme). The stylesheet
+// (resources/theme.qss) is a template that names the tokens as @token; the palette, custom painting
+// (timeline, project cards, the viewport's surround and outlines) and the icons read them too.
 //
 // Rules the token sets follow: surfaces and the viewport's surround stay
 // neutral grey (judging a grade needs a colour-free surround); the accent
@@ -37,7 +37,7 @@ namespace theme {
     X(icon, "icons at rest")                                                                       \
     X(iconActive, "icons under the mouse or when on")                                              \
     X(accent, "the accent: selection, focus, sliders, checked boxes, links")                       \
-    X(accentSoft, "background of something toggled on or selected")                               \
+    X(accentSoft, "background of something toggled on or selected")                                \
     X(textOnAccent, "text on the accent colour")                                                   \
     X(playhead, "the playhead")                                                                    \
     X(clipVideo, "video clips")                                                                    \

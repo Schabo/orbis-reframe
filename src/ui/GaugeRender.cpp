@@ -69,12 +69,16 @@ double pixelsPerUnit(const gauge::Style &s, double h)
     switch (s.kind) {
     case gauge::Kind::Dial: // the needle, 0.8 of the radius, over 270 degrees
         return 1.5 * std::numbers::pi * 0.8 * 0.48 * h / (s.max - s.min);
-    case gauge::Kind::Bar: return (gauge::aspect(s.kind) - 0.16) * h / (s.max - s.min);
-    case gauge::Kind::Tape: return (gauge::aspect(s.kind) * h) / (2.0 * kTapeHalfDeg);
+    case gauge::Kind::Bar:
+        return (gauge::aspect(s.kind) - 0.16) * h / (s.max - s.min);
+    case gauge::Kind::Tape:
+        return (gauge::aspect(s.kind) * h) / (2.0 * kTapeHalfDeg);
     case gauge::Kind::Lean: // the pointer's tip, at the rim, over 180 degrees
         return std::numbers::pi * kLeanRadius * h / (2.0 * s.max);
-    case gauge::Kind::GForce: return kGPlot * kGFaceRadius * h / s.max;
-    case gauge::Kind::Route: return 1.0; // by the route's scale: readingOf
+    case gauge::Kind::GForce:
+        return kGPlot * kGFaceRadius * h / s.max;
+    case gauge::Kind::Route:
+        return 1.0; // by the route's scale: readingOf
     }
     return 1.0;
 }
@@ -211,8 +215,7 @@ void drawBar(QPainter &p, const gauge::Style &s, const Reading &r, double w, dou
     overlaytext::drawText(p, QPointF(pad + 0.04 * h, baseline), number);
     const double numberW = QFontMetricsF(big).horizontalAdvance(number);
     p.setFont(fontAt(s, 0.18 * h, false));
-    overlaytext::drawText(p, QPointF(pad + 0.04 * h + numberW + 0.06 * h, baseline),
-                          unitText(s));
+    overlaytext::drawText(p, QPointF(pad + 0.04 * h + numberW + 0.06 * h, baseline), unitText(s));
     // The bar along its scale, its ends labelled.
     const QRectF track(pad, 0.60 * h, w - 2.0 * pad, 0.13 * h);
     p.setPen(Qt::NoPen);
@@ -246,8 +249,7 @@ void drawTape(QPainter &p, const gauge::Style &s, const Reading &r, double w, do
     // The heading as a number at the top, the marker under it.
     p.setPen(rgbColor(s.text));
     p.setFont(fontAt(s, 0.26 * h, true));
-    textAt(p, r.hasValue ? numberText(r) + QChar(0x00b0) : QStringLiteral("--"), w / 2.0,
-           0.32 * h);
+    textAt(p, r.hasValue ? numberText(r) + QChar(0x00b0) : QStringLiteral("--"), w / 2.0, 0.32 * h);
     const double top = 0.42 * h;
     if (!r.hasValue)
         return;
@@ -345,8 +347,7 @@ void drawLean(QPainter &p, const gauge::Style &s, const Reading &r, double w, do
     p.setPen(rgbColor(s.text));
     p.setFont(fontAt(s, 0.26 * h, true));
     const int degrees = std::abs(r.number);
-    textAt(p,
-           (r.hasValue ? QLocale().toString(degrees) : QStringLiteral("--")) + QChar(0x00b0),
+    textAt(p, (r.hasValue ? QLocale().toString(degrees) : QStringLiteral("--")) + QChar(0x00b0),
            c.x(), c.y() - 0.20 * R);
     if (r.hasValue) {
         p.setFont(fontAt(s, 0.11 * h, true));
@@ -411,8 +412,7 @@ void drawGForce(QPainter &p, const gauge::Style &s, const Reading &r, double h)
 
 // Calls `segment(a, b)` for each piece of `route`'s line from `from` to `to`
 // along it, the pieces at either end cut there; in metres.
-template <typename F>
-void walkRoute(const Route &route, double from, double to, F segment)
+template <typename F> void walkRoute(const Route &route, double from, double to, F segment)
 {
     for (const std::vector<Route::Point> &st : route.stretches)
         for (size_t i = 1; i < st.size(); ++i) {
@@ -440,8 +440,7 @@ QPointF routePoint(const Route &route, double along)
 
 // The route's line from `from` to `to` along it, each point placed by `px`.
 template <typename Px>
-void drawRouteLine(QPainter &p, const Route &route, double from, double to, Px px,
-                   const QPen &pen)
+void drawRouteLine(QPainter &p, const Route &route, double from, double to, Px px, const QPen &pen)
 {
     QPainterPath path;
     QPointF last(std::nan(""), 0.0);
@@ -478,12 +477,11 @@ void drawTrip(QPainter &p, const gauge::Style &s, const Reading &r, const Route 
     p.setFont(fontAt(s, 0.075 * h, true));
     textAt(p, QStringLiteral("N"), h - 0.09 * h, 0.12 * h);
     // The whole route faint, the part ridden in the accent over it.
-    drawRouteLine(p, route, 0.0, std::numeric_limits<double>::infinity(), px,
-                  QPen(rgbColor(s.text, 0.4), 0.02 * h, Qt::SolidLine, Qt::RoundCap,
-                       Qt::RoundJoin));
+    drawRouteLine(
+        p, route, 0.0, std::numeric_limits<double>::infinity(), px,
+        QPen(rgbColor(s.text, 0.4), 0.02 * h, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     drawRouteLine(p, route, 0.0, r.position, px,
-                  QPen(rgbColor(s.accent), 0.03 * h, Qt::SolidLine, Qt::RoundCap,
-                       Qt::RoundJoin));
+                  QPen(rgbColor(s.accent), 0.03 * h, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     // A stretch that stays in one place (the GPS repeating a fix it lost)
     // has no line to draw: a mark where it is.
     p.setPen(Qt::NoPen);
@@ -535,12 +533,11 @@ void drawAhead(QPainter &p, const gauge::Style &s, const Reading &r, const Route
     };
     p.save();
     p.setClipPath(face);
-    drawRouteLine(p, own, r.position, r.alongTo, px,
-                  QPen(rgbColor(s.text, 0.5), 0.03 * h, Qt::SolidLine, Qt::RoundCap,
-                       Qt::RoundJoin));
+    drawRouteLine(
+        p, own, r.position, r.alongTo, px,
+        QPen(rgbColor(s.text, 0.5), 0.03 * h, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     drawRouteLine(p, own, r.alongFrom, r.position, px,
-                  QPen(rgbColor(s.accent), 0.035 * h, Qt::SolidLine, Qt::RoundCap,
-                       Qt::RoundJoin));
+                  QPen(rgbColor(s.accent), 0.035 * h, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     p.restore();
     // North: where it is from the camera, on the rim.
     const QPointF north(c.x() - 0.86 * R * sinH, c.y() - 0.86 * R * cosH);
@@ -593,12 +590,24 @@ Picture draw(const gauge::Style &s, int heightPx, const Reading &r, const Route 
         p.setRenderHint(QPainter::Antialiasing);
         p.setRenderHint(QPainter::TextAntialiasing);
         switch (s.kind) {
-        case gauge::Kind::Dial: drawDial(p, s, r, h); break;
-        case gauge::Kind::Bar: drawBar(p, s, r, w, h); break;
-        case gauge::Kind::Tape: drawTape(p, s, r, w, h); break;
-        case gauge::Kind::Lean: drawLean(p, s, r, w, h); break;
-        case gauge::Kind::GForce: drawGForce(p, s, r, h); break;
-        case gauge::Kind::Route: drawRoute(p, s, r, route, h); break;
+        case gauge::Kind::Dial:
+            drawDial(p, s, r, h);
+            break;
+        case gauge::Kind::Bar:
+            drawBar(p, s, r, w, h);
+            break;
+        case gauge::Kind::Tape:
+            drawTape(p, s, r, w, h);
+            break;
+        case gauge::Kind::Lean:
+            drawLean(p, s, r, w, h);
+            break;
+        case gauge::Kind::GForce:
+            drawGForce(p, s, r, h);
+            break;
+        case gauge::Kind::Route:
+            drawRoute(p, s, r, route, h);
+            break;
         }
     }
     auto rgba = std::make_shared<std::vector<uint8_t>>(size_t(w) * h * 4);
@@ -811,11 +820,10 @@ Reading readingOf(const gauge::Style &s, const Moment &moment, int heightPx, con
         constexpr int kStepMs = 500, kMaxOver = 6, kSmooth = 18; // in steps
         std::array<double, 2 * (kMaxOver + kSmooth) + 1> need{};
         for (int i = 0; i < int(need.size()); ++i) {
-            const int64_t u =
-                std::clamp(t + int64_t(i - kMaxOver - kSmooth) * kStepMs, start, end);
-            need[size_t(i)] = std::log(reachFor(st, u, headingAt(st, u),
-                                                std::max(start, u - behindMs),
-                                                std::min(end, u + aheadMs)));
+            const int64_t u = std::clamp(t + int64_t(i - kMaxOver - kSmooth) * kStepMs, start, end);
+            need[size_t(i)] =
+                std::log(reachFor(st, u, headingAt(st, u), std::max(start, u - behindMs),
+                                  std::min(end, u + aheadMs)));
         }
         double sum = 0.0, weights = 0.0;
         for (int i = -kSmooth; i <= kSmooth; ++i) {

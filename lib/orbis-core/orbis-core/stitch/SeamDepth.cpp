@@ -15,15 +15,12 @@ namespace {
 constexpr double kPi = std::numbers::pi;
 constexpr double kDeg = kPi / 180.0;
 
-double ramp01(double x, double lo, double hi)
-{
-    return std::clamp((x - lo) / (hi - lo), 0.0, 1.0);
-}
+double ramp01(double x, double lo, double hi) { return std::clamp((x - lo) / (hi - lo), 0.0, 1.0); }
 } // namespace
 
-void SeamPatchScore(const double sums[kSeamPatchSums], float& ncc, float& texture)
+void SeamPatchScore(const double sums[kSeamPatchSums], float &ncc, float &texture)
 {
-    const double* s = sums;
+    const double *s = sums;
     const double n = s[0];
     ncc = -2.0f;
     texture = 0.0f;
@@ -38,14 +35,14 @@ void SeamPatchScore(const double sums[kSeamPatchSums], float& ncc, float& textur
     if (std::fabs(det) < 1e-9 * n * n * n)
         return;
     // b^T M^-1 b': the part of the cross product the planes explain.
-    auto proj = [&](const double* b, const double* b2) {
+    auto proj = [&](const double *b, const double *b2) {
         const double i0 = c00 * b2[0] + c01 * b2[1] + c02 * b2[2];
         const double i1 = c01 * b2[0] + c11 * b2[1] + c12 * b2[2];
         const double i2 = c02 * b2[0] + c12 * b2[1] + c22 * b2[2];
         return (b[0] * i0 + b[1] * i1 + b[2] * i2) / det;
     };
-    const double* bx = s + 6;  // sum x, x az, x el
-    const double* by = s + 10; // sum y, y az, y el
+    const double *bx = s + 6;  // sum x, x az, x el
+    const double *by = s + 10; // sum y, y az, y el
     const double vx = std::max(s[9] - proj(bx, bx), 0.0) / n;
     const double vy = std::max(s[13] - proj(by, by), 0.0) / n;
     const double cxy = (s[14] - proj(bx, by)) / n;
@@ -55,19 +52,19 @@ void SeamPatchScore(const double sums[kSeamPatchSums], float& ncc, float& textur
               : 0.0f;
 }
 
-void SeamPatchSample(int bin, int s, double& phi, double& e)
+void SeamPatchSample(int bin, int s, double &phi, double &e)
 {
     const int az = s % kSeamPatchAz, el = s / kSeamPatchAz;
     phi = (bin + (az + 0.5) / kSeamPatchAz) * (2.0 * kPi / kSeamDepthBins);
     e = (-1.0 + (2.0 * el + 1.0) / kSeamPatchEl) * kSeamPatchElDeg * kDeg;
 }
 
-void MeasureSeamCosts(const FisheyeStitcher& st, const Image& lens0, const Image& lens1,
-                      SeamCosts& out)
+void MeasureSeamCosts(const FisheyeStitcher &st, const Image &lens0, const Image &lens1,
+                      SeamCosts &out)
 {
     constexpr int kSamples = kSeamPatchAz * kSeamPatchEl;
-    const Image* im[2] = {&lens0, &lens1};
-    auto grey = [&](int i, const Vec3& ray, double& g) {
+    const Image *im[2] = {&lens0, &lens1};
+    auto grey = [&](int i, const Vec3 &ray, double &g) {
         double u, v, theta;
         if (!st.project(i, ray, u, v, theta))
             return false;
@@ -107,14 +104,14 @@ void MeasureSeamCosts(const FisheyeStitcher& st, const Image& lens0, const Image
     std::vector<std::thread> pool;
     for (unsigned i = 0; i < hw; ++i)
         pool.emplace_back(worker);
-    for (auto& t : pool)
+    for (auto &t : pool)
         t.join();
 }
 
 namespace {
 // The candidate nearest infinity (where texture is read) and the candidates
 // within the shift range, kLo..kHi (q rises with k).
-void CandidateRange(double baselineM, int& k0, int& kLo, int& kHi)
+void CandidateRange(double baselineM, int &k0, int &kLo, int &kHi)
 {
     constexpr int K = kSeamDepthCands;
     k0 = 0;
@@ -133,8 +130,8 @@ void CandidateRange(double baselineM, int& k0, int& kLo, int& kHi)
 }
 } // namespace
 
-void SeamDepthData(const SeamCosts& frame, double baselineM, const SeamDepthTuning& T,
-                   SeamDepthFrame& out)
+void SeamDepthData(const SeamCosts &frame, double baselineM, const SeamDepthTuning &T,
+                   SeamDepthFrame &out)
 {
     constexpr int B = kSeamDepthBins, K = kSeamDepthCands;
     int k0, kLo, kHi;
@@ -164,14 +161,15 @@ void SeamDepthData(const SeamCosts& frame, double baselineM, const SeamDepthTuni
         out.conf[b] = static_cast<float>(conf);
         out.unique[b] = static_cast<float>(unique);
         for (int k = 0; k < K; ++k) {
-            const double n = frame.ncc[b][k] < -1.5 ? -1.0 : std::clamp(frame.ncc[b][k], -1.0f, 1.0f);
+            const double n =
+                frame.ncc[b][k] < -1.5 ? -1.0 : std::clamp(frame.ncc[b][k], -1.0f, 1.0f);
             out.data[b][k] = static_cast<float>(conf * (1.0 - n));
         }
     }
     out.meanConf = static_cast<float>(confSum / B);
 }
 
-void SolveSeamDepth(const float* data, double baselineM, const SeamDepthTuning& T, float* q)
+void SolveSeamDepth(const float *data, double baselineM, const SeamDepthTuning &T, float *q)
 {
     constexpr int B = kSeamDepthBins, K = kSeamDepthCands;
     int k0, kLo, kHi;
@@ -201,10 +199,10 @@ void SolveSeamDepth(const float* data, double baselineM, const SeamDepthTuning& 
     for (int k = 0; k < K; ++k)
         E[k] = D[k];
     for (int i = 1; i < N; ++i) {
-        const double* dPrev = &E[static_cast<size_t>(i - 1) * K];
-        const double* dRow = &D[static_cast<size_t>(i % B) * K];
-        double* eRow = &E[static_cast<size_t>(i) * K];
-        uint8_t* bRow = &bp[static_cast<size_t>(i) * K];
+        const double *dPrev = &E[static_cast<size_t>(i - 1) * K];
+        const double *dRow = &D[static_cast<size_t>(i % B) * K];
+        double *eRow = &E[static_cast<size_t>(i) * K];
+        uint8_t *bRow = &bp[static_cast<size_t>(i) * K];
         for (int k = 0; k < K; ++k) {
             double m = std::numeric_limits<double>::max();
             int arg = 0;
@@ -219,7 +217,7 @@ void SolveSeamDepth(const float* data, double baselineM, const SeamDepthTuning& 
     }
     std::vector<int> label(N);
     {
-        const double* last = &E[static_cast<size_t>(N - 1) * K];
+        const double *last = &E[static_cast<size_t>(N - 1) * K];
         label[N - 1] = static_cast<int>(std::min_element(last, last + K) - last);
         for (int i = N - 1; i > 0; --i)
             label[i - 1] = bp[static_cast<size_t>(i) * K + label[i]];
@@ -228,7 +226,7 @@ void SolveSeamDepth(const float* data, double baselineM, const SeamDepthTuning& 
     float qNew[B];
     for (int b = 0; b < B; ++b) {
         const int k = label[B + b];
-        const double* d = &D[static_cast<size_t>(b) * K];
+        const double *d = &D[static_cast<size_t>(b) * K];
         double off = 0;
         if (k > kLo && k < kHi) {
             const double den = d[k - 1] - 2 * d[k] + d[k + 1];

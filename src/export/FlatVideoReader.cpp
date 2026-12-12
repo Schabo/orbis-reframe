@@ -114,7 +114,7 @@ struct Scaler {
         return true;
     }
 
-    static void noFree(void *, uint8_t *) {}
+    static void noFree(void *, uint8_t *) { }
 
     // Point `f` at `data` (not owned): sws_scale_frame() wants reference
     // counted frames, and would allocate its own output otherwise.
@@ -168,7 +168,10 @@ struct Nv12Converter::Impl {
     Scaler scaler;
 };
 
-Nv12Converter::Nv12Converter() : d(std::make_unique<Impl>()) {}
+Nv12Converter::Nv12Converter()
+    : d(std::make_unique<Impl>())
+{
+}
 Nv12Converter::~Nv12Converter() = default;
 
 bool Nv12Converter::convert(const uint8_t *rgba, int w, int h, std::vector<uint8_t> &nv12)
@@ -478,7 +481,10 @@ struct FlatVideoReader::Impl {
     }
 };
 
-FlatVideoReader::FlatVideoReader() : d(std::make_unique<Impl>()) {}
+FlatVideoReader::FlatVideoReader()
+    : d(std::make_unique<Impl>())
+{
+}
 FlatVideoReader::~FlatVideoReader() = default;
 
 bool FlatVideoReader::probe(const std::string &path, Info &info, std::string &err)

@@ -4,14 +4,14 @@
 #include "../core/VulkanHwDevice.h" // core::sharedVulkanDevice
 #include "ClipSeamAnalysis.h"
 
-#include <orbis-core/stitch/LensModel.h>             // orbiscore::CameraCalibration
-#include <orbis-core/stitch/FisheyeProjection.h>     // orbiscore::FisheyeStitcher, StitchParams
-#include <orbis-core/stitch/EacCubeStitcher.h>       // orbiscore::EacCubeStitcher (in-camera cubemap)
-#include <orbis-core/Image.h>                 // orbiscore::Image
-#include <orbis-core/media/FisheyeDemux.h>             // orbiscore::FisheyeDemux
-#include <orbis-core/stitch/SeamFlow.h>              // SeamFlowStrips, MeasureSeamFlowStrips
+#include <orbis-core/stitch/LensModel.h>         // orbiscore::CameraCalibration
+#include <orbis-core/stitch/FisheyeProjection.h> // orbiscore::FisheyeStitcher, StitchParams
+#include <orbis-core/stitch/EacCubeStitcher.h>   // orbiscore::EacCubeStitcher (in-camera cubemap)
+#include <orbis-core/Image.h>                    // orbiscore::Image
+#include <orbis-core/media/FisheyeDemux.h>       // orbiscore::FisheyeDemux
+#include <orbis-core/stitch/SeamFlow.h>          // SeamFlowStrips, MeasureSeamFlowStrips
 #ifdef ORBIS_SEAM_FLOW
-#include <orbis-core/stitch/SeamFlowEstimator.h>     // orbiscore::SeamFlowEstimator (OpenCV)
+#include <orbis-core/stitch/SeamFlowEstimator.h> // orbiscore::SeamFlowEstimator (OpenCV)
 #endif
 #include <VulkanFisheyeStitcher.h> // render::VulkanFisheyeStitcher
 
@@ -19,7 +19,7 @@ extern "C" {
 #include <libavutil/buffer.h>
 #include <libavutil/frame.h>
 }
-#include <orbis-core/media/VulkanVideoDecoder.h>    // orbiscore::VulkanVideoDecoder (stage 2, GPU decode)
+#include <orbis-core/media/VulkanVideoDecoder.h> // orbiscore::VulkanVideoDecoder (stage 2, GPU decode)
 
 #include <algorithm>
 #include <chrono>
@@ -35,7 +35,8 @@ namespace stitch {
 namespace {
 
 // RGB24 (orbiscore::Image) -> interleaved RGBA (stitch::Frame), opaque alpha.
-Frame ToRgbaFrame(const orbiscore::Image& eq, const orbiscore::FramePts& pts) {
+Frame ToRgbaFrame(const orbiscore::Image &eq, const orbiscore::FramePts &pts)
+{
     Frame f;
     f.width = eq.w;
     f.height = eq.h;
@@ -43,8 +44,8 @@ Frame ToRgbaFrame(const orbiscore::Image& eq, const orbiscore::FramePts& pts) {
     f.timestamp_us = pts.us;
     const size_t n = static_cast<size_t>(eq.w) * static_cast<size_t>(eq.h);
     f.rgba.resize(n * 4);
-    const uint8_t* src = eq.rgb.data();
-    uint8_t* dst = f.rgba.data();
+    const uint8_t *src = eq.rgb.data();
+    uint8_t *dst = f.rgba.data();
     for (size_t i = 0; i < n; ++i) {
         dst[i * 4 + 0] = src[i * 3 + 0];
         dst[i * 4 + 1] = src[i * 3 + 1];
@@ -56,14 +57,16 @@ Frame ToRgbaFrame(const orbiscore::Image& eq, const orbiscore::FramePts& pts) {
 
 // `next` as the stitch's parameters, where the lenses are in the decoded
 // frame kept from `p` (openDecode's, not the stitcher's).
-void keepLensRect(orbiscore::StitchGpuParams& p, const orbiscore::StitchGpuParams& next) {
+void keepLensRect(orbiscore::StitchGpuParams &p, const orbiscore::StitchGpuParams &next)
+{
     float rect[2][4];
     std::memcpy(rect, p.lensRect, sizeof rect);
     p = next;
     std::memcpy(p.lensRect, rect, sizeof rect);
 }
 
-render::VulkanLensInput toRenderInput(const orbiscore::VulkanLensFrame& lf) {
+render::VulkanLensInput toRenderInput(const orbiscore::VulkanLensFrame &lf)
+{
     render::VulkanLensInput in;
     in.image = lf.image;
     in.format = lf.format;
@@ -82,32 +85,40 @@ render::VulkanLensInput toRenderInput(const orbiscore::VulkanLensFrame& lf) {
 // what the work signals, also when it fails waiting for the work, which may
 // still be running. A caller starts its outcomes here and always hands them
 // back.
-render::VulkanLensOutcome asIs(const render::VulkanLensInput& in) {
+render::VulkanLensOutcome asIs(const render::VulkanLensInput &in)
+{
     return {in.semWaitValue, in.layout, in.access};
 }
 
-orbiscore::VulkanLensFrameResult toResult(const render::VulkanLensOutcome& o) {
+orbiscore::VulkanLensFrameResult toResult(const render::VulkanLensOutcome &o)
+{
     return {o.semSignalValue, o.newLayout, o.newAccess};
 }
 
 } // namespace
 
-const orbiscore::LensProfile* LensGuardProfile(const camera::ClipMetadata& clip,
-                                               PreviewStitchConfig::LensGuard guard) {
-    const std::optional<orbiscore::LensProfile>* p = nullptr;
+const orbiscore::LensProfile *LensGuardProfile(const camera::ClipMetadata &clip,
+                                               PreviewStitchConfig::LensGuard guard)
+{
+    const std::optional<orbiscore::LensProfile> *p = nullptr;
     switch (guard) {
-        case PreviewStitchConfig::LensGuard::Standard: p = &clip.standardGuard; break;
-        case PreviewStitchConfig::LensGuard::Premium: p = &clip.premiumGuard; break;
-        case PreviewStitchConfig::LensGuard::None: break;
+    case PreviewStitchConfig::LensGuard::Standard:
+        p = &clip.standardGuard;
+        break;
+    case PreviewStitchConfig::LensGuard::Premium:
+        p = &clip.premiumGuard;
+        break;
+    case PreviewStitchConfig::LensGuard::None:
+        break;
     }
     return p && *p ? &**p : nullptr;
 }
 
-bool DualFisheyeStitchSetup(const camera::ClipMetadata& clip,
-                            PreviewStitchConfig::LensGuard guard,
-                            const LensCalibration* calibration, bool modelCorrection,
-                            orbiscore::CameraCalibration& calib, orbiscore::StitchParams& params,
-                            std::string& err, bool* guardFound) {
+bool DualFisheyeStitchSetup(const camera::ClipMetadata &clip, PreviewStitchConfig::LensGuard guard,
+                            const LensCalibration *calibration, bool modelCorrection,
+                            orbiscore::CameraCalibration &calib, orbiscore::StitchParams &params,
+                            std::string &err, bool *guardFound)
+{
     if (clip.projection != camera::Projection::DualFisheye || clip.lenses.size() != 2) {
         err = "not a dual-fisheye clip";
         return false;
@@ -126,10 +137,11 @@ bool DualFisheyeStitchSetup(const camera::ClipMetadata& clip,
     params.outYawDeg = clip.mountYawDeg;
     params.outPitchDeg = clip.mountPitchDeg;
     params.outRollDeg = clip.mountRollDeg;
-    const orbiscore::LensProfile* bare = clip.bareLens ? &*clip.bareLens : nullptr;
+    const orbiscore::LensProfile *bare = clip.bareLens ? &*clip.bareLens : nullptr;
     if (calibration && !calibration->matchesFile(calib.lensesExt[0], calib.lensesExt[1])) {
-        std::fprintf(stderr, "[stitch] the lens calibration of %s isn't for this file's "
-                             "camera calibration; stitching with the file's\n",
+        std::fprintf(stderr,
+                     "[stitch] the lens calibration of %s isn't for this file's "
+                     "camera calibration; stitching with the file's\n",
                      calibration->created.c_str());
         calibration = nullptr;
     }
@@ -144,7 +156,7 @@ bool DualFisheyeStitchSetup(const camera::ClipMetadata& clip,
     }
     if (modelCorrection)
         params.modelCorrection = clip.lensCorrection;
-    const orbiscore::LensProfile* acc = LensGuardProfile(clip, guard);
+    const orbiscore::LensProfile *acc = LensGuardProfile(clip, guard);
     bool found = orbiscore::ApplyLensProfile(params, bare, acc);
     if (guard != PreviewStitchConfig::LensGuard::None && !acc)
         found = false;
@@ -171,12 +183,12 @@ struct NativeStitchSource::ProxyGrid {
     std::vector<Span> parts; // the clip's, as its full files have them
     double fps = 0.0;        // the clip's frame rate
     double proxyFrameUs = 0.0;
-    int64_t nextUs = 0;      // the clip frame the next read hands out; -1 past the end
-    int64_t handedUs = 0;    // the clip frame the last read handed out
+    int64_t nextUs = 0;   // the clip frame the next read hands out; -1 past the end
+    int64_t handedUs = 0; // the clip frame the last read handed out
 
     // The proxy frames: on the GPU decode path AVFrame pairs, else images.
-    AVFrame* held[2] = {};
-    AVFrame* ahead[2] = {};
+    AVFrame *held[2] = {};
+    AVFrame *ahead[2] = {};
     orbiscore::Image heldImg[2], aheadImg[2];
     bool heldValid = false, aheadValid = false, aheadEnd = false;
     orbiscore::FramePts heldPts, aheadPts;
@@ -192,7 +204,7 @@ struct NativeStitchSource::ProxyGrid {
         heldValid = aheadValid = aheadEnd = false;
     }
     // Frame `j` of part `p`, to the microsecond.
-    int64_t frameUs(const Span& p, int64_t j) const
+    int64_t frameUs(const Span &p, int64_t j) const
     {
         return p.startUs + std::llround(static_cast<double>(j) * 1e6 / fps);
     }
@@ -200,7 +212,7 @@ struct NativeStitchSource::ProxyGrid {
     // frameUs gives); -1 past its last.
     int64_t frameAtOrAfter(int64_t us) const
     {
-        for (const Span& p : parts) {
+        for (const Span &p : parts) {
             if (us >= p.startUs + p.durationUs)
                 continue;
             const int64_t local = std::max<int64_t>(0, us - p.startUs);
@@ -218,8 +230,7 @@ struct NativeStitchSource::ProxyGrid {
     // Reads on until `held` is the proxy frame on screen at nextUs: `read`
     // fills `ahead` (false at the end, with `err` empty; on error, set).
     // False when there is none.
-    template <class Read>
-    bool settle(const Read& read, std::string& err)
+    template <class Read> bool settle(const Read &read, std::string &err)
     {
         // A proxy frame within half a ms of the clip frame is that frame
         // (the two round their times apart).
@@ -250,7 +261,7 @@ struct NativeStitchSource::ProxyGrid {
     // The handed-out pair's times, then on to the next clip frame. `repeat`:
     // the clip frame before it showed the same proxy frame -- told by the
     // times alone, so a seek and playing on into a frame agree.
-    void advance(orbiscore::FramePts* pts, bool& repeat)
+    void advance(orbiscore::FramePts *pts, bool &repeat)
     {
         constexpr int64_t kSlackUs = 500; // as settle()'s
         if (pts) {
@@ -260,7 +271,7 @@ struct NativeStitchSource::ProxyGrid {
         handedUs = nextUs;
         const int64_t prevUs = nextUs - std::llround(1e6 / fps);
         repeat = false;
-        for (const Span& p : parts)
+        for (const Span &p : parts)
             if (nextUs >= p.startUs && nextUs < p.startUs + p.durationUs)
                 repeat = prevUs >= p.startUs - kSlackUs && heldPts.us <= prevUs + kSlackUs;
         nextUs = frameAtOrAfter(nextUs + 1);
@@ -277,15 +288,16 @@ struct NativeStitchSource::ProxyGrid {
     }
 };
 
-bool NativeStitchSource::proxyLensSize(const std::vector<orbiscore::ClipPart>& proxies, int& w,
-                                       int& h, double& frameUs, std::string& err) {
+bool NativeStitchSource::proxyLensSize(const std::vector<orbiscore::ClipPart> &proxies, int &w,
+                                       int &h, double &frameUs, std::string &err)
+{
     orbiscore::LensDemuxer demux;
     if (!demux.open(
-            proxies, [](const auto*, const auto*, auto*, std::string&) { return true; }, err))
+            proxies, [](const auto *, const auto *, auto *, std::string &) { return true; }, err))
         return false;
-    const orbiscore::InsvStreamInfo& s = demux.lens(0);
-    const orbiscore::LensRect& r0 = proxies[0].lenses[0].rect;
-    const orbiscore::LensRect& r1 = proxies[0].lenses[1].rect;
+    const orbiscore::InsvStreamInfo &s = demux.lens(0);
+    const orbiscore::LensRect &r0 = proxies[0].lenses[0].rect;
+    const orbiscore::LensRect &r1 = proxies[0].lenses[1].rect;
     w = static_cast<int>(std::lround(r0.w * s.width));
     h = static_cast<int>(std::lround(r0.h * s.height));
     // Square fisheyes, both alike: two halves of a 2:1 frame.
@@ -298,7 +310,8 @@ bool NativeStitchSource::proxyLensSize(const std::vector<orbiscore::ClipPart>& p
     return true;
 }
 
-void NativeStitchSource::forgetSeamFrames() {
+void NativeStitchSource::forgetSeamFrames()
+{
     seam_window_.reset();
     seam_colour_window_.reset();
     seam_flow_window_.reset();
@@ -307,8 +320,9 @@ void NativeStitchSource::forgetSeamFrames() {
         gpu_->resetSeamFlow();
 }
 
-bool NativeStitchSource::readPairVk(AVFrame*& f0, AVFrame*& f1, orbiscore::FramePts* pts,
-                                    std::string& err) {
+bool NativeStitchSource::readPairVk(AVFrame *&f0, AVFrame *&f1, orbiscore::FramePts *pts,
+                                    std::string &err)
+{
     picture_repeat_ = false;
     if (!proxy_) {
         orbiscore::FramePts own;
@@ -321,7 +335,7 @@ bool NativeStitchSource::readPairVk(AVFrame*& f0, AVFrame*& f1, orbiscore::Frame
             forgetSeamFrames();
         return true;
     }
-    ProxyGrid& g = *proxy_;
+    ProxyGrid &g = *proxy_;
     err.clear();
     if (g.nextUs < 0)
         return false;
@@ -341,8 +355,9 @@ bool NativeStitchSource::readPairVk(AVFrame*& f0, AVFrame*& f1, orbiscore::Frame
     return true;
 }
 
-bool NativeStitchSource::readPairCpu(orbiscore::Image& a, orbiscore::Image& b,
-                                     orbiscore::FramePts* pts, std::string& err) {
+bool NativeStitchSource::readPairCpu(orbiscore::Image &a, orbiscore::Image &b,
+                                     orbiscore::FramePts *pts, std::string &err)
+{
     picture_repeat_ = false;
     if (!proxy_) {
         orbiscore::FramePts own;
@@ -355,7 +370,7 @@ bool NativeStitchSource::readPairCpu(orbiscore::Image& a, orbiscore::Image& b,
             forgetSeamFrames();
         return true;
     }
-    ProxyGrid& g = *proxy_;
+    ProxyGrid &g = *proxy_;
     err.clear();
     if (g.nextUs < 0)
         return false;
@@ -370,7 +385,8 @@ bool NativeStitchSource::readPairCpu(orbiscore::Image& a, orbiscore::Image& b,
     last_clip_us_ = g.handedUs;
     return true;
 }
-NativeStitchSource::~NativeStitchSource() {
+NativeStitchSource::~NativeStitchSource()
+{
     // Held / kept frames go before the decoder.
     while (!kept_.empty())
         ReleaseKeptPair(kept_.begin()->first);
@@ -381,7 +397,8 @@ NativeStitchSource::~NativeStitchSource() {
     vdec_.reset();
 }
 
-bool NativeStitchSource::Open(const std::string& clip_path, const PreviewStitchConfig& config) {
+bool NativeStitchSource::Open(const std::string &clip_path, const PreviewStitchConfig &config)
+{
     while (!kept_.empty())
         ReleaseKeptPair(kept_.begin()->first);
     proxy_.reset();
@@ -407,7 +424,7 @@ bool NativeStitchSource::Open(const std::string& clip_path, const PreviewStitchC
     orbiscore::CameraCalibration calib;
     orbiscore::StitchParams params;
     bool guardFound = true;
-    const LensCalibration* lensCal = config.lensCalibration ? &*config.lensCalibration : nullptr;
+    const LensCalibration *lensCal = config.lensCalibration ? &*config.lensCalibration : nullptr;
     if (!DualFisheyeStitchSetup(*clip, config.lensGuard, lensCal,
                                 config.method == PreviewStitchConfig::Method::New, calib, params,
                                 err, &guardFound)) {
@@ -434,20 +451,23 @@ bool NativeStitchSource::Open(const std::string& clip_path, const PreviewStitchC
         const std::vector<orbiscore::ClipPart> proxies = clip->proxySources();
         if (proxies.empty()) {
             core::log::Info("[NativeStitchSource] no preview file for every part of %s; playing "
-                            "the full file\n", clip_path.c_str());
+                            "the full file\n",
+                            clip_path.c_str());
         } else if (proxyLensSize(proxies, lensW, lensH, grid->proxyFrameUs, err)) {
-            for (const camera::Part& p : clip->parts)
+            for (const camera::Part &p : clip->parts)
                 grid->parts.push_back({p.startUs, p.durationUs});
             grid->fps = info_.fps > 0.0 ? info_.fps : 30.0;
             lens_sources_ = proxies;
             proxy_ = std::move(grid);
             core::log::Info("[NativeStitchSource] playing from the preview file %s (%dx%d a "
-                            "lens)\n", proxies[0].lenses[0].path.c_str(), lensW, lensH);
+                            "lens)\n",
+                            proxies[0].lenses[0].path.c_str(), lensW, lensH);
         } else {
             lensW = info_.width;
             lensH = info_.height;
             core::log::Info("[NativeStitchSource] the preview file of %s doesn't fit (%s); "
-                            "playing the full file\n", clip_path.c_str(), err.c_str());
+                            "playing the full file\n",
+                            clip_path.c_str(), err.c_str());
         }
     }
 
@@ -515,9 +535,10 @@ bool NativeStitchSource::Open(const std::string& clip_path, const PreviewStitchC
     return openDecode();
 }
 
-bool NativeStitchSource::openCube(const camera::ClipMetadata& clip,
-                                  const PreviewStitchConfig& config) {
-    const std::string& path = clip.path;
+bool NativeStitchSource::openCube(const camera::ClipMetadata &clip,
+                                  const PreviewStitchConfig &config)
+{
+    const std::string &path = clip.path;
     if (clip.lenses.size() != 2) {
         last_error_ = "expected the two cube streams: " + path;
         return false;
@@ -537,13 +558,13 @@ bool NativeStitchSource::openCube(const camera::ClipMetadata& clip,
     eq_w_ = config.width > 0 ? config.width : AutoPreviewWidth(2 * clip.lensHeight, info_.fps);
     eq_h_ = config.width > 0 && config.height > 0 ? config.height : eq_w_ / 2;
     auto cube = std::make_unique<orbiscore::EacCubeStitcher>();
-    const orbiscore::EacLayout& layout = clip.cubeLayout;
+    const orbiscore::EacLayout &layout = clip.cubeLayout;
     if (!cube->configure(clip.lensWidth, clip.lensHeight, layout, eq_w_, eq_h_)) {
         last_error_ = "the streams (" + std::to_string(clip.lensWidth) + "x" +
                       std::to_string(clip.lensHeight) + ") don't hold the cube layout " +
-                      std::to_string(layout.side) + " | " + std::to_string(layout.centre) +
-                      " | " + std::to_string(layout.side) + " (overlap " +
-                      std::to_string(layout.overlap) + "): " + path;
+                      std::to_string(layout.side) + " | " + std::to_string(layout.centre) + " | " +
+                      std::to_string(layout.side) + " (overlap " + std::to_string(layout.overlap) +
+                      "): " + path;
         return false;
     }
 
@@ -592,7 +613,8 @@ bool NativeStitchSource::openCube(const camera::ClipMetadata& clip,
     return openDecode();
 }
 
-bool NativeStitchSource::openDecode() {
+bool NativeStitchSource::openDecode()
+{
     gpu_fallback_ = {};
     // Where each lens is in the frame the stitch samples: the decoder's
     // whole frame, or its half of a proxy's (the CPU decode cuts the halves
@@ -625,7 +647,7 @@ bool NativeStitchSource::openDecode() {
         // The process's one Vulkan device, which the stitch below adopts and
         // a Vulkan export encoder runs on too; the decoder keeps its own
         // reference.
-        AVBufferRef* hw = core::sharedVulkanDevice();
+        AVBufferRef *hw = core::sharedVulkanDevice();
         const bool opened = vdec->open(hw, lens_sources_, derr);
         av_buffer_unref(&hw);
         if (opened) {
@@ -648,9 +670,9 @@ bool NativeStitchSource::openDecode() {
                                gerr, lensFormat, vdec->lens(0).ycbcr)) {
                 vdec_ = std::move(vdec);
                 gpu_ = std::move(gpu);
-                const auto& lenses = lens_sources_[0].lenses;
+                const auto &lenses = lens_sources_[0].lenses;
                 for (int i = 0; i < 2 && i < static_cast<int>(lenses.size()); ++i) {
-                    const orbiscore::LensRect& r = lenses[i].rect;
+                    const orbiscore::LensRect &r = lenses[i].rect;
                     gpu_params_.lensRect[i][0] = static_cast<float>(r.x);
                     gpu_params_.lensRect[i][1] = static_cast<float>(r.y);
                     gpu_params_.lensRect[i][2] = static_cast<float>(r.w);
@@ -661,13 +683,15 @@ bool NativeStitchSource::openDecode() {
                 settleSeamFlow();
                 return true;
             }
-            std::fprintf(stderr, "[NativeStitchSource] GPU stitch on the decoder's device "
-                                 "failed (%s); falling back to CPU decode\n",
+            std::fprintf(stderr,
+                         "[NativeStitchSource] GPU stitch on the decoder's device "
+                         "failed (%s); falling back to CPU decode\n",
                          gerr.c_str());
             decodeFailed = true;
         } else {
-            std::fprintf(stderr, "[NativeStitchSource] Vulkan video decode unavailable (%s); "
-                                 "CPU decode\n",
+            std::fprintf(stderr,
+                         "[NativeStitchSource] Vulkan video decode unavailable (%s); "
+                         "CPU decode\n",
                          derr.c_str());
             decodeCodec = vdec->unsupportedCodec();
             decodeFailed = !vdec->unsupported() || !decodeCodec.empty();
@@ -698,7 +722,8 @@ bool NativeStitchSource::openDecode() {
     return true;
 }
 
-void NativeStitchSource::settleSeamFlow() {
+void NativeStitchSource::settleSeamFlow()
+{
     if (!seam_flow_on_)
         return;
     if (gpu_) {
@@ -713,11 +738,13 @@ void NativeStitchSource::settleSeamFlow() {
     }
 }
 
-bool NativeStitchSource::SeekTo(int64_t timestamp_ms) {
+bool NativeStitchSource::SeekTo(int64_t timestamp_ms)
+{
     return seekFromUs(orbiscore::FirstUsOfMs(timestamp_ms < 0 ? 0 : timestamp_ms));
 }
 
-bool NativeStitchSource::seekFromUs(int64_t from_us) {
+bool NativeStitchSource::seekFromUs(int64_t from_us)
+{
     blur_refused_ = false;
     ReleaseHeldPair(); // a held frame goes before the decoder moves on
     // Wanted until the seek is done: a read after one that failed seeks
@@ -750,7 +777,8 @@ bool NativeStitchSource::seekFromUs(int64_t from_us) {
     return true;
 }
 
-bool NativeStitchSource::preRollSeam(int64_t from_us) {
+bool NativeStitchSource::preRollSeam(int64_t from_us)
+{
     // The seam colour blend pools the quarter second before a frame, the seam flow
     // the few frames before it: measure them now, so the frame the seek
     // lands on is stitched as playback into it has it. Every frame before
@@ -758,13 +786,12 @@ bool NativeStitchSource::preRollSeam(int64_t from_us) {
     // frame at or after from_us; that one is read again after the seek.
     // The flow's frames are pictures: in proxy mode the preview file's, as
     // playing on measures them (each once, not its repeats).
-    const double frameMs = proxy_                 ? proxy_->proxyFrameUs * 1e-3
+    const double frameMs = proxy_          ? proxy_->proxyFrameUs * 1e-3
                            : info_.fps > 0 ? 1000.0 / info_.fps
                                            : 33.4;
     const int64_t flowFrom =
-        seam_flow_on_
-            ? from_us - std::llround((orbiscore::kSeamFlowFrames - 0.5) * frameMs) * 1000
-            : INT64_MAX;
+        seam_flow_on_ ? from_us - std::llround((orbiscore::kSeamFlowFrames - 0.5) * frameMs) * 1000
+                      : INT64_MAX;
     int64_t from = from_us;
     if (seam_colour_on_)
         from = from_us - seam_colour_window_.lookBackMs() * 1000;
@@ -791,7 +818,8 @@ bool NativeStitchSource::preRollSeam(int64_t from_us) {
 }
 
 #ifdef ORBIS_SEAM_FLOW
-bool NativeStitchSource::addSeamFlow() {
+bool NativeStitchSource::addSeamFlow()
+{
     if (!seam_flow_estimator_ || !seam_flow_strips_)
         return false;
     orbiscore::SeamFlowField f;
@@ -814,7 +842,8 @@ bool NativeStitchSource::addSeamFlow() {
 bool NativeStitchSource::addSeamFlow() { return false; }
 #endif
 
-bool NativeStitchSource::seekDecoder(int64_t from_us) {
+bool NativeStitchSource::seekDecoder(int64_t from_us)
+{
     std::string err;
     if (proxy_)
         from_us = proxy_->seekToUs(from_us);
@@ -836,8 +865,9 @@ bool NativeStitchSource::seekDecoder(int64_t from_us) {
     return true;
 }
 
-void NativeStitchSource::copyGpuTiming() {
-    const render::StitchTiming& t = gpu_->lastTiming();
+void NativeStitchSource::copyGpuTiming()
+{
+    const render::StitchTiming &t = gpu_->lastTiming();
     last_timing_.seamMs = seam_ms_;
     last_timing_.fenceWaitMs = t.fenceWaitMs;
     last_timing_.stitchGpuMs = t.stitchGpuMs;
@@ -845,7 +875,8 @@ void NativeStitchSource::copyGpuTiming() {
     last_timing_.copyMs = t.copyMs;
 }
 
-int64_t NativeStitchSource::NearestKeyframeMs(int64_t timestamp_ms) const {
+int64_t NativeStitchSource::NearestKeyframeMs(int64_t timestamp_ms) const
+{
     if (vdec_)
         return vdec_->nearestKeyframeMs(timestamp_ms);
     if (demux_)
@@ -853,7 +884,9 @@ int64_t NativeStitchSource::NearestKeyframeMs(int64_t timestamp_ms) const {
     return timestamp_ms;
 }
 
-void NativeStitchSource::KeyframesAround(int64_t timestamp_ms, int64_t& before, int64_t& after) const {
+void NativeStitchSource::KeyframesAround(int64_t timestamp_ms, int64_t &before,
+                                         int64_t &after) const
+{
     before = after = -1;
     if (vdec_)
         vdec_->keyframesAroundMs(timestamp_ms, before, after);
@@ -861,10 +894,11 @@ void NativeStitchSource::KeyframesAround(int64_t timestamp_ms, int64_t& before, 
         demux_->keyframesAroundMs(timestamp_ms, before, after);
 }
 
-Frame NativeStitchSource::readGpuAllVulkan() {
+Frame NativeStitchSource::readGpuAllVulkan()
+{
     ReleaseHeldPair(); // a held frame goes before the decoder moves on
-    AVFrame* f0 = nullptr;
-    AVFrame* f1 = nullptr;
+    AVFrame *f0 = nullptr;
+    AVFrame *f1 = nullptr;
     orbiscore::FramePts pts;
     std::string err;
     const auto t0 = std::chrono::steady_clock::now();
@@ -911,18 +945,21 @@ Frame NativeStitchSource::readGpuAllVulkan() {
     return frame;
 }
 
-void NativeStitchSource::SetSeamCorrection(const orbiscore::SeamCorrection& c) {
+void NativeStitchSource::SetSeamCorrection(const orbiscore::SeamCorrection &c)
+{
     if (!stitcher_ || c == params_.seam || method_ == PreviewStitchConfig::Method::New)
         return;
     params_.seam = c;
     if (stitcher_->configure(calib_, lens_w_, lens_h_, params_)) {
         keepLensRect(gpu_params_, stitcher_->gpuParams()); // RS fields: set in paramsAt
-        seam_window_.configure(stitcher_->baselineM(), gpu_params_.bandRad); // frames measured on the old one go
+        seam_window_.configure(stitcher_->baselineM(),
+                               gpu_params_.bandRad); // frames measured on the old one go
     }
     analysis_dirty_ = true;
 }
 
-void NativeStitchSource::SetLensColour(const orbiscore::LensColour& c) {
+void NativeStitchSource::SetLensColour(const orbiscore::LensColour &c)
+{
     if (!stitcher_ || c == params_.lensColour || method_ == PreviewStitchConfig::Method::New)
         return;
     params_.lensColour = c;
@@ -933,32 +970,37 @@ void NativeStitchSource::SetLensColour(const orbiscore::LensColour& c) {
 }
 
 void NativeStitchSource::SetCaptureTiming(CaptureTiming timing, int64_t untilMs,
-                                          CaptureTiming after) {
+                                          CaptureTiming after)
+{
     std::lock_guard<std::mutex> lk(rs_mx_);
     capture_timing_ = std::move(timing);
     capture_until_ms_ = untilMs;
     capture_after_ = std::move(after);
 }
 
-bool NativeStitchSource::SetBlurQuads(BlurQuadsFn fn) {
+bool NativeStitchSource::SetBlurQuads(BlurQuadsFn fn)
+{
     std::lock_guard<std::mutex> lk(rs_mx_);
     blur_quads_ = std::move(fn);
     return true;
 }
 
-void NativeStitchSource::SetSeamAnalysisEnabled(bool on) {
+void NativeStitchSource::SetSeamAnalysisEnabled(bool on)
+{
     analysis_enabled_ = on;
     analysis_dirty_ = true;
 }
 
-void NativeStitchSource::ConfigureSeamWindow(orbiscore::SeamWindow& w) const {
+void NativeStitchSource::ConfigureSeamWindow(orbiscore::SeamWindow &w) const
+{
     if (!stitcher_)
         return;
     w.configure(stitcher_->baselineM(), gpu_params_.bandRad);
     w.setLensColour(params_.lensColour);
 }
 
-bool NativeStitchSource::MeasureNextSeamFrame(orbiscore::SeamWindow& w, int64_t& pts_ms) {
+bool NativeStitchSource::MeasureNextSeamFrame(orbiscore::SeamWindow &w, int64_t &pts_ms)
+{
     last_error_.clear();
     blur_refused_ = false;
     if (cube_) {
@@ -971,8 +1013,8 @@ bool NativeStitchSource::MeasureNextSeamFrame(orbiscore::SeamWindow& w, int64_t&
     orbiscore::FramePts pts;
     if (vdec_) {
         ReleaseHeldPair();
-        AVFrame* f0 = nullptr;
-        AVFrame* f1 = nullptr;
+        AVFrame *f0 = nullptr;
+        AVFrame *f1 = nullptr;
         std::string err;
         if (!readPairVk(f0, f1, &pts, err)) {
             last_error_ = err; // empty at EOS
@@ -987,7 +1029,8 @@ bool NativeStitchSource::MeasureNextSeamFrame(orbiscore::SeamWindow& w, int64_t&
         w.measureTable(pts_ms, q);
         std::copy(q, q + orbiscore::kSeamDepthBins, p.seamQ);
         render::VulkanLensOutcome o0 = asIs(in0), o1 = asIs(in1);
-        const bool ok = gpu_->measureSeamVk(in0, in1, p, *seam_costs_, cut_stats_.get(), &o0, &o1, err);
+        const bool ok =
+            gpu_->measureSeamVk(in0, in1, p, *seam_costs_, cut_stats_.get(), &o0, &o1, err);
         vdec_->unlockPair(f0, f1, toResult(o0), toResult(o1));
         vdec_->freeFrame(f0);
         vdec_->freeFrame(f1);
@@ -1015,7 +1058,8 @@ bool NativeStitchSource::MeasureNextSeamFrame(orbiscore::SeamWindow& w, int64_t&
     return true;
 }
 
-orbiscore::StitchGpuParams NativeStitchSource::paramsAt(const orbiscore::FramePts& pts) const {
+orbiscore::StitchGpuParams NativeStitchSource::paramsAt(const orbiscore::FramePts &pts) const
+{
     orbiscore::StitchGpuParams p = gpu_params_;
     p.blur.clear();
     CaptureTiming ct;
@@ -1039,8 +1083,9 @@ orbiscore::StitchGpuParams NativeStitchSource::paramsAt(const orbiscore::FramePt
     return p;
 }
 
-bool NativeStitchSource::blurQuadsAt(const orbiscore::FramePts& pts, orbiscore::StitchGpuParams& p,
-                                     std::string& err) const {
+bool NativeStitchSource::blurQuadsAt(const orbiscore::FramePts &pts, orbiscore::StitchGpuParams &p,
+                                     std::string &err) const
+{
     p.blur.clear();
     BlurQuadsFn blur;
     {
@@ -1064,26 +1109,30 @@ bool NativeStitchSource::blurQuadsAt(const orbiscore::FramePts& pts, orbiscore::
     return false;
 }
 
-void NativeStitchSource::refuseFrame(std::string err) {
+void NativeStitchSource::refuseFrame(std::string err)
+{
     last_error_ = std::move(err);
     blur_refused_ = true;
 }
 
-Frame NativeStitchSource::refusedFrame(const orbiscore::FramePts& pts) {
+Frame NativeStitchSource::refusedFrame(const orbiscore::FramePts &pts)
+{
     Frame f;
     f.timestamp_ms = pts.ms;
     f.timestamp_us = pts.us;
     return f;
 }
 
-IStitchSource::ReadFailure NativeStitchSource::GetLastFailure() const {
+IStitchSource::ReadFailure NativeStitchSource::GetLastFailure() const
+{
     if (blur_refused_)
         return ReadFailure::TooManyBlurRegions;
     return last_error_.empty() ? ReadFailure::None : ReadFailure::Error;
 }
 
 bool NativeStitchSource::seamStateFor(int64_t pts_ms,
-                                      const std::function<bool(const float* q)>& measure) {
+                                      const std::function<bool(const float *q)> &measure)
+{
     if (analysis_dirty_) {
         analysis_dirty_ = false;
         analysis_.reset();
@@ -1103,9 +1152,10 @@ bool NativeStitchSource::seamStateFor(int64_t pts_ms,
     return true;
 }
 
-orbiscore::StitchGpuParams NativeStitchSource::paramsWithSeam(const orbiscore::FramePts& pts,
-                                                              render::VulkanLensInput& in0,
-                                                              render::VulkanLensInput& in1) {
+orbiscore::StitchGpuParams NativeStitchSource::paramsWithSeam(const orbiscore::FramePts &pts,
+                                                              render::VulkanLensInput &in0,
+                                                              render::VulkanLensInput &in1)
+{
     orbiscore::StitchGpuParams p = paramsAt(pts);
     seam_ms_ = 0.0;
     // A repeat of the frame before's picture: the new stitcher's measures of
@@ -1122,7 +1172,7 @@ orbiscore::StitchGpuParams NativeStitchSource::paramsWithSeam(const orbiscore::F
         if (seam_flow_on_)
             p.seamFlowGpu = seam_flow_gpu_;
         if (p.depthActive) {
-            seamStateFor(pts.ms, [](const float*) { return false; });
+            seamStateFor(pts.ms, [](const float *) { return false; });
             std::copy(seam_state_.q, seam_state_.q + orbiscore::kSeamDepthBins, p.seamQ);
             p.seamBlend = seam_state_.blend;
         }
@@ -1160,7 +1210,7 @@ orbiscore::StitchGpuParams NativeStitchSource::paramsWithSeam(const orbiscore::F
     if (!p.depthActive)
         return p;
     const auto t0 = std::chrono::steady_clock::now();
-    seamStateFor(pts.ms, [&](const float* q) {
+    seamStateFor(pts.ms, [&](const float *q) {
         // The cut is measured on the table of the frames before, in the same
         // submission as the cost volume.
         orbiscore::StitchGpuParams m = p;
@@ -1175,20 +1225,22 @@ orbiscore::StitchGpuParams NativeStitchSource::paramsWithSeam(const orbiscore::F
         in1.layout = o1.newLayout;
         if (!measured && !seam_warned_) {
             seam_warned_ = true;
-            std::fprintf(stderr, "[NativeStitchSource] seam depth measure failed (%s); "
-                                 "keeping the last table\n",
+            std::fprintf(stderr,
+                         "[NativeStitchSource] seam depth measure failed (%s); "
+                         "keeping the last table\n",
                          err.c_str());
         }
         return measured;
     });
     std::copy(seam_state_.q, seam_state_.q + orbiscore::kSeamDepthBins, p.seamQ);
     p.seamBlend = seam_state_.blend;
-    seam_ms_ = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
-                   .count();
+    seam_ms_ =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     return p;
 }
 
-void NativeStitchSource::heldSeamColour(orbiscore::StitchGpuParams& p) const {
+void NativeStitchSource::heldSeamColour(orbiscore::StitchGpuParams &p) const
+{
     p.seamColourActive = 1;
     std::copy(&seam_colour_table_[0][0], &seam_colour_table_[0][0] + orbiscore::kSeamDepthBins * 3,
               &p.seamColour[0][0]);
@@ -1196,8 +1248,8 @@ void NativeStitchSource::heldSeamColour(orbiscore::StitchGpuParams& p) const {
               &p.seamVeil[0][0]);
 }
 
-void NativeStitchSource::repeatSeamColour(int64_t pts_ms, orbiscore::StitchGpuParams& p,
-                                          bool solve) {
+void NativeStitchSource::repeatSeamColour(int64_t pts_ms, orbiscore::StitchGpuParams &p, bool solve)
+{
     // A repeat of the frame before's picture is solved at its own time from
     // the frames measured, as playing on and a seek's pre-roll (which measures
     // but doesn't solve) both have them; a scrub's frame keeps the last table.
@@ -1208,8 +1260,9 @@ void NativeStitchSource::repeatSeamColour(int64_t pts_ms, orbiscore::StitchGpuPa
     heldSeamColour(p);
 }
 
-bool NativeStitchSource::applySeamColour(int64_t pts_ms, orbiscore::StitchGpuParams& p,
-                                         const std::function<bool()>& measure) {
+bool NativeStitchSource::applySeamColour(int64_t pts_ms, orbiscore::StitchGpuParams &p,
+                                         const std::function<bool()> &measure)
+{
     if (!measure())
         return false;
     seam_colour_window_.add(pts_ms, *cut_stats_, gpu_params_.bandRad);
@@ -1219,11 +1272,13 @@ bool NativeStitchSource::applySeamColour(int64_t pts_ms, orbiscore::StitchGpuPar
     return true;
 }
 
-void NativeStitchSource::seamMeasureFailed(const std::string& err) {
+void NativeStitchSource::seamMeasureFailed(const std::string &err)
+{
     if (!seam_warned_) {
         seam_warned_ = true;
-        std::fprintf(stderr, "[NativeStitchSource] seam %s measure failed (%s); "
-                             "stitching without it\n",
+        std::fprintf(stderr,
+                     "[NativeStitchSource] seam %s measure failed (%s); "
+                     "stitching without it\n",
                      seam_flow_on_ ? "flow" : "colour", err.c_str());
     }
     // Without the flow from the next frame on, so the colour blend still
@@ -1232,16 +1287,17 @@ void NativeStitchSource::seamMeasureFailed(const std::string& err) {
     seam_flow_gpu_ = false;
 }
 
-bool NativeStitchSource::measureNextSeamFrame(int64_t& pts_ms, int64_t flowFromUs, int64_t untilUs,
-                                              bool* colourMeasured, bool* flowMeasured) {
+bool NativeStitchSource::measureNextSeamFrame(int64_t &pts_ms, int64_t flowFromUs, int64_t untilUs,
+                                              bool *colourMeasured, bool *flowMeasured)
+{
     last_error_.clear();
     *colourMeasured = false;
     *flowMeasured = false;
     orbiscore::FramePts pts;
     if (vdec_) {
         ReleaseHeldPair();
-        AVFrame* f0 = nullptr;
-        AVFrame* f1 = nullptr;
+        AVFrame *f0 = nullptr;
+        AVFrame *f1 = nullptr;
         std::string err;
         if (!readPairVk(f0, f1, &pts, err)) {
             last_error_ = err; // empty at EOS
@@ -1255,7 +1311,8 @@ bool NativeStitchSource::measureNextSeamFrame(int64_t& pts_ms, int64_t flowFromU
         // Measured as playback measures this frame: with its capture-time
         // correction, which moves what the strips see.
         const orbiscore::StitchGpuParams p = paramsAt(pts);
-        const bool measure = last_clip_us_ < untilUs && !picture_repeat_; // a repeat: measured already
+        const bool measure =
+            last_clip_us_ < untilUs && !picture_repeat_; // a repeat: measured already
         const bool flow = measure && seam_flow_on_ && last_clip_us_ >= flowFromUs;
         bool ok = true;
         if (flow)
@@ -1307,10 +1364,11 @@ bool NativeStitchSource::measureNextSeamFrame(int64_t& pts_ms, int64_t flowFromU
     return true;
 }
 
-bool NativeStitchSource::SensorRowOf(const double eqDir[3], int& lens, double& rowFrac) const {
+bool NativeStitchSource::SensorRowOf(const double eqDir[3], int &lens, double &rowFrac) const
+{
     if (!stitcher_ || lens_h_ <= 0)
         return false;
-    const orbiscore::Mat3& R = stitcher_->outRotation(); // stitch world = outRot * eqDir
+    const orbiscore::Mat3 &R = stitcher_->outRotation(); // stitch world = outRot * eqDir
     const orbiscore::Vec3 w{R.m[0][0] * eqDir[0] + R.m[0][1] * eqDir[1] + R.m[0][2] * eqDir[2],
                             R.m[1][0] * eqDir[0] + R.m[1][1] * eqDir[1] + R.m[1][2] * eqDir[2],
                             R.m[2][0] * eqDir[0] + R.m[2][1] * eqDir[1] + R.m[2][2] * eqDir[2]};
@@ -1328,20 +1386,19 @@ bool NativeStitchSource::SensorRowOf(const double eqDir[3], int& lens, double& r
     return rowFrac >= 0.0 && rowFrac <= 1.0;
 }
 
-bool NativeStitchSource::GpuReframeAvailable() const {
+bool NativeStitchSource::GpuReframeAvailable() const
+{
     return vdec_ && gpu_ && (gpu_->reframeReady() || gpu_->viewReady());
 }
 
-bool NativeStitchSource::GpuViewAvailable() const {
-    return vdec_ && gpu_ && gpu_->viewReady();
-}
+bool NativeStitchSource::GpuViewAvailable() const { return vdec_ && gpu_ && gpu_->viewReady(); }
 
-FlatFrame NativeStitchSource::ReadFlatFrame(int outW, int outH, const view::Pose* pose,
-                                            const float stab[9],
-                                            const color::Grade* colorGrade) {
+FlatFrame NativeStitchSource::ReadFlatFrame(int outW, int outH, const view::Pose *pose,
+                                            const float stab[9], const color::Grade *colorGrade)
+{
     return ReadFlatFrame(
         outW, outH,
-        [pose, stab](const orbiscore::FramePts&, view::Pose& p, float s[9]) {
+        [pose, stab](const orbiscore::FramePts &, view::Pose &p, float s[9]) {
             if (pose)
                 p = *pose;
             if (stab)
@@ -1350,8 +1407,9 @@ FlatFrame NativeStitchSource::ReadFlatFrame(int outW, int outH, const view::Pose
         colorGrade);
 }
 
-FlatFrame NativeStitchSource::ReadFlatFrame(int outW, int outH, const FramePoseFn& perFrame,
-                                            const color::Grade* colorGrade) {
+FlatFrame NativeStitchSource::ReadFlatFrame(int outW, int outH, const FramePoseFn &perFrame,
+                                            const color::Grade *colorGrade)
+{
     blur_refused_ = false;
     if (!resumeForRead())
         return FlatFrame{};
@@ -1361,15 +1419,15 @@ FlatFrame NativeStitchSource::ReadFlatFrame(int outW, int outH, const FramePoseF
     }
     // The fused pass unless it's missing or ORBIS_FLAT_VIA_EQUIRECT asks for
     // the stitch to an equirect and a reproject from it (for comparisons).
-    const bool fused = GpuViewAvailable() &&
-                       (!gpu_->reframeReady() || !std::getenv("ORBIS_FLAT_VIA_EQUIRECT"));
+    const bool fused =
+        GpuViewAvailable() && (!gpu_->reframeReady() || !std::getenv("ORBIS_FLAT_VIA_EQUIRECT"));
     FlatFrame frame;
     orbiscore::FramePts pts;
     frame.p010 = fused && flat_ten_bit_;
     if (!readView(outW, outH, perFrame, colorGrade,
-                  !fused         ? FlatPath::ViaEquirect
-                  : frame.p010   ? FlatPath::FusedP010
-                                 : FlatPath::FusedNv12,
+                  !fused       ? FlatPath::ViaEquirect
+                  : frame.p010 ? FlatPath::FusedP010
+                               : FlatPath::FusedNv12,
                   frame.data, pts))
         return FlatFrame{};
     frame.timestamp_ms = pts.ms;
@@ -1379,8 +1437,9 @@ FlatFrame NativeStitchSource::ReadFlatFrame(int outW, int outH, const FramePoseF
     return frame;
 }
 
-Frame NativeStitchSource::ReadViewFrame(int outW, int outH, const FramePoseFn& perFrame,
-                                        const color::Grade* colorGrade) {
+Frame NativeStitchSource::ReadViewFrame(int outW, int outH, const FramePoseFn &perFrame,
+                                        const color::Grade *colorGrade)
+{
     blur_refused_ = false;
     if (!resumeForRead())
         return Frame{};
@@ -1400,18 +1459,20 @@ Frame NativeStitchSource::ReadViewFrame(int outW, int outH, const FramePoseFn& p
 }
 
 void NativeStitchSource::SetViewPanes(std::vector<ViewPane> panes, PanePoseFn poseAt,
-                                      uint32_t fillRgba) {
+                                      uint32_t fillRgba)
+{
     panes_ = panes.size() > 1 ? std::move(panes) : std::vector<ViewPane>{};
     pane_pose_ = std::move(poseAt);
     pane_fill_ = fillRgba;
 }
 
-bool NativeStitchSource::readView(int outW, int outH, const FramePoseFn& perFrame,
-                                  const color::Grade* colorGrade, FlatPath path,
-                                  std::vector<uint8_t>& out, orbiscore::FramePts& pts) {
+bool NativeStitchSource::readView(int outW, int outH, const FramePoseFn &perFrame,
+                                  const color::Grade *colorGrade, FlatPath path,
+                                  std::vector<uint8_t> &out, orbiscore::FramePts &pts)
+{
     ReleaseHeldPair(); // a held frame goes before the decoder moves on
-    AVFrame* f0 = nullptr;
-    AVFrame* f1 = nullptr;
+    AVFrame *f0 = nullptr;
+    AVFrame *f1 = nullptr;
     pts = {};
     std::string err;
     const auto t0 = std::chrono::steady_clock::now();
@@ -1445,7 +1506,7 @@ bool NativeStitchSource::readView(int outW, int outH, const FramePoseFn& perFram
     // Split screen: every pane's view of this frame into the one frame.
     std::vector<render::VulkanFisheyeStitcher::ViewRect> views(panes_.size());
     for (size_t i = 0; i < panes_.size(); ++i) {
-        render::VulkanFisheyeStitcher::ViewRect& v = views[i];
+        render::VulkanFisheyeStitcher::ViewRect &v = views[i];
         if (i == 0)
             v.pose = pose;
         else if (pane_pose_)
@@ -1455,19 +1516,20 @@ bool NativeStitchSource::readView(int outW, int outH, const FramePoseFn& perFram
         v.w = panes_[i].w;
         v.h = panes_[i].h;
     }
-    const bool ok = blurred &&
+    const bool ok =
+        blurred &&
         (!views.empty()
-            ? (path == FlatPath::ViaEquirect
-                   ? gpu_->stitchAndReframeViewsVk(in0, in1, params, eq_w_, eq_h_, outW, outH,
-                                                   views, stab, colorGrade, pane_fill_, out, &oc0,
-                                                   &oc1, gerr)
-                   : gpu_->renderViewsVk(in0, in1, params, outW, outH, views, stab,
-                                         colorGrade, fmt, pane_fill_, out, &oc0, &oc1, gerr))
-        : path == FlatPath::ViaEquirect
-            ? gpu_->stitchAndReframeVk(in0, in1, params, eq_w_, eq_h_, outW, outH, &pose, stab,
-                                       colorGrade, out, &oc0, &oc1, gerr)
-            : gpu_->renderViewVk(in0, in1, params, outW, outH, &pose, stab, colorGrade,
-                                 fmt, out, &oc0, &oc1, gerr));
+             ? (path == FlatPath::ViaEquirect
+                    ? gpu_->stitchAndReframeViewsVk(in0, in1, params, eq_w_, eq_h_, outW, outH,
+                                                    views, stab, colorGrade, pane_fill_, out, &oc0,
+                                                    &oc1, gerr)
+                    : gpu_->renderViewsVk(in0, in1, params, outW, outH, views, stab, colorGrade,
+                                          fmt, pane_fill_, out, &oc0, &oc1, gerr))
+         : path == FlatPath::ViaEquirect
+             ? gpu_->stitchAndReframeVk(in0, in1, params, eq_w_, eq_h_, outW, outH, &pose, stab,
+                                        colorGrade, out, &oc0, &oc1, gerr)
+             : gpu_->renderViewVk(in0, in1, params, outW, outH, &pose, stab, colorGrade, fmt, out,
+                                  &oc0, &oc1, gerr));
     vdec_->unlockPair(f0, f1, toResult(oc0), toResult(oc1));
     vdec_->freeFrame(f0);
     vdec_->freeFrame(f1);
@@ -1487,13 +1549,14 @@ bool NativeStitchSource::readView(int outW, int outH, const FramePoseFn& perFram
 }
 
 struct NativeStitchSource::HeldPair {
-    AVFrame* f0 = nullptr;
-    AVFrame* f1 = nullptr;
+    AVFrame *f0 = nullptr;
+    AVFrame *f1 = nullptr;
     orbiscore::StitchGpuParams params;
     orbiscore::FramePts pts;
 };
 
-int NativeStitchSource::KeepNextPair(orbiscore::FramePts& pts) {
+int NativeStitchSource::KeepNextPair(orbiscore::FramePts &pts)
+{
     blur_refused_ = false;
     if (!resumeForRead())
         return 0;
@@ -1532,14 +1595,15 @@ int NativeStitchSource::KeepNextPair(orbiscore::FramePts& pts) {
 }
 
 bool NativeStitchSource::RenderKeptViews(int handle, int canvasW, int canvasH,
-                                         const std::vector<ViewRect>& views, const float stab[9],
-                                         uint32_t clearRgba, std::vector<uint8_t>& rgba) {
+                                         const std::vector<ViewRect> &views, const float stab[9],
+                                         uint32_t clearRgba, std::vector<uint8_t> &rgba)
+{
     const auto it = kept_.find(handle);
     if (it == kept_.end()) {
         last_error_ = "RenderKeptViews without that kept pair";
         return false;
     }
-    HeldPair& h = *it->second;
+    HeldPair &h = *it->second;
     std::vector<render::VulkanFisheyeStitcher::ViewRect> vr(views.size());
     for (size_t i = 0; i < views.size(); ++i) {
         vr[i].pose = views[i].pose;
@@ -1553,8 +1617,8 @@ bool NativeStitchSource::RenderKeptViews(int handle, int canvasW, int canvasH,
     render::VulkanLensInput in0 = toRenderInput(lf0), in1 = toRenderInput(lf1);
     render::VulkanLensOutcome oc0 = asIs(in0), oc1 = asIs(in1);
     std::string gerr;
-    const bool ok = gpu_->renderViewsVk(in0, in1, h.params, canvasW, canvasH, vr, stab,
-                                        clearRgba, rgba, &oc0, &oc1, gerr);
+    const bool ok = gpu_->renderViewsVk(in0, in1, h.params, canvasW, canvasH, vr, stab, clearRgba,
+                                        rgba, &oc0, &oc1, gerr);
     vdec_->unlockPair(h.f0, h.f1, toResult(oc0), toResult(oc1));
     if (ok) {
         copyGpuTiming();
@@ -1564,7 +1628,8 @@ bool NativeStitchSource::RenderKeptViews(int handle, int canvasW, int canvasH,
     return false;
 }
 
-void NativeStitchSource::ReleaseKeptPair(int handle) {
+void NativeStitchSource::ReleaseKeptPair(int handle)
+{
     const auto it = kept_.find(handle);
     if (it == kept_.end())
         return;
@@ -1575,11 +1640,13 @@ void NativeStitchSource::ReleaseKeptPair(int handle) {
         held_ = 0;
 }
 
-size_t NativeStitchSource::KeptPairBytes() const {
+size_t NativeStitchSource::KeptPairBytes() const
+{
     return vdec_ ? static_cast<size_t>(vdec_->pairPictureBytes()) : 0;
 }
 
-bool NativeStitchSource::HoldNextPair(orbiscore::FramePts& pts) {
+bool NativeStitchSource::HoldNextPair(orbiscore::FramePts &pts)
+{
     ReleaseHeldPair();
     held_ = KeepNextPair(pts);
     if (!held_ && last_error_ == "KeepNextPair without the fused view path")
@@ -1587,9 +1654,10 @@ bool NativeStitchSource::HoldNextPair(orbiscore::FramePts& pts) {
     return held_ != 0;
 }
 
-bool NativeStitchSource::RenderHeldViews(int canvasW, int canvasH, const std::vector<ViewRect>& views,
-                                         const float stab[9], uint32_t clearRgba,
-                                         std::vector<uint8_t>& rgba) {
+bool NativeStitchSource::RenderHeldViews(int canvasW, int canvasH,
+                                         const std::vector<ViewRect> &views, const float stab[9],
+                                         uint32_t clearRgba, std::vector<uint8_t> &rgba)
+{
     if (!held_) {
         last_error_ = "RenderHeldViews without a held pair";
         return false;
@@ -1597,21 +1665,25 @@ bool NativeStitchSource::RenderHeldViews(int canvasW, int canvasH, const std::ve
     return RenderKeptViews(held_, canvasW, canvasH, views, stab, clearRgba, rgba);
 }
 
-void NativeStitchSource::ReleaseHeldPair() {
+void NativeStitchSource::ReleaseHeldPair()
+{
     if (held_)
         ReleaseKeptPair(held_);
 }
 
-bool NativeStitchSource::LensFramesAvailable() const {
+bool NativeStitchSource::LensFramesAvailable() const
+{
     return vdec_ && gpu_ && gpu_->lensExportReady() && !std::getenv("ORBIS_PLAYBACK_EQUIRECT");
 }
 
-void NativeStitchSource::TrimLensFrames() {
+void NativeStitchSource::TrimLensFrames()
+{
     if (gpu_)
         gpu_->trimLensRing();
 }
 
-bool NativeStitchSource::ReleaseGpu() {
+bool NativeStitchSource::ReleaseGpu()
+{
     // A clip that fell back to the CPU holds nothing there, but is let go
     // too: ResumeGpu tries the GPU again.
     if (gpu_released_ || !kept_.empty() || (!vdec_ && !gpu_ && !gpu_fallback_.any()))
@@ -1628,22 +1700,23 @@ bool NativeStitchSource::ReleaseGpu() {
     return true;
 }
 
-bool NativeStitchSource::ResumeGpu() {
+bool NativeStitchSource::ResumeGpu()
+{
     if (!gpu_released_)
         return true;
     const auto t0 = std::chrono::steady_clock::now();
     if (!openDecode())
         return false; // still released: a later call tries again
     gpu_released_ = false;
-    core::log::Info("[NativeStitchSource] back on the %s in %.0f ms: %s\n",
-                    AllGpu() ? "GPU" : "CPU",
-                    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
-                        .count(),
-                    clip_path_.c_str());
+    core::log::Info(
+        "[NativeStitchSource] back on the %s in %.0f ms: %s\n", AllGpu() ? "GPU" : "CPU",
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count(),
+        clip_path_.c_str());
     return true;
 }
 
-bool NativeStitchSource::resumeForRead() {
+bool NativeStitchSource::resumeForRead()
+{
     if (!ResumeGpu())
         return false;
     if (!resume_seek_)
@@ -1655,7 +1728,8 @@ bool NativeStitchSource::resumeForRead() {
     return seekFromUs(resume_from_us_);
 }
 
-bool NativeStitchSource::ReadLensFrame(render::LensFrame& out) {
+bool NativeStitchSource::ReadLensFrame(render::LensFrame &out)
+{
     blur_refused_ = false;
     ReleaseHeldPair(); // a held frame goes before the decoder moves on
     if (!resumeForRead())
@@ -1664,8 +1738,8 @@ bool NativeStitchSource::ReadLensFrame(render::LensFrame& out) {
         last_error_ = "ReadLensFrame without the all-GPU lens export path";
         return false;
     }
-    AVFrame* f0 = nullptr;
-    AVFrame* f1 = nullptr;
+    AVFrame *f0 = nullptr;
+    AVFrame *f1 = nullptr;
     orbiscore::FramePts pts;
     std::string err;
     const auto t0 = std::chrono::steady_clock::now();
@@ -1713,9 +1787,10 @@ bool NativeStitchSource::ReadLensFrame(render::LensFrame& out) {
     return true;
 }
 
-Frame NativeStitchSource::readCpuDecode() {
-    orbiscore::Image& a = cpu_lens_[0];
-    orbiscore::Image& b = cpu_lens_[1];
+Frame NativeStitchSource::readCpuDecode()
+{
+    orbiscore::Image &a = cpu_lens_[0];
+    orbiscore::Image &b = cpu_lens_[1];
     orbiscore::FramePts pts;
     std::string err;
     if (!readPairCpu(a, b, &pts, err)) {
@@ -1733,19 +1808,19 @@ Frame NativeStitchSource::readCpuDecode() {
     // lenses to run the GPU pass on).
     if (params_.depthSeam) {
         const auto t0 = std::chrono::steady_clock::now();
-        seamStateFor(pts.ms, [&](const float* q) { // as the GPU path
+        seamStateFor(pts.ms, [&](const float *q) { // as the GPU path
             if (scrub)
                 return false;
             orbiscore::MeasureSeamCutStats(*stitcher_, a, b, q, *cut_stats_);
             orbiscore::MeasureSeamCosts(*stitcher_, a, b, *seam_costs_);
             return true;
         });
-        last_timing_.seamMs = std::chrono::duration<double, std::milli>(
-                                  std::chrono::steady_clock::now() - t0)
-                                  .count();
+        last_timing_.seamMs =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+                .count();
     }
-    const float* seamQ = params_.depthSeam ? seam_state_.q : nullptr;
-    const orbiscore::SeamBlend* blend = params_.depthSeam ? &seam_state_.blend : nullptr;
+    const float *seamQ = params_.depthSeam ? seam_state_.q : nullptr;
+    const orbiscore::SeamBlend *blend = params_.depthSeam ? &seam_state_.blend : nullptr;
     // The seam colour blend: the lenses' colour in the overlap at the
     // template's geometry, as the GPU path.
     orbiscore::StitchGpuParams p = paramsAt(pts);
@@ -1758,9 +1833,9 @@ Frame NativeStitchSource::readCpuDecode() {
             orbiscore::MeasureSeamCutStats(*stitcher_, a, b, none, *cut_stats_);
             return true;
         });
-        last_timing_.seamMs = std::chrono::duration<double, std::milli>(
-                                  std::chrono::steady_clock::now() - t0)
-                                  .count();
+        last_timing_.seamMs =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+                .count();
     }
     // The seam flow: with the GPU stitch measured in its submission (below),
     // else its strips and flow on the CPU too.
@@ -1773,10 +1848,10 @@ Frame NativeStitchSource::readCpuDecode() {
             orbiscore::MeasureSeamFlowStrips(*stitcher_, seam_flow_grid_, a, b, *seam_flow_strips_);
             addSeamFlow();
             // On top of the seam colour blend's time when it measured this frame.
-            last_timing_.seamMs = (seam_colour_on_ ? last_timing_.seamMs : 0.0) +
-                                  std::chrono::duration<double, std::milli>(
-                                      std::chrono::steady_clock::now() - t0)
-                                      .count();
+            last_timing_.seamMs =
+                (seam_colour_on_ ? last_timing_.seamMs : 0.0) +
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+                    .count();
         }
         p.seamFlow = seam_flow_field_;
         // With the colour blend, the fade between the lenses from its frames
@@ -1833,13 +1908,15 @@ Frame NativeStitchSource::readCpuDecode() {
         cube_->renderEquirect(a, b, eq);
         return ToRgbaFrame(eq, pts);
     }
-    stitcher_->renderEquirect(a, b, eq, seamQ, blend, p.blur.data(), static_cast<int>(p.blur.size()),
+    stitcher_->renderEquirect(a, b, eq, seamQ, blend, p.blur.data(),
+                              static_cast<int>(p.blur.size()),
                               p.seamColourActive ? &p.seamColour[0][0] : nullptr, p.seamFlow.get(),
                               p.seamColourActive ? &p.seamVeil[0][0] : nullptr);
     return ToRgbaFrame(eq, pts);
 }
 
-Frame NativeStitchSource::ReadFrame() {
+Frame NativeStitchSource::ReadFrame()
+{
     blur_refused_ = false;
     if (!resumeForRead())
         return Frame{};
@@ -1851,14 +1928,13 @@ Frame NativeStitchSource::ReadFrame() {
     return Frame{};
 }
 
-Frame NativeStitchSource::GetFrame(int64_t timestamp_ms) {
+Frame NativeStitchSource::GetFrame(int64_t timestamp_ms)
+{
     if (!SeekTo(timestamp_ms))
         return Frame{};
     return ReadFrame();
 }
 
-std::unique_ptr<IStitchSource> MakeStitchSource() {
-    return std::make_unique<NativeStitchSource>();
-}
+std::unique_ptr<IStitchSource> MakeStitchSource() { return std::make_unique<NativeStitchSource>(); }
 
 } // namespace stitch

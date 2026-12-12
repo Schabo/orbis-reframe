@@ -29,7 +29,8 @@ QString clean(const QString &path)
 } // namespace
 
 ProjectLibrary::ProjectLibrary(const QString &listFile)
-    : m_listFile(listFile), m_projectsFolder(standardProjectsFolder())
+    : m_listFile(listFile)
+    , m_projectsFolder(standardProjectsFolder())
 {
 }
 
@@ -58,7 +59,8 @@ void ProjectLibrary::load()
     const QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
     if (root.value(QLatin1String("format")).toString() != QLatin1String(kFormatTag))
         return;
-    if (const QString folder = root.value(QLatin1String("projectsFolder")).toString(); !folder.isEmpty())
+    if (const QString folder = root.value(QLatin1String("projectsFolder")).toString();
+        !folder.isEmpty())
         m_projectsFolder = folder;
     for (const QJsonValue &v : root.value(QLatin1String("projects")).toArray()) {
         const QJsonObject o = v.toObject();
@@ -80,9 +82,9 @@ bool ProjectLibrary::save(QString *error) const
 {
     QJsonArray projects;
     for (const Entry &e : m_listed)
-        projects.append(QJsonObject{{QStringLiteral("path"), e.path},
-                                    {QStringLiteral("lastOpened"),
-                                     e.lastOpened.toString(Qt::ISODateWithMs)}});
+        projects.append(
+            QJsonObject{{QStringLiteral("path"), e.path},
+                        {QStringLiteral("lastOpened"), e.lastOpened.toString(Qt::ISODateWithMs)}});
     QJsonObject root{{QStringLiteral("format"), QLatin1String(kFormatTag)},
                      {QStringLiteral("version"), kFormatVersion},
                      {QStringLiteral("projects"), projects}};
@@ -93,8 +95,7 @@ bool ProjectLibrary::save(QString *error) const
 
     QDir().mkpath(QFileInfo(m_listFile).absolutePath());
     QSaveFile f(m_listFile);
-    if (!f.open(QIODevice::WriteOnly) ||
-        f.write(QJsonDocument(root).toJson()) < 0 || !f.commit()) {
+    if (!f.open(QIODevice::WriteOnly) || f.write(QJsonDocument(root).toJson()) < 0 || !f.commit()) {
         if (error)
             *error = QStringLiteral("Cannot write %1: %2").arg(m_listFile, f.errorString());
         return false;

@@ -20,8 +20,8 @@ ClipFileFacts readFacts(const ClipProbeFn &probe, const QString &path)
 {
     stitch::ClipProbe p;
     std::string err;
-    const bool ok = probe ? probe(path.toStdString(), p, err)
-                          : stitch::ProbeClip(path.toStdString(), p, err);
+    const bool ok =
+        probe ? probe(path.toStdString(), p, err) : stitch::ProbeClip(path.toStdString(), p, err);
     // A file that can't be read doesn't play either; leave its choices
     // open rather than read it again on every look.
     return ok ? ClipFileFacts::fromProbe(p) : ClipFileFacts{};
@@ -30,7 +30,8 @@ ClipFileFacts readFacts(const ClipProbeFn &probe, const QString &path)
 } // namespace
 
 ClipFactsCache::ClipFactsCache(ClipProbeFn probe, QObject *parent)
-    : QObject(parent), m_probe(std::move(probe))
+    : QObject(parent)
+    , m_probe(std::move(probe))
 {
     m_pool.setMaxThreadCount(1); // a trailer read each; the files share a disk
 }

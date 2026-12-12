@@ -4,9 +4,6 @@
 
 namespace core::version {
 
-const char* string()
-{
-    return ORBIS_VERSION_STRING;
-}
+const char *string() { return ORBIS_VERSION_STRING; }
 
 } // namespace core::version

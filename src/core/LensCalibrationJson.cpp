@@ -8,7 +8,7 @@ namespace {
 
 constexpr int kVersion = 1;
 
-json LensToJson(const orbiscore::LensCalibExt& e)
+json LensToJson(const orbiscore::LensCalibExt &e)
 {
     return json{
         {"xi", e.xi},
@@ -29,7 +29,7 @@ json LensToJson(const orbiscore::LensCalibExt& e)
     };
 }
 
-template <size_t N> bool Array(const json& j, const char* key, double (&out)[N])
+template <size_t N> bool Array(const json &j, const char *key, double (&out)[N])
 {
     const auto it = j.find(key);
     if (it == j.end() || !it->is_array() || it->size() != N)
@@ -42,7 +42,7 @@ template <size_t N> bool Array(const json& j, const char* key, double (&out)[N])
     return true;
 }
 
-bool Number(const json& j, const char* key, double& out)
+bool Number(const json &j, const char *key, double &out)
 {
     const auto it = j.find(key);
     if (it == j.end() || !it->is_number())
@@ -51,7 +51,7 @@ bool Number(const json& j, const char* key, double& out)
     return true;
 }
 
-bool LensFromJson(const json& j, orbiscore::LensCalibExt& e)
+bool LensFromJson(const json &j, orbiscore::LensCalibExt &e)
 {
     if (!j.is_object())
         return false;
@@ -74,17 +74,20 @@ bool LensFromJson(const json& j, orbiscore::LensCalibExt& e)
 
 } // namespace
 
-const char* GuardName(int lensGuard)
+const char *GuardName(int lensGuard)
 {
     switch (lensGuard) {
-    case 0: return "none";
-    case 1: return "standard";
-    case 2: return "premium";
+    case 0:
+        return "none";
+    case 1:
+        return "standard";
+    case 2:
+        return "premium";
     }
     return "unknown";
 }
 
-int GuardFromName(const std::string& name)
+int GuardFromName(const std::string &name)
 {
     if (name == "none")
         return 0;
@@ -95,7 +98,7 @@ int GuardFromName(const std::string& name)
     return -1;
 }
 
-json ToJson(const stitch::LensCalibration& c)
+json ToJson(const stitch::LensCalibration &c)
 {
     return json{
         {"version", kVersion},
@@ -112,7 +115,7 @@ json ToJson(const stitch::LensCalibration& c)
     };
 }
 
-std::optional<stitch::LensCalibration> FromJson(const json& j)
+std::optional<stitch::LensCalibration> FromJson(const json &j)
 {
     if (!j.is_object() || j.value("version", 0) != kVersion)
         return std::nullopt;
@@ -126,11 +129,11 @@ std::optional<stitch::LensCalibration> FromJson(const json& j)
     if (fit == j.end() || !fit->is_object() || !Array(*fit, "rmsPx", c.rmsPx) ||
         !Number(*fit, "transferDeg", c.transferDeg) || !Array(*fit, "coverageDeg", c.coverageDeg))
         return std::nullopt;
-    for (const char* key : {"lenses", "fileLenses"}) {
+    for (const char *key : {"lenses", "fileLenses"}) {
         const auto it = j.find(key);
         if (it == j.end() || !it->is_array() || it->size() != 2)
             return std::nullopt;
-        auto& dst = std::string(key) == "lenses" ? c.lenses : c.fileLenses;
+        auto &dst = std::string(key) == "lenses" ? c.lenses : c.fileLenses;
         for (int i = 0; i < 2; ++i)
             if (!LensFromJson((*it)[i], dst[i]))
                 return std::nullopt;

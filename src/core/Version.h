@@ -6,6 +6,6 @@
 // changes (cmake/GitVersion.cmake).
 namespace core::version {
 
-const char* string();
+const char *string();
 
 } // namespace core::version

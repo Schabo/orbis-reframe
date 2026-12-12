@@ -9,9 +9,9 @@
 
 namespace camera::report {
 
-std::string Hex(const uint8_t* p, size_t n, size_t cap)
+std::string Hex(const uint8_t *p, size_t n, size_t cap)
 {
-    static const char* const digits = "0123456789abcdef";
+    static const char *const digits = "0123456789abcdef";
     std::string s;
     const size_t m = std::min(n, cap);
     s.reserve(m * 2 + 3);
@@ -24,7 +24,7 @@ std::string Hex(const uint8_t* p, size_t n, size_t cap)
     return s;
 }
 
-nlohmann::ordered_json BytesJson(const std::vector<uint8_t>& b, size_t cap)
+nlohmann::ordered_json BytesJson(const std::vector<uint8_t> &b, size_t cap)
 {
     if (orbiscore::IsPrintableText(b) && b.size() <= 4 * cap)
         return {{"text", std::string(b.begin(), b.end())}};
@@ -32,7 +32,7 @@ nlohmann::ordered_json BytesJson(const std::vector<uint8_t>& b, size_t cap)
 }
 
 // SHA-256 (FIPS 180-4), for the serial's hash; nothing else here needs one.
-std::string Sha256Hex(const std::string& data)
+std::string Sha256Hex(const std::string &data)
 {
     static const uint32_t k[64] = {
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
@@ -98,21 +98,21 @@ std::string Sha256Hex(const std::string& data)
     return Hex(out.data(), out.size(), out.size());
 }
 
-nlohmann::ordered_json SerialJson(const std::string& serial)
+nlohmann::ordered_json SerialJson(const std::string &serial)
 {
     return {{"length", serial.size()}, {"sha256", Sha256Hex(serial).substr(0, 16)}};
 }
 
 namespace {
 
-double asDouble(const std::vector<uint8_t>& b)
+double asDouble(const std::vector<uint8_t> &b)
 {
     double d = 0;
     std::memcpy(&d, b.data(), 8);
     return d;
 }
 
-uint64_t asU64(const std::vector<uint8_t>& b)
+uint64_t asU64(const std::vector<uint8_t> &b)
 {
     uint64_t v = 0;
     std::memcpy(&v, b.data(), 8);
@@ -144,14 +144,14 @@ bool looksLikePosition(double lat, double lon)
            !fewDecimals(lon) && (std::fabs(lat) > 0.5 || std::fabs(lon) > 0.5);
 }
 
-const char* maskName(ProtobufMask::Kind k)
+const char *maskName(ProtobufMask::Kind k)
 {
     return k == ProtobufMask::Position ? "a position" : "an altitude";
 }
 
-void collectText(const std::vector<orbiscore::ProtobufField>& fields, std::vector<std::string>* out)
+void collectText(const std::vector<orbiscore::ProtobufField> &fields, std::vector<std::string> *out)
 {
-    for (const auto& f : fields) {
+    for (const auto &f : fields) {
         if (f.isText)
             out->emplace_back(f.bytes.begin(), f.bytes.end());
         else if (f.isMessage)
@@ -159,25 +159,25 @@ void collectText(const std::vector<orbiscore::ProtobufField>& fields, std::vecto
     }
 }
 
-nlohmann::ordered_json fieldsJson(const std::vector<orbiscore::ProtobufField>& fields,
-                          const std::vector<ProtobufMask>& masks, std::vector<uint32_t>& path,
-                          std::vector<std::string>* serials)
+nlohmann::ordered_json fieldsJson(const std::vector<orbiscore::ProtobufField> &fields,
+                                  const std::vector<ProtobufMask> &masks,
+                                  std::vector<uint32_t> &path, std::vector<std::string> *serials)
 {
     // Neighbouring doubles that read as a position, by field number.
     std::vector<uint32_t> positional;
-    for (const auto& a : fields)
-        for (const auto& b : fields)
+    for (const auto &a : fields)
+        for (const auto &b : fields)
             if (a.wireType == 1 && b.wireType == 1 && b.number == a.number + 1 &&
                 looksLikePosition(asDouble(a.bytes), asDouble(b.bytes))) {
                 positional.push_back(a.number);
                 positional.push_back(b.number);
             }
     nlohmann::ordered_json out = nlohmann::ordered_json::array();
-    for (const auto& f : fields) {
+    for (const auto &f : fields) {
         path.push_back(f.number);
         nlohmann::ordered_json j = {{"field", f.number}};
-        const ProtobufMask* mask = nullptr;
-        for (const ProtobufMask& m : masks)
+        const ProtobufMask *mask = nullptr;
+        for (const ProtobufMask &m : masks)
             if (m.path == path)
                 mask = &m;
         if (mask && mask->kind == ProtobufMask::Serial) {
@@ -187,7 +187,7 @@ nlohmann::ordered_json fieldsJson(const std::vector<orbiscore::ProtobufField>& f
             else if (f.isMessage) {
                 std::vector<std::string> inner;
                 collectText(f.message, &inner);
-                for (const std::string& t : inner)
+                for (const std::string &t : inner)
                     text += t;
                 if (serials)
                     serials->insert(serials->end(), inner.begin(), inner.end());
@@ -236,32 +236,34 @@ nlohmann::ordered_json fieldsJson(const std::vector<orbiscore::ProtobufField>& f
 
 } // namespace
 
-nlohmann::ordered_json ProtobufJson(const std::vector<orbiscore::ProtobufField>& fields,
-                            const std::vector<ProtobufMask>& masks, std::vector<std::string>* serials)
+nlohmann::ordered_json ProtobufJson(const std::vector<orbiscore::ProtobufField> &fields,
+                                    const std::vector<ProtobufMask> &masks,
+                                    std::vector<std::string> *serials)
 {
     std::vector<uint32_t> path;
     return fieldsJson(fields, masks, path, serials);
 }
 
-nlohmann::ordered_json ProtobufJson(const std::vector<uint8_t>& b, const std::vector<ProtobufMask>& masks,
-                            std::vector<std::string>* serials)
+nlohmann::ordered_json ProtobufJson(const std::vector<uint8_t> &b,
+                                    const std::vector<ProtobufMask> &masks,
+                                    std::vector<std::string> *serials)
 {
     if (const auto fields = orbiscore::DecodeProtobuf(b))
         return ProtobufJson(*fields, masks, serials);
     return BytesJson(b);
 }
 
-std::string FileName(const std::string& path)
+std::string FileName(const std::string &path)
 {
     return std::filesystem::path(path).filename().string();
 }
 
-std::string WithoutFolders(const std::string& text, const std::vector<std::string>& folders)
+std::string WithoutFolders(const std::string &text, const std::vector<std::string> &folders)
 {
     std::string s = text;
     std::vector<std::string> longestFirst = folders;
     std::sort(longestFirst.begin(), longestFirst.end(),
-              [](const std::string& a, const std::string& b) { return a.size() > b.size(); });
+              [](const std::string &a, const std::string &b) { return a.size() > b.size(); });
     for (std::string f : longestFirst) {
         if (f.empty())
             continue;

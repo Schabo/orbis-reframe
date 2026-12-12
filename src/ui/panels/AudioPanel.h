@@ -68,8 +68,8 @@ private:
     AudioClipState m_state;
     QLabel *m_clipName = nullptr;
     QComboBox *m_noiseMode = nullptr;
-    int m_lastNoiseIndex = 0; // to go back to when a voice mode can't run
-    QLabel *m_noiseWarning = nullptr; // the clip's voice mode can't run here
+    int m_lastNoiseIndex = 0;           // to go back to when a voice mode can't run
+    QLabel *m_noiseWarning = nullptr;   // the clip's voice mode can't run here
     QSlider *m_noiseStrength = nullptr; // percent
     QLabel *m_noiseStrengthValue = nullptr;
     QSlider *m_trackGain = nullptr;
@@ -87,8 +87,8 @@ private:
 // The Audio tab: the audio clip selected on the timeline, or else every
 // audio clip linked to the selected overlay clip, or to the video clip
 // that's selected or under the playhead (its camera mic, its external mic,
-// ...: neither has sound of its own) -- one AudioClipSection each, top to bottom in track order. With none,
-// a greyed placeholder section says what to select.
+// ...: neither has sound of its own) -- one AudioClipSection each, top to bottom in track order.
+// With none, a greyed placeholder section says what to select.
 //
 // Not a widget itself: it fills the sidebar's Audio page (attach()) and
 // rebuilds its sections only when the set of clips changes -- otherwise it
@@ -119,8 +119,8 @@ public:
     QString scope() const;
 
 signals:
-    void audioClipEdited(int clipId, double gainDb, bool muted, qint64 fadeInMs,
-                         qint64 fadeOutMs, qint64 startMs);
+    void audioClipEdited(int clipId, double gainDb, bool muted, qint64 fadeInMs, qint64 fadeOutMs,
+                         qint64 startMs);
     void noiseEdited(int clipId, const orbiscore::NoiseReduction &noise);
     void trackLevelEdited(int trackId, double gainDb, bool muted);
 

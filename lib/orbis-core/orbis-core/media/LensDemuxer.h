@@ -52,14 +52,14 @@ namespace orbiscore {
 
 // The keyframe of `stream` nearest `timestampMs`, in ms as a read reports
 // its frame (MsOfUs; see FisheyeDemux::nearestKeyframeMs).
-int64_t NearestKeyframeMs(AVFormatContext* fmt, int stream, int64_t timestampMs);
+int64_t NearestKeyframeMs(AVFormatContext *fmt, int stream, int64_t timestampMs);
 // The keyframes of `stream` at or before / at or after `timestampMs`, in ms
 // as NearestKeyframeMs; -1 where the index has none.
-void KeyframesAroundMs(AVFormatContext* fmt, int stream, int64_t timestampMs, int64_t& before,
-                       int64_t& after);
+void KeyframesAroundMs(AVFormatContext *fmt, int stream, int64_t timestampMs, int64_t &before,
+                       int64_t &after);
 // The last keyframe of `stream` at or before `timestampMs`, in seconds; -1 if
 // the index has none (unknown).
-double KeyframeAtOrBeforeSec(AVFormatContext* fmt, int stream, int64_t timestampMs);
+double KeyframeAtOrBeforeSec(AVFormatContext *fmt, int stream, int64_t timestampMs);
 
 struct InsvStreamInfo {
     int width = 0;
@@ -83,28 +83,28 @@ class LensDemuxer {
 public:
     // Called per video stream between avcodec_parameters_to_context and
     // avcodec_open2, to set the decoder up. False (with `err` set) fails open().
-    using DecoderSetup =
-        std::function<bool(const AVStream* st, const AVCodec* dec, AVCodecContext* ctx, std::string& err)>;
+    using DecoderSetup = std::function<bool(const AVStream *st, const AVCodec *dec,
+                                            AVCodecContext *ctx, std::string &err)>;
 
     LensDemuxer(); // in the .cpp, where StillsAhead is whole
     ~LensDemuxer();
-    LensDemuxer(const LensDemuxer&) = delete;
-    LensDemuxer& operator=(const LensDemuxer&) = delete;
+    LensDemuxer(const LensDemuxer &) = delete;
+    LensDemuxer &operator=(const LensDemuxer &) = delete;
 
     // Opens `path` and a decoder per video stream, each a lens. False with
     // `err` set on failure, or if there is no video stream.
-    bool open(const std::string& path, const DecoderSetup& setup, std::string& err);
+    bool open(const std::string &path, const DecoderSetup &setup, std::string &err);
     // Opens a decoder for each of `lenses`, in that order, and each file they
     // name once. False with `err` set on failure (naming the file when it
     // isn't lens 0's), or if `lenses` is empty.
-    bool open(const std::vector<LensSource>& lenses, const DecoderSetup& setup, std::string& err);
+    bool open(const std::vector<LensSource> &lenses, const DecoderSetup &setup, std::string &err);
     // Opens a clip in parts, in time order: the decoders as for the first
     // part's lenses, which every other part's must match (the same codec,
     // picture and time base). lens()'s length is then the whole clip's. The
     // first and the last part are opened and checked here; any other when a
     // seek or a read first reaches it, which then fails as open() would
     // (the part and file named) if it doesn't open or match.
-    bool open(const std::vector<ClipPart>& parts, const DecoderSetup& setup, std::string& err);
+    bool open(const std::vector<ClipPart> &parts, const DecoderSetup &setup, std::string &err);
     // The most files kept open at once (more when one part has more), the
     // stills' read-ahead's own besides.
     static constexpr int kMaxOpenFiles = 8;
@@ -114,7 +114,7 @@ public:
 
     int lensCount() const { return m_shared ? 2 : static_cast<int>(m_dec.size()); }
     // The lens's stream: with both lenses in one stream, the same for both.
-    const InsvStreamInfo& lens(int i) const { return m_lenses.at(decoderOf(i)); }
+    const InsvStreamInfo &lens(int i) const { return m_lenses.at(decoderOf(i)); }
     // The bytes a pair's decoded pictures hold: both lenses in one stream
     // share one picture.
     int64_t pairPictureBytes() const;
@@ -127,14 +127,14 @@ public:
     // are dropped, and every read fails with the seek's error until a seek
     // works -- with a file per lens, one file may have moved and the other
     // not, so nothing read on would be a pair.
-    bool seekTo(int64_t timestampMs, std::string& err);
+    bool seekTo(int64_t timestampMs, std::string &err);
     // The same to the microsecond: the next read returns the first frame
     // whose exact time (FramePts::us) is `fromUs` or later. Past a frame
     // read: seekToUs(its us + 1).
-    bool seekToUs(int64_t fromUs, std::string& err);
+    bool seekToUs(int64_t fromUs, std::string &err);
     // Lens 0's index; see orbiscore::NearestKeyframeMs / KeyframesAroundMs.
     int64_t nearestKeyframeMs(int64_t timestampMs) const;
-    void keyframesAroundMs(int64_t timestampMs, int64_t& before, int64_t& after) const;
+    void keyframesAroundMs(int64_t timestampMs, int64_t &before, int64_t &after) const;
 
     // The next lens-0 / lens-1 frame pair in play order; the caller owns both
     // (av_frame_free). The lenses are paired by time: two frames less than
@@ -144,15 +144,15 @@ public:
     // `err` empty at end of stream, `err` set on a read or decode error
     // (the file and time in it); a read after an error carries on from
     // where it failed. Needs 2 lenses.
-    bool readNextPair(AVFrame*& out0, AVFrame*& out1, FramePts* pts, std::string& err);
+    bool readNextPair(AVFrame *&out0, AVFrame *&out1, FramePts *pts, std::string &err);
     // The next frame of `lens` alone, for a single-stream file; the caller
     // owns it. False as readNextPair.
-    bool readNextFrame(int lens, AVFrame*& out, std::string& err);
+    bool readNextFrame(int lens, AVFrame *&out, std::string &err);
     // Lens `lens`'s next frame without consuming it: the next read still hands
     // it out. For reading the decoded frames' properties before the first
     // read. Null at end of stream or on error (then `err`, if given, says
     // why; empty at end of stream).
-    AVFrame* peekFrame(int lens, std::string* err = nullptr);
+    AVFrame *peekFrame(int lens, std::string *err = nullptr);
 
 private:
     // The decoder lens `i` is read with: 0 for both of a shared pair.
@@ -179,7 +179,7 @@ private:
     // open few (kMaxOpenFiles); `lastUse` orders them for that.
     struct Input {
         std::string path;
-        AVFormatContext* fmt = nullptr;
+        AVFormatContext *fmt = nullptr;
         bool drainStarted = false; // read to its end, its decoders took the flush
         uint64_t lastUse = 0;
     };
@@ -189,55 +189,55 @@ private:
     // The input for `path`, opened now if it isn't (again), as `format` if
     // given, else as FFmpeg finds it; -1 with `err` set. Closes inputs over
     // kMaxOpenFiles, but not the part being read's or `keep`'s.
-    int openInput(const std::string& path, std::string& err, const Part* keep = nullptr,
-                  const AVInputFormat* format = nullptr) const;
+    int openInput(const std::string &path, std::string &err, const Part *keep = nullptr,
+                  const AVInputFormat *format = nullptr) const;
     // Closes the least recently used inputs over kMaxOpenFiles, but not the
     // part being read's, `keep`'s or input `also`.
-    void closeSpareInputs(const Part* keep, int also) const;
+    void closeSpareInputs(const Part *keep, int also) const;
     // A decoder for stream `streamIndex` of input `input`, as the next lens.
-    bool addLens(int input, int streamIndex, const DecoderSetup& setup, std::string& err);
-    bool finishOpen(std::string& err);
+    bool addLens(int input, int streamIndex, const DecoderSetup &setup, std::string &err);
+    bool finishOpen(std::string &err);
     // Opens `part`'s files and the stream each lens names; with `setup` a
     // decoder per lens (the first part), else checked against the decoders'
     // streams. On failure `failedPath` is the file it was at.
-    bool openPart(Part& part, const DecoderSetup* setup, std::string& failedPath,
-                  std::string& err) const;
+    bool openPart(Part &part, const DecoderSetup *setup, std::string &failedPath,
+                  std::string &err) const;
     // Part `part` opened (again, if its files were closed), for reading or
     // its index; false with `err` set as open() would have it.
-    bool ensurePart(size_t part, std::string& err) const;
+    bool ensurePart(size_t part, std::string &err) const;
     size_t partAt(int64_t timestampMs) const;
     size_t partAtUs(int64_t us) const;
     void usePart(size_t part);
     // At the current part's end: on into the next part's files. False when
     // there is none (or on error, `err` set).
-    bool nextPart(std::string& err);
+    bool nextPart(std::string &err);
     // Lens 0's keyframes of part `part` at or before / after clip time
     // `timestampMs`, in clip µs; kNoKeyframe where its index has none (a
     // still's one frame is one).
-    void partKeyframes(size_t part, int64_t timestampMs, int64_t& before, int64_t& after) const;
+    void partKeyframes(size_t part, int64_t timestampMs, int64_t &before, int64_t &after) const;
     // Around `timestampMs` across the parts: a part's last keyframe and the
     // next part's first count for a target near the join.
-    void keyframesAround(int64_t timestampMs, int64_t& before, int64_t& after) const;
-    AVStream* lensStream(int lens) const;
+    void keyframesAround(int64_t timestampMs, int64_t &before, int64_t &after) const;
+    AVStream *lensStream(int lens) const;
     int streamToLens(int input, int streamIndex) const;
     // Pulls the frames lens `lens`'s decoder has ready into m_fifo[lens].
     // False with `err` set on a decode error.
-    bool drainDecoder(int lens, std::string& err);
+    bool drainDecoder(int lens, std::string &err);
     // Hands `pkt` (null: the flush at the file's end) to lens `lens`'s
     // decoder, draining it first if it is full. False with `err` set if
     // the decoder refuses it.
-    bool sendPacket(int lens, const AVPacket* pkt, std::string& err);
+    bool sendPacket(int lens, const AVPacket *pkt, std::string &err);
     // " of <input's file>[ after <last frame read> ms]", for error messages.
     std::string where(int input) const;
     // Reads one packet of `input` into its decoders, or at the file's end
     // drains them. False with `err` set on a read or decode error: the end
     // of the file is not an error, and a read error doesn't end the file.
-    bool pumpOnce(int input, std::string& err);
-    void dropStale(int lens);                   // frames before the seek target
+    bool pumpOnce(int input, std::string &err);
+    void dropStale(int lens); // frames before the seek target
     // Drops `lens`'s next frame, which the other lens has no frame for (its
     // next is at `otherUs`); the first one per open() is logged.
     void dropUnpaired(int lens, int64_t otherUs);
-    AVFrame* popFront(int lens);
+    AVFrame *popFront(int lens);
 
     // A series of stills: decoded ahead on threads of their own (the class
     // comment). m_stillNext is the next part a read hands out (its size at
@@ -246,11 +246,11 @@ private:
     std::unique_ptr<StillsAhead> m_stillsAhead;
     DecoderSetup m_setup; // open()'s, for the read-ahead's decoders
     size_t m_stillNext = 0;
-    AVFrame* m_stillPeeked = nullptr;
+    AVFrame *m_stillPeeked = nullptr;
     // The next still, from the read-ahead (started here at first). False with
     // `err` empty at the end, set when the part can't be read (named as
     // ensurePart names it; the next read tries it again).
-    bool nextStill(AVFrame*& out, std::string& err);
+    bool nextStill(AVFrame *&out, std::string &err);
     // Opened as the clip needs them, from const keyframe lookups too: a
     // cache of the files, not the reading state.
     mutable std::vector<Input> m_inputs;
@@ -258,22 +258,22 @@ private:
     // The first part's container format, which every other part is opened
     // as: they're coded alike, and probing each again costs time (and, a
     // photo's large Exif ahead of its picture, a warning per file).
-    const AVInputFormat* m_partFormat = nullptr;
-    AVPacket* m_pkt = nullptr;
+    const AVInputFormat *m_partFormat = nullptr;
+    AVPacket *m_pkt = nullptr;
     mutable std::vector<Part> m_parts;
     size_t m_part = 0;                   // the part being read
     std::vector<int> m_lensInput;        // lens -> m_inputs index, in the current part
     std::vector<int> m_videoStreamIndex; // lens -> AVStream index in its input, likewise
     std::vector<InsvStreamInfo> m_lenses;
-    std::vector<AVCodecContext*> m_dec;       // lens -> persistent decoder
-    std::vector<std::deque<AVFrame*>> m_fifo; // lens -> decoded, not yet consumed
-    std::vector<char> m_streamEof;            // lens -> decoder drained (vector<bool> avoided)
+    std::vector<AVCodecContext *> m_dec;       // lens -> persistent decoder
+    std::vector<std::deque<AVFrame *>> m_fifo; // lens -> decoded, not yet consumed
+    std::vector<char> m_streamEof;             // lens -> decoder drained (vector<bool> avoided)
     static constexpr int64_t kNoTime = INT64_MIN;
-    int64_t m_seekFromUs = kNoTime;           // drop frames earlier than this
-    int64_t m_lastReadUs = kNoTime;           // time of the last frame (pair) read; none after open / a seek
-    std::string m_seekFailed;                 // the failed seek's error, until a seek works (seekTo)
-    bool m_shared = false;                    // two lenses, one stream: one decoder (decoderOf)
-    bool m_unpairedLogged = false;            // a frame without a partner was logged (dropUnpaired)
+    int64_t m_seekFromUs = kNoTime; // drop frames earlier than this
+    int64_t m_lastReadUs = kNoTime; // time of the last frame (pair) read; none after open / a seek
+    std::string m_seekFailed;       // the failed seek's error, until a seek works (seekTo)
+    bool m_shared = false;          // two lenses, one stream: one decoder (decoderOf)
+    bool m_unpairedLogged = false;  // a frame without a partner was logged (dropUnpaired)
 };
 
 } // namespace orbiscore

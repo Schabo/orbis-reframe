@@ -44,10 +44,7 @@ constexpr uint64_t kMiB = 1024 * 1024;
 
 using core::gpuMargin;
 
-double toMiB(uint64_t bytes)
-{
-    return double(bytes) / double(kMiB);
-}
+double toMiB(uint64_t bytes) { return double(bytes) / double(kMiB); }
 
 } // namespace
 
@@ -188,7 +185,7 @@ void PlaybackController::stopDecoder()
         m_decoder.join();
     invalidatePrefetch(); // a lent source back from its layer
     takeBackLentOut(true);
-    m_prefetch.reset();   // waits for a job still running
+    m_prefetch.reset(); // waits for a job still running
     for (const std::shared_ptr<LayerLease> &lease : m_lender->takeAsks())
         lease->decline();
     for (const std::shared_ptr<LayerLease> &lease : std::exchange(m_layerAsksLater, {}))
@@ -517,9 +514,8 @@ void PlaybackController::notePace(int clipId, bool playing, bool timed, double r
     // The time playback gives a frame: slower than 1x more, faster not less
     // -- a machine that can't fast-forward a clip isn't too slow for it.
     const double frameMs = 1000.0 / fps / std::min(m_decRate.load(), 1.0);
-    const double nowS = std::chrono::duration<double>(
-                            std::chrono::steady_clock::now().time_since_epoch())
-                            .count();
+    const double nowS =
+        std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
     if (m_pace.add(readMs, frameMs, nowS)) {
         m_behindOffered = true;
         core::log::Info("[playback] %s decodes slower than it plays\n", qPrintable(m_activePath));
@@ -644,39 +640,36 @@ void PlaybackController::launchPrefetch(int next, std::shared_ptr<LayerLease> le
         applySourceSettings(*p->src, p->path, clipId, handOver);
     const bool viewportLens = m_viewport && m_viewport->LensFramesSupported();
     Prefetch *job = p.get();
-    p->done = std::async(std::launch::async,
-                         [this, job, viewportLens, clipId, handOver, seg = np.seg,
-                          inMs = np.seg.inMs, config = openConfig(m_decPreviewConfig, np.seg)] {
-                             if (!job->src) {
-                                 auto src = makeSource(seg);
-                                 if (!src->Open(job->path.toStdString(), config)) {
-                                     if (job->lease)
-                                         job->lease->decline();
-                                     return; // the boundary opens it again and reports why
-                                 }
-                                 applySourceSettings(*src, job->path, clipId, handOver);
-                                 job->src = std::move(src);
-                             }
-                             if (job->lease) {
-                                 // The layer renders its view straight from
-                                 // the lenses (NativeStitchSource's fused pass).
-                                 const auto *native =
-                                     dynamic_cast<const stitch::NativeStitchSource *>(job->src.get());
-                                 job->lent = native && native->GpuViewAvailable() &&
-                                             job->src->SeekTo(job->lease->fromMs()) &&
-                                             job->lease->lend(job->src);
-                                 if (job->lent) {
-                                     job->opened = true;
-                                     return;
-                                 }
-                                 job->lease->decline(); // as before: the clip's first frame
-                             }
-                             job->src->SeekTo(inMs);
-                             job->got = readSourceFrame(*job->src,
-                                                        viewportLens && job->src->LensFramesAvailable(),
-                                                        job->frame, job->lens);
-                             job->opened = true;
-                         });
+    p->done = std::async(std::launch::async, [this, job, viewportLens, clipId, handOver,
+                                              seg = np.seg, inMs = np.seg.inMs,
+                                              config = openConfig(m_decPreviewConfig, np.seg)] {
+        if (!job->src) {
+            auto src = makeSource(seg);
+            if (!src->Open(job->path.toStdString(), config)) {
+                if (job->lease)
+                    job->lease->decline();
+                return; // the boundary opens it again and reports why
+            }
+            applySourceSettings(*src, job->path, clipId, handOver);
+            job->src = std::move(src);
+        }
+        if (job->lease) {
+            // The layer renders its view straight from
+            // the lenses (NativeStitchSource's fused pass).
+            const auto *native = dynamic_cast<const stitch::NativeStitchSource *>(job->src.get());
+            job->lent = native && native->GpuViewAvailable() &&
+                        job->src->SeekTo(job->lease->fromMs()) && job->lease->lend(job->src);
+            if (job->lent) {
+                job->opened = true;
+                return;
+            }
+            job->lease->decline(); // as before: the clip's first frame
+        }
+        job->src->SeekTo(inMs);
+        job->got = readSourceFrame(*job->src, viewportLens && job->src->LensFramesAvailable(),
+                                   job->frame, job->lens);
+        job->opened = true;
+    });
     m_prefetch = std::move(p);
 }
 
@@ -711,7 +704,7 @@ bool PlaybackController::takePrefetch(int next)
     }
     if (m_activeSource)
         m_activeSource->TrimLensFrames(); // as switchToSegment
-    m_srcCache[p->path] = p->src; // a jump within the file replaces the active one
+    m_srcCache[p->path] = p->src;         // a jump within the file replaces the active one
     m_activeSource = std::move(p->src);
     m_activePath = p->path;
     touchSourceLru(m_activePath);
@@ -750,7 +743,8 @@ void PlaybackController::serveLayerAsks(bool playing)
     }
 }
 
-PlaybackController::LayerAnswer PlaybackController::lendForLayer(const std::shared_ptr<LayerLease> &lease)
+PlaybackController::LayerAnswer
+PlaybackController::lendForLayer(const std::shared_ptr<LayerLease> &lease)
 {
     const int next = m_decSegIndex + 1;
     if (!lease->asked() || m_decSegIndex < 0 || next >= m_decPlaced.size())
@@ -771,8 +765,8 @@ PlaybackController::LayerAnswer PlaybackController::lendForLayer(const std::shar
     // The clip after the cut, the layer's frames lead up to its trim-in.
     const Segment &seg = m_decPlaced[next].seg;
     if (seg.clipId != lease->clipId() || std::llabs(seg.inMs - lease->endMs()) > 1 ||
-        lease->fromMs() >= seg.inMs || seg.flat || seg.missing ||
-        seg.sourcePath == m_activePath || m_prefetchDeclined == next)
+        lease->fromMs() >= seg.inMs || seg.flat || seg.missing || seg.sourcePath == m_activePath ||
+        m_prefetchDeclined == next)
         return LayerAnswer::Declined;
     if (m_prefetch) {
         if (m_prefetch->done.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
@@ -783,9 +777,9 @@ PlaybackController::LayerAnswer PlaybackController::lendForLayer(const std::shar
             // layer's frames are behind it. Sought back, if the cut is far
             // enough off for the seek; its first frame read is dropped.
             const Placed &cur = m_decPlaced[m_decSegIndex];
-            const qint64 decodedMs =
-                m_decLastSourceMs >= 0 ? cur.startMs + cur.seg.localAtSourceMs(m_decLastSourceMs)
-                                       : m_decPlaced[next].startMs;
+            const qint64 decodedMs = m_decLastSourceMs >= 0
+                                         ? cur.startMs + cur.seg.localAtSourceMs(m_decLastSourceMs)
+                                         : m_decPlaced[next].startMs;
             if (m_prefetch->segIndex != next || m_prefetch->lease || !m_prefetch->src ||
                 m_decPlaced[next].startMs - decodedMs < kLayerReseekMs)
                 return LayerAnswer::Declined;
@@ -829,9 +823,9 @@ bool PlaybackController::lendAtTrimOut(const Placed &cur)
     // the room this source takes, and the layer reads its own.
     const Segment &ns = m_decPlaced[next].seg;
     const auto cached = m_srcCache.find(ns.sourcePath);
-    const bool nextReady =
-        ns.flat || (m_prefetch && !m_prefetch->stale && m_prefetch->segIndex == next) ||
-        (cached != m_srcCache.end() && !cached->second->GpuReleased());
+    const bool nextReady = ns.flat ||
+                           (m_prefetch && !m_prefetch->stale && m_prefetch->segIndex == next) ||
+                           (cached != m_srcCache.end() && !cached->second->GpuReleased());
     auto it = std::find_if(m_layerAsksLater.begin(), m_layerAsksLater.end(),
                            [&](const std::shared_ptr<LayerLease> &l) {
                                return !l->leadIn() && wantsPastTrimOut(*l, cur.seg);
@@ -867,12 +861,12 @@ void PlaybackController::takeBackLentOut(bool force)
     LentOut l = std::move(*m_lentOut);
     m_lentOut.reset();
     if (auto *native = dynamic_cast<stitch::NativeStitchSource *>(l.src.get()))
-        native->SetViewPanes({}, {}, 0);     // the layer's split screen, if any
+        native->SetViewPanes({}, {}, 0); // the layer's split screen, if any
     // Cached again, unless the file was opened afresh meanwhile or has left
     // the timeline.
-    const bool onTimeline = std::any_of(m_decPlaced.begin(), m_decPlaced.end(), [&](const Placed &p) {
-        return p.seg.sourcePath == l.path;
-    });
+    const bool onTimeline =
+        std::any_of(m_decPlaced.begin(), m_decPlaced.end(),
+                    [&](const Placed &p) { return p.seg.sourcePath == l.path; });
     if (onTimeline && !m_srcCache.count(l.path) && l.path != m_activePath) {
         m_srcCache.emplace(l.path, std::move(l.src));
         touchSourceLru(l.path);
@@ -912,7 +906,7 @@ void PlaybackController::decoderLoop()
         {
             std::unique_lock<std::mutex> lk(m_mx);
             const auto ready = [this] {
-                const size_t cap = !m_playing   ? kScrubLookahead
+                const size_t cap = !m_playing    ? kScrubLookahead
                                    : m_lensQueue ? kLensQueueMax
                                                  : queueCapFor(m_frameBytes);
                 // A source that gave its memory back for a job while paused
@@ -1047,8 +1041,9 @@ void PlaybackController::decoderLoop()
             // stayed on screen.
             const double fps = m_activeSource->GetInfo().fps;
             const qint64 frameMs = std::llround(1000.0 / fps);
-            const qint64 sourceMs = std::max(
-                ps.seg.inMs, std::min(ps.seg.sourceAtLocalMs(clamped - ps.startMs), ps.seg.outMs - frameMs));
+            const qint64 sourceMs =
+                std::max(ps.seg.inMs, std::min(ps.seg.sourceAtLocalMs(clamped - ps.startMs),
+                                               ps.seg.outMs - frameMs));
             qint64 target = sourceMs;
             if (seekToKeyframe) {
                 // Scrubbing: the exact frame when it decodes about as fast as a
@@ -1080,7 +1075,7 @@ void PlaybackController::decoderLoop()
             // A scrub's passing frames quickly; its final seek is exact.
             m_activeSource->SetQuickSeek(seekToKeyframe);
             m_activeSource->SeekTo(target); // m_hardStall stays until the first read
-            m_pace.reset(); // the read after it decodes up to the target
+            m_pace.reset();                 // the read after it decodes up to the target
             m_decLastSourceMs = -1;
             m_decSegIndex = idx;
             std::lock_guard<std::mutex> lk(m_mx);
@@ -1143,9 +1138,8 @@ void PlaybackController::decoderLoop()
         // at all: the picture before it stays up, and the source is already
         // past it. Nothing to retry -- the next frame reads as usual -- but
         // past the trim-out it ends the clip as any frame there would.
-        const bool refused =
-            !got && m_activeSource->GetLastFailure() ==
-                        stitch::IStitchSource::ReadFailure::TooManyBlurRegions;
+        const bool refused = !got && m_activeSource->GetLastFailure() ==
+                                         stitch::IStitchSource::ReadFailure::TooManyBlurRegions;
         if (refused) {
             noteBlurRefused(cur.seg.clipId);
             if (frame.timestamp_ms < cur.seg.outMs) {

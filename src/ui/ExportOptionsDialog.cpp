@@ -33,7 +33,9 @@ constexpr qint64 kAudioKbps = 192;
 
 ExportOptionsDialog::ExportOptionsDialog(const Scope &scope, double fps,
                                          const OutputSettings &output, QWidget *parent)
-    : QDialog(parent), m_scopeNow(scope), m_fps(fps)
+    : QDialog(parent)
+    , m_scopeNow(scope)
+    , m_fps(fps)
 {
     setWindowTitle(tr("Export Flat Video"));
     setModal(true);
@@ -184,9 +186,10 @@ void ExportOptionsDialog::showScope()
     m_whole->setVisible(!sc.whole);
     {
         // Hours only for a timeline that long.
-        const QString format = sc.totalMs >= 3600000 ? QStringLiteral("H:mm:ss.zzz")
-                                                     : QStringLiteral("mm:ss.zzz");
-        const QTime end = QTime::fromMSecsSinceStartOfDay(int(std::min<qint64>(sc.totalMs, 86399999)));
+        const QString format =
+            sc.totalMs >= 3600000 ? QStringLiteral("H:mm:ss.zzz") : QStringLiteral("mm:ss.zzz");
+        const QTime end =
+            QTime::fromMSecsSinceStartOfDay(int(std::min<qint64>(sc.totalMs, 86399999)));
         for (QTimeEdit *e : {m_from, m_to}) {
             const QSignalBlocker block(e);
             e->setDisplayFormat(format);
@@ -198,8 +201,7 @@ void ExportOptionsDialog::showScope()
     }
     m_rangeMs = sc.rangeMs;
     const qint64 secs = sc.rangeMs / 1000;
-    const QString clips =
-        sc.clipCount > 1 ? tr("%n clips · ", nullptr, sc.clipCount) : QString();
+    const QString clips = sc.clipCount > 1 ? tr("%n clips · ", nullptr, sc.clipCount) : QString();
     m_summary->setText(tr("%1%2:%3 of footage · %4 · %5 fps")
                            .arg(clips)
                            .arg(secs / 60, 2, 10, QLatin1Char('0'))
@@ -222,15 +224,9 @@ void ExportOptionsDialog::showScope()
     updateRate();
 }
 
-int ExportOptionsDialog::outWidth() const
-{
-    return m_resolution->currentData().toSize().width();
-}
+int ExportOptionsDialog::outWidth() const { return m_resolution->currentData().toSize().width(); }
 
-int ExportOptionsDialog::outHeight() const
-{
-    return m_resolution->currentData().toSize().height();
-}
+int ExportOptionsDialog::outHeight() const { return m_resolution->currentData().toSize().height(); }
 
 OutputSettings::Quality ExportOptionsDialog::quality() const
 {
@@ -254,7 +250,9 @@ void ExportOptionsDialog::updateRate()
     }
     // Duration x (video + audio rate); the container adds little.
     const double bytes = double(bitrateKbps() + kAudioKbps) * 1000.0 / 8.0 * m_rangeMs / 1000.0;
-    m_estimate->setText(tr("about %1").arg(locale().formattedDataSize(qint64(bytes), 1, QLocale::DataSizeSIFormat)));
+    m_estimate->setText(
+        tr("about %1")
+            .arg(locale().formattedDataSize(qint64(bytes), 1, QLocale::DataSizeSIFormat)));
 }
 
 void ExportOptionsDialog::rememberQuality() const
@@ -265,12 +263,6 @@ void ExportOptionsDialog::rememberQuality() const
         s.setValue(kCustomMbpsKey, m_customMbps->value());
 }
 
-bool ExportOptionsDialog::h265() const
-{
-    return m_codec->currentIndex() == 0;
-}
+bool ExportOptionsDialog::h265() const { return m_codec->currentIndex() == 0; }
 
-bool ExportOptionsDialog::tenBit() const
-{
-    return h265() && m_bitDepth->currentData().toBool();
-}
+bool ExportOptionsDialog::tenBit() const { return h265() && m_bitDepth->currentData().toBool(); }

@@ -81,12 +81,12 @@ constexpr double kSeamMinVariance = 0.25;
 // sample's indices less 7.5 (centred), x and y its grey (0..255) in each lens.
 constexpr int kSeamPatchSums = 15;
 
-inline void SeamPatchAccumulate(double* sums, int s, double x, double y)
+inline void SeamPatchAccumulate(double *sums, int s, double x, double y)
 {
     const double a = s % kSeamPatchAz - 0.5 * (kSeamPatchAz - 1);
     const double e = s / kSeamPatchAz - 0.5 * (kSeamPatchEl - 1);
-    const double v[kSeamPatchSums] = {1,     a,     e,     a * a, e * e, a * e, x,    x * a,
-                                      x * e, x * x, y,     y * a, y * e, y * y, x * y};
+    const double v[kSeamPatchSums] = {1,     a,     e, a * a, e * e, a * e, x,    x * a,
+                                      x * e, x * x, y, y * a, y * e, y * y, x * y};
     for (int i = 0; i < kSeamPatchSums; ++i)
         sums[i] += v[i];
 }
@@ -95,7 +95,7 @@ inline void SeamPatchAccumulate(double* sums, int s, double x, double y)
 // flatter than kSeamMinVariance; -2 with fewer than a quarter of the samples)
 // and the texture, the smaller residual standard deviation. Mirrored by the
 // GPU pass.
-void SeamPatchScore(const double sums[kSeamPatchSums], float& ncc, float& texture);
+void SeamPatchScore(const double sums[kSeamPatchSums], float &ncc, float &texture);
 
 // One frame's cost volume.
 struct SeamCosts {
@@ -109,25 +109,25 @@ struct SeamCosts {
 
 // Seam patch sample (bin, sample index s = el * kSeamPatchAz + az) ->
 // azimuth, elevation (radians). The GPU pass computes the same.
-void SeamPatchSample(int bin, int s, double& phi, double& e);
+void SeamPatchSample(int bin, int s, double &phi, double &e);
 
 // CPU cost volume for one decoded lens pair (full-res RGB), with `st`
 // configured for this clip (depthSeam need not be on). Multithreaded.
-void MeasureSeamCosts(const FisheyeStitcher& st, const Image& lens0, const Image& lens1,
-                      SeamCosts& out);
+void MeasureSeamCosts(const FisheyeStitcher &st, const Image &lens0, const Image &lens1,
+                      SeamCosts &out);
 
 struct SeamDepthTuning {
-    double texLo = 3.0, texHi = 10.0;  // grey std: no confidence .. full confidence
-    double nccLo = 0.3, nccHi = 0.6;   // best NCC: no confidence .. full
+    double texLo = 3.0, texHi = 10.0; // grey std: no confidence .. full confidence
+    double nccLo = 0.3, nccHi = 0.6;  // best NCC: no confidence .. full
     // Uniqueness: the best NCC less the best one more than uniqueAwayDeg of
     // shift away from it -- no confidence .. full; none when the best is at
     // the end of the shift range. A match as good elsewhere (a smooth ramp,
     // a repeated texture, scattered peaks) says nothing about the distance.
     double uniqueLo = 0.05, uniqueHi = 0.2;
     double uniqueAwayDeg = 1.0;
-    double smooth = 0.25;              // cost per 1/m of q change between neighbour bins
-    double smoothCap = 1.0;            // ... truncated at this q change (depth edges)
-    double farPrior = 0.01;            // cost per 1/m of |q| (textureless -> far)
+    double smooth = 0.25;   // cost per 1/m of q change between neighbour bins
+    double smoothCap = 1.0; // ... truncated at this q change (depth edges)
+    double farPrior = 0.01; // cost per 1/m of |q| (textureless -> far)
 };
 
 // One frame's depth data term: per bin and candidate, the bin's confidence
@@ -146,14 +146,14 @@ struct SeamDepthFrame {
 // `baselineM`: the lenses' (FisheyeStitcher::baselineM), which turns a
 // candidate's q into the shift between the lenses for the shift range
 // (kSeamShiftMinRad .. kSeamShiftMaxRad) and the uniqueness.
-void SeamDepthData(const SeamCosts& costs, double baselineM, const SeamDepthTuning& tuning,
-                   SeamDepthFrame& out);
+void SeamDepthData(const SeamCosts &costs, double baselineM, const SeamDepthTuning &tuning,
+                   SeamDepthFrame &out);
 
 // The per-bin inverse stitch distance (1/m, kSeamDepthBins values) from a
 // data term (SeamDepthFrame::data's layout, averaged over frames): a 1-D
 // dynamic programme along the azimuth (smooth, depth edges allowed, a pull
 // towards far where nothing is known), sub-candidate refinement and a light
 // smoothing. A function of `data` alone.
-void SolveSeamDepth(const float* data, double baselineM, const SeamDepthTuning& tuning, float* q);
+void SolveSeamDepth(const float *data, double baselineM, const SeamDepthTuning &tuning, float *q);
 
 } // namespace orbiscore

@@ -28,7 +28,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -48,9 +48,9 @@ struct Seen {
     double videoSeconds = -1.0;
 };
 
-bool probe(const std::string& path, Seen& seen)
+bool probe(const std::string &path, Seen &seen)
 {
-    AVFormatContext* fmt = nullptr;
+    AVFormatContext *fmt = nullptr;
     if (avformat_open_input(&fmt, path.c_str(), nullptr, nullptr) < 0)
         return false;
     if (avformat_find_stream_info(fmt, nullptr) < 0) {
@@ -62,10 +62,10 @@ bool probe(const std::string& path, Seen& seen)
         avformat_close_input(&fmt);
         return false;
     }
-    const AVStream* st = fmt->streams[v];
+    const AVStream *st = fmt->streams[v];
     if (st->duration != AV_NOPTS_VALUE)
         seen.videoSeconds = st->duration * av_q2d(st->time_base);
-    AVPacket* pkt = av_packet_alloc();
+    AVPacket *pkt = av_packet_alloc();
     while (av_read_frame(fmt, pkt) >= 0) {
         if (pkt->stream_index == v && !(pkt->flags & AV_PKT_FLAG_DISCARD))
             ++seen.videoPackets;
@@ -76,7 +76,7 @@ bool probe(const std::string& path, Seen& seen)
     return true;
 }
 
-void runCase(const std::filesystem::path& dir, bool h265, double fps, bool audio)
+void runCase(const std::filesystem::path &dir, bool h265, double fps, bool audio)
 {
     const std::string name = std::string(h265 ? "h265" : "h264") + "-" +
                              std::to_string(static_cast<int>(std::lround(fps * 100))) +
@@ -122,7 +122,7 @@ void runCase(const std::filesystem::path& dir, bool h265, double fps, bool audio
     CHECK(std::abs(seen.videoSeconds - want) < 0.5 / fps);
 }
 
-exportpipe::FlattenConfig faultConfig(const std::filesystem::path& dir, bool audio)
+exportpipe::FlattenConfig faultConfig(const std::filesystem::path &dir, bool audio)
 {
     exportpipe::FlattenConfig cfg;
     cfg.out_path = (dir / "fault.mp4").string();
@@ -138,7 +138,7 @@ exportpipe::FlattenConfig faultConfig(const std::filesystem::path& dir, bool aud
 
 // Writes kFrames frames (and their sound) and finishes. False at the first
 // call that fails, with `err`.
-bool writeAll(exportpipe::FlattenWriter& w, bool audio, std::string& err)
+bool writeAll(exportpipe::FlattenWriter &w, bool audio, std::string &err)
 {
     std::vector<uint8_t> nv12(static_cast<size_t>(kW) * kH * 3 / 2, 128);
     std::vector<float> pcm(1920 * 2, 0.0f);
@@ -154,13 +154,13 @@ bool writeAll(exportpipe::FlattenWriter& w, bool audio, std::string& err)
 // Each allocation the writer makes at open() failing: open() fails with an
 // error and leaves no file, or -- when another encoder took over -- the
 // export works. Never a crash.
-void testOpenFaults(const std::filesystem::path& dir)
+void testOpenFaults(const std::filesystem::path &dir)
 {
     using ffmpegfaults::Call;
     const struct {
         Call call;
         int after;
-        const char* name;
+        const char *name;
     } faults[] = {
         {Call::AllocContext, 0, "the video encoder context"},
         {Call::AllocContext, 1, "the AAC encoder context"},
@@ -174,7 +174,7 @@ void testOpenFaults(const std::filesystem::path& dir)
         {Call::PacketAlloc, 0, "the packet"},
         {Call::ScalerSetup, 0, "the RGBA scaler"},
     };
-    for (const auto& f : faults) {
+    for (const auto &f : faults) {
         const exportpipe::FlattenConfig cfg = faultConfig(dir, true);
         std::filesystem::remove(cfg.out_path);
         ffmpegfaults::reset();
@@ -204,13 +204,13 @@ void testOpenFaults(const std::filesystem::path& dir)
 // A failure while writing: the call fails with an error, the writer
 // removes the file when it goes, and a packet the file refused isn't
 // blamed on the encoder.
-void testWriteFaults(const std::filesystem::path& dir)
+void testWriteFaults(const std::filesystem::path &dir)
 {
     using ffmpegfaults::Call;
     const struct {
         Call call;
         int after;
-        const char* name;
+        const char *name;
         bool audio;
     } faults[] = {
         {Call::WritePacket, 5, "a packet refused", false},
@@ -219,7 +219,7 @@ void testWriteFaults(const std::filesystem::path& dir)
         {Call::MakeWritable, 3, "a frame not writable", false},
         {Call::MakeWritable, 0, "an audio frame not writable", true},
     };
-    for (const auto& f : faults) {
+    for (const auto &f : faults) {
         const exportpipe::FlattenConfig cfg = faultConfig(dir, f.audio);
         ffmpegfaults::reset();
         std::string err;

@@ -1,15 +1,15 @@
 #pragma once
 
-#include <orbis-core/audio/AudioPart.h>   // orbiscore::AudioPart
-#include <orbis-core/metadata/Gps.h>         // orbiscore::GpsTrack
-#include <orbis-core/metadata/Imu.h>         // orbiscore::ImuTrack
+#include <orbis-core/audio/AudioPart.h>        // orbiscore::AudioPart
+#include <orbis-core/metadata/Gps.h>           // orbiscore::GpsTrack
+#include <orbis-core/metadata/Imu.h>           // orbiscore::ImuTrack
 #include <orbis-core/stitch/EacCubeStitcher.h> // orbiscore::EacLayout
-#include <orbis-core/stitch/LensModel.h>   // orbiscore::LensCalibExt, orbiscore::LensPose
-#include <orbis-core/stitch/LensProfile.h> // orbiscore::LensProfile
-#include <orbis-core/stitch/LensSource.h>  // orbiscore::LensSource
-#include <orbis-core/stab/Motion.h>      // orbiscore::MotionTrack
-#include <orbis-core/stitch/SeamCorrection.h> // orbiscore::SeamCorrection
-#include <orbis-core/Ycbcr.h>       // orbiscore::YcbcrCoding
+#include <orbis-core/stitch/LensModel.h>       // orbiscore::LensCalibExt, orbiscore::LensPose
+#include <orbis-core/stitch/LensProfile.h>     // orbiscore::LensProfile
+#include <orbis-core/stitch/LensSource.h>      // orbiscore::LensSource
+#include <orbis-core/stab/Motion.h>            // orbiscore::MotionTrack
+#include <orbis-core/stitch/SeamCorrection.h>  // orbiscore::SeamCorrection
+#include <orbis-core/Ycbcr.h>                  // orbiscore::YcbcrCoding
 
 #include <cstdint>
 #include <functional>
@@ -72,9 +72,9 @@ struct Thumbnail {
 // camera's file limit continues in further files (the X5 every 29 min 59 s,
 // docs/formats/insta360-x5.md §1), which play back to back as one clip.
 struct Part {
-    std::string path;         // its clip file
+    std::string path;               // its clip file
     std::vector<LensSource> lenses; // in lens order, as Lens::source
-    int64_t startUs = 0;      // its first frame, in clip time
+    int64_t startUs = 0;            // its first frame, in clip time
     int64_t durationUs = 0;
     // The same lenses in the camera's low-res proxy of this part, in lens
     // order: one stream, each lens its half of the frame. Only the picture
@@ -88,8 +88,8 @@ struct Part {
 struct ClipMetadata {
     std::string path;
 
-    std::string maker;  // "Insta360"
-    std::string model;  // "Insta360 X5", as the file names it
+    std::string maker; // "Insta360"
+    std::string model; // "Insta360 X5", as the file names it
     std::string firmware;
     std::string serial;
     // A model the reader knows the family of but has measured nothing on
@@ -140,7 +140,7 @@ struct ClipMetadata {
     std::vector<orbiscore::ClipPart> partSources() const
     {
         std::vector<orbiscore::ClipPart> s;
-        for (const Part& p : parts)
+        for (const Part &p : parts)
             s.push_back({p.startUs, p.lenses, p.still ? p.durationUs : 0});
         return s;
     }
@@ -149,14 +149,14 @@ struct ClipMetadata {
     std::vector<orbiscore::ClipPart> proxySources() const
     {
         std::vector<orbiscore::ClipPart> s;
-        for (const Part& p : parts) {
+        for (const Part &p : parts) {
             if (p.proxyLenses.empty())
                 return {};
             s.push_back({p.startUs, p.proxyLenses, p.still ? p.durationUs : 0});
         }
         return s;
     }
-    bool calibrated = false;  // every lens has its calibration from the file
+    bool calibrated = false; // every lens has its calibration from the file
     // How the lenses sit in the picture: the turn from the stitch's lens
     // frame to the sphere's forward and up, yaw / pitch / roll in degrees
     // (orbiscore::StitchParams::outYawDeg / outPitchDeg / outRollDeg). The
@@ -262,9 +262,8 @@ enum class ReadFailure {
 // The clip at `path`, read once and cached (until the file changes). Null
 // with `err` (technical words) and `why` set when it can't be read or no
 // camera reader knows it. Safe from any thread.
-std::shared_ptr<const ClipMetadata> ReadClipMetadata(const std::string& path,
-                                                     std::string* err = nullptr,
-                                                     ReadFailure* why = nullptr);
+std::shared_ptr<const ClipMetadata>
+ReadClipMetadata(const std::string &path, std::string *err = nullptr, ReadFailure *why = nullptr);
 
 // The file that names the clip `path` belongs to: for another file of a
 // take -- a lens's own file or the camera's proxy (the ONE X2's
@@ -272,12 +271,12 @@ std::shared_ptr<const ClipMetadata> ReadClipMetadata(const std::string& path,
 // file is read and claims `path`; for any other file `path` itself. Empty,
 // with `err` set, when `path` is named as such a file but its clip file
 // isn't there or doesn't claim it. Safe from any thread.
-std::string ClipFileOf(const std::string& path, std::string* err = nullptr);
+std::string ClipFileOf(const std::string &path, std::string *err = nullptr);
 
 // Where `path`'s sound comes from: each part of the clip it names, from
 // where it starts in the clip -- or `path` alone at 0 when it isn't a clip
 // (a music file) or is one file. Safe from any thread.
-std::vector<orbiscore::AudioPart> ClipAudioParts(const std::string& path);
+std::vector<orbiscore::AudioPart> ClipAudioParts(const std::string &path);
 
 // How far a long read has come, 0..1, called on the reading thread. A
 // reader that can't tell calls it once, at 1, or not at all. Returning false
@@ -288,8 +287,8 @@ using ReadProgress = std::function<bool(double fraction)>;
 // The clip's IMU, lined up with its video. Not cached: a long clip's track is
 // tens of MB. nullopt when the clip has none (or can't be read). A take in
 // chapters on a memory card can take seconds: `progress` follows it.
-std::optional<orbiscore::ImuTrack> ReadClipImu(const std::string& path,
-                                               const ReadProgress& progress = {});
+std::optional<orbiscore::ImuTrack> ReadClipImu(const std::string &path,
+                                               const ReadProgress &progress = {});
 
 // What the overlays read from a clip besides the picture, lined up with its
 // video: the GPS track, and the vehicle's lean and G-forces from the IMU
@@ -310,11 +309,11 @@ struct ClipTelemetry {
     orbiscore::MotionTrack motion;
     std::shared_ptr<const orbiscore::ImuTrack> imu;
 };
-using ImuRead = std::function<void(const std::shared_ptr<const orbiscore::ImuTrack>& imu)>;
-ClipTelemetry ReadClipTelemetry(const std::string& path, const ReadProgress& progress = {},
-                                const ImuRead& imuRead = {});
+using ImuRead = std::function<void(const std::shared_ptr<const orbiscore::ImuTrack> &imu)>;
+ClipTelemetry ReadClipTelemetry(const std::string &path, const ReadProgress &progress = {},
+                                const ImuRead &imuRead = {});
 
 // The camera's own preview picture, nullopt when the file has none.
-std::optional<Thumbnail> ReadClipThumbnail(const std::string& path);
+std::optional<Thumbnail> ReadClipThumbnail(const std::string &path);
 
 } // namespace camera

@@ -35,8 +35,8 @@ public:
 
     HissHumReducer(int sampleRate, int channels);
     ~HissHumReducer() override;
-    HissHumReducer(const HissHumReducer&) = delete;
-    HissHumReducer& operator=(const HissHumReducer&) = delete;
+    HissHumReducer(const HissHumReducer &) = delete;
+    HissHumReducer &operator=(const HissHumReducer &) = delete;
 
     void setStrength(float strength) override;
     float strength() const { return m_strength; }
@@ -44,7 +44,7 @@ public:
     void rewind() override;
     int latency() const override;
     double warmupSeconds() const override { return 2.0; }
-    void process(const float* in, float* out, int frames) override;
+    void process(const float *in, float *out, int frames) override;
 
     // The hum found so far (tests, diagnostics): its fundamental in Hz (0
     // while none) and how sure, 0..1.

@@ -33,9 +33,10 @@ constexpr std::size_t kImuProbeSamples = 4000;
 // extension by `ext`; "" when the name isn't the model's `VID_…` clip name
 // (docs/formats/insta360-x5.md §1). A model whose names carry no lens token
 // takes no `token`: only the prefix and extension change.
-std::filesystem::path sibling(const std::filesystem::path& insv, const orbiscore::InsvModel& model,
-                              const char* token, const char* prefix = nullptr,
-                              const char* ext = nullptr) {
+std::filesystem::path sibling(const std::filesystem::path &insv, const orbiscore::InsvModel &model,
+                              const char *token, const char *prefix = nullptr,
+                              const char *ext = nullptr)
+{
     std::string name = insv.filename().string();
     if (name.rfind("VID_", 0) != 0)
         return {};
@@ -63,24 +64,27 @@ std::filesystem::path sibling(const std::filesystem::path& insv, const orbiscore
 // video's; in a timelapse the moment lies between two frames by their own
 // times (`frameSec`, as orbiscore::InsvGps::frame_sec; they needn't be evenly
 // spaced), past either end by the capture scale.
-int64_t videoMsAt(double camSec, const ClipMetadata& clip, const std::vector<double>& frameSec) {
+int64_t videoMsAt(double camSec, const ClipMetadata &clip, const std::vector<double> &frameSec)
+{
     if (clip.captureScale == 1.0)
         return std::llround(camSec * 1e3);
-    const std::vector<double>& frames = frameSec;
+    const std::vector<double> &frames = frameSec;
     if (frames.size() < 2 || !(clip.fps > 0.0) || camSec <= frames.front())
         return std::llround((camSec - (frames.empty() ? 0.0 : frames.front())) * 1e3 /
                             clip.captureScale);
     const size_t last = frames.size() - 1;
     if (camSec >= frames.back())
-        return std::llround((static_cast<double>(last) / clip.fps +
-                             (camSec - frames.back()) / clip.captureScale) * 1e3);
-    const size_t hi = static_cast<size_t>(
-        std::upper_bound(frames.begin(), frames.end(), camSec) - frames.begin());
+        return std::llround(
+            (static_cast<double>(last) / clip.fps + (camSec - frames.back()) / clip.captureScale) *
+            1e3);
+    const size_t hi = static_cast<size_t>(std::upper_bound(frames.begin(), frames.end(), camSec) -
+                                          frames.begin());
     const double f = (camSec - frames[hi - 1]) / (frames[hi] - frames[hi - 1]);
     return std::llround((static_cast<double>(hi - 1) + f) / clip.fps * 1e3);
 }
 
-bool sameTake(const std::filesystem::path& p, const orbiscore::InsvMakerNotes& clip) {
+bool sameTake(const std::filesystem::path &p, const orbiscore::InsvMakerNotes &clip)
+{
     if (clip.first_frame_timestamp == 0)
         return false;
     const auto other = orbiscore::ReadInsvMakerNotes(p.string());
@@ -94,11 +98,12 @@ bool sameTake(const std::filesystem::path& p, const orbiscore::InsvMakerNotes& c
 // orbiscore::ReadInsvHeldName), or the clip's own stem with the proxy's
 // extension (both renamed alike). Those two are taken only when the file is
 // the same take's (sameTake).
-std::string findProxy(const std::filesystem::path& insv, const orbiscore::InsvModel& model,
-                      const orbiscore::InsvMakerNotes& notes,
-                      const std::optional<std::string>& heldName) {
+std::string findProxy(const std::filesystem::path &insv, const orbiscore::InsvModel &model,
+                      const orbiscore::InsvMakerNotes &notes,
+                      const std::optional<std::string> &heldName)
+{
     std::error_code ec;
-    const auto there = [&](const std::filesystem::path& p) {
+    const auto there = [&](const std::filesystem::path &p) {
         return !p.empty() && std::filesystem::exists(p, ec) &&
                !std::filesystem::equivalent(p, insv, ec);
     };
@@ -111,7 +116,7 @@ std::string findProxy(const std::filesystem::path& insv, const orbiscore::InsvMo
         renamed.push_back(sibling(insv.parent_path() / *heldName, model, model.proxyToken,
                                   model.proxyPrefix, model.proxyExt));
     renamed.push_back(std::filesystem::path(insv).replace_extension(model.proxyExt));
-    for (const std::filesystem::path& p : renamed)
+    for (const std::filesystem::path &p : renamed)
         if (there(p) && sameTake(p, notes))
             return p.string();
     return {};
@@ -119,7 +124,8 @@ std::string findProxy(const std::filesystem::path& insv, const orbiscore::InsvMo
 
 // The lenses in the proxy `proxy` ("" for none): one stream, both fisheyes
 // side by side, lens 0 in the half the model says.
-std::vector<LensSource> proxyLensesOf(const std::string& proxy, const orbiscore::InsvModel& model) {
+std::vector<LensSource> proxyLensesOf(const std::string &proxy, const orbiscore::InsvModel &model)
+{
     if (proxy.empty())
         return {};
     const double lens0 = model.proxyLens0Left ? 0.0 : 0.5;
@@ -133,9 +139,10 @@ std::vector<LensSource> proxyLensesOf(const std::string& proxy, const orbiscore:
 // length (it may end one frame early) without a trailer of its own -- a file
 // with one is another clip's. False with `err` set otherwise; else `other`
 // is its path and `info` its stream.
-bool findSecondLens(const std::string& path, const orbiscore::InsvStreamInfo& lens0,
-                    const orbiscore::InsvModel& model, std::string& other,
-                    orbiscore::InsvStreamInfo& info, std::string& err) {
+bool findSecondLens(const std::string &path, const orbiscore::InsvStreamInfo &lens0,
+                    const orbiscore::InsvModel &model, std::string &other,
+                    orbiscore::InsvStreamInfo &info, std::string &err)
+{
     const std::filesystem::path p = sibling(path, model, model.secondLensToken);
     std::error_code ec;
     if (p.empty() || !std::filesystem::exists(p, ec)) {
@@ -148,11 +155,11 @@ bool findSecondLens(const std::string& path, const orbiscore::InsvStreamInfo& le
     orbiscore::LensDemuxer demux;
     std::string e;
     if (!demux.open(
-            other, [](const auto*, const auto*, auto*, std::string&) { return true; }, e)) {
+            other, [](const auto *, const auto *, auto *, std::string &) { return true; }, e)) {
         err = "the second lens's file can't be read (" + e + "): " + other;
         return false;
     }
-    const orbiscore::InsvStreamInfo& s = demux.lens(0);
+    const orbiscore::InsvStreamInfo &s = demux.lens(0);
     info = s;
     const double frameMs = lens0.fps > 0 ? 1000.0 / lens0.fps : 0.0;
     if (demux.lensCount() != 1 || s.width != lens0.width || s.height != lens0.height ||
@@ -169,7 +176,6 @@ bool findSecondLens(const std::string& path, const orbiscore::InsvStreamInfo& le
     return true;
 }
 
-
 // A preview for a file whose trailer has no stitched one but each lens's
 // first frame as one keyframe (the ONE X2 and ONE R: records 0x200 and 0x500,
 // docs/formats/insta360-one-x2.md §4, §5): stitched here, small, with the
@@ -179,12 +185,14 @@ constexpr int kThumbWidth = 1024;   // the equirect preview's width
 
 // The keyframe is in the video's codec: H.264, or HEVC on a ONE R take
 // recorded in H.265 (docs/formats/insta360-one-r.md §3).
-bool decodeLensPicture(const std::vector<uint8_t>& rec, orbiscore::Image& out, std::string& err) {
+bool decodeLensPicture(const std::vector<uint8_t> &rec, orbiscore::Image &out, std::string &err)
+{
     return orbiscore::DecodeStillPicture(rec, "h264", kThumbLensSide, out, err) ||
            orbiscore::DecodeStillPicture(rec, "hevc", kThumbLensSide, out, err);
 }
 
-std::optional<Thumbnail> stitchedThumbnail(const std::string& path) {
+std::optional<Thumbnail> stitchedThumbnail(const std::string &path)
+{
     const auto rec0 = orbiscore::ReadInsvRecord(path, 0x200);
     const auto rec1 = rec0 ? orbiscore::ReadInsvRecord(path, 0x500) : std::nullopt;
     if (!rec1)
@@ -195,14 +203,14 @@ std::optional<Thumbnail> stitchedThumbnail(const std::string& path) {
     orbiscore::Image lens[2];
     std::string err;
     if (!decodeLensPicture(*rec0, lens[0], err) || !decodeLensPicture(*rec1, lens[1], err)) {
-        orbiscore::Warn("[camera] no preview from the lens pictures in %s: %s\n",
-                        path.c_str(), err.c_str());
+        orbiscore::Warn("[camera] no preview from the lens pictures in %s: %s\n", path.c_str(),
+                        err.c_str());
         return std::nullopt;
     }
     if (lens[0].w != lens[1].w || lens[0].h != lens[1].h)
         return std::nullopt;
     orbiscore::CameraCalibration calib;
-    for (const Lens& l : clip->lenses)
+    for (const Lens &l : clip->lenses)
         calib.lensesExt.push_back(l.calibration);
     orbiscore::StitchParams params;
     orbiscore::ApplyLensProfile(params, clip->bareLens ? &*clip->bareLens : nullptr, nullptr);
@@ -220,14 +228,15 @@ std::optional<Thumbnail> stitchedThumbnail(const std::string& path) {
     return ThumbnailFromRgb(stitcher.renderEquirect(lens[0], lens[1], kThumbWidth));
 }
 
-
 // The recording start in the file's name, `<prefix>_YYYYMMDD_hhmmss_…`
 // (VID_, PRO_VID_; docs/formats/insta360-x5.md §1), "" when it isn't named so.
-std::string nameTime(const std::filesystem::path& p) {
+std::string nameTime(const std::filesystem::path &p)
+{
     const std::string name = p.filename().string();
     for (std::size_t i = name.find('_'); i != std::string::npos; i = name.find('_', i + 1)) {
         if (i + 17 <= name.size() && name[i + 9] == '_') {
-            const std::string t = LocalTimeFromDigits(name.substr(i + 1, 8) + name.substr(i + 10, 6));
+            const std::string t =
+                LocalTimeFromDigits(name.substr(i + 1, 8) + name.substr(i + 10, 6));
             if (!t.empty())
                 return t;
         }
@@ -239,9 +248,10 @@ std::string nameTime(const std::filesystem::path& p) {
 // both as streams of it, or lens 0 there and lens 1 in a file of its own
 // beside it (findSecondLens), whose length then caps the pair's (`durationUs`,
 // `durationMs`). False with `err` set when neither fits.
-bool lensSourcesOf(const std::string& path, const std::vector<orbiscore::InsvStreamInfo>& streams,
-                   const orbiscore::InsvModel& model, std::vector<LensSource>& lenses,
-                   int64_t& durationUs, int64_t& durationMs, std::string& err) {
+bool lensSourcesOf(const std::string &path, const std::vector<orbiscore::InsvStreamInfo> &streams,
+                   const orbiscore::InsvModel &model, std::vector<LensSource> &lenses,
+                   int64_t &durationUs, int64_t &durationMs, std::string &err)
+{
     durationUs = streams.empty() ? 0 : streams[0].durationUs;
     durationMs = streams.empty() ? 0 : streams[0].durationMs;
     if (streams.size() >= 2) {
@@ -265,11 +275,12 @@ bool lensSourcesOf(const std::string& path, const std::vector<orbiscore::InsvStr
 }
 
 // The video streams of `path`; false with `err` set when it can't be opened.
-bool videoStreams(const std::string& path, std::vector<orbiscore::InsvStreamInfo>& streams,
-                  std::string& err) {
+bool videoStreams(const std::string &path, std::vector<orbiscore::InsvStreamInfo> &streams,
+                  std::string &err)
+{
     orbiscore::LensDemuxer demux;
     if (!demux.open(
-            path, [](const auto*, const auto*, auto*, std::string&) { return true; }, err))
+            path, [](const auto *, const auto *, auto *, std::string &) { return true; }, err))
         return false;
     streams.clear();
     for (int i = 0; i < demux.lensCount(); ++i)
@@ -286,7 +297,8 @@ struct CounterName {
     std::string digits;
     std::string rest;
 };
-std::optional<CounterName> splitCounter(const std::string& name) {
+std::optional<CounterName> splitCounter(const std::string &name)
+{
     const auto under = name.rfind('_');
     if (under == std::string::npos)
         return std::nullopt;
@@ -303,7 +315,8 @@ std::optional<CounterName> splitCounter(const std::string& name) {
 // field 26's file (`identify`, the camera's path) named the way `self` is
 // past its counter -- a re-written copy's first part is a copy too. Field
 // 26's name when either has no counter.
-std::string firstFileName(const std::string& self, const std::string& identify) {
+std::string firstFileName(const std::string &self, const std::string &identify)
+{
     const std::string first = std::filesystem::path(identify).filename().string();
     const auto own = splitCounter(std::filesystem::path(self).filename().string());
     const auto camera = splitCounter(first);
@@ -326,9 +339,10 @@ std::string firstFileName(const std::string& self, const std::string& identify) 
 // or starting before the part before ends. Then, when the last part is as
 // long as the camera writes a file, the name the next would have
 // (`mayContinueIn`).
-void findParts(ClipMetadata& out, const orbiscore::InsvModel& model,
-               const orbiscore::InsvMakerNotes& notes,
-               const orbiscore::InsvStreamInfo& s0, double tickUs) {
+void findParts(ClipMetadata &out, const orbiscore::InsvModel &model,
+               const orbiscore::InsvMakerNotes &notes, const orbiscore::InsvStreamInfo &s0,
+               double tickUs)
+{
     if (notes.file_group_identify.empty())
         return;
     namespace fs = std::filesystem;
@@ -345,7 +359,7 @@ void findParts(ClipMetadata& out, const orbiscore::InsvModel& model,
     std::vector<Candidate> candidates;
     std::error_code ec;
     const fs::path dir = self.has_parent_path() ? self.parent_path() : fs::path(".");
-    for (const fs::directory_entry& e : fs::directory_iterator(dir, ec)) {
+    for (const fs::directory_entry &e : fs::directory_iterator(dir, ec)) {
         const std::string n = e.path().filename().string();
         const auto other = n == name ? std::nullopt : splitCounter(n);
         if (!other || other->stem != counter->stem || other->rest != counter->rest)
@@ -355,16 +369,16 @@ void findParts(ClipMetadata& out, const orbiscore::InsvModel& model,
             theirs->file_group_identify != notes.file_group_identify ||
             theirs->file_group_index <= notes.file_group_index)
             continue;
-        candidates.push_back({theirs->file_group_index, e.path().string(),
-                              theirs->first_frame_timestamp});
+        candidates.push_back(
+            {theirs->file_group_index, e.path().string(), theirs->first_frame_timestamp});
     }
     std::sort(candidates.begin(), candidates.end(),
-              [](const Candidate& a, const Candidate& b) { return a.index < b.index; });
+              [](const Candidate &a, const Candidate &b) { return a.index < b.index; });
 
     uint64_t prevFirstFrame = notes.first_frame_timestamp;
     const auto ownMap = orbiscore::ReadInsvTimeMap(out.path);
     double prevOffsetMs = ownMap ? ownMap->offsetMs : 0.0;
-    for (const Candidate& c : candidates) {
+    for (const Candidate &c : candidates) {
         const auto map = orbiscore::ReadInsvTimeMap(c.path);
         const double offsetMs = map ? map->offsetMs : 0.0;
         std::string err;
@@ -389,16 +403,17 @@ void findParts(ClipMetadata& out, const orbiscore::InsvModel& model,
         if (const auto theirs = orbiscore::ReadInsvMakerNotes(c.path))
             part.proxyLenses = proxyLensesOf(
                 findProxy(c.path, model, *theirs, orbiscore::ReadInsvHeldName(c.path)), model);
-        const Part& prev = out.parts.back();
+        const Part &prev = out.parts.back();
         // By the camera's clock the next part starts where this one ends, to
         // the frame clock's drift from the nominal rate (tens of ppm).
         part.startUs = prev.startUs + prev.durationUs;
         if (tickUs > 0 && prevFirstFrame != 0 && c.firstFrame != 0) {
             // From video start to video start: field 24 names the
             // recording's frame, a re-written copy's video starts later.
-            const double gapSec = static_cast<double>(static_cast<int64_t>(c.firstFrame - prevFirstFrame)) *
-                                      tickUs * 1e-6 +
-                                  (offsetMs - prevOffsetMs) * 1e-3 * out.captureScale;
+            const double gapSec =
+                static_cast<double>(static_cast<int64_t>(c.firstFrame - prevFirstFrame)) * tickUs *
+                    1e-6 +
+                (offsetMs - prevOffsetMs) * 1e-3 * out.captureScale;
             const double expectSec = static_cast<double>(prev.durationUs) * 1e-6 * out.captureScale;
             const double slackSec = std::max(1.0, 0.01 * expectSec);
             if (gapSec < expectSec - slackSec) {
@@ -413,9 +428,10 @@ void findParts(ClipMetadata& out, const orbiscore::InsvModel& model,
                 // missing part's drift (tens of ms in 30 min), which only
                 // moves where the gap ends.
                 const double videoSec = gapSec / out.captureScale;
-                part.startUs = prev.startUs +
-                               (s0.fps > 0.0 ? std::llround(std::round(videoSec * s0.fps) * 1e6 / s0.fps)
-                                             : std::llround(videoSec * 1e6));
+                part.startUs =
+                    prev.startUs + (s0.fps > 0.0
+                                        ? std::llround(std::round(videoSec * s0.fps) * 1e6 / s0.fps)
+                                        : std::llround(videoSec * 1e6));
                 orbiscore::Warn("[camera] %s starts %.3f s after %s, not %.3f: a part "
                                 "between them isn't here; a gap in the clip\n",
                                 c.path.c_str(), gapSec, prev.path.c_str(), expectSec);
@@ -427,7 +443,7 @@ void findParts(ClipMetadata& out, const orbiscore::InsvModel& model,
     }
     // The last part as long as the camera writes a file: the recording may
     // go on in the next counter's file, which isn't here.
-    if (const Part& last = out.parts.back();
+    if (const Part &last = out.parts.back();
         model.fileLimitSec > 0 &&
         static_cast<double>(last.durationUs) * 1e-6 >= model.fileLimitSec - 1.0) {
         if (const auto lastName = splitCounter(fs::path(last.path).filename().string())) {
@@ -438,7 +454,7 @@ void findParts(ClipMetadata& out, const orbiscore::InsvModel& model,
         }
     }
     if (out.parts.size() > 1) {
-        const Part& last = out.parts.back();
+        const Part &last = out.parts.back();
         out.durationMs = (last.startUs + last.durationUs) / 1000;
         orbiscore::Warn("[camera] %s: a recording in %zu files, %.3f s\n", out.path.c_str(),
                         out.parts.size(),
@@ -448,14 +464,15 @@ void findParts(ClipMetadata& out, const orbiscore::InsvModel& model,
 
 // The lens profile `name` from the file's table, or for a file that carries
 // none (an X5 photo) from the model's (InsvModel::lensProfiles).
-std::optional<orbiscore::LensProfile> profile(const orbiscore::InsvMakerNotes& notes,
-                                              const orbiscore::InsvModel& model, const char* name) {
+std::optional<orbiscore::LensProfile> profile(const orbiscore::InsvMakerNotes &notes,
+                                              const orbiscore::InsvModel &model, const char *name)
+{
     if (!name)
         return std::nullopt;
-    if (const orbiscore::LensProfile* p = orbiscore::FindLensProfile(notes, name))
+    if (const orbiscore::LensProfile *p = orbiscore::FindLensProfile(notes, name))
         return *p;
     if (notes.lens_profiles.empty())
-        for (const orbiscore::LensProfile& p : model.lensProfiles)
+        for (const orbiscore::LensProfile &p : model.lensProfiles)
             if (p.name == name)
                 return p;
     return std::nullopt;
@@ -465,16 +482,17 @@ std::optional<orbiscore::LensProfile> profile(const orbiscore::InsvMakerNotes& n
 // the file has no table of its own (said so), and the camera's guard
 // setting, read as the model writes it (with its guard detection's finding
 // when the setting is auto).
-void readLensProfiles(ClipMetadata& out, const orbiscore::InsvMakerNotes& notes,
-                      const orbiscore::InsvModel& model) {
+void readLensProfiles(ClipMetadata &out, const orbiscore::InsvMakerNotes &notes,
+                      const orbiscore::InsvModel &model)
+{
     out.bareLens = profile(notes, model, "bare");
     out.standardGuard = profile(notes, model, model.standardGuard);
     out.premiumGuard = profile(notes, model, model.premiumGuard);
-    for (const orbiscore::InsvModel::GuardSettingValue& g : model.guardSettings)
+    for (const orbiscore::InsvModel::GuardSettingValue &g : model.guardSettings)
         if (g.value == notes.lens_guard_setting)
             out.guardSetting = g.setting;
     if (model.guardSettingAuto >= 0 && notes.lens_guard_setting == model.guardSettingAuto)
-        for (const orbiscore::InsvModel::GuardSettingValue& g : model.guardDetections)
+        for (const orbiscore::InsvModel::GuardSettingValue &g : model.guardDetections)
             if (g.value == notes.guard_detected)
                 out.guardSetting = g.setting;
     if (!out.guardSetting && notes.lens_guard_setting >= 0)
@@ -490,8 +508,9 @@ void readLensProfiles(ClipMetadata& out, const orbiscore::InsvMakerNotes& notes,
 // it), else the shorter offset_v3 (field 54; the ONE X2's only one); else,
 // where the model's row gives the angle it reaches, field 5's equidistant
 // lens (the ONE R's only one). Sets `calibrated`.
-void readCalibration(ClipMetadata& out, const orbiscore::InsvMakerNotes& notes,
-                     const orbiscore::InsvModel& model) {
+void readCalibration(ClipMetadata &out, const orbiscore::InsvMakerNotes &notes,
+                     const orbiscore::InsvModel &model)
+{
     orbiscore::CameraCalibration calib;
     const auto ext = orbiscore::ReadInsvExtendedCalibrationString(out.path);
     const bool mei = (ext && orbiscore::ParseExtendedCalibrationString(*ext, calib)) ||
@@ -542,7 +561,8 @@ struct SeriesPhoto {
 
 // Whether `notes` is a photo of the same Interval series as `series`'s: the
 // same camera, naming the same first photo.
-bool sameSeries(const orbiscore::InsvMakerNotes& notes, const orbiscore::InsvMakerNotes& series) {
+bool sameSeries(const orbiscore::InsvMakerNotes &notes, const orbiscore::InsvMakerNotes &series)
+{
     return notes.file_group_type == orbiscore::kInsvGroupIntervalPhotos &&
            notes.serial_number == series.serial_number &&
            notes.file_group_identify == series.file_group_identify;
@@ -551,20 +571,22 @@ bool sameSeries(const orbiscore::InsvMakerNotes& notes, const orbiscore::InsvMak
 // The photos of the Interval series the photo `self` (maker notes `notes`)
 // belongs to, beside it, in the order they were taken: the files with its
 // extension of the same series (field 26, docs/formats/insta360-x5.md §3.6).
-std::vector<SeriesPhoto> photoSeries(const std::string& self, const orbiscore::InsvMakerNotes& notes) {
+std::vector<SeriesPhoto> photoSeries(const std::string &self,
+                                     const orbiscore::InsvMakerNotes &notes)
+{
     namespace fs = std::filesystem;
     const fs::path p(self);
     std::vector<SeriesPhoto> photos{{self, notes.first_frame_timestamp}};
     std::error_code ec;
     const fs::path dir = p.has_parent_path() ? p.parent_path() : fs::path(".");
-    for (const fs::directory_entry& e : fs::directory_iterator(dir, ec)) {
+    for (const fs::directory_entry &e : fs::directory_iterator(dir, ec)) {
         if (e.path().extension() != p.extension() || e.path().filename() == p.filename())
             continue;
         const auto theirs = orbiscore::ReadInsvMakerNotes(e.path().string());
         if (theirs && sameSeries(*theirs, notes))
             photos.push_back({e.path().string(), theirs->first_frame_timestamp});
     }
-    std::sort(photos.begin(), photos.end(), [](const SeriesPhoto& a, const SeriesPhoto& b) {
+    std::sort(photos.begin(), photos.end(), [](const SeriesPhoto &a, const SeriesPhoto &b) {
         return a.taken != b.taken ? a.taken < b.taken : a.path < b.path;
     });
     return photos;
@@ -574,10 +596,11 @@ std::vector<SeriesPhoto> photoSeries(const std::string& self, const orbiscore::I
 // one clip from the photo `out.path` on, a photo a part (Part::still) at
 // kPhotoSeriesFps. Each photo is one JPEG with both lenses side by side,
 // each lens's half where its calibration puts its centre.
-CameraReader::Result readPhotoSeries(const std::vector<orbiscore::InsvStreamInfo>& streams,
-                                     ClipMetadata& out, const orbiscore::InsvMakerNotes& notes,
-                                     const orbiscore::InsvModel& model, std::string& err) {
-    const orbiscore::InsvStreamInfo& pic = streams[0];
+CameraReader::Result readPhotoSeries(const std::vector<orbiscore::InsvStreamInfo> &streams,
+                                     ClipMetadata &out, const orbiscore::InsvMakerNotes &notes,
+                                     const orbiscore::InsvModel &model, std::string &err)
+{
+    const orbiscore::InsvStreamInfo &pic = streams[0];
     if (streams.size() != 1 || pic.width != 2 * pic.height) {
         err = "a 360 photo with both lenses side by side in one picture expected, found " +
               std::to_string(streams.size()) + " picture(s), the first " +
@@ -592,7 +615,7 @@ CameraReader::Result readPhotoSeries(const std::vector<orbiscore::InsvStreamInfo
     bool left[2] = {true, false};
     if (out.calibrated) {
         for (int i = 0; i < 2; ++i) {
-            const orbiscore::LensCalibExt& c = out.lenses[i].calibration;
+            const orbiscore::LensCalibExt &c = out.lenses[i].calibration;
             left[i] = c.cx < c.w * 0.5;
         }
         if (left[0] == left[1]) {
@@ -603,7 +626,7 @@ CameraReader::Result readPhotoSeries(const std::vector<orbiscore::InsvStreamInfo
             left[1] = false;
         }
     }
-    const auto lensesOf = [&](const std::string& path) {
+    const auto lensesOf = [&](const std::string &path) {
         std::vector<LensSource> l;
         for (int i = 0; i < 2; ++i)
             l.push_back({path, 0, {left[i] ? 0.0 : 0.5, 0.0, 0.5, 1.0}});
@@ -614,7 +637,7 @@ CameraReader::Result readPhotoSeries(const std::vector<orbiscore::InsvStreamInfo
     std::vector<SeriesPhoto> photos = photoSeries(out.path, notes);
     photos.erase(photos.begin(),
                  std::find_if(photos.begin(), photos.end(),
-                              [&](const SeriesPhoto& s) { return s.path == out.path; }));
+                              [&](const SeriesPhoto &s) { return s.path == out.path; }));
     out.parts.clear();
     const auto startUs = [](size_t i) {
         return std::llround(static_cast<double>(i) * 1e6 / kPhotoSeriesFps);
@@ -635,7 +658,8 @@ CameraReader::Result readPhotoSeries(const std::vector<orbiscore::InsvStreamInfo
     out.durationMs = startUs(photos.size()) / 1000;
     out.lensWidth = out.lensHeight = pic.height;
     // A series whose first photo isn't beside it: it starts here.
-    if (const std::string first = std::filesystem::path(notes.file_group_identify).filename().string();
+    if (const std::string first =
+            std::filesystem::path(notes.file_group_identify).filename().string();
         !first.empty() && first != std::filesystem::path(out.path).filename().string()) {
         std::error_code ec;
         if (!std::filesystem::exists(std::filesystem::path(out.path).parent_path() / first, ec))
@@ -652,8 +676,8 @@ CameraReader::Result readPhotoSeries(const std::vector<orbiscore::InsvStreamInfo
     if (photos.size() >= 2 && tickUs > 0) {
         std::vector<double> gaps;
         for (size_t i = 1; i < photos.size(); ++i)
-            gaps.push_back(static_cast<double>(photos[i].taken - photos[i - 1].taken) *
-                           tickUs * 1e-6);
+            gaps.push_back(static_cast<double>(photos[i].taken - photos[i - 1].taken) * tickUs *
+                           1e-6);
         std::nth_element(gaps.begin(), gaps.begin() + gaps.size() / 2, gaps.end());
         out.timelapseIntervalSec = gaps[gaps.size() / 2];
         out.captureScale = out.timelapseIntervalSec * kPhotoSeriesFps;
@@ -680,13 +704,14 @@ CameraReader::Result readPhotoSeries(const std::vector<orbiscore::InsvStreamInfo
 
 } // namespace
 
-CameraReader::Result Insta360Reader::read(const std::vector<orbiscore::InsvStreamInfo>& streams,
-                                          ClipMetadata& out, std::string& err) const {
+CameraReader::Result Insta360Reader::read(const std::vector<orbiscore::InsvStreamInfo> &streams,
+                                          ClipMetadata &out, std::string &err) const
+{
     const auto notes = orbiscore::ReadInsvMakerNotes(out.path);
     if (!notes)
         return Result::NotMine;
     bool known = false;
-    const orbiscore::InsvModel& model = orbiscore::FindInsvModel(notes->model, &known);
+    const orbiscore::InsvModel &model = orbiscore::FindInsvModel(notes->model, &known);
     if (!known)
         orbiscore::Warn("[camera] no table entry for \"%s\"; using general Insta360 values, "
                         "untested\n",
@@ -763,8 +788,7 @@ CameraReader::Result Insta360Reader::read(const std::vector<orbiscore::InsvStrea
         if (tele->imu.size() >= 2 && tickUs > 0) {
             out.hasMotion = true;
             // Microseconds, whatever the model's tick (ReadInsvTelemetry).
-            const double spanSec =
-                (tele->imu.back().timestamp - tele->imu.front().timestamp) / 1e6;
+            const double spanSec = (tele->imu.back().timestamp - tele->imu.front().timestamp) / 1e6;
             if (spanSec > 0)
                 out.imuRateHz = (tele->imu.size() - 1) / spanSec;
         } else if (!tele->timelapse_quats.empty() && model.timelapseQuatAxes &&
@@ -798,7 +822,7 @@ CameraReader::Result Insta360Reader::read(const std::vector<orbiscore::InsvStrea
             !std::filesystem::exists(self.parent_path() / first, ec))
             out.missingFirst = first;
     }
-    for (const Part& part : out.parts)
+    for (const Part &part : out.parts)
         if (const auto map = orbiscore::ReadInsvTimeMap(part.path); map && !map->plainTrim()) {
             out.unevenTimeMap = true;
             orbiscore::Warn("[camera] %s was re-written with %u cut(s), its offset into the "
@@ -819,7 +843,7 @@ CameraReader::Result Insta360Reader::read(const std::vector<orbiscore::InsvStrea
     // The highlight marks set while recording (§4.3), each part's: device
     // time from its first recorded frame, on the camera's clock; a trimmed
     // file's video starts the time map's offset (video time) later.
-    for (const Part& part : out.parts) {
+    for (const Part &part : out.parts) {
         const auto marks =
             tickUs > 0 ? orbiscore::ReadInsvHighlights(part.path, tickUs) : std::nullopt;
         if (!marks)
@@ -836,15 +860,16 @@ CameraReader::Result Insta360Reader::read(const std::vector<orbiscore::InsvStrea
     return Result::Read;
 }
 
-std::optional<orbiscore::ImuTrack> Insta360Reader::readImu(const ClipMetadata& clip,
-                                                  const ReadProgress&) const {
-    const orbiscore::InsvModel& model = orbiscore::FindInsvModel(clip.model);
+std::optional<orbiscore::ImuTrack> Insta360Reader::readImu(const ClipMetadata &clip,
+                                                           const ReadProgress &) const
+{
+    const orbiscore::InsvModel &model = orbiscore::FindInsvModel(clip.model);
     if (clip.photoCount > 0) {
         if (!clip.hasMotion)
             return std::nullopt;
         // Each photo's gravity and when it was taken, where it plays.
         std::vector<orbiscore::InsvPhotoGravity> photos;
-        for (const Part& part : clip.parts) {
+        for (const Part &part : clip.parts) {
             const auto tele = orbiscore::ReadInsvTelemetry(part.path, 1, clip.telemetryTickUs);
             if (!tele || tele->imu.empty() || tele->first_frame_timestamp == 0) {
                 orbiscore::Warn("[camera] no gravity in %s, a photo of %s; left out of its "
@@ -872,12 +897,12 @@ std::optional<orbiscore::ImuTrack> Insta360Reader::readImu(const ClipMetadata& c
     // Each part's track by its own file, then one.
     std::vector<orbiscore::ImuTrackPart> tracks;
     for (size_t k = 0; k < clip.parts.size(); ++k) {
-        const Part& part = clip.parts[k];
+        const Part &part = clip.parts[k];
         if (k > 0)
             tele = orbiscore::ReadInsvTelemetry(part.path, 0, tickUs);
         if (!tele) {
-            orbiscore::Warn("[camera] no motion data in %s, part %zu of %s\n",
-                            part.path.c_str(), k + 1, clip.path.c_str());
+            orbiscore::Warn("[camera] no motion data in %s, part %zu of %s\n", part.path.c_str(),
+                            k + 1, clip.path.c_str());
             continue;
         }
         tracks.push_back({orbiscore::MakeInsvImuTrack(std::move(*tele), clip.fps, model),
@@ -887,7 +912,8 @@ std::optional<orbiscore::ImuTrack> Insta360Reader::readImu(const ClipMetadata& c
     return orbiscore::JoinImuTracks(std::move(tracks));
 }
 
-std::optional<orbiscore::GpsTrack> Insta360Reader::readGps(const ClipMetadata& clip) const {
+std::optional<orbiscore::GpsTrack> Insta360Reader::readGps(const ClipMetadata &clip) const
+{
     if (clip.gpsFixes == 0)
         return std::nullopt;
     const double tickUs = clip.telemetryTickUs;
@@ -895,7 +921,7 @@ std::optional<orbiscore::GpsTrack> Insta360Reader::readGps(const ClipMetadata& c
         return std::nullopt;
     // Each part's fixes by its own file, in clip time.
     std::optional<orbiscore::GpsTrack> track;
-    for (const Part& part : clip.parts) {
+    for (const Part &part : clip.parts) {
         const auto gps = orbiscore::ReadInsvGps(part.path, tickUs, clip.captureScale);
         if (!gps || gps->fixes.empty())
             continue;
@@ -924,25 +950,25 @@ std::optional<orbiscore::GpsTrack> Insta360Reader::readGps(const ClipMetadata& c
         // A heading of -1 is the camera's "don't know", written while
         // standing still (§8). Unix time runs with the camera's clock, not
         // the video's.
-        for (const orbiscore::InsvGpsFix& f : gps->fixes) {
+        for (const orbiscore::InsvGpsFix &f : gps->fixes) {
             const double camSec = static_cast<double>(f.unix_ms - gps->first_frame_unix_ms) * 1e-3;
-            track->fixes.push_back({startMs + videoMsAt(camSec, clip, gps->frame_sec), f.latitude,
-                                    f.longitude, f.speed_mps,
-                                    f.heading_deg < 0.0 ? std::nan("") : f.heading_deg,
-                                    f.altitude_m});
+            track->fixes.push_back(
+                {startMs + videoMsAt(camSec, clip, gps->frame_sec), f.latitude, f.longitude,
+                 f.speed_mps, f.heading_deg < 0.0 ? std::nan("") : f.heading_deg, f.altitude_m});
         }
     }
     return track;
 }
 
-std::optional<std::string> Insta360Reader::clipFileFor(const std::string& path) const {
+std::optional<std::string> Insta360Reader::clipFileFor(const std::string &path) const
+{
     // VID_<date>_<time>_<lens>_<n>.insv -> the clip's VID_…_00_…, and
     // LRV_…_<token>_<n>.<ext> likewise, by each model's names; a proxy whose
     // name carries no lens token (the A1's PRX_….prx) -> VID_….insv. The
     // lens token is the last `_xx_` (the date and time are longer runs).
     const std::filesystem::path p(path);
-    const auto byName = [&](const std::string& name) -> std::optional<std::string> {
-        const auto clipName = [&](const orbiscore::InsvModel& m, const char* token) {
+    const auto byName = [&](const std::string &name) -> std::optional<std::string> {
+        const auto clipName = [&](const orbiscore::InsvModel &m, const char *token) {
             std::string n = name;
             if (token)
                 n.replace(n.rfind(token), std::strlen(token), m.clipToken);
@@ -952,7 +978,7 @@ std::optional<std::string> Insta360Reader::clipFileFor(const std::string& path) 
             return c.string();
         };
         const std::filesystem::path np(name);
-        for (const orbiscore::InsvModel& m : orbiscore::InsvModels()) {
+        for (const orbiscore::InsvModel &m : orbiscore::InsvModels()) {
             if (m.secondLensToken && m.clipToken && name.rfind("VID_", 0) == 0 &&
                 name.ends_with(".insv") && name.rfind(m.secondLensToken) != std::string::npos)
                 return clipName(m, m.secondLensToken);
@@ -999,7 +1025,7 @@ std::optional<std::string> Insta360Reader::clipFileFor(const std::string& path) 
             std::error_code ec;
             if (first.filename() != p.filename() && std::filesystem::exists(first, ec))
                 if (const auto clip = ReadClipMetadata(first.string()))
-                    for (const Part& part : clip->parts)
+                    for (const Part &part : clip->parts)
                         if (std::filesystem::equivalent(part.path, p, ec))
                             return first.string();
             return std::nullopt;
@@ -1011,13 +1037,13 @@ std::optional<std::string> Insta360Reader::clipFileFor(const std::string& path) 
     if (const auto held = orbiscore::ReadInsvHeldName(path))
         if (auto clip = byName(*held))
             candidates.push_back(*clip);
-    for (const orbiscore::InsvModel& m : orbiscore::InsvModels())
+    for (const orbiscore::InsvModel &m : orbiscore::InsvModels())
         if (p.extension() == m.proxyExt && p.extension() != ".insv") {
             candidates.push_back(std::filesystem::path(p).replace_extension(".insv").string());
             break;
         }
     std::error_code ec;
-    for (const std::string& c : candidates)
+    for (const std::string &c : candidates)
         if (std::filesystem::exists(c, ec))
             return c;
     if (!candidates.empty())
@@ -1025,7 +1051,8 @@ std::optional<std::string> Insta360Reader::clipFileFor(const std::string& path) 
     return std::nullopt;
 }
 
-std::optional<Thumbnail> Insta360Reader::readThumbnail(const std::string& path) const {
+std::optional<Thumbnail> Insta360Reader::readThumbnail(const std::string &path) const
+{
     auto thumb = orbiscore::ReadInsvThumbnail(path);
     if (!thumb)
         return stitchedThumbnail(path);
@@ -1042,58 +1069,90 @@ using ojson = nlohmann::ordered_json;
 
 // A trailer record type's name (docs/formats/insta360-x5.md §4.3, names
 // from telemetry-parser where it has one), "" for a type nobody has named.
-const char* recordName(uint16_t id) {
+const char *recordName(uint16_t id)
+{
     switch (id >> 8) {
-    case 0: return "offsets";
-    case 1: return "metadata";
-    case 2: return "thumbnail";
-    case 3: return "gyro";
-    case 4: return "exposure";
-    case 5: return "thumbnail ext";
-    case 6: return "frame times";
-    case 7: return "GPS";
-    case 9: return "AAA data";
-    case 10: return "anchors";
-    case 11: return "AAA simulation";
-    case 12: return "exposure secondary";
-    case 13: return "magnetic";
-    case 14: return "euler";
-    case 15: return "second gyro";
-    case 16: return "speed";
-    case 17: return "TBox";
-    case 18: return "quaternions";
-    case 22: return "snapshots";
-    case 24: return "timelapse orientation";
-    case 37: return "attitude";
-    case 128: return "time map";
-    default: return "";
+    case 0:
+        return "offsets";
+    case 1:
+        return "metadata";
+    case 2:
+        return "thumbnail";
+    case 3:
+        return "gyro";
+    case 4:
+        return "exposure";
+    case 5:
+        return "thumbnail ext";
+    case 6:
+        return "frame times";
+    case 7:
+        return "GPS";
+    case 9:
+        return "AAA data";
+    case 10:
+        return "anchors";
+    case 11:
+        return "AAA simulation";
+    case 12:
+        return "exposure secondary";
+    case 13:
+        return "magnetic";
+    case 14:
+        return "euler";
+    case 15:
+        return "second gyro";
+    case 16:
+        return "speed";
+    case 17:
+        return "TBox";
+    case 18:
+        return "quaternions";
+    case 22:
+        return "snapshots";
+    case 24:
+        return "timelapse orientation";
+    case 37:
+        return "attitude";
+    case 128:
+        return "time map";
+    default:
+        return "";
     }
 }
 
-const char* recordFormat(uint16_t id) {
+const char *recordFormat(uint16_t id)
+{
     switch (id & 0xff) {
-    case 0: return "binary";
-    case 1: return "protobuf";
-    case 2: return "JSON";
-    default: return "unknown";
+    case 0:
+        return "binary";
+    case 1:
+        return "protobuf";
+    case 2:
+        return "JSON";
+    default:
+        return "unknown";
     }
 }
 
 // Pictures, positions and the bulk telemetry: summarised elsewhere, never
 // shown as bytes.
-bool showsBytes(uint16_t id) {
+bool showsBytes(uint16_t id)
+{
     const int type = id >> 8;
     return type != 2 && type != 3 && type != 4 && type != 5 && type != 7 && type != 22 &&
            type != 24 && type != 37 && type != 0 && type != 1;
 }
 
-std::string hexId(uint16_t id) {
+std::string hexId(uint16_t id)
+{
     char s[8];
     std::snprintf(s, sizeof(s), "0x%04x", id);
     return s;
 }
 
-ojson spreadOf(std::vector<double> v) {
+ojson spreadOf(std::vector<double> v)
+{
     if (v.empty())
         return nullptr;
     std::sort(v.begin(), v.end());
@@ -1102,15 +1161,16 @@ ojson spreadOf(std::vector<double> v) {
 
 } // namespace
 
-nlohmann::ordered_json Insta360Reader::report(const ClipMetadata* clip,
-                                              const std::vector<std::string>& files) const {
+nlohmann::ordered_json Insta360Reader::report(const ClipMetadata *clip,
+                                              const std::vector<std::string> &files) const
+{
     ojson out = ojson::object();
     ojson perFile = ojson::array();
     std::vector<std::string> serials;
     // Each file's telemetry, for the joins between parts below.
     std::vector<std::optional<orbiscore::InsvTelemetry>> teles;
     double fps = clip ? clip->fps : 0.0;
-    for (const std::string& f : files) {
+    for (const std::string &f : files) {
         ojson fj = {{"file", report::FileName(f)}};
         const auto info = orbiscore::ListInsvRecords(f);
         if (!info) {
@@ -1120,20 +1180,21 @@ nlohmann::ordered_json Insta360Reader::report(const ClipMetadata* clip,
             continue;
         }
         const auto notes = orbiscore::ReadInsvMakerNotes(f);
-        const orbiscore::InsvModel& model =
-            orbiscore::FindInsvModel(clip ? clip->model : notes ? notes->model : "");
+        const orbiscore::InsvModel &model = orbiscore::FindInsvModel(clip    ? clip->model
+                                                                     : notes ? notes->model
+                                                                             : "");
         fj["trailer"] = {{"size", info->trailer_size}, {"version", info->version}};
         ojson records = ojson::array();
-        for (const orbiscore::InsvRecordInfo& r : info->records) {
+        for (const orbiscore::InsvRecordInfo &r : info->records) {
             ojson rj = {{"id", hexId(r.id)}, {"type", r.id >> 8}, {"format", recordFormat(r.id)}};
-            if (const char* n = recordName(r.id); *n)
+            if (const char *n = recordName(r.id); *n)
                 rj["name"] = n;
             rj["size"] = r.size;
             if (showsBytes(r.id) && r.size > 0) {
                 if (const auto b = orbiscore::ReadInsvRecord(f, r.id)) {
                     if ((r.id >> 8) == 10) {
                         ojson lists = ojson::array();
-                        for (const auto& l : orbiscore::ParseInsvAnchors(*b))
+                        for (const auto &l : orbiscore::ParseInsvAnchors(*b))
                             lists.push_back({{"list", l.type}, {"count", l.timestamps.size()}});
                         rj["anchor_lists"] = std::move(lists);
                     } else {
@@ -1172,20 +1233,22 @@ nlohmann::ordered_json Insta360Reader::report(const ClipMetadata* clip,
                        {"gps_records", tele->gps_records},
                        {"gps_fixes", tele->gps_fixes},
                        {"gps_rate_hz", tele->gps_rate_hz}};
-            const auto& e = tele->exposure;
+            const auto &e = tele->exposure;
             ojson ex = {{"records", e.size()}};
             if (e.size() >= 2) {
                 std::vector<double> dt, ms;
                 for (size_t i = 1; i < e.size(); ++i)
-                    dt.push_back(static_cast<double>(static_cast<int64_t>(e[i].timestamp - e[i - 1].timestamp)));
-                for (const auto& x : e)
+                    dt.push_back(static_cast<double>(
+                        static_cast<int64_t>(e[i].timestamp - e[i - 1].timestamp)));
+                for (const auto &x : e)
                     ms.push_back(x.exposure_time * 1e3);
                 ex["interval_us"] = spreadOf(dt);
                 ex["exposure_ms"] = spreadOf(ms);
                 if (tele->first_frame_timestamp)
                     ex["first_record_before_first_frame_ms"] =
                         static_cast<double>(static_cast<int64_t>(tele->first_frame_timestamp -
-                                                                 e.front().timestamp)) * 1e-3;
+                                                                 e.front().timestamp)) *
+                        1e-3;
             }
             t["exposure"] = std::move(ex);
             fj["telemetry"] = std::move(t);
@@ -1206,9 +1269,10 @@ nlohmann::ordered_json Insta360Reader::report(const ClipMetadata* clip,
         ojson joins = ojson::array();
         const double frameUs = 1e6 / fps * clip->captureScale;
         for (size_t k = 1; k < files.size() && k < teles.size(); ++k) {
-            const auto& a = teles[k - 1];
-            const auto& b = teles[k];
-            ojson jn = {{"from", report::FileName(files[k - 1])}, {"to", report::FileName(files[k])}};
+            const auto &a = teles[k - 1];
+            const auto &b = teles[k];
+            ojson jn = {{"from", report::FileName(files[k - 1])},
+                        {"to", report::FileName(files[k])}};
             if (!a || !b) {
                 jn["error"] = "a part has no trailer";
                 joins.push_back(std::move(jn));
@@ -1216,7 +1280,8 @@ nlohmann::ordered_json Insta360Reader::report(const ClipMetadata* clip,
             }
             if (a->first_frame_timestamp && b->first_frame_timestamp) {
                 const uint64_t fa = a->first_frame_timestamp, fb = b->first_frame_timestamp;
-                jn["first_frames_apart_s"] = static_cast<double>(static_cast<int64_t>(fb - fa)) * 1e-6;
+                jn["first_frames_apart_s"] =
+                    static_cast<double>(static_cast<int64_t>(fb - fa)) * 1e-6;
                 // The sensor's frames from one part's first to the next's, by
                 // the exposure record (one per frame, which runs on past a
                 // part's end): as many as the earlier part has frames when
@@ -1227,7 +1292,7 @@ nlohmann::ordered_json Insta360Reader::report(const ClipMetadata* clip,
                         // The record nearest `t`, which a frame's time sits within half
                         // an interval of.
                         return std::count_if(a->exposure.begin(), a->exposure.end(),
-                                             [&](const orbiscore::ExposureSample& e) {
+                                             [&](const orbiscore::ExposureSample &e) {
                                                  return static_cast<double>(e.timestamp) <
                                                         static_cast<double>(t) - 0.5 * frameUs;
                                              });
@@ -1246,14 +1311,15 @@ nlohmann::ordered_json Insta360Reader::report(const ClipMetadata* clip,
                 jn["imu_overlap_s"] = static_cast<double>(overlapUs) * 1e-6;
                 // In the overlap, samples of the same time read the same?
                 size_t same = 0, differ = 0, ia = 0;
-                for (const auto& s : b->imu) {
+                for (const auto &s : b->imu) {
                     if (s.timestamp > a->imu.back().timestamp)
                         break;
                     while (ia < a->imu.size() && a->imu[ia].timestamp < s.timestamp)
                         ++ia;
                     if (ia < a->imu.size() && a->imu[ia].timestamp == s.timestamp) {
-                        const bool eq = std::memcmp(a->imu[ia].gyro, s.gyro, sizeof(s.gyro)) == 0 &&
-                                        std::memcmp(a->imu[ia].accel, s.accel, sizeof(s.accel)) == 0;
+                        const bool eq =
+                            std::memcmp(a->imu[ia].gyro, s.gyro, sizeof(s.gyro)) == 0 &&
+                            std::memcmp(a->imu[ia].accel, s.accel, sizeof(s.accel)) == 0;
                         (eq ? same : differ) += 1;
                     }
                 }

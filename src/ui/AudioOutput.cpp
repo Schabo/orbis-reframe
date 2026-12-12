@@ -167,7 +167,8 @@ AudioOutput::AudioOutput(Pull pull, Backend backend)
     const bool useNull = backend == Backend::Null;
     ma_result r = ma_context_init(useNull ? null : system, useNull ? 1 : 3, &cc, &d->ctx);
     if (r != MA_SUCCESS) {
-        d->description = std::string("none (no sound server found: ") + ma_result_description(r) + ")";
+        d->description =
+            std::string("none (no sound server found: ") + ma_result_description(r) + ")";
         std::fprintf(stderr, "[audio] no sound output: %s\n", d->description.c_str());
         return;
     }
@@ -208,9 +209,12 @@ AudioOutput::AudioOutput(Pull pull, Backend backend)
 
     if (d->ctx.backend == ma_backend_pulseaudio) {
         void *so = d->ctx.pulse.pulseSO;
-        d->paUpdate = reinterpret_cast<PaUpdateTimingInfo>(ma_dlsym(nullptr, so, "pa_stream_update_timing_info"));
-        d->paGet = reinterpret_cast<PaGetTimingInfo>(ma_dlsym(nullptr, so, "pa_stream_get_timing_info"));
-        d->paUnref = reinterpret_cast<PaOperationUnref>(ma_dlsym(nullptr, so, "pa_operation_unref"));
+        d->paUpdate = reinterpret_cast<PaUpdateTimingInfo>(
+            ma_dlsym(nullptr, so, "pa_stream_update_timing_info"));
+        d->paGet =
+            reinterpret_cast<PaGetTimingInfo>(ma_dlsym(nullptr, so, "pa_stream_get_timing_info"));
+        d->paUnref =
+            reinterpret_cast<PaOperationUnref>(ma_dlsym(nullptr, so, "pa_operation_unref"));
         if (!d->paUpdate || !d->paGet || !d->paUnref)
             d->paUpdate = nullptr;
     }
@@ -221,15 +225,16 @@ AudioOutput::AudioOutput(Pull pull, Backend backend)
     std::snprintf(line, sizeof line, "%s, opened on %s (%s, %u ch, %u Hz, %u x %u frames)%s",
                   ma_get_backend_name(d->ctx.backend), d->dev.playback.name,
                   ma_get_format_name(d->dev.playback.internalFormat),
-                  d->dev.playback.internalChannels, serverRate,
-                  d->dev.playback.internalPeriods, d->dev.playback.internalPeriodSizeInFrames,
+                  d->dev.playback.internalChannels, serverRate, d->dev.playback.internalPeriods,
+                  d->dev.playback.internalPeriodSizeInFrames,
                   d->paUpdate ? "" : ", clock from frames written");
     d->description = line;
     core::log::Info("[audio] output: %s\n", line);
     if (!d->paUpdate && backend == Backend::System)
         // Without the server's timing the clock can't see the device's own
         // latency: sound may trail the picture by that much.
-        std::fprintf(stderr, "[audio] %s has no playback clock; A/V sync ignores the device's latency\n",
+        std::fprintf(stderr,
+                     "[audio] %s has no playback clock; A/V sync ignores the device's latency\n",
                      ma_get_backend_name(d->ctx.backend));
 }
 
@@ -243,15 +248,9 @@ AudioOutput::~AudioOutput()
         ma_log_uninit(&d->log);
 }
 
-bool AudioOutput::ok() const
-{
-    return d->devOk;
-}
+bool AudioOutput::ok() const { return d->devOk; }
 
-const std::string &AudioOutput::description() const
-{
-    return d->description;
-}
+const std::string &AudioOutput::description() const { return d->description; }
 
 void AudioOutput::start()
 {

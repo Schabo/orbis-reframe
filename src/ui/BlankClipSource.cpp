@@ -44,7 +44,8 @@ stitch::Frame BlankClipSource::GetFrame(int64_t timestampMs)
 bool BlankClipSource::SeekTo(int64_t timestampMs)
 {
     // The frame showing at `timestampMs`: the last one at or before it.
-    m_next = std::max<int64_t>(0, static_cast<int64_t>(std::floor(timestampMs * m_info.fps / 1000.0 + 1e-6)));
+    m_next = std::max<int64_t>(
+        0, static_cast<int64_t>(std::floor(timestampMs * m_info.fps / 1000.0 + 1e-6)));
     return true;
 }
 

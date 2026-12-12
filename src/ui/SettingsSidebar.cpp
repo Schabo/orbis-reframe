@@ -66,12 +66,11 @@ SettingsSidebar::SettingsSidebar(QWidget *parent)
     m_stitching->setExpanded(false);
     m_mediaInfo->setExpanded(false);
 
-    const QList<SettingsPanel *> video = {m_stitching, m_stabilization, m_reframe,
-                                          m_splitScreen, m_colour, m_effects, m_mediaInfo};
+    const QList<SettingsPanel *> video = {m_stitching, m_stabilization, m_reframe,  m_splitScreen,
+                                          m_colour,    m_effects,       m_mediaInfo};
     m_sections = video;
-    m_sections << m_overlay << m_overlayAnimation << m_titleText << m_titleLook << m_gauge << m_titleAnimation
-               << m_titlePlacement << m_transition
-               << m_privacy;
+    m_sections << m_overlay << m_overlayAnimation << m_titleText << m_titleLook << m_gauge
+               << m_titleAnimation << m_titlePlacement << m_transition << m_privacy;
 
     const QList<QScrollArea *> pages = {
         makeSettingsPage(QStringLiteral("videoSettings"), video),
@@ -101,9 +100,9 @@ SettingsSidebar::SettingsSidebar(QWidget *parent)
         needed = std::max(needed, probe.minimumSizeHint().width() +
                                       pages[1]->verticalScrollBar()->sizeHint().width());
     }
-    const int standard = std::max({340, fontMetrics().height() * 20, needed,
-                                   m_gauge->minimumSizeHint().width() +
-                                       pages[3]->verticalScrollBar()->sizeHint().width()});
+    const int standard = std::max(
+        {340, fontMetrics().height() * 20, needed,
+         m_gauge->minimumSizeHint().width() + pages[3]->verticalScrollBar()->sizeHint().width()});
     setPageWidthRange(std::max(280, needed), standard, 900);
     setPageWidth(standard);
 }

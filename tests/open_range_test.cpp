@@ -19,8 +19,8 @@ void testParseSeconds()
     CHECK(parseSeconds("40") == 40000);
     CHECK(parseSeconds("0.0004") == 0 && parseSeconds("0.0005") == 1);
     CHECK(parseSeconds("-2.5") == -2500);
-    for (const char *bad : {"", "1,5", "12.3s", "abc", "1e3", "nan", "inf", " 1", "1e999",
-                            "9999999999"})
+    for (const char *bad :
+         {"", "1,5", "12.3s", "abc", "1e3", "nan", "inf", " 1", "1e999", "9999999999"})
         CHECK(!parseSeconds(bad));
     // A decimal comma in the C library's locale doesn't change how '.' reads.
     if (std::setlocale(LC_NUMERIC, "de_DE.UTF-8")) {

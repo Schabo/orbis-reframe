@@ -49,7 +49,10 @@ public:
 // One picture all along.
 class FixedStill : public StillSource {
 public:
-    explicit FixedStill(Still s) : m_still(std::move(s)) {}
+    explicit FixedStill(Still s)
+        : m_still(std::move(s))
+    {
+    }
     Still at(int64_t) override { return m_still; }
     Still ready(int64_t) override { return m_still; }
     int64_t nextChange(int64_t) override { return -1; }

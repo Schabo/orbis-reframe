@@ -28,8 +28,8 @@ bool TrackClip::setTrimIn(qint64 sourceMs)
     // start before 0: then the in-point is pulled back to where 0 lands.
     qint64 newStart = startMs + std::llround((sourceMs - trimInMs) / speed);
     if (newStart < 0) {
-        sourceMs = std::clamp<qint64>(trimInMs - std::llround(startMs * speed), 0,
-                                      trimOutMs - kMinTrimMs);
+        sourceMs =
+            std::clamp<qint64>(trimInMs - std::llround(startMs * speed), 0, trimOutMs - kMinTrimMs);
         newStart = 0;
         if (sourceMs == trimInMs)
             return false;
@@ -43,7 +43,8 @@ bool TrackClip::setTrimIn(qint64 sourceMs)
 bool TrackClip::setTrimOut(qint64 sourceMs)
 {
     const qint64 maxOut = sourceDurationMs > 0 ? sourceDurationMs : trimOutMs;
-    sourceMs = std::clamp<qint64>(sourceMs, trimInMs + kMinTrimMs, std::max(maxOut, trimInMs + kMinTrimMs));
+    sourceMs = std::clamp<qint64>(sourceMs, trimInMs + kMinTrimMs,
+                                  std::max(maxOut, trimInMs + kMinTrimMs));
     if (sourceMs == trimOutMs)
         return false;
     trimOutMs = sourceMs;

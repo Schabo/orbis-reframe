@@ -27,8 +27,8 @@ class MediaImporter : public QObject {
     Q_OBJECT
 
 public:
-    MediaImporter(Project *project, MediaPoolPanel *panel, TabSidebar *sidebar,
-                  ClipProbeFn probe, QWidget *window);
+    MediaImporter(Project *project, MediaPoolPanel *panel, TabSidebar *sidebar, ClipProbeFn probe,
+                  QWidget *window);
 
     // Pick files / a folder, then import().
     void importFiles();
@@ -63,9 +63,9 @@ private:
     TabSidebar *m_sidebar;
     ClipProbeFn m_probe;
     QWidget *m_window;
-    QString m_lastDir;       // where files were last imported from
-    int m_pending = 0;       // files still being probed
-    QStringList m_failures;  // "name: why", reported when the last is done
+    QString m_lastDir;      // where files were last imported from
+    int m_pending = 0;      // files still being probed
+    QStringList m_failures; // "name: why", reported when the last is done
     // Untested cameras and modes among the files added (stitch::ClipProbe::
     // untested_model / untested_mode), told about when the last is done.
     QList<untestedcamera::Untested> m_untested;

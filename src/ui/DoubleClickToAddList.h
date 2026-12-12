@@ -20,8 +20,8 @@ public:
     // ignored.
     static bool isActivationKey(const QKeyEvent *e)
     {
-        return (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter)
-               && (e->modifiers() & ~Qt::KeypadModifier) == Qt::NoModifier;
+        return (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) &&
+               (e->modifiers() & ~Qt::KeypadModifier) == Qt::NoModifier;
     }
 
 signals:

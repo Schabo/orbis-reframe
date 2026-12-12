@@ -2,8 +2,8 @@
 
 #include "DataPaths.h"
 
-#include <orbis-core/stab/GyroStabilizer.h>  // orbiscore::leanWindowFromStrength
-#include <ReframeRenderer.h> // exportpipe::RenderRectilinear
+#include <orbis-core/stab/GyroStabilizer.h> // orbiscore::leanWindowFromStrength
+#include <ReframeRenderer.h>                // exportpipe::RenderRectilinear
 
 #include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
@@ -29,11 +29,14 @@ double msSince(Clock::time_point t0)
     return std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
 }
 
-std::string vitPath(const std::string& dir) { return dir + "/vittrack.onnx"; }
-std::string nanoBackbonePath(const std::string& dir) { return dir + "/nanotrack_backbone_sim.onnx"; }
-std::string nanoHeadPath(const std::string& dir) { return dir + "/nanotrack_head_sim.onnx"; }
+std::string vitPath(const std::string &dir) { return dir + "/vittrack.onnx"; }
+std::string nanoBackbonePath(const std::string &dir)
+{
+    return dir + "/nanotrack_backbone_sim.onnx";
+}
+std::string nanoHeadPath(const std::string &dir) { return dir + "/nanotrack_head_sim.onnx"; }
 
-std::string modelDirOf(const TrackerParams& p)
+std::string modelDirOf(const TrackerParams &p)
 {
     return p.modelDir.empty() ? defaultModelDir() : p.modelDir;
 }
@@ -52,7 +55,7 @@ struct Crop {
     double angleToPx(double ang) const { return std::tan(ang * 0.5) / tanHalf() * size; }
 };
 
-cv::Mat renderCrop(const uint8_t* eq, int w, int h, const Crop& c, const float stab[9])
+cv::Mat renderCrop(const uint8_t *eq, int w, int h, const Crop &c, const float stab[9])
 {
     exportpipe::ReframeView v;
     v.pose.yaw = static_cast<float>(c.yaw);
@@ -89,7 +92,7 @@ struct Tracker {
             t = cv::TrackerCSRT::create();
         }
     }
-    void init(const cv::Mat& img, const cv::Rect& box)
+    void init(const cv::Mat &img, const cv::Rect &box)
     {
         // CSRT gets a fresh object (its init() doesn't reset all state); the
         // ONNX trackers just re-init, so the net isn't reloaded every time.
@@ -98,13 +101,13 @@ struct Tracker {
         t->init(img, box);
     }
     // Score in [0,1]; CSRT has none -> 1 on success, 0 on failure.
-    double update(const cv::Mat& img, cv::Rect& box)
+    double update(const cv::Mat &img, cv::Rect &box)
     {
         const bool ok = t->update(img, box);
         if (kind == TrackerKind::Vit)
-            return static_cast<cv::TrackerVit*>(t.get())->getTrackingScore();
+            return static_cast<cv::TrackerVit *>(t.get())->getTrackingScore();
         if (kind == TrackerKind::Nano)
-            return static_cast<cv::TrackerNano*>(t.get())->getTrackingScore();
+            return static_cast<cv::TrackerNano *>(t.get())->getTrackingScore();
         return ok ? 1.0 : 0.0;
     }
 };
@@ -113,12 +116,12 @@ struct Tracker {
 
 std::string defaultModelDir()
 {
-    if (const char* e = std::getenv("ORBIS_TRACK_MODEL_DIR"))
+    if (const char *e = std::getenv("ORBIS_TRACK_MODEL_DIR"))
         return e;
     return core::paths::modelDir("vittrack");
 }
 
-bool modelsAvailable(const TrackerParams& params)
+bool modelsAvailable(const TrackerParams &params)
 {
     using core::paths::modelFileUsable;
     const std::string dir = modelDirOf(params);
@@ -156,7 +159,7 @@ struct SubjectTracker::Impl {
     {
         return std::clamp(sizeRad * p.fovFactor, p.minFovRad, p.maxFovRad);
     }
-    cv::Rect centredBox(const Crop& c) const
+    cv::Rect centredBox(const Crop &c) const
     {
         const double w = c.angleToPx(tgtW), h = c.angleToPx(tgtH);
         return cv::Rect(cvRound(c.size * 0.5 - w * 0.5), cvRound(c.size * 0.5 - h * 0.5),
@@ -171,7 +174,7 @@ struct SubjectTracker::Impl {
         c.fov = fovFor(std::max(tgtW, tgtH));
         return c;
     }
-    void keep(const cv::Mat& img, const cv::Rect& box)
+    void keep(const cv::Mat &img, const cv::Rect &box)
     {
         if (!keepDebug)
             return;
@@ -184,7 +187,8 @@ struct SubjectTracker::Impl {
     }
 };
 
-SubjectTracker::SubjectTracker(const TrackerParams& params) : d(std::make_unique<Impl>())
+SubjectTracker::SubjectTracker(const TrackerParams &params)
+    : d(std::make_unique<Impl>())
 {
     d->p = params;
     const std::string dir = modelDirOf(params);
@@ -197,13 +201,13 @@ SubjectTracker::SubjectTracker(const TrackerParams& params) : d(std::make_unique
 SubjectTracker::~SubjectTracker() = default;
 
 void SubjectTracker::setKeepDebug(bool on) { d->keepDebug = on; }
-const std::vector<uint8_t>& SubjectTracker::debugCrop() const { return d->debugCrop; }
-const int* SubjectTracker::debugBox() const { return d->debugBox; }
+const std::vector<uint8_t> &SubjectTracker::debugCrop() const { return d->debugCrop; }
+const int *SubjectTracker::debugBox() const { return d->debugBox; }
 double SubjectTracker::debugFovRad() const { return d->debugFov; }
-const SubjectTracker::Timing& SubjectTracker::timing() const { return d->timing; }
+const SubjectTracker::Timing &SubjectTracker::timing() const { return d->timing; }
 
-bool SubjectTracker::start(const uint8_t* eqRgba, int w, int h, const float stab[9],
-                           const Seed& seed, int64_t /*tMs*/, std::string& err)
+bool SubjectTracker::start(const uint8_t *eqRgba, int w, int h, const float stab[9],
+                           const Seed &seed, int64_t /*tMs*/, std::string &err)
 {
     if (!modelsAvailable(d->p)) {
         err = "tracking model not found in " + modelDirOf(d->p);
@@ -230,17 +234,17 @@ bool SubjectTracker::start(const uint8_t* eqRgba, int w, int h, const float stab
             d->recentGood.push_back({renderCrop(eqRgba, w, h, vc, stab), d->centredBox(vc)});
             d->verifier.create(); // loads the net now, so a bad file fails here
         }
-    } catch (const cv::Exception& e) {
+    } catch (const cv::Exception &e) {
         err = e.what();
         return false;
     }
     return true;
 }
 
-TrackSample SubjectTracker::step(const uint8_t* eqRgba, int w, int h, const float stab[9],
+TrackSample SubjectTracker::step(const uint8_t *eqRgba, int w, int h, const float stab[9],
                                  int64_t tMs)
 {
-    Impl& s = *d;
+    Impl &s = *d;
     TrackSample out;
     out.tMs = tMs;
 
@@ -265,12 +269,13 @@ TrackSample SubjectTracker::step(const uint8_t* eqRgba, int w, int h, const floa
         const cv::Mat cur = renderCrop(eqRgba, w, h, vc, stab);
         // Reference: the verified crop refLag good frames back -- or, while
         // lost, the last good appearance.
-        const Impl::VerifyEntry& ref = s.recentGood.front();
+        const Impl::VerifyEntry &ref = s.recentGood.front();
         s.verifier.init(ref.img, ref.box);
         cv::Rect vbox;
         const double vs = s.verifier.update(cur, vbox);
         const double off = std::hypot(vbox.x + vbox.width * 0.5 - vc.size * 0.5,
-                                      vbox.y + vbox.height * 0.5 - vc.size * 0.5) / vc.size;
+                                      vbox.y + vbox.height * 0.5 - vc.size * 0.5) /
+                           vc.size;
         score = off <= s.p.verifyOffFrac ? vs : 0.0;
         if (score >= s.p.lostScore) {
             s.recentGood.push_back({cur, s.centredBox(vc)});
@@ -291,7 +296,8 @@ TrackSample SubjectTracker::step(const uint8_t* eqRgba, int w, int h, const floa
     // off-centre or its size no longer suits the crop FOV. Hybrid follows CSRT
     // even while unverified: the verifier may find it again.
     if (out.good || s.hybrid()) {
-        const double offC = std::hypot(cx - s.crop.size * 0.5, cy - s.crop.size * 0.5) / s.crop.size;
+        const double offC =
+            std::hypot(cx - s.crop.size * 0.5, cy - s.crop.size * 0.5) / s.crop.size;
         const double want = s.fovFor(std::max(s.tgtW, s.tgtH));
         const bool sizeOff = want < s.crop.fov * 0.7 || want > s.crop.fov * 1.4;
         if (offC > s.p.recenterFrac || sizeOff || s.p.recenterFrac <= 0.0) {
@@ -319,7 +325,7 @@ TrackSample SubjectTracker::step(const uint8_t* eqRgba, int w, int h, const floa
 
 namespace {
 
-void fillGaps(std::vector<double>& v, const std::vector<bool>& good)
+void fillGaps(std::vector<double> &v, const std::vector<bool> &good)
 {
     const int n = static_cast<int>(v.size());
     int prev = -1;
@@ -341,7 +347,7 @@ void fillGaps(std::vector<double>& v, const std::vector<bool>& good)
             v[size_t(j)] = v[size_t(prev)];
 }
 
-std::vector<double> gaussSmooth(const std::vector<double>& v, double sigmaSamples)
+std::vector<double> gaussSmooth(const std::vector<double> &v, double sigmaSamples)
 {
     if (sigmaSamples < 0.5)
         return v;
@@ -361,7 +367,7 @@ std::vector<double> gaussSmooth(const std::vector<double>& v, double sigmaSample
     return out;
 }
 
-void rdp(const std::vector<PathKey>& p, int i0, int i1, double tol, std::vector<bool>& keep)
+void rdp(const std::vector<PathKey> &p, int i0, int i1, double tol, std::vector<bool> &keep)
 {
     if (i1 - i0 < 2)
         return;
@@ -388,8 +394,8 @@ void rdp(const std::vector<PathKey>& p, int i0, int i1, double tol, std::vector<
 
 } // namespace
 
-std::vector<PathKey> reduceToKeys(const std::vector<TrackSample>& samples, double fps,
-                                  const ReduceParams& params, std::vector<PathKey>* smoothed)
+std::vector<PathKey> reduceToKeys(const std::vector<TrackSample> &samples, double fps,
+                                  const ReduceParams &params, std::vector<PathKey> *smoothed)
 {
     const size_t n = samples.size();
     if (n == 0)
@@ -409,8 +415,7 @@ std::vector<PathKey> reduceToKeys(const std::vector<TrackSample>& samples, doubl
     }
     fillGaps(y, good);
     fillGaps(p, good);
-    const double sigma =
-        orbiscore::leanWindowFromStrength(params.smoothStrength) * fps / 3.0;
+    const double sigma = orbiscore::leanWindowFromStrength(params.smoothStrength) * fps / 3.0;
     const std::vector<double> ys = gaussSmooth(y, sigma), ps = gaussSmooth(p, sigma);
 
     std::vector<PathKey> path(n);

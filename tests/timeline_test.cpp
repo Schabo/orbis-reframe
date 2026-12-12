@@ -112,7 +112,7 @@ void testClipSpeed()
 void testKeyboardNavigation()
 {
     Timeline tl;
-    CHECK(tl.stepFrames(500, 1) == 0); // empty: clamped to [0, 0]
+    CHECK(tl.stepFrames(500, 1) == 0);                  // empty: clamped to [0, 0]
     const int a = tl.appendClip("a.insv", 10000, 30.0); // 33.3 ms frames
     tl.appendClip("b.insv", 6000, 25.0);                // 40 ms frames
 
@@ -299,7 +299,7 @@ void testUserMarks()
     tl.setClipTrimIn(a, 3000);
     CHECK(tl.clipAt(0).marks == QList<qint64>{2000});
     CHECK(tl.adjacentMark(0, 1, of) == 1000); // camera 4000, 1 s in
-    tl.removeClipMarkNear(a, 3050, camera); // 2000 isn't in the clip
+    tl.removeClipMarkNear(a, 3050, camera);   // 2000 isn't in the clip
     CHECK(tl.clipAt(0).marks == QList<qint64>{2000});
     tl.setClipTrimIn(a, 0);
     CHECK(tl.adjacentMark(0, 1, of) == 2000);
@@ -349,7 +349,8 @@ void testKeyOnTrimOut()
         tl.upsertClipReframeKey(a, 8000, {});
         tl.setClipTrimOut(a, 8000);
         const qint64 cut = tl.clipAt(0).timelineDurationMs();
-        const qint64 at = tl.adjacentKey(tl.clipToTimeline(0, tl.clipAt(0).localAtSourceMs(4000)), 1);
+        const qint64 at =
+            tl.adjacentKey(tl.clipToTimeline(0, tl.clipAt(0).localAtSourceMs(4000)), 1);
         CHECK(at == cut - 1);
         const Timeline::Point pt = tl.timelineToClip(at);
         CHECK(pt.clipIndex == 0);
@@ -599,10 +600,10 @@ void testTimelineSplit()
     tl.upsertClipReframeKey(a, 6000, {2.0f, 0.0f, 0.0f, 1.0f}, 1);
 
     // invalid split points -> 0, nothing changes
-    CHECK(tl.splitClip(a, 2000) == 0);        // at the in-point
-    CHECK(tl.splitClip(a, 2050) == 0);        // inside the min gap
-    CHECK(tl.splitClip(a, 18000) == 0);       // at the out-point
-    CHECK(tl.splitClip(999, 10000) == 0);     // unknown id
+    CHECK(tl.splitClip(a, 2000) == 0);    // at the in-point
+    CHECK(tl.splitClip(a, 2050) == 0);    // inside the min gap
+    CHECK(tl.splitClip(a, 18000) == 0);   // at the out-point
+    CHECK(tl.splitClip(999, 10000) == 0); // unknown id
     CHECK(tl.count() == 1);
 
     // valid split at source 10000
@@ -811,17 +812,18 @@ void testInsertLensGuard()
           stitch::PreviewStitchConfig::Method::New);
     const int x5 = tl.appendClip("x5.insv", 10000, 30.0, 3840, 3840);
     CHECK(tl.clipById(x5)->sourceStitch.lensGuard == G::Premium); // its own, not the clip before's
-    setClipsStitch(tl, "x5.insv", G::Premium, stitch::PreviewStitchConfig::Method::DepthSeam, std::nullopt);
+    setClipsStitch(tl, "x5.insv", G::Premium, stitch::PreviewStitchConfig::Method::DepthSeam,
+                   std::nullopt);
     const int x2 = tl.appendClip("x2b.insv", 10000, 30.0, 2880, 2880, 0, false, none);
     CHECK(tl.clipById(x2)->sourceStitch.lensGuard == G::None);
     const int one = tl.appendClip("one.insv", 10000, 30.0, 3840, 3840, 0, false, standardOnly);
     CHECK(tl.clipById(one)->sourceStitch.lensGuard == G::None); // Premium, which it lacks
-    const int x5b = tl.insertClip(2, "x5c.insv", 10000, 30.0, 3840, 3840, 0, false,
-                                  standardOnly);
+    const int x5b = tl.insertClip(2, "x5c.insv", 10000, 30.0, 3840, 3840, 0, false, standardOnly);
     CHECK(tl.clipById(x5b)->sourceStitch.lensGuard == G::None); // x5's Premium, which it lacks
 
     // A stored guard the file lacks stays with the file's other clips.
-    setClipsStitch(tl, "x2.insv", G::Premium, stitch::PreviewStitchConfig::Method::DepthSeam, std::nullopt);
+    setClipsStitch(tl, "x2.insv", G::Premium, stitch::PreviewStitchConfig::Method::DepthSeam,
+                   std::nullopt);
     const int again = tl.appendClip("x2.insv", 10000, 30.0, 2880, 2880, 0, false, none);
     CHECK(tl.clipById(again)->sourceStitch.lensGuard == G::Premium);
 }
@@ -840,7 +842,8 @@ void testInsertLensGuardFromCamera()
     guarded.setting = S::Fitted;
     stitch::LensGuardProfiles standardOnly{true, false, S::Fitted};
     CHECK(bare.forNewClip(G::Premium) == G::None && bare.forNewClip(G::Standard) == G::None);
-    CHECK(guarded.forNewClip(G::None) == G::Premium && guarded.forNewClip(G::Standard) == G::Standard);
+    CHECK(guarded.forNewClip(G::None) == G::Premium &&
+          guarded.forNewClip(G::Standard) == G::Standard);
     CHECK(standardOnly.forNewClip(G::None) == G::Standard);
     CHECK(standardOnly.forNewClip(G::Premium) == G::Standard);
     const stitch::LensGuardProfiles unsaid = stitch::LensGuardProfiles::all();
@@ -853,8 +856,10 @@ void testInsertLensGuardFromCamera()
     standard.setting = S::Standard;
     stitch::LensGuardProfiles premium = stitch::LensGuardProfiles::all();
     premium.setting = S::Premium;
-    CHECK(standard.forNewClip(G::Premium) == G::Standard && standard.forNewClip(G::None) == G::Standard);
-    CHECK(premium.forNewClip(G::Standard) == G::Premium && premium.forNewClip(G::None) == G::Premium);
+    CHECK(standard.forNewClip(G::Premium) == G::Standard &&
+          standard.forNewClip(G::None) == G::Standard);
+    CHECK(premium.forNewClip(G::Standard) == G::Premium &&
+          premium.forNewClip(G::None) == G::Premium);
     const stitch::LensGuardProfiles premiumOnlyNamedStandard{false, true, S::Standard};
     CHECK(premiumOnlyNamedStandard.forNewClip(G::None) == G::Premium);
 
@@ -864,14 +869,14 @@ void testInsertLensGuardFromCamera()
     const int b = tl.appendClip("guarded.insv", 10000, 30.0, 3840, 3840, 0, false, guarded);
     CHECK(tl.clipById(b)->sourceStitch.lensGuard == G::Premium); // the clip before is bare
     setClipsStitch(tl, "guarded.insv", G::Standard, stitch::PreviewStitchConfig::Method::New,
-                       std::nullopt);
+                   std::nullopt);
     const int c = tl.appendClip("guarded2.insv", 10000, 30.0, 3840, 3840, 0, false, guarded);
     CHECK(tl.clipById(c)->sourceStitch.lensGuard == G::Premium); // not the neighbour's Standard
     const int d = tl.appendClip("bare2.insv", 10000, 30.0, 3840, 3840, 0, false, bare);
     CHECK(tl.clipById(d)->sourceStitch.lensGuard == G::None);
     // The user's choice for a file holds for its other clips.
     setClipsStitch(tl, "bare.insv", G::Premium, stitch::PreviewStitchConfig::Method::New,
-                       std::nullopt);
+                   std::nullopt);
     const int e = tl.appendClip("bare.insv", 10000, 30.0, 3840, 3840, 0, false, bare);
     CHECK(tl.clipById(e)->sourceStitch.lensGuard == G::Premium);
 }
@@ -894,11 +899,11 @@ void testNewClip()
     lean.mode = orbiscore::StabMode::LeanFollow;
     tl.setClipStabilization(a, lean);
     setClipsStitch(tl, "a.insv", G::Standard, stitch::PreviewStitchConfig::Method::DepthSeam,
-                       std::nullopt);
+                   std::nullopt);
     tl.appendClip("flat.mp4", 5000, 30.0, 1920, 1080, 0, true);
     const ClipItem b = tl.newClip(tl.count(), "b.insv", 8000, 30.0, 3840, 3840);
     CHECK(b.stabilization.mode == orbiscore::StabMode::LeanFollow); // past the flat clip
-    CHECK(b.sourceStitch.lensGuard == G::Premium && !b.flat); // not a.insv's Standard
+    CHECK(b.sourceStitch.lensGuard == G::Premium && !b.flat);       // not a.insv's Standard
     const ClipItem again = tl.newClip(tl.count(), "a.insv", 10000, 30.0, 3840, 3840);
     CHECK(again.sourceStitch.stitchMethod == stitch::PreviewStitchConfig::Method::DepthSeam);
     CHECK(tl.count() == 2); // nothing went in
@@ -1016,11 +1021,10 @@ void testTrackQueries()
     auto anyAudio = [](const Track &) { return true; };
     CHECK(t.freeTrackFor(0, 1000, false, anyAudio) != 0);
     CHECK(t.freeTrackFor(2000, 3000, false, [&](const Track &tr) { return tr.id == music; }) == 0);
-    CHECK(t.freeTrackFor(2000, 3000, false, [&](const Track &tr) {
-              return tr.id == music || tr.id == more;
-          }) == more);
+    CHECK(t.freeTrackFor(2000, 3000, false,
+                         [&](const Track &tr) { return tr.id == music || tr.id == more; }) == more);
     CHECK(t.freeTrackFor(6000, 7000, false, [&](const Track &tr) { return tr.id == music; }) ==
-          music); // touching the end is room
+          music);                                        // touching the end is room
     CHECK(t.freeTrackFor(0, 1000, true, anyAudio) == 0); // no overlay track yet
 
     // An overlay of a file with sound: its audio track is made, and asking

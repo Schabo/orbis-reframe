@@ -28,7 +28,7 @@ void probeHwEncodersInBackground();
 bool hwEncoderAvailable();
 // The encoder FlattenWriter would pick for the codec ("hevc_vaapi"),
 // nullptr when none is usable. For status display.
-const char* hwEncoderName(bool h265);
+const char *hwEncoderName(bool h265);
 // Why the encoders before the picked one (all of them, when none is) can't
 // be used: "hevc_nvenc: libnvidia-encode.so.1 not found; hevc_vaapi: …",
 // plus the ORBIS_ENCODER restriction if set. Empty when the first one
@@ -72,17 +72,17 @@ class FlattenWriter {
 public:
     FlattenWriter();
     ~FlattenWriter();
-    FlattenWriter(const FlattenWriter&) = delete;
-    FlattenWriter& operator=(const FlattenWriter&) = delete;
+    FlattenWriter(const FlattenWriter &) = delete;
+    FlattenWriter &operator=(const FlattenWriter &) = delete;
 
     // Open the encoder + output container. False (with `err`) on failure.
-    bool open(const FlattenConfig& cfg, std::string& err);
+    bool open(const FlattenConfig &cfg, std::string &err);
 
     // Whether the open encoder writes 10 bits (FlattenConfig::ten_bit, and
     // an encoder took Main 10), and, when 10 bits were asked for but none
     // did, why (each encoder's error; empty otherwise).
     bool tenBit() const;
-    const std::string& tenBitFallback() const;
+    const std::string &tenBitFallback() const;
 
     // After a failed open(), add*Frame() or finish(): whether it was the
     // hardware video encoder that failed -- it didn't open although the
@@ -99,15 +99,14 @@ public:
     // frame's gyro de-rotation in the sphere frame, applied after `pose`.
     // `colorGrade` (nullptr => neutral) is the Colour panel grade, its LUT
     // included. False (with `err`) on failure.
-    bool addEquirectFrame(const uint8_t* eqRgba, int eqW, int eqH, const view::Pose* pose,
-                          const float stab[9], const color::Grade* colorGrade,
-                          std::string& err);
+    bool addEquirectFrame(const uint8_t *eqRgba, int eqW, int eqH, const view::Pose *pose,
+                          const float stab[9], const color::Grade *colorGrade, std::string &err);
 
     // addEquirectFrame for a split picture (RenderRectilinearPanes): each
     // pane with its own pose, the rest of the frame `fillRgba`.
-    bool addEquirectPanes(const uint8_t* eqRgba, int eqW, int eqH,
-                          const std::vector<PaneView>& panes, uint32_t fillRgba,
-                          const float stab[9], const color::Grade* colorGrade, std::string& err);
+    bool addEquirectPanes(const uint8_t *eqRgba, int eqW, int eqH,
+                          const std::vector<PaneView> &panes, uint32_t fillRgba,
+                          const float stab[9], const color::Grade *colorGrade, std::string &err);
 
     // Encode one already-reprojected tightly-packed NV12 frame (Y plane w*h,
     // then interleaved UV w*h/2), advancing the shared output PTS. For callers
@@ -117,12 +116,12 @@ public:
     // Into a 10-bit file (tenBit()) the samples are widened exactly: the
     // picture stays 8-bit (a clip without the fused GPU path, the black
     // under a flat clip).
-    bool addNv12Frame(const uint8_t* nv12, int w, int h, std::string& err);
+    bool addNv12Frame(const uint8_t *nv12, int w, int h, std::string &err);
 
     // The same for a P010 frame (stitch::FlatFrame::p010: NV12's layout in
     // 16-bit little-endian samples, the 10-bit code in the high bits), w*h*3
     // bytes. Requires tenBit().
-    bool addP010Frame(const uint8_t* p010, int w, int h, std::string& err);
+    bool addP010Frame(const uint8_t *p010, int w, int h, std::string &err);
 
     // Called on every output frame just before it is encoded, with its index
     // (0-based, across the whole file) and its planes (BT.709 limited range):
@@ -141,7 +140,7 @@ public:
     // fps). Samples are buffered into whole AAC frames; the tail is flushed by
     // finish(). False (with `err`) on failure, or if the writer was opened
     // without audio.
-    bool addAudio(const float* interleaved, int64_t frames, std::string& err);
+    bool addAudio(const float *interleaved, int64_t frames, std::string &err);
     // Total audio sample frames handed to addAudio() so far.
     int64_t audioFramesWritten() const;
 
@@ -149,7 +148,7 @@ public:
     // Returns the total frames written across every add*Frame(), or -1
     // (with `err`) on failure -- a packet the muxer refused or a failed
     // close included (an add*Frame() that hit one failed already).
-    int64_t finish(std::string& err);
+    int64_t finish(std::string &err);
 
 private:
     struct Impl;
@@ -157,10 +156,10 @@ private:
 
     // Tail of addEquirectFrame: RenderRectilinear into the output-sized
     // buffer, RGBA->NV12 / P010, encode at the next shared PTS.
-    bool encodeFrame(const uint8_t* eqRgba, int eqW, int eqH, const ReframeView& view,
-                     std::string& err);
+    bool encodeFrame(const uint8_t *eqRgba, int eqW, int eqH, const ReframeView &view,
+                     std::string &err);
     // The output-sized RGBA buffer -> NV12 / P010, encoded at the next PTS.
-    bool encodeRgba(std::string& err);
+    bool encodeRgba(std::string &err);
 };
 
 } // namespace exportpipe

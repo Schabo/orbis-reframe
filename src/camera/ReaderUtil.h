@@ -12,11 +12,11 @@ namespace camera {
 
 // An RGB24 picture as a Thumbnail: NV12, BT.601 limited range (the X5's own
 // preview's coding), not flat. Odd sizes lose their last row / column.
-Thumbnail ThumbnailFromRgb(const orbiscore::Image& rgb);
+Thumbnail ThumbnailFromRgb(const orbiscore::Image &rgb);
 
 // "YYYY-MM-DDThh:mm:ss" from the 14 digits YYYYMMDDhhmmss, "" unless they
 // make a date and time.
-std::string LocalTimeFromDigits(const std::string& digits);
+std::string LocalTimeFromDigits(const std::string &digits);
 
 // A mode named by its lens picture's size, for one the reader has no name
 // for (ClipMetadata::untestedMode): "3200 px a lens", or "3200×2400 px a

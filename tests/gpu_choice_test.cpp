@@ -15,7 +15,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -25,7 +25,7 @@ int g_failures = 0;
 
 using core::GpuInfo;
 
-GpuInfo gpu(const char* name, core::GpuKind kind, bool h265, bool h264, bool fd = true)
+GpuInfo gpu(const char *name, core::GpuKind kind, bool h265, bool h264, bool fd = true)
 {
     GpuInfo g;
     g.name = name;
@@ -52,10 +52,10 @@ void testRanking()
                           gpu("RX 7600M", kDiscrete, true, true)}) == (V{1, 0}));
     // One GPU, and one GPU beside llvmpipe either way round: the GPU.
     CHECK(core::rankGpus({gpu("RTX 5070", kDiscrete, true, true)}) == (V{0}));
-    CHECK(core::rankGpus({gpu("RTX 5070", kDiscrete, true, true), gpu("llvmpipe", kCpu, false, false)}) ==
-          (V{0, 1}));
-    CHECK(core::rankGpus({gpu("llvmpipe", kCpu, false, false), gpu("RTX 5070", kDiscrete, true, true)}) ==
-          (V{1, 0}));
+    CHECK(core::rankGpus({gpu("RTX 5070", kDiscrete, true, true),
+                          gpu("llvmpipe", kCpu, false, false)}) == (V{0, 1}));
+    CHECK(core::rankGpus({gpu("llvmpipe", kCpu, false, false),
+                          gpu("RTX 5070", kDiscrete, true, true)}) == (V{1, 0}));
     // Decoding H.265 (every X5 mode) beats H.264 only, whatever the kind.
     CHECK(core::rankGpus({gpu("old discrete", kDiscrete, false, true),
                           gpu("new integrated", kIntegrated, true, true)}) == (V{1, 0}));
@@ -64,9 +64,10 @@ void testRanking()
                           gpu("fd", kDiscrete, true, true, true)}) == (V{1, 0}));
     // Nothing decodes: discrete, then integrated, then the processor; two
     // alike keep the loader's order.
-    CHECK(core::rankGpus({gpu("llvmpipe", kCpu, false, false), gpu("igpu", kIntegrated, false, false),
-                          gpu("dgpu A", kDiscrete, false, false),
-                          gpu("dgpu B", kDiscrete, false, false)}) == (V{2, 3, 1, 0}));
+    CHECK(
+        core::rankGpus({gpu("llvmpipe", kCpu, false, false), gpu("igpu", kIntegrated, false, false),
+                        gpu("dgpu A", kDiscrete, false, false),
+                        gpu("dgpu B", kDiscrete, false, false)}) == (V{2, 3, 1, 0}));
     CHECK(core::rankGpus({}).empty());
 }
 
@@ -119,8 +120,9 @@ void testPreference()
     c = core::chooseGpu(laptop, &moved, nullptr);
     CHECK(c.bestIndex() == 1 && c.preferred);
     // ... unless two cards are alike: then which one was picked is unknown.
-    const std::vector<GpuInfo> twins = {withId(gpu("RX 7600", kDiscrete, true, true), 4, 0x1002, 0x7480),
-                                        withId(gpu("RX 7600", kDiscrete, true, true), 5, 0x1002, 0x7480)};
+    const std::vector<GpuInfo> twins = {
+        withId(gpu("RX 7600", kDiscrete, true, true), 4, 0x1002, 0x7480),
+        withId(gpu("RX 7600", kDiscrete, true, true), 5, 0x1002, 0x7480)};
     core::GpuPreference twin = core::preferenceFor(twins[1]);
     CHECK(core::findGpu(twins, twin) == 1);
     twin.uuid.fill(6);
@@ -135,14 +137,14 @@ void testPreference()
 
 void testOverride()
 {
-    const char* vars[] = {"DRI_PRIME", "MESA_VK_DEVICE_SELECT", "__NV_PRIME_RENDER_OFFLOAD",
+    const char *vars[] = {"DRI_PRIME", "MESA_VK_DEVICE_SELECT", "__NV_PRIME_RENDER_OFFLOAD",
                           "__VK_LAYER_NV_optimus"};
-    for (const char* v : vars)
+    for (const char *v : vars)
         unsetenv(v);
     CHECK(core::gpuOverrideVariable() == nullptr);
-    for (const char* v : vars) {
+    for (const char *v : vars) {
         setenv(v, "1", 1);
-        const char* got = core::gpuOverrideVariable();
+        const char *got = core::gpuOverrideVariable();
         CHECK(got && std::string(got) == v);
         unsetenv(v);
     }
@@ -155,7 +157,7 @@ void testOverride()
 // first. Nothing to check without Vulkan.
 void testRealChoice()
 {
-    const core::GpuChoice& c = core::gpuChoice();
+    const core::GpuChoice &c = core::gpuChoice();
     std::printf("  %zu GPU(s) listed\n", c.gpus.size());
     std::vector<int> sorted = c.order;
     std::sort(sorted.begin(), sorted.end());

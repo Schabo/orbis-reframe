@@ -18,7 +18,7 @@ namespace calib {
 namespace {
 
 constexpr double kDeg = std::numbers::pi / 180;
-constexpr int NI = 14; // fx fy cx cy k1..k4 p1 p2 s1..s4
+constexpr int NI = 14;         // fx fy cx cy k1..k4 p1 p2 s1..s4
 constexpr int NG = 2 * NI + 3; // both lenses + the rig rotation
 
 // One lens's model in the stitch's units (the stream's pixels) and the
@@ -32,15 +32,15 @@ struct Intr {
     double pr[2] = {0, 0};
     // A lens guard's radial scale on top (the stitch's accessory profile),
     // or none: only the file's model has one; the fit has the guard in it.
-    const orbiscore::FisheyeStitcher* acc = nullptr;
+    const orbiscore::FisheyeStitcher *acc = nullptr;
 };
 
-Intr FromProjection(const orbiscore::LensProjection& L)
+Intr FromProjection(const orbiscore::LensProjection &L)
 {
     Intr m;
     m.xi = L.xi;
-    const double v[NI] = {L.fx, L.fy, L.cx, L.cy, L.k[0], L.k[1], L.k[2], L.k[3],
-                          L.p[0], L.p[1], L.s[0], L.s[1], L.s[2], L.s[3]};
+    const double v[NI] = {L.fx,   L.fy,   L.cx,   L.cy,   L.k[0], L.k[1], L.k[2],
+                          L.k[3], L.p[0], L.p[1], L.s[0], L.s[1], L.s[2], L.s[3]};
     std::copy(v, v + NI, m.p);
     m.pr[0] = L.pr[0];
     m.pr[1] = L.pr[1];
@@ -49,9 +49,9 @@ Intr FromProjection(const orbiscore::LensProjection& L)
 
 // The distortion of FisheyeStitcher::project on the calibration-axes point
 // (x, y) before the MEI mirror.
-void Distort(const Intr& m, double x, double y, double& xd, double& yd)
+void Distort(const Intr &m, double x, double y, double &xd, double &yd)
 {
-    const double* q = m.p;
+    const double *q = m.p;
     const double r2 = x * x + y * y, r4 = r2 * r2;
     const double rad = 1 + q[4] * r2 + q[5] * r4 + q[6] * r4 * r2 + q[7] * r4 * r4;
     xd = x * rad + 2 * q[8] * x * y + q[9] * (r2 + 2 * x * x) + q[10] * r2 + q[11] * r4;
@@ -63,27 +63,28 @@ void Distort(const Intr& m, double x, double y, double& xd, double& yd)
 }
 
 // Calibration-axes ray (any length) -> pixel; false if behind the mirror.
-bool Project(const Intr& m, const cv::Vec3d& X, double& u, double& v)
+bool Project(const Intr &m, const cv::Vec3d &X, double &u, double &v)
 {
     const double n = cv::norm(X);
     const double zs = X[2] / n + m.xi;
     if (zs <= 1e-6)
         return false;
     const double x = X[0] / n / zs, y = X[1] / n / zs;
-    const double* q = m.p;
+    const double *q = m.p;
     double xd, yd;
     Distort(m, x, y, xd, yd);
-    const double a = m.acc ? m.acc->accessoryScale(std::acos(std::clamp(X[2] / n, -1.0, 1.0))) : 1.0;
+    const double a =
+        m.acc ? m.acc->accessoryScale(std::acos(std::clamp(X[2] / n, -1.0, 1.0))) : 1.0;
     u = q[2] + q[0] * xd * a;
     v = q[3] + q[1] * yd * a;
     return true;
 }
 
-bool UnprojectBare(const Intr& m, double u, double v, cv::Vec3d& ray);
+bool UnprojectBare(const Intr &m, double u, double v, cv::Vec3d &ray);
 
 // Pixel -> unit ray: Newton on the distortion, then MEI's closed inverse;
 // a guard's scale (which depends on the angle) by fixed-point iteration.
-bool Unproject(const Intr& m, double u, double v, cv::Vec3d& ray)
+bool Unproject(const Intr &m, double u, double v, cv::Vec3d &ray)
 {
     if (!UnprojectBare(m, u, v, ray))
         return false;
@@ -97,10 +98,10 @@ bool Unproject(const Intr& m, double u, double v, cv::Vec3d& ray)
     return true;
 }
 
-bool UnprojectBare(const Intr& m, double u, double v, cv::Vec3d& ray)
+bool UnprojectBare(const Intr &m, double u, double v, cv::Vec3d &ray)
 {
     const double xd = (u - m.p[2]) / m.p[0], yd = (v - m.p[3]) / m.p[1];
-    auto f = [&m](double a, double b, double& fx, double& fy) { Distort(m, a, b, fx, fy); };
+    auto f = [&m](double a, double b, double &fx, double &fy) { Distort(m, a, b, fx, fy); };
     double x = xd, y = yd;
     for (int it = 0; it < 50; ++it) {
         double fx, fy, ax, ay, bx, by;
@@ -131,7 +132,7 @@ bool UnprojectBare(const Intr& m, double u, double v, cv::Vec3d& ray)
 
 // Rotation vector <-> matrix (Rodrigues; written out, so this needs no
 // OpenCV module beyond core).
-cv::Matx33d Rot(const cv::Vec3d& r)
+cv::Matx33d Rot(const cv::Vec3d &r)
 {
     const double th = cv::norm(r);
     if (th < 1e-15)
@@ -142,7 +143,7 @@ cv::Matx33d Rot(const cv::Vec3d& r)
     return cv::Matx33d::eye() * c + K * s + (k * k.t()) * (1 - c);
 }
 
-cv::Vec3d RotVec(const cv::Matx33d& R)
+cv::Vec3d RotVec(const cv::Matx33d &R)
 {
     // The angle from both its cosine and sine (atan2), which stays exact
     // near 180 degrees, where lens 0 -> lens 1 is.
@@ -180,7 +181,10 @@ double Huber(double e, double d) { return e <= d ? 1.0 : d / e; }
 
 class Fitter {
 public:
-    explicit Fitter(double squareMm) : sq_(squareMm) {}
+    explicit Fitter(double squareMm)
+        : sq_(squareMm)
+    {
+    }
 
     cv::Vec3d boardPoint(int id) const
     {
@@ -192,13 +196,13 @@ public:
     // The detections of one lens as frames, with each frame's motion: the
     // median displacement of shared corners to the nearest sample either
     // side, per video frame.
-    std::vector<Frame> frames(const std::vector<ChartView>& views) const
+    std::vector<Frame> frames(const std::vector<ChartView> &views) const
     {
         std::vector<Frame> out;
-        for (const ChartView& v : views) {
+        for (const ChartView &v : views) {
             Frame f;
             f.frame = v.frame;
-            for (const ChartCorner& c : v.corners)
+            for (const ChartCorner &c : v.corners)
                 if (c.id >= 0 && c.id < kChartCorners)
                     f.obs.push_back({c.id, c.u, c.v});
             out.push_back(std::move(f));
@@ -213,10 +217,10 @@ public:
                 if (gap == 0 || gap > 6)
                     continue;
                 std::map<int, std::pair<double, double>> m;
-                for (const Obs& o : out[j].obs)
+                for (const Obs &o : out[j].obs)
                     m[o.id] = {o.u, o.v};
                 std::vector<double> ds;
-                for (const Obs& o : out[i].obs)
+                for (const Obs &o : out[i].obs)
                     if (auto it = m.find(o.id); it != m.end())
                         ds.push_back(std::hypot(o.u - it->second.first, o.v - it->second.second));
                 if (ds.size() < 6)
@@ -229,8 +233,8 @@ public:
         return out;
     }
 
-    void residuals(const Intr& m, const cv::Vec3d& r, const cv::Vec3d& t, const Frame& f,
-                   const std::vector<double>& w, std::vector<double>& res) const
+    void residuals(const Intr &m, const cv::Vec3d &r, const cv::Vec3d &t, const Frame &f,
+                   const std::vector<double> &w, std::vector<double> &res) const
     {
         const cv::Matx33d R = Rot(r);
         res.resize(2 * f.obs.size());
@@ -246,11 +250,11 @@ public:
 
     // A first pose from the rays: turned so their mean is +z, the board's
     // plane-to-image homography (DLT), decomposed.
-    bool initPose(const Intr& m, Frame& f) const
+    bool initPose(const Intr &m, Frame &f) const
     {
         std::vector<cv::Vec3d> rays;
         cv::Vec3d mean(0, 0, 0);
-        for (const Obs& o : f.obs) {
+        for (const Obs &o : f.obs) {
             cv::Vec3d d;
             if (!Unproject(m, o.u, o.v, d))
                 return false;
@@ -310,16 +314,16 @@ public:
 
     // Bundle adjustment of one lens: poses, and the intrinsics unless
     // `fixIntr`. Returns the RMS over corners within `drop`.
-    double adjust(Intr& m, std::vector<Frame>& frames, bool fixIntr, int iters, double huber,
+    double adjust(Intr &m, std::vector<Frame> &frames, bool fixIntr, int iters, double huber,
                   double drop) const
     {
         const int nf = int(frames.size());
         std::vector<std::vector<double>> W(nf);
         for (int i = 0; i < nf; ++i)
             W[i].assign(frames[i].obs.size(), 1.0);
-        auto cost = [&](const Intr& mm, const std::vector<Frame>& fr) {
+        auto cost = [&](const Intr &mm, const std::vector<Frame> &fr) {
             std::vector<double> c(nf, 0.0);
-            cv::parallel_for_(cv::Range(0, nf), [&](const cv::Range& rg) {
+            cv::parallel_for_(cv::Range(0, nf), [&](const cv::Range &rg) {
                 std::vector<double> res;
                 for (int i = rg.start; i < rg.end; ++i) {
                     if (!fr[i].ok)
@@ -341,7 +345,7 @@ public:
         std::vector<cv::Matx<double, NI, 6>> Wm(nf);
         std::vector<cv::Matx61d> bp(nf);
         for (int it = 0; it < iters; ++it) {
-            cv::parallel_for_(cv::Range(0, nf), [&](const cv::Range& rg) {
+            cv::parallel_for_(cv::Range(0, nf), [&](const cv::Range &rg) {
                 std::vector<double> res;
                 for (int i = rg.start; i < rg.end; ++i) {
                     if (!frames[i].ok)
@@ -358,9 +362,9 @@ public:
             double hstep[NI];
             for (int j = 0; j < NI; ++j)
                 hstep[j] = 1e-6 * std::max(1.0, std::fabs(m.p[j]));
-            cv::parallel_for_(cv::Range(0, nf), [&](const cv::Range& rg) {
+            cv::parallel_for_(cv::Range(0, nf), [&](const cv::Range &rg) {
                 for (int i = rg.start; i < rg.end; ++i) {
-                    const Frame& f = frames[i];
+                    const Frame &f = frames[i];
                     Ui[i] = cv::Matx<double, NI, NI>::zeros();
                     bii[i] = cv::Matx<double, NI, 1>::zeros();
                     V[i] = cv::Matx66d::zeros();
@@ -469,7 +473,7 @@ public:
         double ss = 0;
         int n = 0;
         std::vector<double> res;
-        for (const Frame& f : frames) {
+        for (const Frame &f : frames) {
             if (!f.ok)
                 continue;
             std::vector<double> one(f.obs.size(), 1.0);
@@ -493,7 +497,7 @@ private:
 
 struct RigFrame {
     int frame = 0;
-    const Frame* f[2] = {nullptr, nullptr};
+    const Frame *f[2] = {nullptr, nullptr};
     cv::Vec3d r, t; // board pose in lens 0's calibration frame
 };
 struct Rig {
@@ -501,7 +505,7 @@ struct Rig {
     cv::Vec3d r, t; // X_c1 = R(r) X_c0 + t (mm); t held
 };
 
-double& GParam(Rig& g, int j)
+double &GParam(Rig &g, int j)
 {
     if (j < NI)
         return g.m[0].p[j];
@@ -512,10 +516,13 @@ double& GParam(Rig& g, int j)
 
 class RigFitter {
 public:
-    explicit RigFitter(const Fitter& f) : fit_(f) {}
+    explicit RigFitter(const Fitter &f)
+        : fit_(f)
+    {
+    }
 
-    void residuals(const Rig& g, const RigFrame& rf, const cv::Vec3d& r, const cv::Vec3d& t,
-                   const std::array<std::vector<double>, 2>& w, std::vector<double>& res) const
+    void residuals(const Rig &g, const RigFrame &rf, const cv::Vec3d &r, const cv::Vec3d &t,
+                   const std::array<std::vector<double>, 2> &w, std::vector<double> &res) const
     {
         res.clear();
         const cv::Matx33d R = Rot(r), Rr = Rot(g.r);
@@ -523,7 +530,7 @@ public:
             if (!rf.f[l])
                 continue;
             for (size_t k = 0; k < rf.f[l]->obs.size(); ++k) {
-                const Obs& o = rf.f[l]->obs[k];
+                const Obs &o = rf.f[l]->obs[k];
                 cv::Vec3d X = R * fit_.boardPoint(o.id) + t;
                 if (l == 1)
                     X = Rr * X + g.t;
@@ -537,13 +544,13 @@ public:
         }
     }
 
-    void adjust(Rig& g, std::vector<RigFrame>& fr, int iters, double huber, double drop,
-                const std::function<void(int)>& onIter) const
+    void adjust(Rig &g, std::vector<RigFrame> &fr, int iters, double huber, double drop,
+                const std::function<void(int)> &onIter) const
     {
         const int nf = int(fr.size());
         std::vector<std::array<std::vector<double>, 2>> W(nf);
         auto weights = [&] {
-            cv::parallel_for_(cv::Range(0, nf), [&](const cv::Range& rg) {
+            cv::parallel_for_(cv::Range(0, nf), [&](const cv::Range &rg) {
                 std::vector<double> res;
                 for (int i = rg.start; i < rg.end; ++i) {
                     for (int l = 0; l < 2; ++l)
@@ -559,9 +566,9 @@ public:
                 }
             });
         };
-        auto cost = [&](const Rig& gg, const std::vector<RigFrame>& f) {
+        auto cost = [&](const Rig &gg, const std::vector<RigFrame> &f) {
             std::vector<double> c(nf, 0.0);
-            cv::parallel_for_(cv::Range(0, nf), [&](const cv::Range& rg) {
+            cv::parallel_for_(cv::Range(0, nf), [&](const cv::Range &rg) {
                 std::vector<double> res;
                 for (int i = rg.start; i < rg.end; ++i) {
                     residuals(gg, f[i], f[i].r, f[i].t, W[i], res);
@@ -588,10 +595,10 @@ public:
                 onIter(it);
             weights();
             const double c0 = cost(g, fr);
-            cv::parallel_for_(cv::Range(0, nf), [&](const cv::Range& rg) {
+            cv::parallel_for_(cv::Range(0, nf), [&](const cv::Range &rg) {
                 std::vector<double> r0, r1;
                 for (int i = rg.start; i < rg.end; ++i) {
-                    const RigFrame& f = fr[i];
+                    const RigFrame &f = fr[i];
                     residuals(g, f, f.r, f.t, W[i], r0);
                     const int nr = int(r0.size());
                     std::vector<std::array<double, 6>> Jp(nr);
@@ -606,7 +613,7 @@ public:
                     }
                     for (int j = 0; j < NG; ++j) {
                         Rig gg = g;
-                        double& p = GParam(gg, j);
+                        double &p = GParam(gg, j);
                         const double h = j < 2 * NI ? 1e-6 * std::max(1.0, std::fabs(p)) : 1e-7;
                         p += h;
                         residuals(gg, f, f.r, f.t, W[i], r1);
@@ -690,17 +697,17 @@ public:
 
     // RMS per lens over corners within `drop`, and each corner's angle off
     // its lens's axis (for the coverage).
-    void report(const Rig& g, const std::vector<RigFrame>& fr, double drop, double rms[2],
+    void report(const Rig &g, const std::vector<RigFrame> &fr, double drop, double rms[2],
                 std::vector<double> theta[2]) const
     {
         double ss[2] = {0, 0};
         int n[2] = {0, 0};
-        for (const RigFrame& f : fr) {
+        for (const RigFrame &f : fr) {
             const cv::Matx33d R = Rot(f.r), Rr = Rot(g.r);
             for (int l = 0; l < 2; ++l) {
                 if (!f.f[l])
                     continue;
-                for (const Obs& o : f.f[l]->obs) {
+                for (const Obs &o : f.f[l]->obs) {
                     cv::Vec3d X = R * fit_.boardPoint(o.id) + f.t;
                     if (l == 1)
                         X = Rr * X + g.t;
@@ -723,16 +730,16 @@ public:
     // Transfer: in frames both lenses saw, the board's pose from lens 0's
     // corners alone, then where lens 1's corners should be through the rig;
     // the median angle between that and where lens 1 sees them, degrees.
-    double transfer(const Rig& g, const std::vector<RigFrame>& fr) const
+    double transfer(const Rig &g, const std::vector<RigFrame> &fr) const
     {
         std::vector<RigFrame> both;
-        for (const RigFrame& rf : fr)
+        for (const RigFrame &rf : fr)
             if (rf.f[0] && rf.f[1])
                 both.push_back(rf);
         std::vector<std::vector<double>> per(both.size());
-        cv::parallel_for_(cv::Range(0, int(both.size())), [&](const cv::Range& rg) {
+        cv::parallel_for_(cv::Range(0, int(both.size())), [&](const cv::Range &rg) {
             for (int i = rg.start; i < rg.end; ++i) {
-                const RigFrame& rf = both[i];
+                const RigFrame &rf = both[i];
                 std::vector<Frame> one{*rf.f[0]};
                 one[0].r = rf.r;
                 one[0].t = rf.t;
@@ -740,18 +747,18 @@ public:
                 Intr m0 = g.m[0];
                 fit_.adjust(m0, one, true, 10, 2.0, 1e9);
                 const cv::Matx33d R = Rot(one[0].r), Rr = Rot(g.r);
-                for (const Obs& o : rf.f[1]->obs) {
+                for (const Obs &o : rf.f[1]->obs) {
                     const cv::Vec3d X = Rr * (R * fit_.boardPoint(o.id) + one[0].t) + g.t;
                     cv::Vec3d seen;
                     if (!Unproject(g.m[1], o.u, o.v, seen))
                         continue;
-                    per[i].push_back(
-                        std::acos(std::clamp(seen.dot(X / cv::norm(X)), -1.0, 1.0)) / kDeg);
+                    per[i].push_back(std::acos(std::clamp(seen.dot(X / cv::norm(X)), -1.0, 1.0)) /
+                                     kDeg);
                 }
             }
         });
         std::vector<double> errs;
-        for (auto& v : per)
+        for (auto &v : per)
             errs.insert(errs.end(), v.begin(), v.end());
         if (errs.empty())
             return NAN;
@@ -760,11 +767,11 @@ public:
     }
 
 private:
-    const Fitter& fit_;
+    const Fitter &fit_;
 };
 
 // The calibration's axes: ours with x and y negated.
-cv::Matx33d CalibAxes(const orbiscore::Mat3& worldToLens)
+cv::Matx33d CalibAxes(const orbiscore::Mat3 &worldToLens)
 {
     cv::Matx33d A;
     for (int a = 0; a < 3; ++a)
@@ -775,8 +782,8 @@ cv::Matx33d CalibAxes(const orbiscore::Mat3& worldToLens)
 
 // Lens 0 -> lens 1 rotation of a stitch set up with `cal` and the lens
 // poses in `poses`.
-cv::Matx33d RigRotation(const orbiscore::CameraCalibration& cal, int w, int h,
-                        const orbiscore::StitchParams& poses)
+cv::Matx33d RigRotation(const orbiscore::CameraCalibration &cal, int w, int h,
+                        const orbiscore::StitchParams &poses)
 {
     orbiscore::FisheyeStitcher st;
     st.configure(cal, w, h, poses);
@@ -787,13 +794,11 @@ cv::Matx33d RigRotation(const orbiscore::CameraCalibration& cal, int w, int h,
 // Lens 1's yaw / pitch / roll so the stitch's lens 0 -> lens 1 rotation is
 // `target` (Gauss-Newton through the stitch's own set-up, so whatever its
 // conventions are, the result means the same to it).
-bool SolveLens1Rotation(orbiscore::CameraCalibration& cal, int w, int h,
-                        const orbiscore::StitchParams& poses, const cv::Matx33d& target)
+bool SolveLens1Rotation(orbiscore::CameraCalibration &cal, int w, int h,
+                        const orbiscore::StitchParams &poses, const cv::Matx33d &target)
 {
-    double* a[3] = {&cal.lensesExt[1].yaw, &cal.lensesExt[1].pitch, &cal.lensesExt[1].roll};
-    auto err = [&] {
-        return RotVec(target * RigRotation(cal, w, h, poses).t());
-    };
+    double *a[3] = {&cal.lensesExt[1].yaw, &cal.lensesExt[1].pitch, &cal.lensesExt[1].roll};
+    auto err = [&] { return RotVec(target * RigRotation(cal, w, h, poses).t()); };
     for (int it = 0; it < 30; ++it) {
         const cv::Vec3d e = err();
         if (cv::norm(e) < 1e-12)
@@ -815,10 +820,10 @@ bool SolveLens1Rotation(orbiscore::CameraCalibration& cal, int w, int h,
 
 } // namespace
 
-LensFitResult FitLensCalibration(const camera::ClipMetadata& clip, const ChartObservations& obs,
-                                 const LensFitOptions& opt,
-                                 const std::function<void(double)>& progress,
-                                 const std::atomic<bool>* cancel)
+LensFitResult FitLensCalibration(const camera::ClipMetadata &clip, const ChartObservations &obs,
+                                 const LensFitOptions &opt,
+                                 const std::function<void(double)> &progress,
+                                 const std::atomic<bool> *cancel)
 {
     LensFitResult out;
     auto fail = [&out](std::string m) {
@@ -834,7 +839,8 @@ LensFitResult FitLensCalibration(const camera::ClipMetadata& clip, const ChartOb
     if (clip.lenses.size() != 2 || !clip.calibrated)
         return fail("the clip has no two-lens calibration");
     // The fit is of MEI's terms, the lenses placed by the clip's poses.
-    if (clip.lenses[0].model != orbiscore::LensModel::Mei || clip.lenses[1].model != orbiscore::LensModel::Mei)
+    if (clip.lenses[0].model != orbiscore::LensModel::Mei ||
+        clip.lenses[1].model != orbiscore::LensModel::Mei)
         return fail("the camera's lenses follow another lens model than MEI");
     if (!(opt.squareMm > 0))
         return fail("no square size");
@@ -853,12 +859,11 @@ LensFitResult FitLensCalibration(const camera::ClipMetadata& clip, const ChartOb
         return fail("the file's calibration can't be set up");
     // The file's model as the app stitches it: the guard's profile on top.
     orbiscore::FisheyeStitcher stGuard;
-    const orbiscore::FisheyeStitcher* acc = nullptr;
+    const orbiscore::FisheyeStitcher *acc = nullptr;
     {
-        const std::optional<orbiscore::LensProfile>& prof =
-            opt.lensGuard == 1   ? clip.standardGuard
-            : opt.lensGuard == 2 ? clip.premiumGuard
-                                 : std::nullopt;
+        const std::optional<orbiscore::LensProfile> &prof = opt.lensGuard == 1 ? clip.standardGuard
+                                                            : opt.lensGuard == 2 ? clip.premiumGuard
+                                                                                 : std::nullopt;
         orbiscore::StitchParams pg = poses;
         if (prof && clip.bareLens && orbiscore::ApplyLensProfile(pg, &*clip.bareLens, &*prof) &&
             pg.accessory && stGuard.configure(fileCal, clip.lensWidth, clip.lensHeight, pg))
@@ -870,7 +875,7 @@ LensFitResult FitLensCalibration(const camera::ClipMetadata& clip, const ChartOb
     std::vector<Frame> lensFrames[2];
     for (int lens = 0; lens < 2; ++lens) {
         std::vector<Frame> frames;
-        for (Frame& f : fitter.frames(obs.lens[lens]))
+        for (Frame &f : fitter.frames(obs.lens[lens]))
             if (f.motion <= opt.stillPxPerFrame && int(f.obs.size()) >= opt.minCorners)
                 frames.push_back(std::move(f));
         // The fit starts from the bare file model; the poses from the
@@ -878,9 +883,9 @@ LensFitResult FitLensCalibration(const camera::ClipMetadata& clip, const ChartOb
         const Intr bare = FromProjection(st.lensProjection(lens));
         Intr file = bare;
         file.acc = acc;
-        for (Frame& f : frames)
+        for (Frame &f : frames)
             f.ok = fitter.initPose(file, f);
-        std::erase_if(frames, [](const Frame& f) { return !f.ok; });
+        std::erase_if(frames, [](const Frame &f) { return !f.ok; });
         out.framesUsed[lens] = int(frames.size());
         if (frames.size() < 20)
             return fail("lens " + std::to_string(lens) + " saw the still chart in too few frames");
@@ -908,15 +913,15 @@ LensFitResult FitLensCalibration(const camera::ClipMetadata& clip, const ChartOb
     const cv::Vec3d cFile(0, 0, -st.baselineM() * 1000);
     std::map<int, RigFrame> byFrame;
     for (int l = 0; l < 2; ++l)
-        for (const Frame& f : lensFrames[l]) {
-            RigFrame& rf = byFrame[f.frame];
+        for (const Frame &f : lensFrames[l]) {
+            RigFrame &rf = byFrame[f.frame];
             rf.frame = f.frame;
             rf.f[l] = &f;
         }
-    auto seed = [&](const Rig& g) {
+    auto seed = [&](const Rig &g) {
         std::vector<RigFrame> fr;
         const cv::Matx33d Rr = Rot(g.r);
-        for (auto& [k, rf] : byFrame) {
+        for (auto &[k, rf] : byFrame) {
             RigFrame x = rf;
             if (x.f[0]) {
                 x.r = x.f[0]->r;
@@ -929,7 +934,7 @@ LensFitResult FitLensCalibration(const camera::ClipMetadata& clip, const ChartOb
         }
         return fr;
     };
-    for (auto& [k, rf] : byFrame)
+    for (auto &[k, rf] : byFrame)
         out.framesBoth += rf.f[0] && rf.f[1];
 
     const RigFitter rig(fitter);
@@ -959,7 +964,7 @@ LensFitResult FitLensCalibration(const camera::ClipMetadata& clip, const ChartOb
     if (cancelled())
         return fail("cancelled");
 
-    stitch::LensCalibration& cal = out.calibration;
+    stitch::LensCalibration &cal = out.calibration;
     cal.squareMm = opt.squareMm;
     std::vector<double> theta[2];
     rig.report(g, fr, 5.0, cal.rmsPx, theta);
@@ -980,12 +985,12 @@ LensFitResult FitLensCalibration(const camera::ClipMetadata& clip, const ChartOb
     // Back into the file's units and the stitch's rotation for lens 1.
     orbiscore::CameraCalibration fitCal = fileCal;
     for (int l = 0; l < 2; ++l) {
-        orbiscore::LensCalibExt& e = fitCal.lensesExt[l];
+        orbiscore::LensCalibExt &e = fitCal.lensesExt[l];
         // The stitch's mapping turned round (orbiscore::VideoWindowOf).
         const orbiscore::LensVideoWindow win = orbiscore::VideoWindowOf(e, l);
         const double sCrop = double(clip.lensWidth) / e.focalRefW;
         const double sSensor = double(clip.lensWidth) / win.side;
-        const double* p = g.m[l].p;
+        const double *p = g.m[l].p;
         e.fx = p[0] / sCrop;
         e.fy = p[1] / sCrop;
         e.cx = p[2] / sSensor + win.x0;
@@ -1039,10 +1044,10 @@ LensFitResult FitLensCalibration(const camera::ClipMetadata& clip, const ChartOb
     return out;
 }
 
-std::vector<LensFitProblem> CheckLensFit(const LensFitResult& r)
+std::vector<LensFitProblem> CheckLensFit(const LensFitResult &r)
 {
     std::vector<LensFitProblem> p;
-    const stitch::LensCalibration& c = r.calibration;
+    const stitch::LensCalibration &c = r.calibration;
     if (r.framesUsed[0] < kMinFrames || r.framesUsed[1] < kMinFrames)
         p.push_back(LensFitProblem::TooFewFrames);
     if (c.coverageDeg[0] < kMinCoverageDeg)

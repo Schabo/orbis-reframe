@@ -53,7 +53,7 @@
 #include <cmath>
 
 #include <IStitchSource.h> // stitch::PreviewStitchConfig
-#include "ClipMetadata.h" // camera::ReadClipMetadata
+#include "ClipMetadata.h"  // camera::ReadClipMetadata
 
 #include "AudioPlayer.h"
 #ifdef ORBIS_REFRAME_HAVE_TRACKING
@@ -112,7 +112,8 @@
 #include "../render/EquirectViewportWindow.h"
 
 MainWindow::MainWindow(QVulkanInstance *vulkanInstance, ClipBackend clipBackend, QWidget *parent)
-    : QMainWindow(parent), m_clipBackend(std::move(clipBackend))
+    : QMainWindow(parent)
+    , m_clipBackend(std::move(clipBackend))
 {
     setWindowTitle(QStringLiteral("orbis-reframe"));
     m_normalGeometryTimer = new QTimer(this);
@@ -197,8 +198,9 @@ QWidget *MainWindow::createViewport(QVulkanInstance *vulkanInstance)
     m_viewport->setDeviceExtensions({QByteArrayLiteral("VK_KHR_external_memory_fd")});
     // Once Vulkan is up: say if this GPU can't decode video or export.
     // Only the first time -- vulkanReady() repeats after a device loss.
-    connect(m_viewport, &EquirectViewportWindow::vulkanReady, this,
-            [this] { syscheck::warnAtStartup(this, m_viewport); }, Qt::SingleShotConnection);
+    connect(
+        m_viewport, &EquirectViewportWindow::vulkanReady, this,
+        [this] { syscheck::warnAtStartup(this, m_viewport); }, Qt::SingleShotConnection);
     // The shaders write display-ready (gamma-encoded) colour, so the swapchain
     // must not encode it again: an *_SRGB format -- the first one a headless
     // Sway offers -- lifted every dark tone.
@@ -282,7 +284,8 @@ void MainWindow::setupModel()
                                       Qt::QueuedConnection);
     });
     // An older project's clips have their sound put on the stream tracks.
-    m_project->setAudioStreamCounter([this](const QString &path) { return audioStreamCount(path); });
+    m_project->setAudioStreamCounter(
+        [this](const QString &path) { return audioStreamCount(path); });
     connect(m_project, &Project::modifiedChanged, this, [this](bool) { updateWindowTitle(); });
     connect(m_project, &Project::filePathChanged, this, [this](const QString &) {
         updateWindowTitle();
@@ -294,7 +297,8 @@ void MainWindow::setupModel()
 void MainWindow::setupSourcesSidebar()
 {
     // The left sidebar (sources), beside the viewport: the Media tab.
-    m_sourcesSidebar = new TabSidebar(TabSidebar::Side::Left, QStringLiteral("sourcesSidebar"), this);
+    m_sourcesSidebar =
+        new TabSidebar(TabSidebar::Side::Left, QStringLiteral("sourcesSidebar"), this);
     // Resizable (file names can be long); the width is remembered per user.
     const int sourcesWidth = std::max(280, fontMetrics().height() * 17);
     m_sourcesSidebar->setPageWidthRange(200, sourcesWidth, 900);
@@ -312,11 +316,10 @@ void MainWindow::setupSourcesSidebar()
     // first thumbnails are read.
     {
         QSettings settings(QStringLiteral("orbis-reframe"), QStringLiteral("orbis-reframe"));
-        m_mediaPanel->setViewMode(
-            settings.value(QStringLiteral("mediaPool/view")).toString() ==
-                    QStringLiteral("grid")
-                ? MediaPoolPanel::ViewMode::Grid
-                : MediaPoolPanel::ViewMode::List);
+        m_mediaPanel->setViewMode(settings.value(QStringLiteral("mediaPool/view")).toString() ==
+                                          QStringLiteral("grid")
+                                      ? MediaPoolPanel::ViewMode::Grid
+                                      : MediaPoolPanel::ViewMode::List);
         m_mediaPanel->setBackupAudioShown(
             settings.value(QStringLiteral("mediaPool/showBackupAudio"), false).toBool());
         m_mediaPanel->setListScale(
@@ -368,8 +371,8 @@ void MainWindow::setupSourcesSidebar()
         QSettings(QStringLiteral("orbis-reframe"), QStringLiteral("orbis-reframe"))
             .setValue(QStringLiteral("sidebars/sourcesOpen"), open);
     });
-    m_mediaImport = new MediaImporter(m_project, m_mediaPanel, m_sourcesSidebar,
-                                      m_clipBackend.probe, this);
+    m_mediaImport =
+        new MediaImporter(m_project, m_mediaPanel, m_sourcesSidebar, m_clipBackend.probe, this);
     connect(m_mediaPanel, &MediaPoolPanel::importFilesRequested, m_mediaImport,
             &MediaImporter::importFiles);
     connect(m_mediaPanel, &MediaPoolPanel::importFolderRequested, m_mediaImport,
@@ -451,15 +454,15 @@ void MainWindow::setupLayout(QWidget *viewportContainer)
     m_colourPanel->setNoClip();
     m_clipEffectsPanel = m_sidebar->effects();
     m_clipEffectsPanel->setNoClip();
-    m_privacyPanel = m_sidebar->privacy();         // starts in its no-clip state
-    m_overlayPanel = m_sidebar->overlay();         // starts with no overlay clip
+    m_privacyPanel = m_sidebar->privacy(); // starts in its no-clip state
+    m_overlayPanel = m_sidebar->overlay(); // starts with no overlay clip
     m_overlayAnimationPanel = m_sidebar->overlayAnimation();
-    m_titleTextPanel = m_sidebar->titleText();     // ... and no title
+    m_titleTextPanel = m_sidebar->titleText(); // ... and no title
     m_titleLookPanel = m_sidebar->titleLook();
     m_titleAnimationPanel = m_sidebar->titleAnimation();
     m_titlePlacementPanel = m_sidebar->titlePlacement();
-    m_transitionPanel = m_sidebar->transition();   // ... and no transition
-    m_mediaInfoPanel = m_sidebar->mediaInfo();     // starts in its no-clip state
+    m_transitionPanel = m_sidebar->transition(); // ... and no transition
+    m_mediaInfoPanel = m_sidebar->mediaInfo();   // starts in its no-clip state
     // Open / closed, its width, its tab and which sections are open are
     // remembered per user, like the left sidebar's.
     {
@@ -468,7 +471,8 @@ void MainWindow::setupLayout(QWidget *viewportContainer)
             settings.value(QStringLiteral("sidebars/settingsWidth"), m_sidebar->pageWidth())
                 .toInt());
         m_sidebar->setOpen(settings.value(QStringLiteral("sidebars/settingsOpen"), true).toBool());
-        m_sidebar->setCurrentIndex(settings.value(QStringLiteral("sidebars/settingsTab"), 0).toInt());
+        m_sidebar->setCurrentIndex(
+            settings.value(QStringLiteral("sidebars/settingsTab"), 0).toInt());
         for (SettingsPanel *section : m_sidebar->sections()) {
             const QString key = QStringLiteral("sidebars/sections/") + section->objectName();
             section->setExpanded(settings.value(key, section->isExpanded()).toBool());
@@ -634,8 +638,8 @@ void MainWindow::connectTimeline()
 {
     // View -> controller. These connections cross the thread boundary, so Qt
     // queues them onto the worker's event loop automatically.
-    connect(m_playerBar, &PlayerBar::playPauseClicked,
-            m_controller, &PlaybackController::togglePlay);
+    connect(m_playerBar, &PlayerBar::playPauseClicked, m_controller,
+            &PlaybackController::togglePlay);
 
     // Timeline widget -> controller / model. It works entirely in timeline
     // time.
@@ -806,12 +810,12 @@ void MainWindow::connectTimeline()
             });
     connect(m_timelineWidget, &TimelineWidget::addClipRequested, this,
             &MainWindow::addClipToTimeline);
-    connect(m_timelineWidget, &TimelineWidget::clipFilesDropped, this,
-            &MainWindow::addClipFiles);
+    connect(m_timelineWidget, &TimelineWidget::clipFilesDropped, this, &MainWindow::addClipFiles);
     connect(m_timelineWidget, &TimelineWidget::addAudioTrackRequested, this,
             [this] { m_timeline->addTrack(Track::Kind::Audio); });
-    connect(m_timelineWidget, &TimelineWidget::addAudioFileRequested, this,
-            [this](int trackId, qint64 atMs) { selectAdded(m_trackFiles->pickAudio(trackId, atMs)); });
+    connect(
+        m_timelineWidget, &TimelineWidget::addAudioFileRequested, this,
+        [this](int trackId, qint64 atMs) { selectAdded(m_trackFiles->pickAudio(trackId, atMs)); });
     connect(m_timelineWidget, &TimelineWidget::audioFilesDropped, this,
             [this](const QStringList &paths, int trackId, qint64 atMs) {
                 selectAdded(m_trackFiles->addAudio(paths, trackId, atMs));
@@ -819,8 +823,9 @@ void MainWindow::connectTimeline()
     // Overlay (video) tracks.
     connect(m_timelineWidget, &TimelineWidget::addVideoTrackRequested, this,
             [this] { m_timeline->addTrack(Track::Kind::Video); });
-    connect(m_timelineWidget, &TimelineWidget::addVideoFileRequested, this,
-            [this](int trackId, qint64 atMs) { selectAdded(m_trackFiles->pickVideo(trackId, atMs)); });
+    connect(
+        m_timelineWidget, &TimelineWidget::addVideoFileRequested, this,
+        [this](int trackId, qint64 atMs) { selectAdded(m_trackFiles->pickVideo(trackId, atMs)); });
     connect(m_timelineWidget, &TimelineWidget::videoFilesDropped, this,
             [this](const QStringList &paths, int trackId, qint64 atMs) {
                 selectAdded(m_trackFiles->addVideo(paths, trackId, atMs));
@@ -868,7 +873,8 @@ void MainWindow::connectOverlaysAndAudio()
                     const int id = c->id;
                     // The length first: the fades are clamped to it.
                     if (spanMs != c->timelineDurationMs())
-                        m_timeline->setTrackClipTrimOut(id, c->trimInMs + std::llround(spanMs * c->speed));
+                        m_timeline->setTrackClipTrimOut(id, c->trimInMs +
+                                                                std::llround(spanMs * c->speed));
                     m_timeline->setTrackClipFades(id, fadeInMs, fadeOutMs);
                     m_timeline->moveTrackClip(id, trackId, startMs);
                 });
@@ -876,12 +882,10 @@ void MainWindow::connectOverlaysAndAudio()
                 [this] { moveSelectedOverlayLayer(-1); });
         connect(panel, &OverlayPanel::sendBackwardRequested, this,
                 [this] { moveSelectedOverlayLayer(1); });
-        connect(panel, &OverlayPanel::addKeyRequested, this,
-                &MainWindow::setOverlayKeyAtPlayhead);
+        connect(panel, &OverlayPanel::addKeyRequested, this, &MainWindow::setOverlayKeyAtPlayhead);
         connect(panel, &OverlayPanel::removeKeyRequested, this,
                 &MainWindow::deleteOverlayKeyAtPlayhead);
-        connect(panel, &OverlayPanel::clearKeysRequested, this,
-                &MainWindow::clearOverlayKeys);
+        connect(panel, &OverlayPanel::clearKeysRequested, this, &MainWindow::clearOverlayKeys);
         connect(panel, &OverlayPanel::easeEdited, this, [this](keytrack::Ease e) {
             if (const TrackClip *c = selectedOverlayClip())
                 m_timeline->setTrackClipInsetEase(
@@ -902,8 +906,7 @@ void MainWindow::connectOverlaysAndAudio()
         m_timeline->setTrackClipTitle(
             c->id, t,
             renderjobs::titleAnchorShift(*c->title, t, out.width, out.height,
-                                         clock.at(m_lastTimelineMs),
-                                         clock.gpsAt(m_lastTimelineMs),
+                                         clock.at(m_lastTimelineMs), clock.gpsAt(m_lastTimelineMs),
                                          clock.motionAt(m_lastTimelineMs)));
     };
     connect(m_titleTextPanel, &TitleTextPanel::titleEdited, this, titleEdited);
@@ -911,12 +914,11 @@ void MainWindow::connectOverlaysAndAudio()
     // Either tab's Animation -> the selected overlay of its kind.
     for (AnimationPanel *panel : {m_overlayAnimationPanel, m_titleAnimationPanel}) {
         const bool drawn = panel == m_titleAnimationPanel;
-        connect(panel, &AnimationPanel::motionEdited, this,
-                [this, drawn](const inset::Motion &m) {
-                    const TrackClip *c = selectedOverlayClip();
-                    if (c && c->isDrawn() == drawn)
-                        m_timeline->setTrackClipMotion(c->id, m);
-                });
+        connect(panel, &AnimationPanel::motionEdited, this, [this, drawn](const inset::Motion &m) {
+            const TrackClip *c = selectedOverlayClip();
+            if (c && c->isDrawn() == drawn)
+                m_timeline->setTrackClipMotion(c->id, m);
+        });
     }
     connect(m_sidebar->gauge(), &GaugePanel::gaugeEdited, this, [this](const gauge::Style &g) {
         const TrackClip *c = selectedOverlayClip();
@@ -935,9 +937,8 @@ void MainWindow::connectOverlaysAndAudio()
         if (m_clipFacts->highlights(path).isEmpty())
             return;
         refreshTimelineWidget();
-        const MediaItem *m = previewing() && m_sourcePath == path
-                                 ? m_project->mediaPool()->item(path)
-                                 : nullptr;
+        const MediaItem *m =
+            previewing() && m_sourcePath == path ? m_project->mediaPool()->item(path) : nullptr;
         if (m && m->kind == MediaItem::Kind::Clip360) {
             m_sourceMarks = m_clipFacts->highlights(path);
             showSourceMarks();
@@ -987,20 +988,16 @@ void MainWindow::connectEdits()
     // transport bar only knows timeline time). Timeline owns the clamp /
     // min-gap validation.
     connect(m_editToolbar, &EditToolbar::splitRequested, this, [this] { splitAtPlayhead(); });
-    connect(m_editToolbar, &EditToolbar::trimInRequested, this,
-            [this] { trimAtPlayhead(true); });
-    connect(m_editToolbar, &EditToolbar::trimOutRequested, this,
-            [this] { trimAtPlayhead(false); });
-    connect(m_editToolbar, &EditToolbar::trimCleared, this,
-            [this] { clearTrim(); });
+    connect(m_editToolbar, &EditToolbar::trimInRequested, this, [this] { trimAtPlayhead(true); });
+    connect(m_editToolbar, &EditToolbar::trimOutRequested, this, [this] { trimAtPlayhead(false); });
+    connect(m_editToolbar, &EditToolbar::trimCleared, this, [this] { clearTrim(); });
 
     // Any structural or trim change to the timeline -> rebuild the controller's
     // segments and repaint the widget, then keep the playhead on the same
     // source frame it was showing: its timeline position moves when its
     // own trim-in shifts, or when an earlier clip's length changes.
-    connect(m_timeline, &Timeline::clipTrimChanged, this, [this](int, qint64, qint64) {
-        remapPlayheadAfterEdit();
-    });
+    connect(m_timeline, &Timeline::clipTrimChanged, this,
+            [this](int, qint64, qint64) { remapPlayheadAfterEdit(); });
     connect(m_timeline, &Timeline::clipInserted, this, [this](int) { remapPlayheadAfterEdit(); });
     connect(m_timeline, &Timeline::clipRemoved, this, [this](int) { remapPlayheadAfterEdit(); });
     connect(m_timeline, &Timeline::clipsReordered, this, [this] { remapPlayheadAfterEdit(); });
@@ -1024,17 +1021,16 @@ void MainWindow::connectReframe()
     //    fight the user's hand.
     connect(m_editToolbar, &EditToolbar::reframeArmedChanged, this,
             [this](bool armed) { m_reframeArmed = armed; });
-    connect(m_viewport, &EquirectViewportWindow::draggingChanged, this,
-            [this](bool active) {
-                m_viewportDragging = active;
-                m_frameViews.setDragging(active);
-            });
+    connect(m_viewport, &EquirectViewportWindow::draggingChanged, this, [this](bool active) {
+        m_viewportDragging = active;
+        m_frameViews.setDragging(active);
+    });
     connect(m_viewport, &EquirectViewportWindow::lookCommitted, this, [this] {
         if (previewing()) // only looking around in a Media tab file
             return;
         if (m_reframeArmed && m_clipId)
-            m_timeline->upsertClipReframeKey(
-                m_clipId, m_lastPositionMs, m_viewport->Pose(), playingPane());
+            m_timeline->upsertClipReframeKey(m_clipId, m_lastPositionMs, m_viewport->Pose(),
+                                             playingPane());
         syncReframePanel(); // the drag / zoom moved the pose
     });
     // Split screen: a click on another pane steers it from now on.
@@ -1052,8 +1048,7 @@ void MainWindow::connectReframe()
                 const qint64 at = c->id == m_clipId ? m_lastPositionMs : c->trimInMs;
                 view::Pose poses[pane::kMaxPanes];
                 m_viewport->PanePoses(poses);
-                const ReframePose base =
-                    c->id == m_clipId ? poses[0] : c->reframe.sample(at);
+                const ReframePose base = c->id == m_clipId ? poses[0] : c->reframe.sample(at);
                 for (const Timeline::PanePose &k : fillPoses(split, base))
                     if (c->paneTrack(k.first).isEmpty())
                         keys.push_back(k);
@@ -1091,8 +1086,7 @@ void MainWindow::connectReframe()
         if (!c || c->flat)
             return;
         const ReframeTrack &track = c->paneTrack(paneOf(*c));
-        const int i =
-            keytrack::indexNear(track.keys(), sourceMs, ClipItem::kReframeDeleteSnapMs);
+        const int i = keytrack::indexNear(track.keys(), sourceMs, ClipItem::kReframeDeleteSnapMs);
         if (i < 0)
             return;
         m_copiedReframeKeys = {track.keys()[i]};
@@ -1255,24 +1249,24 @@ void MainWindow::setupMenus()
     // while no project is open; these would act on the hidden editor.
     m_editorActions = {libraryAction, saveProjectAction, saveProjectAsAction};
     fileMenu->addSeparator();
-    QAction *projectSettingsAction = fileMenu->addAction(tr("Project se&ttings…"), this,
-                                                         &MainWindow::editProjectSettings);
+    QAction *projectSettingsAction =
+        fileMenu->addAction(tr("Project se&ttings…"), this, &MainWindow::editProjectSettings);
     projectSettingsAction->setObjectName(QStringLiteral("projectSettingsAction"));
     projectSettingsAction->setIcon(theme::icon(QStringLiteral("clapperboard")));
     m_editorActions += projectSettingsAction;
     fileMenu->addSeparator();
 
     // File -> Export flat video… (disabled until a clip is open).
-    m_exportAction = fileMenu->addAction(tr("&Export flat video…"), this,
-                                        &MainWindow::exportFlatVideo);
+    m_exportAction =
+        fileMenu->addAction(tr("&Export flat video…"), this, &MainWindow::exportFlatVideo);
     m_exportAction->setObjectName(QStringLiteral("exportAction"));
     m_exportAction->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_E));
     m_exportAction->setIcon(theme::icon(QStringLiteral("upload")));
     m_exportAction->setEnabled(false);
 
     // File -> Clip report…: any file, also one the app won't open.
-    QAction *clipReportAction = fileMenu->addAction(tr("Clip &report…"), this,
-                                                    &MainWindow::chooseClipReportFiles);
+    QAction *clipReportAction =
+        fileMenu->addAction(tr("Clip &report…"), this, &MainWindow::chooseClipReportFiles);
     clipReportAction->setObjectName(QStringLiteral("clipReportAction"));
     clipReportAction->setToolTip(tr("Describe a recording's files and metadata, without its "
                                     "pictures, for a problem report"));
@@ -1337,12 +1331,14 @@ void MainWindow::setupMenus()
         mediaMenu->addAction(tr("&Add clip to timeline…"), this, [this] { addClipToTimeline(); });
     addClipAction->setObjectName(QStringLiteral("addClipAction"));
     addClipAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_A));
-    QAction *addAudioAction = mediaMenu->addAction(
-        tr("Add a&udio file…"), this, [this] { selectAdded(m_trackFiles->pickAudio(0, m_lastTimelineMs)); });
+    QAction *addAudioAction = mediaMenu->addAction(tr("Add a&udio file…"), this, [this] {
+        selectAdded(m_trackFiles->pickAudio(0, m_lastTimelineMs));
+    });
     addAudioAction->setObjectName(QStringLiteral("addAudioAction"));
     addAudioAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M));
-    QAction *addVideoAction = mediaMenu->addAction(
-        tr("Add &picture in picture…"), this, [this] { selectAdded(m_trackFiles->pickVideo(0, m_lastTimelineMs)); });
+    QAction *addVideoAction = mediaMenu->addAction(tr("Add &picture in picture…"), this, [this] {
+        selectAdded(m_trackFiles->pickVideo(0, m_lastTimelineMs));
+    });
     addVideoAction->setObjectName(QStringLiteral("addVideoAction"));
     addVideoAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_V));
     addVideoAction->setIcon(theme::icon(QStringLiteral("picture-in-picture-2")));
@@ -1353,8 +1349,9 @@ void MainWindow::setupMenus()
     QAction *addOverlayTrackAction = mediaMenu->addAction(
         tr("Add &overlay track"), this, [this] { m_timeline->addTrack(Track::Kind::Video); });
     addOverlayTrackAction->setObjectName(QStringLiteral("addOverlayTrackAction"));
-    m_editorActions += {importFilesAction, importFolderAction, addClipAction, addAudioAction,
-                        addVideoAction, addAudioTrackAction, addOverlayTrackAction};
+    m_editorActions +=
+        {importFilesAction, importFolderAction,  addClipAction,        addAudioAction,
+         addVideoAction,    addAudioTrackAction, addOverlayTrackAction};
     // About the camera, not a project: there in the project library too.
     mediaMenu->addSeparator();
     QAction *calibrateAction = mediaMenu->addAction(tr("&Calibrate camera lenses…"), this,
@@ -1370,49 +1367,51 @@ void MainWindow::connectController()
     // Controller -> view.
     connect(m_controller, &PlaybackController::durationChanged, m_playerBar,
             &PlayerBar::setDuration);
-    connect(m_controller, &PlaybackController::openFailed, this,
-            [this](const QString &path, int clipId, const QString &error) {
-                // Named by its clip as well as its file: two clips cut from
-                // one recording share the file name.
-                QString what = QFileInfo(path).fileName();
-                if (const int i = m_timeline->indexOfId(clipId); i >= 0)
-                    what = tr("%1 (clip %2)").arg(what).arg(i + 1);
-                // A file that's gone is the missing-media marks' to report
-                // (found here too if it went since the last check): a line,
-                // not a dialog on top of the missing-media warning.
-                // For a take, any of its files (a ONE X2 clip's lens-1 file).
-                // A part of a split recording that was never found.
-                if (const ClipItem *c = m_timeline->clipById(clipId)) {
-                    for (const SourceGap &g : c->sourceGaps)
-                        if (g.file.isEmpty() &&
-                            path == PlaybackController::gapKey(c->sourcePath, g.fromMs)) {
-                            m_editToolbar->showNotice(
-                                tr("Can't play part of %1 (clip %2): a file of the recording "
-                                   "isn't there")
-                                    .arg(QFileInfo(c->sourcePath).fileName())
-                                    .arg(m_timeline->indexOfId(clipId) + 1));
-                            return;
-                        }
-                }
-                const MediaItem *item = m_project->mediaPool()->item(path);
-                const QString gone = item ? media::firstMissingFile(*item)
-                                          : QFileInfo::exists(path) ? QString() : path;
-                if (!gone.isEmpty()) {
-                    recheckMissingMedia();
-                    m_editToolbar->showNotice(
-                        gone == path ? tr("Can't play %1: the file is missing").arg(what)
-                                     : tr("Can't play %1: %2 is missing")
-                                           .arg(what, QFileInfo(gone).fileName()));
-                    return;
-                }
-                // The decoder's own words are for a bug report, not the
-                // first thing the user reads.
-                QMessageBox box(QMessageBox::Warning, tr("Playback error"),
-                                tr("Can't play %1: the file can't be read.").arg(what),
-                                QMessageBox::Ok, this);
-                box.setDetailedText(error);
-                box.exec();
-            });
+    connect(
+        m_controller, &PlaybackController::openFailed, this,
+        [this](const QString &path, int clipId, const QString &error) {
+            // Named by its clip as well as its file: two clips cut from
+            // one recording share the file name.
+            QString what = QFileInfo(path).fileName();
+            if (const int i = m_timeline->indexOfId(clipId); i >= 0)
+                what = tr("%1 (clip %2)").arg(what).arg(i + 1);
+            // A file that's gone is the missing-media marks' to report
+            // (found here too if it went since the last check): a line,
+            // not a dialog on top of the missing-media warning.
+            // For a take, any of its files (a ONE X2 clip's lens-1 file).
+            // A part of a split recording that was never found.
+            if (const ClipItem *c = m_timeline->clipById(clipId)) {
+                for (const SourceGap &g : c->sourceGaps)
+                    if (g.file.isEmpty() &&
+                        path == PlaybackController::gapKey(c->sourcePath, g.fromMs)) {
+                        m_editToolbar->showNotice(
+                            tr("Can't play part of %1 (clip %2): a file of the recording "
+                               "isn't there")
+                                .arg(QFileInfo(c->sourcePath).fileName())
+                                .arg(m_timeline->indexOfId(clipId) + 1));
+                        return;
+                    }
+            }
+            const MediaItem *item = m_project->mediaPool()->item(path);
+            const QString gone = item                      ? media::firstMissingFile(*item)
+                                 : QFileInfo::exists(path) ? QString()
+                                                           : path;
+            if (!gone.isEmpty()) {
+                recheckMissingMedia();
+                m_editToolbar->showNotice(
+                    gone == path
+                        ? tr("Can't play %1: the file is missing").arg(what)
+                        : tr("Can't play %1: %2 is missing").arg(what, QFileInfo(gone).fileName()));
+                return;
+            }
+            // The decoder's own words are for a bug report, not the
+            // first thing the user reads.
+            QMessageBox box(QMessageBox::Warning, tr("Playback error"),
+                            tr("Can't play %1: the file can't be read.").arg(what), QMessageBox::Ok,
+                            this);
+            box.setDetailedText(error);
+            box.exec();
+        });
     // A clip that plays on the CPU because the GPU part didn't start: said
     // once per file, or a stutter looks like a bug. Short, to fit the
     // toolbar; what to do is in the manual, the details in the log.
@@ -1426,7 +1425,7 @@ void MainWindow::connectController()
     // instead, in the bar under the viewport, with the same reason.
     connect(m_controller, &PlaybackController::gpuFallback, this,
             [this, clipName](const QString &path, int clipId, bool decode, bool stitch,
-                   const QString &codec, bool fromProxy, bool proxyAvailable) {
+                             const QString &codec, bool fromProxy, bool proxyAvailable) {
                 // The preview file is small enough to decode on the CPU.
                 if (fromProxy && !stitch)
                     return;
@@ -1489,8 +1488,7 @@ void MainWindow::connectController()
                 if (selectedOverlayClip())
                     refreshOverlayPanel(); // keyed values / key buttons follow the playhead
             });
-    connect(m_controller, &PlaybackController::playingChanged,
-            m_playerBar, &PlayerBar::setPlaying);
+    connect(m_controller, &PlaybackController::playingChanged, m_playerBar, &PlayerBar::setPlaying);
     connect(m_controller, &PlaybackController::scrubbingChanged, m_measurements,
             &ClipMeasurements::setScrubbing);
     connect(m_measurements, &ClipMeasurements::gpuRoomWanted, m_controller,
@@ -1515,10 +1513,9 @@ void MainWindow::connectController()
     connect(m_timeline, &Timeline::clipInserted, m_measurements, &ClipMeasurements::schedule);
     // A trim moves the stretch of the source whose seam is analysed.
     connect(m_timeline, &Timeline::clipTrimChanged, m_measurements, &ClipMeasurements::schedule);
-    connect(m_controller, &PlaybackController::bufferingChanged,
-            m_playerBar, &PlayerBar::setBuffering);
-    connect(m_controller, &PlaybackController::proxyChanged, m_playerBar,
-            &PlayerBar::setFromProxy);
+    connect(m_controller, &PlaybackController::bufferingChanged, m_playerBar,
+            &PlayerBar::setBuffering);
+    connect(m_controller, &PlaybackController::proxyChanged, m_playerBar, &PlayerBar::setFromProxy);
     // The project says only when its config changes; View ▸ Play from
     // preview files counts from the start.
     pushPreviewConfig(m_project->previewStitch());
@@ -1550,7 +1547,8 @@ void MainWindow::connectPlayerBar()
     // The player bar's speed and volume.
     connect(m_playerBar, &PlayerBar::speedChanged, this, [this](double speed) {
         m_previewRate = speed;
-        QMetaObject::invokeMethod(m_controller, [ctrl = m_controller, speed] { ctrl->setRate(speed); });
+        QMetaObject::invokeMethod(m_controller,
+                                  [ctrl = m_controller, speed] { ctrl->setRate(speed); });
         if (m_playing) {
             if (speed == 1.0) {
                 m_audioPlayer->seek(m_lastTimelineMs);
@@ -1664,12 +1662,17 @@ QString titleLabel(const title::Style &t)
 QString gaugeLabel(const gauge::Style &g)
 {
     switch (g.kind) {
-    case gauge::Kind::Tape: return MainWindow::tr("Heading tape");
-    case gauge::Kind::Lean: return MainWindow::tr("Lean dial");
-    case gauge::Kind::GForce: return MainWindow::tr("G circle");
-    case gauge::Kind::Route: return MainWindow::tr("Route");
+    case gauge::Kind::Tape:
+        return MainWindow::tr("Heading tape");
+    case gauge::Kind::Lean:
+        return MainWindow::tr("Lean dial");
+    case gauge::Kind::GForce:
+        return MainWindow::tr("G circle");
+    case gauge::Kind::Route:
+        return MainWindow::tr("Route");
     case gauge::Kind::Dial:
-    case gauge::Kind::Bar: break;
+    case gauge::Kind::Bar:
+        break;
     }
     const bool speed = g.reads == gauge::Reads::Speed;
     return g.kind == gauge::Kind::Dial
@@ -1932,7 +1935,7 @@ void MainWindow::bindActiveClipAt(qint64 timelineMs)
         syncReframePanel();
     if (clipChanged) {
         if (!m_playing)
-            applyColorGrade(c); // the viewport shows this clip
+            applyColorGrade(c);   // the viewport shows this clip
         if (!selectedVideoClip()) // the panels follow the playhead unless a clip is selected
             refreshClipPanels();
     }
@@ -2023,8 +2026,7 @@ int MainWindow::audioStreamCount(const QString &path)
 {
     auto it = m_audioTrackCounts.constFind(path);
     if (it == m_audioTrackCounts.constEnd())
-        it = m_audioTrackCounts.insert(
-            path, m_clipBackend.audioStreamCount(path.toStdString()));
+        it = m_audioTrackCounts.insert(path, m_clipBackend.audioStreamCount(path.toStdString()));
     return *it;
 }
 
@@ -2065,8 +2067,7 @@ void MainWindow::refreshTrackRows()
                 a.missing = c.mediaMissing;
                 for (const InsetKey &k : c.insetKeys.keys())
                     a.keySourceMs.push_back(k.timeMs);
-                a.hasSound =
-                    !c.isDrawn() && !c.mediaMissing && audioStreamCount(c.sourcePath) > 0;
+                a.hasSound = !c.isDrawn() && !c.mediaMissing && audioStreamCount(c.sourcePath) > 0;
                 a.moveTargets = moveTargets(t, c.id);
                 v.clips.push_back(a);
                 continue;
@@ -2241,11 +2242,11 @@ void MainWindow::addTitle(int trackId, qint64 atMs, const QString &presetId)
     // The track given if it has room there, else the first that has, else a
     // new one.
     const qint64 endMs = atMs + title::kDefaultSpanMs;
-    const int given = m_timeline->freeTrackFor(atMs, endMs, true, [trackId](const Track &t) {
-        return t.id == trackId;
-    });
-    trackId = given ? given
-                    : m_timeline->freeTrackFor(atMs, endMs, true, [](const Track &) { return true; });
+    const int given = m_timeline->freeTrackFor(
+        atMs, endMs, true, [trackId](const Track &t) { return t.id == trackId; });
+    trackId = given
+                  ? given
+                  : m_timeline->freeTrackFor(atMs, endMs, true, [](const Track &) { return true; });
     if (!trackId)
         trackId = m_timeline->addTrack(Track::Kind::Video);
     const int id =
@@ -2309,14 +2310,13 @@ renderjobs::FieldSources MainWindow::fieldSources(bool wait)
             auto it = m_recordedTimes.constFind(c.sourcePath);
             if (it == m_recordedTimes.constEnd()) {
                 const camera::MediaInfo *info = mediaInfoFor(c.sourcePath);
-                it = m_recordedTimes.insert(c.sourcePath,
-                                            info ? recordedTime(*info) : QDateTime());
+                it = m_recordedTimes.insert(c.sourcePath, info ? recordedTime(*info) : QDateTime());
             }
             out.recorded.insert(c.sourcePath, *it);
         }
         if (gps && !c.flat && !out.gps.contains(c.sourcePath)) {
-            const TelemetryCache::Readings r = wait ? m_telemetry->await(c.sourcePath)
-                                                    : m_telemetry->readings(c.sourcePath);
+            const TelemetryCache::Readings r =
+                wait ? m_telemetry->await(c.sourcePath) : m_telemetry->readings(c.sourcePath);
             out.gps.insert(c.sourcePath, r.gps);
             out.motion.insert(c.sourcePath, r.motion);
         }
@@ -2332,8 +2332,8 @@ QString MainWindow::titleClockNote(const TrackClip &c)
     const bool clock = c.isTitle() && title::hasClockFields(c.title->text);
     const bool gps = c.isGauge() ? !gaugeMotion : title::hasGpsFields(c.title->text);
     const bool motion = c.isGauge() ? gaugeMotion : title::hasMotionFields(c.title->text);
-    const bool gForce = c.isGauge() ? c.gauge->kind == gauge::Kind::GForce
-                                    : title::hasGForceField(c.title->text);
+    const bool gForce =
+        c.isGauge() ? c.gauge->kind == gauge::Kind::GForce : title::hasGForceField(c.title->text);
     if (!clock && !gps && !motion)
         return {};
     const renderjobs::FieldSources sources = fieldSources();
@@ -2456,8 +2456,9 @@ QString MainWindow::titleClockNote(const TrackClip &c)
 const TrackClip *MainWindow::selectedOverlayClip(int *trackId) const
 {
     int tid = 0;
-    const TrackClip *c =
-        m_selectedTrackClipId > 0 ? m_timeline->trackClipById(m_selectedTrackClipId, &tid) : nullptr;
+    const TrackClip *c = m_selectedTrackClipId > 0
+                             ? m_timeline->trackClipById(m_selectedTrackClipId, &tid)
+                             : nullptr;
     if (!c || m_timeline->trackById(tid)->kind != Track::Kind::Video)
         return nullptr;
     if (trackId)
@@ -2540,8 +2541,8 @@ void MainWindow::refreshOverlayPanel()
     st.startMs = c->startMs;
     st.keyCount = c->insetKeys.count();
     for (const InsetKey &k : c->insetKeys.keys())
-        st.keyAtPlayhead |= st.playheadInClip &&
-                            std::llabs(k.timeMs - src) <= Timeline::kInsetKeyDeleteSnapMs;
+        st.keyAtPlayhead |=
+            st.playheadInClip && std::llabs(k.timeMs - src) <= Timeline::kInsetKeyDeleteSnapMs;
     const int seg = st.playheadInClip ? keytrack::segmentAt(c->insetKeys.keys(), src,
                                                             Timeline::kInsetKeyDeleteSnapMs)
                                       : -1;
@@ -2580,7 +2581,8 @@ void MainWindow::setOverlayKeyAtPlayhead()
     if (!c)
         return;
     if (m_lastTimelineMs < c->startMs || m_lastTimelineMs >= c->endMs()) {
-        m_editToolbar->showNotice(tr("Move the playhead into the overlay clip to set a key"), false);
+        m_editToolbar->showNotice(tr("Move the playhead into the overlay clip to set a key"),
+                                  false);
         return;
     }
     const qint64 src = c->sourceAtLocalMs(m_lastTimelineMs - c->startMs);
@@ -2590,8 +2592,8 @@ void MainWindow::setOverlayKeyAtPlayhead()
 void MainWindow::deleteOverlayKeyAtPlayhead()
 {
     if (const TrackClip *c = selectedOverlayClip())
-        m_timeline->removeTrackClipInsetKeyNear(
-            c->id, c->sourceAtLocalMs(m_lastTimelineMs - c->startMs));
+        m_timeline->removeTrackClipInsetKeyNear(c->id,
+                                                c->sourceAtLocalMs(m_lastTimelineMs - c->startMs));
 }
 
 void MainWindow::clearOverlayKeys()
@@ -2613,7 +2615,8 @@ void MainWindow::applyInsetLook(int clipId, const inset::Look &look)
     }
     // Keyed: the edit becomes a key at the playhead, which has to be over it.
     if (m_lastTimelineMs < c->startMs || m_lastTimelineMs >= c->endMs()) {
-        m_editToolbar->showNotice(tr("Move the playhead into the overlay clip to set a key"), false);
+        m_editToolbar->showNotice(tr("Move the playhead into the overlay clip to set a key"),
+                                  false);
         refreshOverlayPanel(); // put the fields back
         pushInsetsToController();
         return;
@@ -2632,7 +2635,7 @@ void MainWindow::trimAtPlayhead(bool in)
                                  : nullptr) {
         if (m_lastTimelineMs <= a->startMs || m_lastTimelineMs >= a->endMs()) {
             m_editToolbar->showNotice(tr("Move the playhead into the selected clip to trim it"),
-                                    false);
+                                      false);
             return;
         }
         const qint64 src = a->sourceAtLocalMs(m_lastTimelineMs - a->startMs);
@@ -2678,9 +2681,8 @@ QList<qint64> MainWindow::cameraMarks(const ClipItem &c) const
     return c.flat ? QList<qint64>() : m_clipFacts->highlights(c.sourcePath);
 }
 
-void MainWindow::addKey(const QString &group, const QString &what,
-                        const QList<QKeySequence> &keys, const std::function<void()> &fn,
-                        const QString &keysLabel)
+void MainWindow::addKey(const QString &group, const QString &what, const QList<QKeySequence> &keys,
+                        const std::function<void()> &fn, const QString &keysLabel)
 {
     for (const QKeySequence &seq : keys) {
         // The main window's keys (Qt::WindowShortcut, the default), also with
@@ -2840,8 +2842,7 @@ void MainWindow::setupGraphicsCardMenu(QMenu *viewMenu)
     if (saved && savedAt < 0) {
         // Picked before and not here now (unplugged, or another driver):
         // kept until something else is picked.
-        QAction *a = menu->addAction(
-            tr("%1 (not found)").arg(QString::fromStdString(saved->name)));
+        QAction *a = menu->addAction(tr("%1 (not found)").arg(QString::fromStdString(saved->name)));
         a->setCheckable(true);
         a->setChecked(true);
         a->setEnabled(false);
@@ -2854,9 +2855,8 @@ void MainWindow::pickGraphicsCard(QAction *action)
 {
     const core::GpuChoice &choice = core::gpuChoice();
     const int i = action->data().toInt();
-    const core::GpuInfo *picked = i >= 0 && i < static_cast<int>(choice.gpus.size())
-                                      ? &choice.gpus[i]
-                                      : nullptr;
+    const core::GpuInfo *picked =
+        i >= 0 && i < static_cast<int>(choice.gpus.size()) ? &choice.gpus[i] : nullptr;
     gpusetting::save(picked);
     // The menu's "not found" entry has done its job once something is picked.
     for (QAction *a : action->actionGroup()->actions())
@@ -2945,11 +2945,10 @@ void MainWindow::setupKeyboardShortcuts()
     addKey(play, tr("Play / pause"), {QKeySequence(Qt::Key_Space)}, playPause);
     addKey(play, tr("Previous / next frame (pauses)"), {QKeySequence(Qt::Key_Left)}, frameBack);
     addKey(play, QString(), {QKeySequence(Qt::Key_Right)}, frameForward);
-    addKey(play, tr("Back / forward 1 second"), {QKeySequence(Qt::SHIFT | Qt::Key_Left)},
-           [this] {
-               if (!stepSource(SourceStep::Second, -1))
-                   navigateTo(m_lastTimelineMs - 1000, false);
-           });
+    addKey(play, tr("Back / forward 1 second"), {QKeySequence(Qt::SHIFT | Qt::Key_Left)}, [this] {
+        if (!stepSource(SourceStep::Second, -1))
+            navigateTo(m_lastTimelineMs - 1000, false);
+    });
     addKey(play, QString(), {QKeySequence(Qt::SHIFT | Qt::Key_Right)}, [this] {
         if (!stepSource(SourceStep::Second, 1))
             navigateTo(m_lastTimelineMs + 1000, false);
@@ -2990,19 +2989,19 @@ void MainWindow::setupKeyboardShortcuts()
         else
             playPause();
     });
-    addKey(play, tr("Type a time to jump to"), {QKeySequence(Qt::CTRL | Qt::Key_G)},
-           [this] {
-               if (m_fullScreen)
-                   showPlayerBarForAWhile();
-               m_playerBar->editTime();
-           });
+    addKey(play, tr("Type a time to jump to"), {QKeySequence(Qt::CTRL | Qt::Key_G)}, [this] {
+        if (m_fullScreen)
+            showPlayerBarForAWhile();
+        m_playerBar->editTime();
+    });
     addKey(play, tr("Full screen on / off (also a double-click on the picture; Esc leaves)"),
            {QKeySequence(Qt::Key_F11)}, [this] { setFullScreenView(!m_fullScreen); });
     // The Media list's own Space (MediaPoolList), in the list.
     m_keyHelp.append({play,
                       tr("In the Media tab: play the selected file in the viewport, not on the "
                          "timeline (again: pause; Esc goes back to the timeline)"),
-                      {QKeySequence(Qt::Key_Space)}, QString()});
+                      {QKeySequence(Qt::Key_Space)},
+                      QString()});
     // The window-level screenshot action (no menu holds it) in the list.
     m_keyHelp.append({play, tr("Save a screenshot of the frame at the playhead"),
                       m_screenshotAction->shortcuts(), QString()});
@@ -3012,10 +3011,12 @@ void MainWindow::setupKeyboardShortcuts()
            {QKeySequence(Qt::Key_BracketLeft)}, [this] { trimAtPlayhead(true); });
     addKey(edit, QString(), {QKeySequence(Qt::Key_BracketRight)},
            [this] { trimAtPlayhead(false); });
-    addKey(edit, tr("Restore: give the selected audio / overlay clip, else the video clip, its "
-                    "full length"),
+    addKey(edit,
+           tr("Restore: give the selected audio / overlay clip, else the video clip, its "
+              "full length"),
            {QKeySequence(Qt::Key_R)}, [this] { clearTrim(); });
-    addKey(edit, tr("Split the selected audio / overlay clip, else the video clip, at the playhead"),
+    addKey(edit,
+           tr("Split the selected audio / overlay clip, else the video clip, at the playhead"),
            {QKeySequence(Qt::Key_S)}, [this] { splitAtPlayhead(); });
     addKey(edit,
            tr("Delete the keyframes selected on the timeline, else the selected clip or "
@@ -3033,7 +3034,8 @@ void MainWindow::setupKeyboardShortcuts()
     m_keyHelp.append({edit,
                       tr("In the timeline: select every clip on the video, overlay and audio "
                          "tracks"),
-                      {QKeySequence(Qt::CTRL | Qt::Key_A)}, QString()});
+                      {QKeySequence(Qt::CTRL | Qt::Key_A)},
+                      QString()});
     addKey(edit,
            tr("Clear the selection (or stop picking an export range, cancel drawing a Track "
               "subject / Blur a plate box, "
@@ -3090,8 +3092,7 @@ void MainWindow::setupKeyboardShortcuts()
                if (selectedOverlayClip())
                    setOverlayKeyAtPlayhead();
                else if (m_clipId)
-                   m_timeline->upsertClipReframeKey(m_clipId, m_lastPositionMs,
-                                                    m_viewport->Pose(),
+                   m_timeline->upsertClipReframeKey(m_clipId, m_lastPositionMs, m_viewport->Pose(),
                                                     playingPane());
            });
     addKey(reframe,
@@ -3102,8 +3103,7 @@ void MainWindow::setupKeyboardShortcuts()
                if (selectedOverlayClip())
                    deleteOverlayKeyAtPlayhead();
                else if (m_clipId)
-                   m_timeline->removeClipReframeKeyNear(m_clipId, m_lastPositionMs,
-                                                        playingPane());
+                   m_timeline->removeClipReframeKeyNear(m_clipId, m_lastPositionMs, playingPane());
            });
     addKey(reframe,
            tr("Delete all keyframes: the selected overlay's, else the video clip's reframe ones"),
@@ -3140,31 +3140,31 @@ void MainWindow::setupKeyboardShortcuts()
                                    Qt::Key_6, Qt::Key_7, Qt::Key_8, Qt::Key_9};
     const int tabs = std::min(m_sidebar->count(), 9);
     for (int i = 0; i < tabs; ++i)
-        addKey(sidebars,
-               i == 0 ? tr("Show a settings tab (Video, Audio, PiP, Overlay, Transition, "
-                           "Privacy); again to close the sidebar")
-                      : QString(),
-               {QKeySequence(Qt::ALT | kDigits[i])}, [this, i] { m_sidebar->toggleTab(i); },
-               i == 0 ? QKeySequence(Qt::ALT | Qt::Key_1).toString(QKeySequence::NativeText) +
-                            QStringLiteral(" … ") +
-                            QKeySequence(Qt::ALT | kDigits[tabs - 1])
-                                .toString(QKeySequence::NativeText)
-                      : QString());
+        addKey(
+            sidebars,
+            i == 0 ? tr("Show a settings tab (Video, Audio, PiP, Overlay, Transition, "
+                        "Privacy); again to close the sidebar")
+                   : QString(),
+            {QKeySequence(Qt::ALT | kDigits[i])}, [this, i] { m_sidebar->toggleTab(i); },
+            i == 0
+                ? QKeySequence(Qt::ALT | Qt::Key_1).toString(QKeySequence::NativeText) +
+                      QStringLiteral(" … ") +
+                      QKeySequence(Qt::ALT | kDigits[tabs - 1]).toString(QKeySequence::NativeText)
+                : QString());
 
     QMenu *helpMenu = menuBar()->addMenu(tr("&Help"));
     QAction *manualAction = helpMenu->addAction(tr("&User manual"), this, [] {
         QDesktopServices::openUrl(userManualUrl(QString::fromUtf8(core::version::string())));
     });
     manualAction->setObjectName(QStringLiteral("userManualAction"));
-    QAction *keysAction =
-        helpMenu->addAction(tr("&Keyboard shortcuts"), this,
-                           [this] { showShortcutHelp(this, m_keyHelp, menuBar()); });
+    QAction *keysAction = helpMenu->addAction(
+        tr("&Keyboard shortcuts"), this, [this] { showShortcutHelp(this, m_keyHelp, menuBar()); });
     keysAction->setObjectName(QStringLiteral("shortcutHelpAction"));
     keysAction->setShortcut(QKeySequence(Qt::Key_F1));
     helpMenu->addSeparator();
-    QAction *aboutAction = helpMenu->addAction(tr("&About orbis-reframe"), this,
-                                               [this] {
-        showAboutDialog(this, m_viewport, QString::fromStdString(m_audioPlayer->outputDescription()));
+    QAction *aboutAction = helpMenu->addAction(tr("&About orbis-reframe"), this, [this] {
+        showAboutDialog(this, m_viewport,
+                        QString::fromStdString(m_audioPlayer->outputDescription()));
     });
     aboutAction->setObjectName(QStringLiteral("aboutAction"));
 }
@@ -3248,7 +3248,7 @@ void MainWindow::splitAtPlayhead()
                                  : nullptr) {
         if (m_lastTimelineMs <= a->startMs || m_lastTimelineMs >= a->endMs()) {
             m_editToolbar->showNotice(tr("Move the playhead into the selected clip to split it"),
-                                    false);
+                                      false);
             return;
         }
         if (const int right = m_timeline->splitTrackClip(a->id, m_lastTimelineMs))
@@ -3260,7 +3260,8 @@ void MainWindow::splitAtPlayhead()
     if (!m_clipId)
         return;
     if (editClipId() != m_clipId) {
-        m_editToolbar->showNotice(tr("Move the playhead into the selected clip to split it"), false);
+        m_editToolbar->showNotice(tr("Move the playhead into the selected clip to split it"),
+                                  false);
         return;
     }
     if (!m_timeline->splitClip(m_clipId, m_lastPositionMs))
@@ -3429,7 +3430,7 @@ void MainWindow::pushTimelineToController()
     QMetaObject::invokeMethod(m_controller,
                               [ctrl = m_controller, segments] { ctrl->setTimeline(segments); });
     m_audioPlayer->setTimeline(segments); // GUI-thread resident -- no invokeMethod needed
-    ensureStabilizers(); // the stabilizers by the clips' (new) ids
+    ensureStabilizers();                  // the stabilizers by the clips' (new) ids
 }
 
 void MainWindow::refreshTimelineWidget()
@@ -3458,9 +3459,8 @@ void MainWindow::refreshTimelineWidget()
             w.keySourceMs.push_back(t);
         // The file's marks unless it's missing (not read then); the clip's
         // own either way.
-        const QList<qint64> camera = c.flat || c.mediaMissing
-                                         ? QList<qint64>()
-                                         : m_clipFacts->highlights(c.sourcePath);
+        const QList<qint64> camera =
+            c.flat || c.mediaMissing ? QList<qint64>() : m_clipFacts->highlights(c.sourcePath);
         for (const ClipItem::Mark &m : c.shownMarks(camera))
             w.marks.push_back({m.sourceMs, m.own});
         for (const qint64 t : c.hiddenMarks)
@@ -3578,8 +3578,8 @@ void MainWindow::addClipFiles(const QStringList &paths, int index)
         index = m_timeline->count();
     QStringList failed;
     QStringList failedPaths; // the videos among them, which a clip report can describe
-    QSet<QString> added; // clips this drop added ...
-    QSet<QString> takes; // ... and those reached through another file of their take
+    QSet<QString> added;     // clips this drop added ...
+    QSet<QString> takes;     // ... and those reached through another file of their take
     int lastAdded = 0;
     for (const QString &file : paths) {
         // A 360 clip through the clip probe, a flat video through FFmpeg.
@@ -3588,8 +3588,7 @@ void MainWindow::addClipFiles(const QStringList &paths, int index)
         probe.lens_guards = stitch::LensGuardProfiles::all(); // a flat video's
         const std::optional<MediaItem> m = probeMedia(file, &why, m_clipBackend.probe, &probe);
         if (!m || m->kind == MediaItem::Kind::Audio) {
-            failed << tr("%1: %2").arg(QFileInfo(file).fileName(),
-                                        m ? tr("not a video") : why);
+            failed << tr("%1: %2").arg(QFileInfo(file).fileName(), m ? tr("not a video") : why);
             if (!m)
                 failedPaths << file;
             continue;
@@ -3610,9 +3609,9 @@ void MainWindow::addClipFiles(const QStringList &paths, int index)
         const bool wasEmpty = m_timeline->count() == 0;
         if (!flat)
             m_clipFacts->set(path, probe);
-        const int id = m_timeline->insertClip(index++, path, m->durationMs, m->fps, m->width,
-                                              m->height, audioStreamCount(path), flat,
-                                              probe.lens_guards);
+        const int id =
+            m_timeline->insertClip(index++, path, m->durationMs, m->fps, m->width, m->height,
+                                   audioStreamCount(path), flat, probe.lens_guards);
         lastAdded = id;
         // The marks set on the file in the Media tab's preview, and its own
         // stabilization and colour: a copy, the clip's own from now on.
@@ -3750,10 +3749,9 @@ QStringList collectTakeFiles(const MediaPool &pool, const QStringList &paths)
             continue;
         // The camera reader is asked for every item but audio. It names the
         // proxies; a file it can't read has none.
-        for (const QString &file : mediaremoval::takeFiles(
-                 *m, [](const QString &path) {
-                     return camera::ReadClipMetadata(path.toStdString());
-                 }))
+        for (const QString &file : mediaremoval::takeFiles(*m, [](const QString &path) {
+                 return camera::ReadClipMetadata(path.toStdString());
+             }))
             if (!files.contains(file))
                 files << file;
     }
@@ -3763,8 +3761,7 @@ QStringList collectTakeFiles(const MediaPool &pool, const QStringList &paths)
 // Drop a backup sound file the timeline uses. False when another file is on
 // the timeline, or nothing is left: the take stays. `blockedFiles` gets the
 // files that keep it there.
-bool keepRemovableFiles(QStringList &files, const QSet<QString> &used,
-                        QStringList *blockedFiles)
+bool keepRemovableFiles(QStringList &files, const QSet<QString> &used, QStringList *blockedFiles)
 {
     QStringList removable;
     blockedFiles->clear();
@@ -3821,8 +3818,7 @@ QString removalMessage(const QStringList &shown, bool toTrash)
 // and the buttons. The details toggle sits on the left of the button row.
 class RemovalDialog : public QDialog {
 public:
-    RemovalDialog(QWidget *parent, const QString &message, const QStringList &shown,
-                  bool toTrash);
+    RemovalDialog(QWidget *parent, const QString &message, const QStringList &shown, bool toTrash);
 
 private:
     void addFileList(const QStringList &shown);
@@ -3831,8 +3827,8 @@ private:
     QPushButton *m_showDetails = nullptr;
 };
 
-RemovalDialog::RemovalDialog(QWidget *parent, const QString &message,
-                             const QStringList &shown, bool toTrash)
+RemovalDialog::RemovalDialog(QWidget *parent, const QString &message, const QStringList &shown,
+                             bool toTrash)
     : QDialog(parent)
 {
     setWindowTitle(toTrash ? MainWindow::tr("Move to trash")
@@ -3855,8 +3851,7 @@ RemovalDialog::RemovalDialog(QWidget *parent, const QString &message,
     m_layout->addLayout(head);
 
     if (toTrash) {
-        auto *info =
-            new QLabel(MainWindow::tr("You can put the files back from the trash."), this);
+        auto *info = new QLabel(MainWindow::tr("You can put the files back from the trash."), this);
         info->setWordWrap(true);
         m_layout->addWidget(info);
     }
@@ -3897,9 +3892,9 @@ void RemovalDialog::addFileList(const QStringList &shown)
 void RemovalDialog::addButtons(bool toTrash)
 {
     auto *buttons = new QDialogButtonBox(this);
-    QPushButton *go = buttons->addButton(
-        toTrash ? MainWindow::tr("Move to &trash") : MainWindow::tr("&Delete permanently"),
-        QDialogButtonBox::DestructiveRole);
+    QPushButton *go = buttons->addButton(toTrash ? MainWindow::tr("Move to &trash")
+                                                 : MainWindow::tr("&Delete permanently"),
+                                         QDialogButtonBox::DestructiveRole);
     QPushButton *cancel = buttons->addButton(QDialogButtonBox::Cancel);
     cancel->setDefault(true);
     cancel->setAutoDefault(true);
@@ -3971,9 +3966,9 @@ void warnFailedRemovals(QWidget *parent, const QStringList &failed)
 {
     if (failed.isEmpty())
         return;
-    QMessageBox::warning(parent, MainWindow::tr("Some files were not removed"),
-                         MainWindow::tr("Could not remove these files:\n\n%1")
-                             .arg(failed.join(QLatin1Char('\n'))));
+    QMessageBox::warning(
+        parent, MainWindow::tr("Some files were not removed"),
+        MainWindow::tr("Could not remove these files:\n\n%1").arg(failed.join(QLatin1Char('\n'))));
 }
 
 // The panel keeps the actions disabled for a file on the timeline; a request
@@ -3993,10 +3988,7 @@ void tellFilesOnTimeline(QWidget *parent, const QStringList &files)
 
 } // namespace
 
-void MainWindow::moveMediaToTrash(const QStringList &paths)
-{
-    removeMediaFromDisk(paths, true);
-}
+void MainWindow::moveMediaToTrash(const QStringList &paths) { removeMediaFromDisk(paths, true); }
 
 void MainWindow::deleteMediaPermanently(const QStringList &paths)
 {
@@ -4137,7 +4129,7 @@ void MainWindow::recheckMissingMedia()
         syncTimeline(); // the ⚠ marks; a clip that's back plays again
     if (!fresh.isEmpty())
         ensureStabilizers(); // the new files' tracks, read again
-    onTracksChanged(); // the track rows, overlays and sound skip missing clips
+    onTracksChanged();       // the track rows, overlays and sound skip missing clips
     refreshClipPanels();
     if (!fresh.isEmpty())
         m_measurements->schedule(); // sync / seam for a clip that had no file until now
@@ -4166,9 +4158,4 @@ void MainWindow::recheckMissingMedia()
         m_editToolbar->showNotice(notice.join(QStringLiteral(" · ")), false);
 }
 
-void MainWindow::updateMediaInUse()
-{
-    m_mediaPanel->setInUse(timelineFiles(*m_timeline));
-}
-
-
+void MainWindow::updateMediaInUse() { m_mediaPanel->setInUse(timelineFiles(*m_timeline)); }

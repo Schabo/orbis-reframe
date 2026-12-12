@@ -43,12 +43,12 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
-    do {                                                                                            \
-        if (!(cond)) {                                                                              \
+#define CHECK(cond)                                                                                \
+    do {                                                                                           \
+        if (!(cond)) {                                                                             \
             std::fprintf(stderr, "%s:%d: CHECK(%s) failed\n", __FILE__, __LINE__, #cond);          \
-            ++g_failures;                                                                           \
-        }                                                                                           \
+            ++g_failures;                                                                          \
+        }                                                                                          \
     } while (0)
 
 constexpr int kW = 320;
@@ -84,8 +84,8 @@ Decoded decode(const QString &path)
     SwrContext *swr = nullptr;
     if (ac) {
         AVChannelLayout mono = AV_CHANNEL_LAYOUT_MONO;
-        swr_alloc_set_opts2(&swr, &mono, AV_SAMPLE_FMT_FLT, 48000, &ac->ch_layout,
-                            ac->sample_fmt, ac->sample_rate, 0, nullptr);
+        swr_alloc_set_opts2(&swr, &mono, AV_SAMPLE_FMT_FLT, 48000, &ac->ch_layout, ac->sample_fmt,
+                            ac->sample_rate, 0, nullptr);
         swr_init(swr);
     }
     AVPacket *pkt = av_packet_alloc();
@@ -101,9 +101,8 @@ Decoded decode(const QString &path)
                 const int cap = swr_get_out_samples(swr, f->nb_samples);
                 std::vector<float> buf(size_t(std::max(cap, 0)));
                 uint8_t *dst = reinterpret_cast<uint8_t *>(buf.data());
-                const int got = swr_convert(swr, &dst, cap,
-                                            const_cast<const uint8_t **>(f->extended_data),
-                                            f->nb_samples);
+                const int got = swr_convert(
+                    swr, &dst, cap, const_cast<const uint8_t **>(f->extended_data), f->nb_samples);
                 out.audio.insert(out.audio.end(), buf.begin(), buf.begin() + std::max(got, 0));
             }
             av_frame_unref(f);

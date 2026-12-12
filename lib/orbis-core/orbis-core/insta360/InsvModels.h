@@ -35,8 +35,8 @@ enum class InsvDistortionReading {
 // row, even where they match another's: each is measured or read per model,
 // never taken from another row.
 struct InsvModel {
-    const char* name = nullptr;  // the trailer's model field, "Insta360 X5"
-    const char* maker = nullptr; // "Insta360"
+    const char *name = nullptr;  // the trailer's model field, "Insta360 X5"
+    const char *maker = nullptr; // "Insta360"
 
     // IMU sensor axis -> stitched sphere (+X right, +Y up, -Z forward), see
     // ImuTrack::axisMap. X5: "z,-x,-y", measured 2026-09-25 by fitting
@@ -44,7 +44,7 @@ struct InsvModel {
     // (correctly synced) gyro: three view directions of VID_20250904_193105
     // agree to a few degrees, and a gravity fit on another clip found the same
     // permutation (docs/formats/insta360-x5.md §6.3).
-    const char* imuAxes = nullptr;
+    const char *imuAxes = nullptr;
 
     // The lens-profile names (0x101 field 145, or lensProfiles below) for
     // the standard and premium lens guards. A = standard, S = premium, as
@@ -53,8 +53,8 @@ struct InsvModel {
     // the X5's ProtectorA / ProtectorS / ProtectorAS carry identical data.
     // Null when the model's files carry no profile table and the row has
     // none (the X6: no field 145, so the stitch takes every lens as bare).
-    const char* standardGuard = nullptr;
-    const char* premiumGuard = nullptr;
+    const char *standardGuard = nullptr;
+    const char *premiumGuard = nullptr;
 
     // What the camera's lens-guard setting (field 68, telemetry-parser's
     // `offset_states`) means on the model's files, by value; a value not
@@ -85,12 +85,12 @@ struct InsvModel {
     // (docs/formats/insta360-x5.md §3.3).
     struct CaptureMode {
         int lensWidth = 0;
-        const char* name = nullptr; // "8K"
+        const char *name = nullptr; // "8K"
     };
     CaptureMode captureModes[4] = {};
 
     // The capture mode named for a lens picture `lensWidth` wide, or "".
-    const char* captureMode(int lensWidth) const;
+    const char *captureMode(int lensWidth) const;
 
     // How the lenses sit in the picture: the turn from the stitch's lens
     // frame to the sphere's forward and up, as yaw, pitch, roll in degrees
@@ -116,11 +116,11 @@ struct InsvModel {
     // model always writes both lenses into one file). The proxy's prefix,
     // token in place of `clipToken` (null with it) and extension:
     // `LRV_…_01_….lrv` on the X5, `PRX_….prx` on the A1.
-    const char* clipToken = nullptr;
-    const char* secondLensToken = nullptr;
-    const char* proxyPrefix = nullptr;
-    const char* proxyToken = nullptr;
-    const char* proxyExt = nullptr;
+    const char *clipToken = nullptr;
+    const char *secondLensToken = nullptr;
+    const char *proxyPrefix = nullptr;
+    const char *proxyToken = nullptr;
+    const char *proxyExt = nullptr;
     // The proxy holds both fisheyes side by side in one stream; true when
     // lens 0 (the clip's first stream, or its `clipToken` file) is the left
     // half: the ONE X2 and the A1, where the X5 puts it on the right.
@@ -154,7 +154,7 @@ struct InsvModel {
     // lies across the travel the picture shows only under this map, and
     // its turns go the way the GPS course does (docs/formats/insta360-x5.md
     // §3.5).
-    const char* timelapseQuatAxes = nullptr;
+    const char *timelapseQuatAxes = nullptr;
 
     // When a frame's picture was taken, from the frame's time in the
     // trailer (field 24 and the exposure record) and the IMU's latency
@@ -186,7 +186,7 @@ struct InsvModel {
     // measured 2026-11-25 on the Interval series in the samples: the horizon
     // it gives lies on the real one all round on a photo 14 deg off level in
     // a curve and on one 3.6 deg off (docs/formats/insta360-x5.md §3.6).
-    const char* photoGravityAxes = nullptr;
+    const char *photoGravityAxes = nullptr;
 
     // The lens-profile table (0x101 field 145) for a file of the model that
     // carries none -- the X5's photos don't (§3.6) -- so a lens guard can
@@ -241,11 +241,11 @@ struct InsvModel {
     // lensCorrection for the model's photos where it differs from its
     // videos' -- the same strings, the lenses placed another way by the
     // camera's photo pipeline. Null: a photo takes lensCorrection.
-    const SeamCorrection* photoLensCorrection = nullptr;
+    const SeamCorrection *photoLensCorrection = nullptr;
 
     // lensCorrection for a video, or for a photo (photoLensCorrection where
     // the model has one).
-    const SeamCorrection& lensCorrectionFor(bool photo) const
+    const SeamCorrection &lensCorrectionFor(bool photo) const
     {
         return photo && photoLensCorrection ? *photoLensCorrection : lensCorrection;
     }
@@ -256,7 +256,7 @@ struct InsvModel {
 // distortion terms read its way (InsvModel::distortionReading), the radial
 // models exchanged (InsvModel::radialModelsExchanged). A no-op for a model
 // that needs none, or a calibration without two lenses.
-void ApplyInsvModelCalibration(const InsvModel& model, CameraCalibration& calib);
+void ApplyInsvModelCalibration(const InsvModel &model, CameraCalibration &calib);
 
 // Every row measured on a model of its own.
 std::span<const InsvModel> InsvModels();
@@ -267,7 +267,7 @@ std::span<const InsvModel> InsvModels();
 // model alone measured, such as the X5's exchanged radial models or its
 // photos' gravity axes. `*known` (if given) is set false then, so the
 // caller can say the camera is untested.
-const InsvModel& FindInsvModel(std::string_view model, bool* known = nullptr);
+const InsvModel &FindInsvModel(std::string_view model, bool *known = nullptr);
 
 // The width of the sensor window a calibration's fx / fy are given in
 // (LensCalibExt::focalRefW), and where it came from: field 27's
@@ -281,15 +281,15 @@ const InsvModel& FindInsvModel(std::string_view model, bool* known = nullptr);
 // calibration has no frame either.
 struct InsvFocalReference {
     double w = 0;
-    const char* from = nullptr;
+    const char *from = nullptr;
 };
-InsvFocalReference FindInsvFocalReference(double cropDstW, const InsvModel& model,
-                                          const CameraCalibration& calib);
+InsvFocalReference FindInsvFocalReference(double cropDstW, const InsvModel &model,
+                                          const CameraCalibration &calib);
 
 // The telemetry clock tick of `model`'s file `filePath`, in microseconds:
 // the row's (InsvModel::telemetryTickUs), or where the row has none, the
 // file's own (ReadInsvTelemetryTickUs; `fps` is the video's rate). 0 when
 // neither says.
-double FindInsvTelemetryTickUs(const InsvModel& model, const std::string& filePath, double fps);
+double FindInsvTelemetryTickUs(const InsvModel &model, const std::string &filePath, double fps);
 
 } // namespace orbiscore

@@ -80,8 +80,8 @@ bool MainWindow::showSource(const QString &path)
         // timeline reads them when a file goes on.
         const ClipFileFacts facts = m_clipFacts->factsNow(path);
         const stitch::LensGuardProfiles &guards = facts.lensGuards;
-        ClipItem c = m_timeline->newClip(m_timeline->count(), path, m->durationMs, m->fps,
-                                         m->width, m->height, false, guards);
+        ClipItem c = m_timeline->newClip(m_timeline->count(), path, m->durationMs, m->fps, m->width,
+                                         m->height, false, guards);
         c.sourceStitch = m_project->fileStitch(path);
         c.measured = m_project->fileMeasured(path); // measured in an earlier preview, say
         c.id = PlaybackController::kSourceClipId;
@@ -128,9 +128,8 @@ bool MainWindow::showSource(const QString &path)
     pushSeamCorrection();
     ensureStabilizers(); // before its first frame is shown
     updateFrameViews();  // its grade, likewise
-    QMetaObject::invokeMethod(m_controller, [ctrl = m_controller, seg, insets] {
-        ctrl->showSource(seg, insets);
-    });
+    QMetaObject::invokeMethod(
+        m_controller, [ctrl = m_controller, seg, insets] { ctrl->showSource(seg, insets); });
     m_audioPlayer->showSource(seg, renderjobs::mixClips(own));
     m_playerBar->setSource(QFileInfo(path).fileName());
     m_playerBar->setFrameRate(seg.fps);
@@ -139,7 +138,7 @@ bool MainWindow::showSource(const QString &path)
     m_mediaPanel->setPreview(path, false);
     showMediaInfo(path, true);
     syncStitchingPanel(); // the file's own settings
-    syncColourPanel(); // the file's own, or the timeline clip's it edits
+    syncColourPanel();    // the file's own, or the timeline clip's it edits
     syncStabilizationPanel();
     updateSeamStatus();
     updateSyncStatus();
@@ -234,8 +233,8 @@ bool MainWindow::stepSource(SourceStep step, int direction)
         const qint64 near = std::llround(1000.0 / m_sourceFps / 2);
         qint64 to = -1;
         const MediaItem *m = m_project->mediaPool()->item(m_sourcePath);
-        for (const highlight::Mark &mark : m ? m->shownMarks(m_sourceMarks)
-                                             : QList<highlight::Mark>()) {
+        for (const highlight::Mark &mark :
+             m ? m->shownMarks(m_sourceMarks) : QList<highlight::Mark>()) {
             const qint64 t = mark.sourceMs;
             if (direction > 0 && t > at + near && (to < 0 || t < to))
                 to = t;

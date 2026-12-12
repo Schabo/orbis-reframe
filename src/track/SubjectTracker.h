@@ -34,20 +34,25 @@
 
 namespace track {
 
-enum class TrackerKind { Hybrid, Csrt, Vit, Nano };
+enum class TrackerKind {
+    Hybrid,
+    Csrt,
+    Vit,
+    Nano
+};
 
 struct TrackerParams {
     TrackerKind kind = TrackerKind::Hybrid;
-    std::string modelDir;          // empty => defaultModelDir()
-    int crop = 512;                // tracking crop, square px
-    double fovFactor = 4.0;        // crop FOV = factor * the subject's angular size ...
-    double minFovRad = 20.0 * std::numbers::pi / 180.0;  // ... clamped to this
+    std::string modelDir;   // empty => defaultModelDir()
+    int crop = 512;         // tracking crop, square px
+    double fovFactor = 4.0; // crop FOV = factor * the subject's angular size ...
+    double minFovRad = 20.0 * std::numbers::pi / 180.0; // ... clamped to this
     double maxFovRad = 120.0 * std::numbers::pi / 180.0;
-    double recenterFrac = 0.18;    // re-centre when the box centre is this far off (of the crop)
-    double lostScore = 0.4;        // score below this = lost
-    int verifyCrop = 256;          // hybrid: verifier crop, square px
-    double verifyOffFrac = 0.2;    // hybrid: verifier box this far off centre = disagree
-    int refLag = 5;                // hybrid: verify against the crop this many good frames back
+    double recenterFrac = 0.18; // re-centre when the box centre is this far off (of the crop)
+    double lostScore = 0.4;     // score below this = lost
+    int verifyCrop = 256;       // hybrid: verifier crop, square px
+    double verifyOffFrac = 0.2; // hybrid: verifier box this far off centre = disagree
+    int refLag = 5;             // hybrid: verify against the crop this many good frames back
 };
 
 // Where VitTrack / NanoTrack's ONNX files are: $ORBIS_TRACK_MODEL_DIR, else
@@ -55,20 +60,20 @@ struct TrackerParams {
 // core::paths::modelDir.
 std::string defaultModelDir();
 // The model files the kind needs are there and not empty (CSRT needs none).
-bool modelsAvailable(const TrackerParams& params);
+bool modelsAvailable(const TrackerParams &params);
 
 struct TrackSample {
     int64_t tMs = 0;
-    double yaw = 0.0, pitch = 0.0; // stabilized, radians
-    double size = 0.0;             // subject angular size (larger side), radians
+    double yaw = 0.0, pitch = 0.0;    // stabilized, radians
+    double size = 0.0;                // subject angular size (larger side), radians
     double width = 0.0, height = 0.0; // subject angular width / height, radians
-    double score = 0.0;            // 0..1 (CSRT alone: 1 while it reports success)
-    bool good = false;             // score >= lostScore
-    bool reinit = false;           // the crop re-centred on this frame
+    double score = 0.0;               // 0..1 (CSRT alone: 1 while it reports success)
+    bool good = false;                // score >= lostScore
+    bool reinit = false;              // the crop re-centred on this frame
 };
 
 // The sample for the seed frame (what start() was given).
-inline TrackSample seedSample(const Seed& seed, int64_t tMs)
+inline TrackSample seedSample(const Seed &seed, int64_t tMs)
 {
     TrackSample s;
     s.tMs = tMs;
@@ -85,33 +90,33 @@ inline TrackSample seedSample(const Seed& seed, int64_t tMs)
 
 class SubjectTracker {
 public:
-    explicit SubjectTracker(const TrackerParams& params = {});
+    explicit SubjectTracker(const TrackerParams &params = {});
     ~SubjectTracker();
-    SubjectTracker(const SubjectTracker&) = delete;
-    SubjectTracker& operator=(const SubjectTracker&) = delete;
+    SubjectTracker(const SubjectTracker &) = delete;
+    SubjectTracker &operator=(const SubjectTracker &) = delete;
 
     // First frame: `eqRgba` is a 2:1 equirect (w x h RGBA8), `stab` its gyro
     // de-rotation (row-major 3x3; identity when stabilization is off -- it
     // must match what the viewport applies). False (+ err) when a model file
     // is missing or can't be loaded.
-    bool start(const uint8_t* eqRgba, int w, int h, const float stab[9], const Seed& seed,
-               int64_t tMs, std::string& err);
+    bool start(const uint8_t *eqRgba, int w, int h, const float stab[9], const Seed &seed,
+               int64_t tMs, std::string &err);
     // Every later frame, in play order.
-    TrackSample step(const uint8_t* eqRgba, int w, int h, const float stab[9], int64_t tMs);
+    TrackSample step(const uint8_t *eqRgba, int w, int h, const float stab[9], int64_t tMs);
 
     // The tracking crop of the last start()/step() (BGR, crop x crop) and the
     // tracker's box in it (x, y, w, h), before any re-centre. Only kept when
     // setKeepDebug(true) -- for tools/track_subject.
     void setKeepDebug(bool on);
-    const std::vector<uint8_t>& debugCrop() const;
-    const int* debugBox() const;
+    const std::vector<uint8_t> &debugCrop() const;
+    const int *debugBox() const;
     double debugFovRad() const;
 
     struct Timing {
         double trackerMs = 0.0, cropMs = 0.0, verifyMs = 0.0; // totals
         int reinits = 0;
     };
-    const Timing& timing() const;
+    const Timing &timing() const;
 
 private:
     struct Impl;
@@ -131,8 +136,8 @@ struct ReduceParams {
     float smoothStrength = 0.2f;
     double tolRad = 0.5 * std::numbers::pi / 180.0;
 };
-std::vector<PathKey> reduceToKeys(const std::vector<TrackSample>& samples, double fps,
-                                  const ReduceParams& params = {},
-                                  std::vector<PathKey>* smoothed = nullptr);
+std::vector<PathKey> reduceToKeys(const std::vector<TrackSample> &samples, double fps,
+                                  const ReduceParams &params = {},
+                                  std::vector<PathKey> *smoothed = nullptr);
 
 } // namespace track

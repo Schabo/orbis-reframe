@@ -15,7 +15,7 @@ namespace core {
 // A new reference to the device (caller unrefs), created on first use and
 // kept for the process lifetime; nullptr when it can't be created (FFmpeg
 // built without Vulkan, or no driver). Thread-safe.
-AVBufferRef* sharedVulkanDevice();
+AVBufferRef *sharedVulkanDevice();
 
 // The graphics memory of the shared device's GPU, from VK_EXT_memory_budget,
 // over its device-local heaps: `budget` is what this process can use now --
@@ -37,7 +37,7 @@ GpuMemory sharedDeviceMemory();
 // viewport's swapchain when the window is resized (a rebuild that runs out
 // leaves the viewport off until a restart), the desktop, and an encoder. A
 // tenth of the budget, at least 512 MiB.
-uint64_t gpuMargin(const GpuMemory& m);
+uint64_t gpuMargin(const GpuMemory &m);
 
 // What one clip's decode and stitch take on the graphics card, as playback
 // measured its sources when they opened and let go (the largest clip's),
@@ -53,7 +53,7 @@ uint64_t clipGpuBytes();
 // when there's no budget to tell. Letting go takes them a moment, and a
 // job that opens meanwhile finds the memory still taken. True when there's
 // room (or no telling).
-bool waitForGpuRoom(int maxMs, const std::atomic<bool>* cancel = nullptr);
+bool waitForGpuRoom(int maxMs, const std::atomic<bool> *cancel = nullptr);
 
 // A job on the GPU (an export, a still, a subject track, a plate scan) runs
 // while one of these lives, on its thread: work that could wait and would
@@ -63,8 +63,8 @@ class GpuJobScope {
 public:
     GpuJobScope();
     ~GpuJobScope();
-    GpuJobScope(const GpuJobScope&) = delete;
-    GpuJobScope& operator=(const GpuJobScope&) = delete;
+    GpuJobScope(const GpuJobScope &) = delete;
+    GpuJobScope &operator=(const GpuJobScope &) = delete;
 };
 bool gpuJobRunning(); // thread-safe
 

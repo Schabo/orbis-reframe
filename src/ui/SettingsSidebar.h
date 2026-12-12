@@ -51,7 +51,14 @@ public:
     explicit SettingsSidebar(QWidget *parent = nullptr);
 
     // The tabs, in order.
-    enum Tab { VideoTab, AudioTab, OverlayTab, TitleTab, TransitionTab, PrivacyTab };
+    enum Tab {
+        VideoTab,
+        AudioTab,
+        OverlayTab,
+        TitleTab,
+        TransitionTab,
+        PrivacyTab
+    };
 
     StitchingPanel *stitching() const { return m_stitching; }
     StabilizationPanel *stabilization() const { return m_stabilization; }

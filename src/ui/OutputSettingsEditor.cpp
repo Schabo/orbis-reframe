@@ -22,7 +22,8 @@ QString fpsLabel(double fps)
 }
 } // namespace
 
-OutputSettingsEditor::OutputSettingsEditor(QWidget *parent, QFormLayout *form) : QObject(parent)
+OutputSettingsEditor::OutputSettingsEditor(QWidget *parent, QFormLayout *form)
+    : QObject(parent)
 {
     m_aspect = new QComboBox(parent);
     m_aspect->setObjectName(QStringLiteral("outputAspect"));
@@ -74,7 +75,8 @@ OutputSettingsEditor::OutputSettingsEditor(QWidget *parent, QFormLayout *form) :
         m_updating = false;
         emitIfEdited();
     });
-    connect(m_resolution, &QComboBox::currentIndexChanged, this, &OutputSettingsEditor::emitIfEdited);
+    connect(m_resolution, &QComboBox::currentIndexChanged, this,
+            &OutputSettingsEditor::emitIfEdited);
     connect(m_fps, &QComboBox::currentIndexChanged, this, &OutputSettingsEditor::emitIfEdited);
     connect(m_bitDepth, &QComboBox::currentIndexChanged, this, &OutputSettingsEditor::emitIfEdited);
 }
@@ -91,8 +93,7 @@ void OutputSettingsEditor::fillResolutions(Aspect aspect, int width, int height)
     if (index < 0) {
         // Not a preset (hand-edited .orp): keep it, as its own entry.
         index = m_resolution->count();
-        m_resolution->addItem(tr("%1 x %2 (custom)").arg(width).arg(height),
-                              QSize(width, height));
+        m_resolution->addItem(tr("%1 x %2 (custom)").arg(width).arg(height), QSize(width, height));
     }
     m_resolution->setCurrentIndex(index);
 }

@@ -5,8 +5,12 @@
 
 LayerLease::LayerLease(int clipId, int64_t fromMs, int64_t endMs, bool leadIn, Render render,
                        std::function<void()> answered)
-    : m_clipId(clipId), m_fromMs(fromMs), m_endMs(endMs), m_leadIn(leadIn),
-      m_answered(std::move(answered)), m_render(std::move(render))
+    : m_clipId(clipId)
+    , m_fromMs(fromMs)
+    , m_endMs(endMs)
+    , m_leadIn(leadIn)
+    , m_answered(std::move(answered))
+    , m_render(std::move(render))
 {
 }
 
@@ -137,15 +141,16 @@ void LayerLease::leave()
 }
 
 LayerLender::LayerLender(std::function<void()> wakePlayback, std::function<void()> answered)
-    : m_wake(std::move(wakePlayback)), m_answered(std::move(answered))
+    : m_wake(std::move(wakePlayback))
+    , m_answered(std::move(answered))
 {
 }
 
-std::shared_ptr<LayerLease> LayerLender::ask(int clipId, int64_t fromMs, int64_t endMs,
-                                             bool leadIn, LayerLease::Render render)
+std::shared_ptr<LayerLease> LayerLender::ask(int clipId, int64_t fromMs, int64_t endMs, bool leadIn,
+                                             LayerLease::Render render)
 {
-    auto lease = std::make_shared<LayerLease>(clipId, fromMs, endMs, leadIn, std::move(render),
-                                              m_answered);
+    auto lease =
+        std::make_shared<LayerLease>(clipId, fromMs, endMs, leadIn, std::move(render), m_answered);
     {
         std::lock_guard<std::mutex> lk(m_mx);
         m_asks.push_back(lease);

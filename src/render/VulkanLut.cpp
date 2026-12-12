@@ -41,7 +41,7 @@ constexpr VkFormat kLutFormat = VK_FORMAT_R16G16B16A16_SFLOAT; // linear filteri
 } // namespace
 
 bool VulkanLutStore::findMemoryType(uint32_t typeBits, VkMemoryPropertyFlags want,
-                                    uint32_t& out) const
+                                    uint32_t &out) const
 {
     for (uint32_t i = 0; i < m_memProps.memoryTypeCount; ++i) {
         if ((typeBits & (1u << i)) && (m_memProps.memoryTypes[i].propertyFlags & want) == want) {
@@ -52,7 +52,7 @@ bool VulkanLutStore::findMemoryType(uint32_t typeBits, VkMemoryPropertyFlags wan
     return false;
 }
 
-bool VulkanLutStore::init(const Device& dev, VkShaderStageFlags stages, std::string& err)
+bool VulkanLutStore::init(const Device &dev, VkShaderStageFlags stages, std::string &err)
 {
     destroy();
     m_dev = dev;
@@ -103,7 +103,7 @@ bool VulkanLutStore::init(const Device& dev, VkShaderStageFlags stages, std::str
     return true;
 }
 
-bool VulkanLutStore::allocSet(Entry& e)
+bool VulkanLutStore::allocSet(Entry &e)
 {
     VkDescriptorSetAllocateInfo dai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
     dai.descriptorSetCount = 1;
@@ -135,7 +135,7 @@ bool VulkanLutStore::allocSet(Entry& e)
     return true;
 }
 
-void VulkanLutStore::free(Entry& e)
+void VulkanLutStore::free(Entry &e)
 {
     VkDevice dev = m_dev.device;
     if (e.set && e.pool)
@@ -153,7 +153,7 @@ void VulkanLutStore::destroy()
 {
     if (!m_dev.device)
         return;
-    for (Entry& e : m_luts)
+    for (Entry &e : m_luts)
         free(e);
     m_luts.clear();
     free(m_identity);
@@ -174,7 +174,7 @@ void VulkanLutStore::destroy()
     m_frame = 0;
 }
 
-bool VulkanLutStore::upload(const color::Lut3D& lut, Entry& e, std::string& err)
+bool VulkanLutStore::upload(const color::Lut3D &lut, Entry &e, std::string &err)
 {
     VkDevice dev = m_dev.device;
     const uint32_t n = uint32_t(lut.size);
@@ -227,7 +227,7 @@ bool VulkanLutStore::upload(const color::Lut3D& lut, Entry& e, std::string& err)
     bi.size = bytes;
     bi.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
     bi.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    void* map = nullptr;
+    void *map = nullptr;
     bool ok = vkCreateBuffer(dev, &bi, nullptr, &staging) == VK_SUCCESS;
     if (ok) {
         vkGetBufferMemoryRequirements(dev, staging, &req);
@@ -246,7 +246,7 @@ bool VulkanLutStore::upload(const color::Lut3D& lut, Entry& e, std::string& err)
         free(e);
         return false;
     }
-    auto* px = static_cast<uint16_t*>(map);
+    auto *px = static_cast<uint16_t *>(map);
     const uint16_t one = toHalf(1.0f);
     for (size_t i = 0; i < entries; ++i) {
         px[i * 4 + 0] = toHalf(lut.rgb[i * 3 + 0]);
@@ -329,13 +329,13 @@ bool VulkanLutStore::upload(const color::Lut3D& lut, Entry& e, std::string& err)
     return true;
 }
 
-VkDescriptorSet VulkanLutStore::setFor(const std::shared_ptr<const color::Lut3D>& lut,
-                                       std::string* err)
+VkDescriptorSet VulkanLutStore::setFor(const std::shared_ptr<const color::Lut3D> &lut,
+                                       std::string *err)
 {
     if (!lut)
         return m_identity.set;
     ++m_clock;
-    for (Entry& e : m_luts) {
+    for (Entry &e : m_luts) {
         if (e.lut == lut) {
             e.used = m_clock;
             e.frame = m_frame;
@@ -381,12 +381,11 @@ void VulkanLutStore::beginFrame()
     // Over the limit: shed what the last frame didn't use. What it did use
     // stays, so a view that needs more than kMaxLuts every frame keeps them
     // all instead of uploading some again each frame.
-    while (m_luts.size() > kMaxLuts && evictOne(m_frame)) {
-    }
+    while (m_luts.size() > kMaxLuts && evictOne(m_frame)) { }
     ++m_frame;
 }
 
-void VulkanLutStore::pushValues(const color::Lut3D* lut, float mix, float out[4])
+void VulkanLutStore::pushValues(const color::Lut3D *lut, float mix, float out[4])
 {
     out[0] = lut ? std::clamp(mix, 0.0f, 1.0f) : 0.0f;
     out[1] = lut ? lut->domainMin : 0.0f;

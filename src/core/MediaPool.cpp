@@ -14,13 +14,12 @@ const QStringList &extensions(MediaItem::Kind kind)
     // of which an Interval series plays as a clip; and the GoPro MAX's .360.
     static const QStringList clip360 = {QStringLiteral("insv"), QStringLiteral("osv"),
                                         QStringLiteral("insp"), QStringLiteral("360")};
-    static const QStringList video = {QStringLiteral("mp4"), QStringLiteral("mov"),
-                                      QStringLiteral("mkv"), QStringLiteral("m4v"),
+    static const QStringList video = {QStringLiteral("mp4"),  QStringLiteral("mov"),
+                                      QStringLiteral("mkv"),  QStringLiteral("m4v"),
                                       QStringLiteral("webm"), QStringLiteral("avi")};
-    static const QStringList audio = {QStringLiteral("mp3"),  QStringLiteral("wav"),
-                                      QStringLiteral("flac"), QStringLiteral("aac"),
-                                      QStringLiteral("m4a"),  QStringLiteral("ogg"),
-                                      QStringLiteral("opus")};
+    static const QStringList audio = {
+        QStringLiteral("mp3"), QStringLiteral("wav"), QStringLiteral("flac"), QStringLiteral("aac"),
+        QStringLiteral("m4a"), QStringLiteral("ogg"), QStringLiteral("opus")};
     switch (kind) {
     case MediaItem::Kind::Clip360:
         return clip360;
@@ -121,7 +120,10 @@ QList<SourceGap> MediaItem::gaps() const
     return out;
 }
 
-MediaPool::MediaPool(QObject *parent) : QObject(parent) {}
+MediaPool::MediaPool(QObject *parent)
+    : QObject(parent)
+{
+}
 
 int MediaPool::indexOf(const QString &path) const
 {
@@ -150,7 +152,8 @@ bool MediaPool::add(MediaItem item)
 
 void MediaPool::remove(const QStringList &paths)
 {
-    const auto removed = m_items.removeIf([&](const MediaItem &m) { return paths.contains(m.path); });
+    const auto removed =
+        m_items.removeIf([&](const MediaItem &m) { return paths.contains(m.path); });
     if (removed > 0)
         emit changed();
 }

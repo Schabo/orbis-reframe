@@ -18,12 +18,10 @@ namespace {
 constexpr int kLensColourFrames = 24;
 } // namespace
 
-ClipLensColourResult MeasureClipLensColour(const std::string& clipPath, int64_t trimInMs,
-                                           int64_t trimOutMs,
-                                           PreviewStitchConfig::LensGuard lensGuard,
-                                           const LensCalibration* calibration,
-                                           const orbiscore::SeamCorrection& seam,
-                                           const std::atomic<bool>* cancel)
+ClipLensColourResult
+MeasureClipLensColour(const std::string &clipPath, int64_t trimInMs, int64_t trimOutMs,
+                      PreviewStitchConfig::LensGuard lensGuard, const LensCalibration *calibration,
+                      const orbiscore::SeamCorrection &seam, const std::atomic<bool> *cancel)
 {
     ClipLensColourResult out;
     const auto fail = [&out](MeasureFailure why, std::string message) {
@@ -71,10 +69,10 @@ ClipLensColourResult MeasureClipLensColour(const std::string& clipPath, int64_t 
     }
     if (stats.empty())
         return fail(MeasureFailure::Unreadable, "no frame decoded: " + err);
-    std::vector<const orbiscore::SeamCutStats*> frames;
-    for (const auto& s : stats)
+    std::vector<const orbiscore::SeamCutStats *> frames;
+    for (const auto &s : stats)
         frames.push_back(s.get());
-    static_cast<orbiscore::LensColourFit&>(out) =
+    static_cast<orbiscore::LensColourFit &>(out) =
         orbiscore::FitLensColour(frames, st.gpuParams().bandRad);
     if (!out.ok)
         out.failure = MeasureFailure::TooLittleDetail;

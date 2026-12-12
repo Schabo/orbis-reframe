@@ -44,7 +44,7 @@ namespace orbiscore {
 // InsvModel::timelapseQuatAxes, each frame timed by its own entries
 // (docs/formats/insta360-x5.md §3.5); without that map, or the frames'
 // times, the track is empty and that is logged.
-ImuTrack MakeInsvImuTrack(InsvTelemetry&& tele, double fps, const InsvModel& model);
+ImuTrack MakeInsvImuTrack(InsvTelemetry &&tele, double fps, const InsvModel &model);
 
 // A photo of a series and the gravity the camera stored with it (record
 // 0x300: one vector repeated, in the sensor's axes, the vehicle's
@@ -61,7 +61,7 @@ struct InsvPhotoGravity {
 // each timed by when it was taken (ImuTrack::frameTimes), at `captureScale`
 // seconds of the camera's clock per video second. Empty without that map
 // (logged) or with fewer than two photos.
-ImuTrack MakeInsvPhotoTrack(const std::vector<InsvPhotoGravity>& photos, double captureScale,
-                            const InsvModel& model);
+ImuTrack MakeInsvPhotoTrack(const std::vector<InsvPhotoGravity> &photos, double captureScale,
+                            const InsvModel &model);
 
 } // namespace orbiscore

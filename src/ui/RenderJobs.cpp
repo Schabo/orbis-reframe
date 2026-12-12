@@ -16,7 +16,6 @@
 #include <map>
 #include <memory>
 
-
 #include "ClipViewSource.h"
 #include "LentClipView.h"
 #include "PrivacyBlur.h"
@@ -150,20 +149,20 @@ QString viewKey(const ClipItem &c, const Timeline &timeline)
     orbiscore::LensColour colour;
     timeline.sourceLensColour(c.sourcePath, colour);
     const orbiscore::StabConfig &s = c.stabilization;
-    QString key = QStringLiteral("%1|%2|%3,%4,%5,%6|%7,%8|%9,%10,%11")
-                      .arg(c.id)
-                      .arg(c.sourcePath)
-                      .arg(c.color.exposureEv)
-                      .arg(c.color.contrast)
-                      .arg(c.color.saturation)
-                      .arg(c.color.temperature)
-                      .arg(int(c.sourceStitch.lensGuard))
-                      .arg(int(c.sourceStitch.stitchMethod) * 4 +
-                           (c.sourceStitch.seamColourBlend ? 1 : 0) +
-                           (c.sourceStitch.seamFlow ? 2 : 0))
-                      .arg(seam.lens1RotDeg[0])
-                      .arg(seam.lens1RotDeg[1])
-                      .arg(seam.lens1RotDeg[2]);
+    QString key =
+        QStringLiteral("%1|%2|%3,%4,%5,%6|%7,%8|%9,%10,%11")
+            .arg(c.id)
+            .arg(c.sourcePath)
+            .arg(c.color.exposureEv)
+            .arg(c.color.contrast)
+            .arg(c.color.saturation)
+            .arg(c.color.temperature)
+            .arg(int(c.sourceStitch.lensGuard))
+            .arg(int(c.sourceStitch.stitchMethod) * 4 + (c.sourceStitch.seamColourBlend ? 1 : 0) +
+                 (c.sourceStitch.seamFlow ? 2 : 0))
+            .arg(seam.lens1RotDeg[0])
+            .arg(seam.lens1RotDeg[1])
+            .arg(seam.lens1RotDeg[2]);
     key += QStringLiteral("|%1,%2,%3,%4,%5,%6,%7,%8,%9,%10,%11")
                .arg(int(s.mode))
                .arg(s.windowYawSec)
@@ -188,8 +187,11 @@ QString viewKey(const ClipItem &c, const Timeline &timeline)
                .arg(colour.slope[0])
                .arg(colour.slope[1])
                .arg(colour.slope[2]);
-    key += QStringLiteral("|%1,%2,%3,%4").arg(c.blurPlates).arg(c.plateScan)
-               .arg(c.blurRemovals.size()).arg(c.blurAdditions.size());
+    key += QStringLiteral("|%1,%2,%3,%4")
+               .arg(c.blurPlates)
+               .arg(c.plateScan)
+               .arg(c.blurRemovals.size())
+               .arg(c.blurAdditions.size());
     for (int pane = 0; pane < c.paneCount(); ++pane) {
         if (pane > 0)
             key += QStringLiteral("|pane%1").arg(pane);
@@ -508,8 +510,9 @@ std::vector<InsetFeed::Clip> insetFeed(const Timeline &timeline, int outW, int o
             f.aspect = double(outW) / outH;
             f.look = inset::fitted(f.aspect, outW, outH, false);
             if (lender)
-                f.picture = [spec = viewSpec(c, timeline, privacy, sources.tracks), lender, clipId = c.id,
-                             startMs = l.trimInMs, endMs = l.trimOutMs, leadIn = l.leadIn] {
+                f.picture = [spec = viewSpec(c, timeline, privacy, sources.tracks), lender,
+                             clipId = c.id, startMs = l.trimInMs, endMs = l.trimOutMs,
+                             leadIn = l.leadIn] {
                     return std::make_unique<LentClipView>(spec, lender, clipId, startMs, endMs,
                                                           leadIn);
                 };
@@ -699,7 +702,9 @@ ReframeExportController::ClipJob clipJob(const ClipItem &c, const Timeline &time
 
 QList<MissingSource> missingSources(const Timeline &timeline, MissingFor which)
 {
-    const auto tr = [](const char *text) { return QCoreApplication::translate("RenderJobs", text); };
+    const auto tr = [](const char *text) {
+        return QCoreApplication::translate("RenderJobs", text);
+    };
     QList<MissingSource> out;
     const auto add = [&out](const QString &path, const QString &place, bool part = false) {
         auto it = std::find_if(out.begin(), out.end(),
@@ -718,9 +723,9 @@ QList<MissingSource> missingSources(const Timeline &timeline, MissingFor which)
         for (const SourceGap &g : c.sourceGaps)
             if (g.fromMs < c.trimOutMs && g.toMs > c.trimInMs)
                 add(g.file.isEmpty() ? c.sourcePath : g.file,
-                    g.file.isEmpty() ? tr("clip %1, a file of its recording that isn't there")
-                                           .arg(i + 1)
-                                     : tr("clip %1").arg(i + 1),
+                    g.file.isEmpty()
+                        ? tr("clip %1, a file of its recording that isn't there").arg(i + 1)
+                        : tr("clip %1").arg(i + 1),
                     true);
     }
     for (int i = 0; i < timeline.trackCount(); ++i) {
@@ -732,15 +737,13 @@ QList<MissingSource> missingSources(const Timeline &timeline, MissingFor which)
         for (const TrackClip &c : t.clips)
             if (c.mediaMissing && !c.isDrawn() &&
                 (all || !(t.kind == Track::Kind::Audio && c.muted)))
-                add(c.sourcePath, t.kind == Track::Kind::Video
-                                      ? tr("inset on “%1”").arg(t.name)
-                                      : tr("sound on “%1”").arg(t.name));
+                add(c.sourcePath, t.kind == Track::Kind::Video ? tr("inset on “%1”").arg(t.name)
+                                                               : tr("sound on “%1”").arg(t.name));
     }
     return out;
 }
 
-QStringList missingSourceLines(const Timeline &timeline, MissingFor which,
-                               const MediaPool *pool)
+QStringList missingSourceLines(const Timeline &timeline, MissingFor which, const MediaPool *pool)
 {
     QStringList out;
     for (const MissingSource &m : missingSources(timeline, which)) {
@@ -756,7 +759,9 @@ QStringList missingSourceLines(const Timeline &timeline, MissingFor which,
 
 QString missingMediaAdvice(const Timeline &timeline, MissingFor which)
 {
-    const auto tr = [](const char *text) { return QCoreApplication::translate("RenderJobs", text); };
+    const auto tr = [](const char *text) {
+        return QCoreApplication::translate("RenderJobs", text);
+    };
     bool files = false, parts = false;
     for (const MissingSource &m : missingSources(timeline, which))
         (m.part ? parts : files) = true;
@@ -768,8 +773,9 @@ QString missingMediaAdvice(const Timeline &timeline, MissingFor which)
         out << tr("A file of a recording the camera split over several files goes back in the "
                   "folder with the others, under its own name: the clip finds it there.");
     if (which == MissingFor::Export && (files || parts))
-        out << (parts && !files ? tr("Or trim or split the clip so the timeline leaves that part out.")
-                                : tr("Or remove its clips from the timeline."));
+        out << (parts && !files
+                    ? tr("Or trim or split the clip so the timeline leaves that part out.")
+                    : tr("Or remove its clips from the timeline."));
     return out.join(QLatin1Char(' '));
 }
 
@@ -785,8 +791,7 @@ void showMissingMedia(QWidget *parent, const QString &title, const QString &text
     box.exec();
 }
 
-QString projectFileAt(const QString &outPath, const MediaPool &pool,
-                      const QString &projectFile)
+QString projectFileAt(const QString &outPath, const MediaPool &pool, const QString &projectFile)
 {
     // Not there yet: nothing to destroy.
     std::error_code ec;

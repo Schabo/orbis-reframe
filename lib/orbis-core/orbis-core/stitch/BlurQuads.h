@@ -67,44 +67,44 @@ struct BlurQuadFrame {
     float c[3] = {0, 0, -1};
     float r[3] = {1, 0, 0};
     float u[3] = {0, 1, 0};
-    float cosRadius = 1.0f; // dot(dir, c) below this is outside, a cheap reject
-    float scale = 1.0f;     // tangent-plane units per corner unit
-    float p[4][2] = {};     // corners on the tangent plane / scale
+    float cosRadius = 1.0f;  // dot(dir, c) below this is outside, a cheap reject
+    float scale = 1.0f;      // tangent-plane units per corner unit
+    float p[4][2] = {};      // corners on the tangent plane / scale
     float cells[2] = {1, 1}; // along s, t
 };
 
 // False when the quad is degenerate (a corner > 80 deg off the centroid, or
 // zero area); `out` is then unusable.
-bool prepareBlurQuad(const BlurQuad& q, BlurQuadFrame& out);
+bool prepareBlurQuad(const BlurQuad &q, BlurQuadFrame &out);
 
 // A frame's quads prepared into `out`, in order; a degenerate one covers
 // nothing and is left out. False when more than kMaxBlurQuads are left:
 // `out` then has them all (its size says how many) and the frame must not be
 // stitched with them -- nor with only some.
-bool prepareBlurQuads(const std::vector<BlurQuad>& quads, std::vector<BlurQuadFrame>& out);
+bool prepareBlurQuads(const std::vector<BlurQuad> &quads, std::vector<BlurQuadFrame> &out);
 
 // Where `dir` (unit, same frame as the quad) falls in the quad: true with
 // (s, t) in [0, 1]^2 when inside.
-bool blurQuadST(const BlurQuadFrame& f, const double dir[3], double& s, double& t);
+bool blurQuadST(const BlurQuadFrame &f, const double dir[3], double &s, double &t);
 
 // The direction at (s, t) -- the bilinear point on the tangent plane, back on
 // the sphere. Inverse of blurQuadST inside the quad.
-void blurQuadDir(const BlurQuadFrame& f, double s, double t, double dir[3]);
+void blurQuadDir(const BlurQuadFrame &f, double s, double t, double dir[3]);
 
 // Blur weight at (s, t): 1 inside, ramping to 0 over kBlurFeather at the
 // edges.
 double blurQuadWeight(double s, double t);
 
 // The quad's number of cells, cells[0] x cells[1] (<= kBlurCellsPerQuad).
-int blurCellCount(const BlurQuadFrame& f);
+int blurCellCount(const BlurQuadFrame &f);
 
 // The direction of tap (i, j) (0 .. kBlurCellTaps-1 each) of cell `cell`
 // (j * cells[0] + i order). The cell's colour is the mean of what the stitch
 // renders at all kBlurCellTaps^2 of them.
-void blurCellTapDir(const BlurQuadFrame& f, int cell, int i, int j, double dir[3]);
+void blurCellTapDir(const BlurQuadFrame &f, int cell, int i, int j, double dir[3]);
 
 // The bilinear mix at (s, t): the four cells round it and their weights
 // (summing to 1; at the quad's edge the nearest cells repeat).
-void blurCellMix(const BlurQuadFrame& f, double s, double t, int cell[4], double w[4]);
+void blurCellMix(const BlurQuadFrame &f, double s, double t, int cell[4], double w[4]);
 
 } // namespace orbiscore

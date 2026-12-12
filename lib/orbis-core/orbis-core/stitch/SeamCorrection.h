@@ -23,7 +23,7 @@ struct SeamCorrection {
     // across the seam where a rotation can't.
     double radialScale = 1.0;
 
-    bool operator==(const SeamCorrection&) const = default;
+    bool operator==(const SeamCorrection &) const = default;
 };
 
 // The estimator that measured a stored correction, and on what lens model.

@@ -1,8 +1,8 @@
 #pragma once
 
-#include <IStitchSource.h>  // stitch::PreviewStitchConfig::LensGuard (POD; no FFmpeg)
-#include <LensCalibration.h> // stitch::LensCalibration (plain data)
-#include <orbis-core/stitch/LensColour.h>     // orbiscore::LensColour (POD)
+#include <IStitchSource.h>                // stitch::PreviewStitchConfig::LensGuard (POD; no FFmpeg)
+#include <LensCalibration.h>              // stitch::LensCalibration (plain data)
+#include <orbis-core/stitch/LensColour.h> // orbiscore::LensColour (POD)
 #include <orbis-core/stitch/SeamCorrection.h> // orbiscore::SeamCorrection (POD)
 
 #include <limits>
@@ -19,7 +19,8 @@
 // fitted over the lenses when it was filmed, and the stitching method (see
 // stitch::PreviewStitchConfig::Method).
 struct SourceStitch {
-    stitch::PreviewStitchConfig::LensGuard lensGuard = stitch::PreviewStitchConfig::LensGuard::Premium;
+    stitch::PreviewStitchConfig::LensGuard lensGuard =
+        stitch::PreviewStitchConfig::LensGuard::Premium;
     stitch::PreviewStitchConfig::Method stitchMethod = stitch::PreviewStitchConfig::Method::New;
     // The new stitcher's seam colour blend (stitch::PreviewStitchConfig::
     // seamColourBlend); used only with Method::New.

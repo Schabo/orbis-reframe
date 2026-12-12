@@ -50,7 +50,7 @@ const char *lensGuardName(stitch::PreviewStitchConfig::LensGuard g)
 {
     return g == stitch::PreviewStitchConfig::LensGuard::None       ? "none"
            : g == stitch::PreviewStitchConfig::LensGuard::Standard ? "standard"
-                                                                  : "premium";
+                                                                   : "premium";
 }
 
 // An unknown or missing name leaves `g` as it is.
@@ -184,8 +184,8 @@ bool lensColourFromJson(const json &j, orbiscore::LensColour &c, int &lensGuard)
     };
     if (!j.is_object() || j.value("method", 0) != orbiscore::kLensColourMethod ||
         !triple("logRatio") || !triple("slope") || !j.contains("spread") ||
-        !j.at("spread").is_number() ||
-        !j.contains("lensGuard") || !j.at("lensGuard").is_number_integer())
+        !j.at("spread").is_number() || !j.contains("lensGuard") ||
+        !j.at("lensGuard").is_number_integer())
         return false;
     for (int k = 0; k < 3; ++k) {
         c.logRatio[k] = j.at("logRatio")[k].get<double>();
@@ -386,9 +386,9 @@ json effectsToJson(const fx::ClipEffects &e, const QDir *projectDir)
                            {"threshold", e.sharpen->threshold}};
     if (e.vignette)
         j[fx::kVignette] = {{"on", e.vignette->on},
-                         {"amount", e.vignette->amount},
-                         {"size", e.vignette->size},
-                         {"softness", e.vignette->softness}};
+                            {"amount", e.vignette->amount},
+                            {"size", e.vignette->size},
+                            {"softness", e.vignette->softness}};
     if (e.grain)
         j[fx::kGrain] = {{"on", e.grain->on},
                          {"amount", e.grain->amount},
@@ -439,8 +439,7 @@ fx::ClipEffects effectsFromJson(const json &j, const QDir *projectDir)
             g.colour = value.value("colour", g.colour);
             e.grain = g;
         } else {
-            std::fprintf(stderr, "[project] clip effect \"%s\" not known; left out\n",
-                         key.c_str());
+            std::fprintf(stderr, "[project] clip effect \"%s\" not known; left out\n", key.c_str());
         }
     }
     e.clamp();
@@ -454,11 +453,20 @@ json noiseToJson(const orbiscore::NoiseReduction &n)
 {
     const char *mode = "wind";
     switch (n.mode) {
-    case orbiscore::NoiseMode::Wind: mode = "windGeneral"; break;
-    case orbiscore::NoiseMode::Hiss: mode = "hiss"; break;
-    case orbiscore::NoiseMode::Voice: mode = "voice"; break;
-    case orbiscore::NoiseMode::VoiceAmbience: mode = "voiceAmbience"; break;
-    default: break;
+    case orbiscore::NoiseMode::Wind:
+        mode = "windGeneral";
+        break;
+    case orbiscore::NoiseMode::Hiss:
+        mode = "hiss";
+        break;
+    case orbiscore::NoiseMode::Voice:
+        mode = "voice";
+        break;
+    case orbiscore::NoiseMode::VoiceAmbience:
+        mode = "voiceAmbience";
+        break;
+    default:
+        break;
     }
     return json{{"mode", mode}, {"strength", n.strength}};
 }
@@ -490,7 +498,9 @@ json blurRemovalsToJson(const std::vector<privacy::BlurRemoval> &removals)
         json path = json::array();
         for (const privacy::BlurRemoval::Point &p : r.path)
             path.push_back({p.tMs, p.dir[0], p.dir[1], p.dir[2]});
-        arr.push_back(json{{"fromMs", r.fromMs}, {"toMs", r.toMs}, {"wholeTrack", r.wholeTrack},
+        arr.push_back(json{{"fromMs", r.fromMs},
+                           {"toMs", r.toMs},
+                           {"wholeTrack", r.wholeTrack},
                            {"path", std::move(path)}});
     }
     return arr;
@@ -692,8 +702,8 @@ TrackClip trackClipFromJson(const json &j, const QDir *projectDir)
 
 json lookToJson(const inset::Look &l)
 {
-    return json{{"centerX", l.centerX}, {"centerY", l.centerY}, {"width", l.width},
-                {"opacity", l.opacity}};
+    return json{
+        {"centerX", l.centerX}, {"centerY", l.centerY}, {"width", l.width}, {"opacity", l.opacity}};
 }
 
 inset::Look lookFromJson(const json &j)
@@ -725,8 +735,11 @@ uint32_t colorFromJson(const json &j, const char *key, uint32_t fallback)
 // a plain one reads in every build since version 12.
 json titleToJson(const title::Style &t)
 {
-    json j{{"text", t.text.toStdString()}, {"font", t.font.toStdString()},
-           {"bold", t.bold}, {"italic", t.italic}, {"color", colorToJson(t.rgb)}};
+    json j{{"text", t.text.toStdString()},
+           {"font", t.font.toStdString()},
+           {"bold", t.bold},
+           {"italic", t.italic},
+           {"color", colorToJson(t.rgb)}};
     const title::Style plain;
     if (t.align != plain.align)
         j["align"] = t.align == title::Align::Left ? "left" : "right";
@@ -736,15 +749,20 @@ json titleToJson(const title::Style &t)
         j["letterSpacing"] = t.letterSpacing;
     // Kept while switched off too, so switching on again brings them back.
     if (t.outline != plain.outline)
-        j["outline"] = {{"on", t.outline.on}, {"width", t.outline.width},
+        j["outline"] = {{"on", t.outline.on},
+                        {"width", t.outline.width},
                         {"color", colorToJson(t.outline.rgb)}};
     if (t.shadow != plain.shadow)
-        j["shadow"] = {{"on", t.shadow.on}, {"color", colorToJson(t.shadow.rgb)},
-                       {"opacity", t.shadow.opacity}, {"distance", t.shadow.distance},
+        j["shadow"] = {{"on", t.shadow.on},
+                       {"color", colorToJson(t.shadow.rgb)},
+                       {"opacity", t.shadow.opacity},
+                       {"distance", t.shadow.distance},
                        {"blur", t.shadow.blur}};
     if (t.box != plain.box)
-        j["box"] = {{"on", t.box.on}, {"color", colorToJson(t.box.rgb)},
-                    {"opacity", t.box.opacity}, {"padding", t.box.padding},
+        j["box"] = {{"on", t.box.on},
+                    {"color", colorToJson(t.box.rgb)},
+                    {"opacity", t.box.opacity},
+                    {"padding", t.box.padding},
                     {"cornerRadius", t.box.cornerRadius}};
     if (t.hours != plain.hours)
         j["hours"] = t.hours == title::Hours::H24 ? "24" : "12";
@@ -793,11 +811,10 @@ gauge::Style gaugeFromJson(const json &j)
                                                             : gauge::Reads::Speed;
     g.units.speed = j.value("speedUnit", std::string()) == "mph" ? title::SpeedUnit::Mph
                                                                  : title::SpeedUnit::Kmh;
-    g.units.altitude = j.value("altitudeUnit", std::string()) == "ft"
-                           ? title::AltitudeUnit::Feet
-                           : title::AltitudeUnit::Metres;
-    g.routeView = j.value("view", std::string()) == "trip" ? gauge::RouteView::Trip
-                                                           : gauge::RouteView::Ahead;
+    g.units.altitude = j.value("altitudeUnit", std::string()) == "ft" ? title::AltitudeUnit::Feet
+                                                                      : title::AltitudeUnit::Metres;
+    g.routeView =
+        j.value("view", std::string()) == "trip" ? gauge::RouteView::Trip : gauge::RouteView::Ahead;
     g.aheadS = j.value("aheadS", g.aheadS);
     g.min = j.value("min", g.min);
     g.max = j.value("max", g.max);
@@ -832,7 +849,7 @@ title::Style titleFromJson(const json &j, int version)
     t.italic = j.value("italic", t.italic);
     t.rgb = colorFromJson(j, "color", t.rgb);
     const std::string align = j.value("align", std::string());
-    t.align = align == "left" ? title::Align::Left
+    t.align = align == "left"    ? title::Align::Left
               : align == "right" ? title::Align::Right
                                  : title::Align::Centre;
     t.lineSpacing = j.value("lineSpacing", t.lineSpacing);
@@ -901,7 +918,7 @@ inset::Motion motionFromJson(const json &j)
             return p;
         const json &o = j.at(key);
         const std::string kind = o.value("kind", std::string());
-        p.kind = kind == "slide" ? inset::Motion::Kind::Slide
+        p.kind = kind == "slide"  ? inset::Motion::Kind::Slide
                  : kind == "pop"  ? inset::Motion::Kind::Pop
                  : kind == "type" ? inset::Motion::Kind::Type
                                   : inset::Motion::Kind::None;
@@ -1027,16 +1044,16 @@ void convertClipSound(Timeline *timeline, const std::function<int(const QString 
             bool muted;
         };
         QList<Placed> placed; // its streams on free tracks
-        int streams = counter && !pc.mediaMissing ? counter(pc.sourcePath)
-                                                  : std::max(1, pc.audioTrack + 1);
+        int streams =
+            counter && !pc.mediaMissing ? counter(pc.sourcePath) : std::max(1, pc.audioTrack + 1);
         for (int t = 0; t < timeline->trackCount(); ++t) {
             const Track &track = timeline->trackAt(t);
             if (track.kind != Track::Kind::Audio || track.role != Track::Role::Free)
                 continue;
             for (const TrackClip &a : track.clips)
                 if (a.linkedClipId == clipIds[i] && a.stream >= 0) {
-                    placed.append({a.id, a.stream, a.gainDb + track.gainDb,
-                                   a.muted || track.muted});
+                    placed.append(
+                        {a.id, a.stream, a.gainDb + track.gainDb, a.muted || track.muted});
                     if (!emptied.contains(track.id))
                         emptied.append(track.id);
                     if (pc.mediaMissing || !counter)
@@ -1112,7 +1129,10 @@ Project::Project(QObject *parent)
             stitchNewClip(index);
     });
 
-    const auto edited = [this] { onTimelineEdited(); onUndoableEdited(); };
+    const auto edited = [this] {
+        onTimelineEdited();
+        onUndoableEdited();
+    };
     connect(m_timeline, &Timeline::clipInserted, this, edited);
     connect(m_timeline, &Timeline::clipRemoved, this, edited);
     connect(m_timeline, &Timeline::clipsReordered, this, edited);
@@ -1226,7 +1246,7 @@ void Project::stitchNewClip(int index)
     const MediaItem *m = m_mediaPool->item(path);
     if (!m || m->kind != MediaItem::Kind::Clip360)
         return;
-    const SourceStitch stitch = m->stitch ? *m->stitch
+    const SourceStitch stitch = m->stitch          ? *m->stitch
                                 : m_stitchDefaults ? m_stitchDefaults(path)
                                                    : m_timeline->clipAt(index).sourceStitch;
     // Both, not one through the other: the pool's notice isn't passed on
@@ -1612,11 +1632,13 @@ SourceMeasured Project::keptMeasured(const QString &path) const
     const SourceStitch s = fileStitch(path);
     const std::string key = measuredStitchKey(s.lensCalibration, s.lensGuard);
     int guard = -1;
-    if (const auto seam = it->seam.find(key); seam != it->seam.end() &&
+    if (const auto seam = it->seam.find(key);
+        seam != it->seam.end() &&
         seamAdjustFromJson(json::parse(seam->second), out.seamCorrection, guard) &&
         LensGuard(guard) == s.lensGuard)
         out.seamAdjustGuard = guard;
-    if (const auto colour = it->colour.find(key); colour != it->colour.end() &&
+    if (const auto colour = it->colour.find(key);
+        colour != it->colour.end() &&
         lensColourFromJson(json::parse(colour->second), out.lensColour, guard) &&
         LensGuard(guard) == s.lensGuard)
         out.lensColourGuard = guard;
@@ -1859,8 +1881,8 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
             {"color", colorGradeToJson(c.color, projectDir)},
             {"speed", c.speed},
             {"stabilization", stabilizationToJson(c.stabilization)},
-            {"stitch", sourceStitchToJson(c.sourceStitch, c.flat, anyNewStitcher,
-                                          anyLensCalibration)},
+            {"stitch",
+             sourceStitchToJson(c.sourceStitch, c.flat, anyNewStitcher, anyLensCalibration)},
         });
         if (!c.effects.isEmpty()) {
             clips.back()["effects"] = effectsToJson(c.effects, projectDir);
@@ -1873,12 +1895,11 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
         anyReframeKey = anyReframeKey || paneKeys || !c.reframe.isEmpty();
         const auto hasViewShape = [](const ReframeTrack &t) {
             return std::any_of(t.keys().begin(), t.keys().end(), [](const ReframeKey &k) {
-                return k.pose.distortion > 1.0f || k.pose.panini > 0.0f ||
-                       k.pose.fisheye > 0.0f;
+                return k.pose.distortion > 1.0f || k.pose.panini > 0.0f || k.pose.fisheye > 0.0f;
             });
         };
         anyViewShape = anyViewShape || hasViewShape(c.reframe) ||
-                   std::any_of(c.panes.begin(), c.panes.end(), hasViewShape);
+                       std::any_of(c.panes.begin(), c.panes.end(), hasViewShape);
         if (c.split.isSplit() || paneKeys) {
             json jp = json::array();
             for (const ReframeTrack &t : c.panes)
@@ -1916,12 +1937,12 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
         anyMark = anyMark || !c.marks.isEmpty() || !c.hiddenMarks.isEmpty();
         if (!std::isnan(c.measured.syncAdjustMs))
             clips.back()["syncFineTuneMs"] = c.measured.syncAdjustMs; // absent until measured
-        if (c.measured.seamAdjustGuard >= 0) // absent until measured
-            clips.back()["seamAdjust"] = seamAdjustToJson(c.measured.seamCorrection,
-                                                          c.measured.seamAdjustGuard);
+        if (c.measured.seamAdjustGuard >= 0)                          // absent until measured
+            clips.back()["seamAdjust"] =
+                seamAdjustToJson(c.measured.seamCorrection, c.measured.seamAdjustGuard);
         if (c.measured.lensColourGuard >= 0) // absent until measured
-            clips.back()["lensColour"] = lensColourToJson(c.measured.lensColour,
-                                                          c.measured.lensColourGuard);
+            clips.back()["lensColour"] =
+                lensColourToJson(c.measured.lensColour, c.measured.lensColourGuard);
     }
 
     // Each at its cut: the index of the clip before it.
@@ -1962,8 +1983,9 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
             int overlayTrackId = 0; // linked to an overlay clip: [track, clip] index
             if (c.linkedClipId && m_timeline->trackClipById(c.linkedClipId, &overlayTrackId)) {
                 const Track &ot = *m_timeline->trackById(overlayTrackId);
-                const auto at = std::find_if(ot.clips.begin(), ot.clips.end(),
-                                             [&](const TrackClip &o) { return o.id == c.linkedClipId; });
+                const auto at =
+                    std::find_if(ot.clips.begin(), ot.clips.end(),
+                                 [&](const TrackClip &o) { return o.id == c.linkedClipId; });
                 tc.back()["linkedOverlay"] = {m_timeline->trackIndexOfId(overlayTrackId),
                                               static_cast<int>(at - ot.clips.begin())};
                 tc.back()["syncOffsetMs"] = static_cast<qint64>(c.syncOffsetMs);
@@ -1991,9 +2013,9 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
     }
 
     json media = json::array();
-    bool anyParts = false;     // a recording in several files
-    bool anyMediaMark = false; // a file's highlight marks
-    bool anyMediaSettings = false; // a video's own stabilization and colour
+    bool anyParts = false;            // a recording in several files
+    bool anyMediaMark = false;        // a file's highlight marks
+    bool anyMediaSettings = false;    // a video's own stabilization and colour
     QSet<QString> stitchedOnTimeline; // 360 files whose clips carry their stitch settings
     for (int i = 0; i < m_timeline->count(); ++i)
         if (!m_timeline->clipAt(i).flat)
@@ -2032,8 +2054,8 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
             media.back()["marks"] = marksToJson(m.marks);
         if (m.kind == MediaItem::Kind::Clip360 && !m.hiddenMarks.isEmpty())
             media.back()["hiddenMarks"] = marksToJson(m.hiddenMarks);
-        anyMediaMark = anyMediaMark || media.back().contains("marks") ||
-                       media.back().contains("hiddenMarks");
+        anyMediaMark =
+            anyMediaMark || media.back().contains("marks") || media.back().contains("hiddenMarks");
         if (m.kind == MediaItem::Kind::Clip360 && m.settings) {
             media.back()["stabilization"] = stabilizationToJson(m.settings->stabilization);
             media.back()["color"] = colorGradeToJson(m.settings->color, projectDir);
@@ -2063,30 +2085,28 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
     }
     json doc = {
         {"format", kFormatTag},
-        {"version", anyMediaSettings              ? kMediaSettingsFormatVersion
-                    : anyEffect               ? kEffectsFormatVersion
-                    : anyViewShape            ? kViewShapeFormatVersion
-                    : anyParts || anyMediaMark ? kPartsFormatVersion
-                    : anyMark                 ? kMarkFormatVersion
+        {"version", anyMediaSettings                       ? kMediaSettingsFormatVersion
+                    : anyEffect                            ? kEffectsFormatVersion
+                    : anyViewShape                         ? kViewShapeFormatVersion
+                    : anyParts || anyMediaMark             ? kPartsFormatVersion
+                    : anyMark                              ? kMarkFormatVersion
                     : anyNewStitcher || anyLensCalibration ? kStitchFormatVersion
-                    : anyMotionOverlay        ? kMotionOverlayFormatVersion
-                    : anyGauge                ? kGaugeFormatVersion
-                    : anyBrace                ? kClockFormatVersion
-                    : anyMotion               ? kMotionFormatVersion
-                    : anyStyledTitle          ? kTitleLookFormatVersion
-                    : anyReframeKey           ? kWideViewFormatVersion
-                    : anySplit                ? kSplitFormatVersion
-                    : anyDirectionLock        ? kDirectionLockFormatVersion
-                    : anyLut                  ? kLutFormatVersion
-                    : !transitions.empty()    ? kTransitionFormatVersion
-                    : anyTitle                ? kTitleFormatVersion
-                    : anyFlat || mixedStitch ? kFlatClipFormatVersion
-                                             : kPlainFormatVersion},
+                    : anyMotionOverlay                     ? kMotionOverlayFormatVersion
+                    : anyGauge                             ? kGaugeFormatVersion
+                    : anyBrace                             ? kClockFormatVersion
+                    : anyMotion                            ? kMotionFormatVersion
+                    : anyStyledTitle                       ? kTitleLookFormatVersion
+                    : anyReframeKey                        ? kWideViewFormatVersion
+                    : anySplit                             ? kSplitFormatVersion
+                    : anyDirectionLock                     ? kDirectionLockFormatVersion
+                    : anyLut                               ? kLutFormatVersion
+                    : !transitions.empty()                 ? kTransitionFormatVersion
+                    : anyTitle                             ? kTitleFormatVersion
+                    : anyFlat || mixedStitch               ? kFlatClipFormatVersion
+                                                           : kPlainFormatVersion},
         {"previewStitch", previewStitchToJson(stitchForOlder)},
         {"output", outputToJson(m_output)},
-        {"timeline",
-         {{"clips", std::move(clips)},
-          {"tracks", std::move(tracks)}}},
+        {"timeline", {{"clips", std::move(clips)}, {"tracks", std::move(tracks)}}},
     };
     if (!transitions.empty())
         doc["timeline"]["transitions"] = std::move(transitions);
@@ -2417,8 +2437,7 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
                 const int owner = t.ownerTrackId - 1;
                 const bool ok = owner >= 0 && owner < static_cast<int>(parsedTracks.size()) &&
                                 parsedTracks[owner].kind == Track::Kind::Video;
-                trackIds[i] = m_timeline->addTrack(t.kind, t.name,
-                                                   ok ? t.role : Track::Role::Free,
+                trackIds[i] = m_timeline->addTrack(t.kind, t.name, ok ? t.role : Track::Role::Free,
                                                    ok ? trackIds[owner] : 0, t.id);
             } else {
                 trackIds[i] = m_timeline->addTrack(t.kind, t.name, t.role, 0, t.id);
@@ -2466,7 +2485,6 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
     emit projectReset();
     return true;
 }
-
 
 bool Project::save(const QString &path, QString *error)
 {
@@ -2669,10 +2687,7 @@ QSet<QString> Project::plateScansInUse() const
     return keys;
 }
 
-QByteArray Project::snapshot() const
-{
-    return buildDocument(nullptr);
-}
+QByteArray Project::snapshot() const { return buildDocument(nullptr); }
 
 void Project::restoreSnapshot(const QByteArray &bytes)
 {

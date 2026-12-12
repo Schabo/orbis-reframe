@@ -33,20 +33,24 @@ namespace {
 
 void Usage()
 {
-    std::fprintf(stderr,
-                 "usage: lens_calib CLIP --square MM [--guard none|standard|premium]\n"
-                 "                  [--corners FILE] [--out FILE.json]\n"
-                 "       lens_calib --chart W H OUT.pgm\n");
+    std::fprintf(stderr, "usage: lens_calib CLIP --square MM [--guard none|standard|premium]\n"
+                         "                  [--corners FILE] [--out FILE.json]\n"
+                         "       lens_calib --chart W H OUT.pgm\n");
 }
 
-const char* ProblemText(calib::LensFitProblem p)
+const char *ProblemText(calib::LensFitProblem p)
 {
     switch (p) {
-    case calib::LensFitProblem::TooFewFrames: return "too few still frames";
-    case calib::LensFitProblem::CoverageLens0: return "lens 0: the chart didn't reach its rim";
-    case calib::LensFitProblem::CoverageLens1: return "lens 1: the chart didn't reach its rim";
-    case calib::LensFitProblem::Rms: return "the corners don't fit closely enough";
-    case calib::LensFitProblem::Transfer: return "the lenses disagree about where the chart is";
+    case calib::LensFitProblem::TooFewFrames:
+        return "too few still frames";
+    case calib::LensFitProblem::CoverageLens0:
+        return "lens 0: the chart didn't reach its rim";
+    case calib::LensFitProblem::CoverageLens1:
+        return "lens 1: the chart didn't reach its rim";
+    case calib::LensFitProblem::Rms:
+        return "the corners don't fit closely enough";
+    case calib::LensFitProblem::Transfer:
+        return "the lenses disagree about where the chart is";
     }
     return "?";
 }
@@ -61,7 +65,7 @@ std::string NowUtc()
 
 } // namespace
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
     if (argc >= 5 && std::strcmp(argv[1], "--chart") == 0) {
         const calib::ChartImage img = calib::MakeChartImage(std::atoi(argv[2]), std::atoi(argv[3]));
@@ -71,7 +75,7 @@ int main(int argc, char** argv)
         }
         std::ofstream o(argv[4], std::ios::binary);
         o << "P5\n" << img.width << ' ' << img.height << "\n255\n";
-        o.write(reinterpret_cast<const char*>(img.grey.data()), std::streamsize(img.grey.size()));
+        o.write(reinterpret_cast<const char *>(img.grey.data()), std::streamsize(img.grey.size()));
         std::printf("square %d px\n", img.squarePx);
         return o ? 0 : 1;
     }
@@ -134,7 +138,8 @@ int main(int argc, char** argv)
             std::fprintf(stderr, "detection: %s\n", err.c_str());
             return 1;
         }
-        std::printf("detected in %.0f s\n", std::chrono::duration<double>(Clock::now() - t0).count());
+        std::printf("detected in %.0f s\n",
+                    std::chrono::duration<double>(Clock::now() - t0).count());
         if (!cornersPath.empty() && !calib::WriteChartObservations(cornersPath, obs))
             std::fprintf(stderr, "can't write %s\n", cornersPath.c_str());
     }
@@ -154,7 +159,7 @@ int main(int argc, char** argv)
         std::fprintf(stderr, "fit: %s\n", r.message.c_str());
         return 1;
     }
-    const stitch::LensCalibration& c = r.calibration;
+    const stitch::LensCalibration &c = r.calibration;
     std::printf("fitted in %.0f s\n", std::chrono::duration<double>(Clock::now() - t1).count());
     std::printf("frames used: lens 0 %d, lens 1 %d, both %d\n", r.framesUsed[0], r.framesUsed[1],
                 r.framesBoth);
@@ -169,9 +174,9 @@ int main(int argc, char** argv)
                 r.shiftDeg[0], r.shiftMaxDeg[0], r.shiftDeg[1], r.shiftMaxDeg[1],
                 r.rotationChangeDeg);
     for (int l = 0; l < 2; ++l) {
-        const orbiscore::LensCalibExt& e = c.lenses[l];
-        std::printf("lens %d: xi %.3f fx %.4f fy %.4f cx %.4f cy %.4f ypr %.5f %.5f %.5f\n", l, e.xi,
-                    e.fx, e.fy, e.cx, e.cy, e.yaw, e.pitch, e.roll);
+        const orbiscore::LensCalibExt &e = c.lenses[l];
+        std::printf("lens %d: xi %.3f fx %.4f fy %.4f cx %.4f cy %.4f ypr %.5f %.5f %.5f\n", l,
+                    e.xi, e.fx, e.fy, e.cx, e.cy, e.yaw, e.pitch, e.roll);
     }
     const auto problems = calib::CheckLensFit(r);
     if (problems.empty())

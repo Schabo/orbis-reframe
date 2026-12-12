@@ -11,7 +11,7 @@ PcmInput::PcmInput(int channels)
 {
 }
 
-void PcmInput::push(const float* pcm, int frames)
+void PcmInput::push(const float *pcm, int frames)
 {
     const size_t ch = m_in.size();
     for (int i = 0; i < frames; ++i)
@@ -20,7 +20,7 @@ void PcmInput::push(const float* pcm, int frames)
     m_count += frames;
 }
 
-void PcmInput::pushFrame(const float* x)
+void PcmInput::pushFrame(const float *x)
 {
     for (size_t c = 0; c < m_in.size(); ++c)
         m_in[c].push_back(x[c]);
@@ -32,14 +32,14 @@ void PcmInput::dropBefore(int64_t frame, int64_t minDrop)
     const int64_t drop = frame - m_base;
     if (drop <= minDrop)
         return;
-    for (auto& c : m_in)
+    for (auto &c : m_in)
         c.erase(c.begin(), c.begin() + drop);
     m_base += drop;
 }
 
 void PcmInput::clear()
 {
-    for (auto& c : m_in)
+    for (auto &c : m_in)
         c.clear();
     m_base = 0;
     m_count = 0;
@@ -51,11 +51,11 @@ PcmOutput::PcmOutput(int channels, int latency)
 {
 }
 
-void PcmOutput::pop(float* out, int frames)
+void PcmOutput::pop(float *out, int frames)
 {
     const size_t ch = static_cast<size_t>(m_channels);
     for (int i = 0; i < frames; ++i, ++m_outCount) {
-        float* o = out + static_cast<size_t>(i) * ch;
+        float *o = out + static_cast<size_t>(i) * ch;
         if (m_outCount < m_latency || m_readyPos + ch > m_ready.size()) {
             std::fill(o, o + ch, 0.0f); // the leading delay
             continue;
@@ -86,7 +86,8 @@ StftStream::StftStream(int fft, int latency, int channels)
     , m_input(channels)
     , m_output(channels, latency)
     , m_next(-(fft - fft / 4))
-    , m_spec(static_cast<size_t>(m_channels), std::vector<AVComplexFloat>(static_cast<size_t>(bins())))
+    , m_spec(static_cast<size_t>(m_channels),
+             std::vector<AVComplexFloat>(static_cast<size_t>(bins())))
     , m_acc(static_cast<size_t>(m_channels), std::vector<float>(static_cast<size_t>(fft), 0.0f))
 {
 }
@@ -96,7 +97,7 @@ void StftStream::reset()
     m_input.clear();
     m_output.clear();
     m_next = -(m_fft - m_hop);
-    for (auto& a : m_acc)
+    for (auto &a : m_acc)
         std::fill(a.begin(), a.end(), 0.0f);
 }
 
@@ -110,17 +111,17 @@ void StftStream::analyse(int64_t start)
     }
 }
 
-void StftStream::synthesise(int64_t start, const float* gain)
+void StftStream::synthesise(int64_t start, const float *gain)
 {
     const int nb = bins();
     for (int c = 0; c < m_channels; ++c) {
-        const auto& s = m_spec[c];
+        const auto &s = m_spec[c];
         for (int k = 0; k < nb; ++k) {
             m_tx.cplx[k].re = s[k].re * gain[k];
             m_tx.cplx[k].im = s[k].im * gain[k];
         }
         m_tx.inverse();
-        float* a = m_acc[c].data(); // sqrt-Hann twice at 75 % overlap sums to 2
+        float *a = m_acc[c].data(); // sqrt-Hann twice at 75 % overlap sums to 2
         for (int i = 0; i < m_fft; ++i)
             a[i] += m_tx.real[i] * m_win[i] * 0.5f;
     }
@@ -130,7 +131,7 @@ void StftStream::synthesise(int64_t start, const float* gain)
     for (int64_t t = from; t < start + m_hop; ++t)
         for (int c = 0; c < m_channels; ++c)
             m_output.push(m_acc[c][static_cast<size_t>(t - start)]);
-    for (auto& a : m_acc) {
+    for (auto &a : m_acc) {
         std::memmove(a.data(), a.data() + m_hop, sizeof(float) * (m_fft - m_hop));
         std::fill(a.end() - m_hop, a.end(), 0.0f);
     }

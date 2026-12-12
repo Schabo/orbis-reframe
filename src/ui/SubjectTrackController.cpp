@@ -25,7 +25,10 @@ class TrackingInputLock : public QObject {
 public:
     TrackingInputLock(QWidget *allowed, QWindow *viewport, std::function<void()> stop,
                       QObject *parent)
-        : QObject(parent), m_allowed(allowed), m_viewport(viewport), m_stop(std::move(stop))
+        : QObject(parent)
+        , m_allowed(allowed)
+        , m_viewport(viewport)
+        , m_stop(std::move(stop))
     {
     }
 
@@ -37,8 +40,8 @@ public:
             return true;
         case QEvent::KeyPress: {
             const auto *k = static_cast<QKeyEvent *>(e);
-            if (!k->isAutoRepeat() && (k->key() == Qt::Key_Space || k->key() == Qt::Key_Escape ||
-                                       k->key() == Qt::Key_T))
+            if (!k->isAutoRepeat() &&
+                (k->key() == Qt::Key_Space || k->key() == Qt::Key_Escape || k->key() == Qt::Key_T))
                 m_stop();
             return true;
         }
@@ -69,7 +72,9 @@ private:
 
 SubjectTrackController::SubjectTrackController(EquirectViewportWindow *viewport,
                                                QWidget *stopButton, QObject *parent)
-    : QObject(parent), m_viewport(viewport), m_stopButton(stopButton)
+    : QObject(parent)
+    , m_viewport(viewport)
+    , m_stopButton(stopButton)
 {
 }
 
@@ -108,7 +113,7 @@ bool SubjectTrackController::start(const Run &run)
     const double fps = run.req.fps;
     auto live = std::make_shared<Live>(Live{look.yaw, look.pitch});
     auto onFrame = [this, live, look, aspect, fps](stitch::Frame &&f, const float stab[9],
-                                                  const track::TrackSample &s) {
+                                                   const track::TrackSample &s) {
         constexpr double kPi = std::numbers::pi;
         const double a = 1.0 - std::exp(-1.0 / (fps * 0.25)); // ~0.25 s time constant
         double dy = std::remainder(s.yaw - live->camYaw, 2.0 * kPi);
@@ -137,7 +142,8 @@ bool SubjectTrackController::start(const Run &run)
             const double fy = (-py / t + 1.0) * 0.5;
             double fw = view::planeRadius(s.width * 0.5, d) / (t * aspect);
             double fh = (pn > 0.0 ? view::halfHeight(s.height, d, pn)
-                                  : view::planeRadius(s.height * 0.5, d)) / t;
+                                  : view::planeRadius(s.height * 0.5, d)) /
+                        t;
             if (fe > 0.0) {
                 const double across[3] = {std::sin(s.width * 0.5), 0.0, -std::cos(s.width * 0.5)};
                 const double up[3] = {0.0, std::sin(s.height * 0.5), -std::cos(s.height * 0.5)};
@@ -161,26 +167,32 @@ bool SubjectTrackController::start(const Run &run)
             live->lostSinceMs = ms;
         const qint64 lostFor = live->lostSinceMs < 0 ? -1 : ms - live->lostSinceMs;
         if ((++live->frames % 3) == 0 || lostFor == 0)
-            QMetaObject::invokeMethod(this, [this, ms, lostFor] {
-                if (m_thread)
-                    emit progress(ms, lostFor);
-            }, Qt::QueuedConnection);
+            QMetaObject::invokeMethod(
+                this,
+                [this, ms, lostFor] {
+                    if (m_thread)
+                        emit progress(ms, lostFor);
+                },
+                Qt::QueuedConnection);
     };
 
     m_thread = QThread::create([this, req = run.req, buildStab = run.buildStab, onFrame]() mutable {
         if (!req.stab && buildStab)
             req.stab = buildStab([this](double) { return !m_stop; });
         const subjecttrack::Result r = subjecttrack::run(req, m_stop, onFrame);
-        QMetaObject::invokeMethod(this, [this, r] {
-            m_thread->wait(); // its function has just returned
-            m_thread->deleteLater();
-            m_thread = nullptr;
-            qApp->removeEventFilter(m_inputLock);
-            m_inputLock->deleteLater();
-            m_inputLock = nullptr;
-            m_viewport->EndFrameOverlays();
-            emit finished(r);
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            this,
+            [this, r] {
+                m_thread->wait(); // its function has just returned
+                m_thread->deleteLater();
+                m_thread = nullptr;
+                qApp->removeEventFilter(m_inputLock);
+                m_inputLock->deleteLater();
+                m_inputLock = nullptr;
+                m_viewport->EndFrameOverlays();
+                emit finished(r);
+            },
+            Qt::QueuedConnection);
     });
     m_thread->start();
     return true;

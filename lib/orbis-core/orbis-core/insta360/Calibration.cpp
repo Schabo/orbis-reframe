@@ -16,11 +16,11 @@ namespace {
 // Stops at the first byte that can't extend a number or separator.
 // from_chars, not strtod: strtod follows the host's LC_NUMERIC, and with a
 // decimal comma it stops at the file's '.'.
-std::vector<double> tokenizeNumbers(const std::string& s, size_t from)
+std::vector<double> tokenizeNumbers(const std::string &s, size_t from)
 {
     std::vector<double> t;
-    const char* p = s.data() + from;
-    const char* const last = s.data() + s.size();
+    const char *p = s.data() + from;
+    const char *const last = s.data() + s.size();
     while (p < last) {
         while (p < last && (*p == '_' || *p == ' ' || *p == '\t'))
             ++p;
@@ -38,7 +38,7 @@ std::vector<double> tokenizeNumbers(const std::string& s, size_t from)
 
 // A "2_<digit>" / "2 <digit>" start, so a caller can hand over a longer
 // buffer with the string embedded; npos if there's none.
-size_t findCalibrationStart(const std::string& s)
+size_t findCalibrationStart(const std::string &s)
 {
     for (size_t i = 0; i + 2 < s.size(); ++i) {
         if (s[i] != '2')
@@ -56,8 +56,8 @@ size_t findCalibrationStart(const std::string& s)
 bool sane(const LensCalibExt (&lens)[2])
 {
     for (int i = 0; i < 2; ++i)
-        if (!(lens[i].xi > 0.5 && lens[i].xi < 4.0) || !(lens[i].fx > 1.0) ||
-            !(lens[i].fy > 1.0) || !(lens[i].w > 1.0))
+        if (!(lens[i].xi > 0.5 && lens[i].xi < 4.0) || !(lens[i].fx > 1.0) || !(lens[i].fy > 1.0) ||
+            !(lens[i].w > 1.0))
             return false;
     return true;
 }
@@ -78,7 +78,7 @@ LensPose Insta360LensPose(int lens)
     return p;
 }
 
-bool ParseExtendedCalibrationString(const std::string& s, CameraCalibration& out)
+bool ParseExtendedCalibrationString(const std::string &s, CameraCalibration &out)
 {
     const size_t start = findCalibrationStart(s);
     if (start == std::string::npos)
@@ -94,8 +94,8 @@ bool ParseExtendedCalibrationString(const std::string& s, CameraCalibration& out
 
     LensCalibExt lens[2];
     for (int i = 0; i < 2; ++i) {
-        const double* b = &t[1 + i * kPerLens];
-        LensCalibExt& L = lens[i];
+        const double *b = &t[1 + i * kPerLens];
+        LensCalibExt &L = lens[i];
         L.xi = b[0];
         L.fx = b[1];
         L.fy = b[2];
@@ -131,7 +131,7 @@ bool ParseExtendedCalibrationString(const std::string& s, CameraCalibration& out
     return true;
 }
 
-bool ParseCalibrationV3String(const std::string& s, CameraCalibration& out)
+bool ParseCalibrationV3String(const std::string &s, CameraCalibration &out)
 {
     const size_t start = findCalibrationStart(s);
     if (start == std::string::npos)
@@ -146,8 +146,8 @@ bool ParseCalibrationV3String(const std::string& s, CameraCalibration& out)
 
     LensCalibExt lens[2];
     for (int i = 0; i < 2; ++i) {
-        const double* b = &t[1 + i * kPerLens];
-        LensCalibExt& L = lens[i];
+        const double *b = &t[1 + i * kPerLens];
+        LensCalibExt &L = lens[i];
         L.xi = b[0];
         L.fx = b[1];
         L.fy = b[2];
@@ -174,7 +174,7 @@ bool ParseCalibrationV3String(const std::string& s, CameraCalibration& out)
     return true;
 }
 
-bool ParseParametersString(const std::string& s, double fovDeg, CameraCalibration& out)
+bool ParseParametersString(const std::string &s, double fovDeg, CameraCalibration &out)
 {
     if (!(fovDeg > 90.0 && fovDeg < 360.0))
         return false;
@@ -196,10 +196,10 @@ bool ParseParametersString(const std::string& s, double fovDeg, CameraCalibratio
     const double halfFovRad = 0.5 * fovDeg * std::numbers::pi / 180.0;
     LensCalibExt lens[2];
     for (int i = 0; i < 2; ++i) {
-        const double* b = &t[1 + i * kPerLens];
+        const double *b = &t[1 + i * kPerLens];
         if (!(b[0] > 1.0) || !(w > 1.0) || !(h > 1.0))
             return false;
-        LensCalibExt& L = lens[i];
+        LensCalibExt &L = lens[i];
         L.fx = L.fy = b[0] / halfFovRad;
         L.cx = b[1];
         L.cy = b[2];

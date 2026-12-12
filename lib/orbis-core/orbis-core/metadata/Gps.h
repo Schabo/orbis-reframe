@@ -16,9 +16,9 @@ namespace orbiscore {
 struct GpsFix {
     // Video time of the file: ms after its first frame, negative before it.
     int64_t timeMs = 0;
-    double latitude = 0;   // degrees, north positive
-    double longitude = 0;  // degrees, east positive
-    double speedMps = 0;   // over ground
+    double latitude = 0;  // degrees, north positive
+    double longitude = 0; // degrees, east positive
+    double speedMps = 0;  // over ground
     // Course over ground, degrees clockwise from north; NaN where the
     // camera doesn't know it (standing still).
     double headingDeg = 0;
@@ -49,8 +49,8 @@ struct SpeedSample {
 // into video time, or nullopt when the match doesn't pin it down: too few
 // fixes overlap the reference, the speed hardly changes (a hover), the
 // speeds don't agree anywhere, or another shift fits almost as well.
-std::optional<double> AlignGpsBySpeed(const std::vector<SpeedSample>& fixes,
-                                      const std::vector<SpeedSample>& reference);
+std::optional<double> AlignGpsBySpeed(const std::vector<SpeedSample> &fixes,
+                                      const std::vector<SpeedSample> &reference);
 
 // How far a GPS track runs behind the video: a fix timed at video ms `t`
 // happened shiftAt(t) seconds earlier.
@@ -72,8 +72,7 @@ struct GpsClockFit {
 // matches far from the others is left out. nullopt when no stretch matches
 // clearly (a steady speed, a stop, too little track, no shift within
 // +-3 s).
-std::optional<GpsClockFit> AlignGpsByAcceleration(const GpsTrack& track,
-                                                  const std::vector<float>& forwardG,
-                                                  double stepSec);
+std::optional<GpsClockFit>
+AlignGpsByAcceleration(const GpsTrack &track, const std::vector<float> &forwardG, double stepSec);
 
 } // namespace orbiscore

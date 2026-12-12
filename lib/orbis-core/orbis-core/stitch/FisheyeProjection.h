@@ -18,9 +18,9 @@
 // For each equirect texel: reconstruct the world ray, rotate each lens's ray into its
 // own frame, project it through the lens's MEI calibration, sample, and
 // feather-blend the two lenses across the overlap band, their colours matched
-// by the clip's lens colour (orbiscore::LensColour). With StitchParams::depthSeam each lens is sampled from its own
-// centre at a per-azimuth stitch distance (orbiscore::SeamDepth), so near content on
-// the seam lines up; no dense optical-flow warp beyond that.
+// by the clip's lens colour (orbiscore::LensColour). With StitchParams::depthSeam each lens is
+// sampled from its own centre at a per-azimuth stitch distance (orbiscore::SeamDepth), so near
+// content on the seam lines up; no dense optical-flow warp beyond that.
 //
 // World convention matches src/render/shaders/equirect.frag and
 // src/export/ReframeRenderer: +X right, +Y up, -Z forward; equirect
@@ -45,10 +45,10 @@ struct Mat3 {
     double m[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
 };
 
-Vec3 normalize(const Vec3& v);
-Vec3 apply(const Mat3& a, const Vec3& v); // a * v
-Mat3 mul(const Mat3& a, const Mat3& b);   // a * b
-Mat3 transpose(const Mat3& a);
+Vec3 normalize(const Vec3 &v);
+Vec3 apply(const Mat3 &a, const Vec3 &v); // a * v
+Mat3 mul(const Mat3 &a, const Mat3 &b);   // a * b
+Mat3 transpose(const Mat3 &a);
 Mat3 rotX(double rad);
 Mat3 rotY(double rad);
 Mat3 rotZ(double rad);
@@ -106,8 +106,8 @@ struct StitchParams {
 
     // Circle-edge cutoff: a lens contributes fully while its sample radius
     // (normalised to 1 at fovDeg/2, see radiusForTheta) <= edgeStartFrac,
-    // then feathers to 0 by edgeEndFrac. Stops the wide-angle rays near the poles from sampling the black/vignette ring
-    // outside the imaged circle (the "pole smear"). The other lens still covers
+    // then feathers to 0 by edgeEndFrac. Stops the wide-angle rays near the poles from sampling the
+    // black/vignette ring outside the imaged circle (the "pole smear"). The other lens still covers
     // that direction (combined FOV > 360 on the X5's ~200 deg lenses).
     double edgeStartFrac = 0.90;
     double edgeEndFrac = 1.00;
@@ -144,8 +144,7 @@ struct StitchParams {
 // usable FOV, and the accessory's radial scale against the bare lens's
 // profile. `accessory` null = the bare lens. Returns false (and leaves the
 // bare-lens setup) when a profile it needs is missing or unusable.
-bool ApplyLensProfile(StitchParams& params, const LensProfile* bare,
-                      const LensProfile* accessory);
+bool ApplyLensProfile(StitchParams &params, const LensProfile *bare, const LensProfile *accessory);
 
 // Built per-lens projection data, in decoded per-stream pixels.
 struct LensProjection {
@@ -176,7 +175,7 @@ struct LensProjection {
     double cx = 0, cy = 0;
     double xi = 0, fx = 0, fy = 0;
     double k[4] = {0, 0, 0, 0};
-    double k5 = 0; // the theta-polynomial's theta^10 term
+    double k5 = 0;              // the theta-polynomial's theta^10 term
     double p[2] = {0, 0};       // tangential
     double s[4] = {0, 0, 0, 0}; // thin-prism
     double pr[2] = {0, 0};      // the tangential terms' growth with r^2
@@ -334,8 +333,8 @@ public:
     // `cal` must carry the extended MEI calibration for exactly 2 lenses;
     // `streamW/streamH` are the decoded per-lens fisheye frame dimensions
     // (3840x3840 on the X5). Returns false otherwise. Cheap; safe to call again on a params change.
-    bool configure(const CameraCalibration& cal, int streamW, int streamH,
-                   const StitchParams& params);
+    bool configure(const CameraCalibration &cal, int streamW, int streamH,
+                   const StitchParams &params);
 
     bool ready() const { return m_ready; }
 
@@ -353,27 +352,26 @@ public:
     // (seamFlowRay). With both and the flow's fade (SeamFlowField::fade) the
     // lenses meet in its narrow fade, widened where the field's fade or the
     // veiling light (SeamVeilFade) says; else the plain cross-fade.
-    void renderEquirect(const Image& lens0, const Image& lens1, Image& out,
-                        const float* seamQ = nullptr, const SeamBlend* blend = nullptr,
-                        const BlurQuadFrame* blur = nullptr, int blurCount = 0,
-                        const float* seamColour = nullptr,
-                        const SeamFlowField* flow = nullptr,
-                        const float* seamVeil = nullptr) const;
+    void renderEquirect(const Image &lens0, const Image &lens1, Image &out,
+                        const float *seamQ = nullptr, const SeamBlend *blend = nullptr,
+                        const BlurQuadFrame *blur = nullptr, int blurCount = 0,
+                        const float *seamColour = nullptr, const SeamFlowField *flow = nullptr,
+                        const float *seamVeil = nullptr) const;
 
     // Convenience: allocate a `width x width/2` equirect and render into it.
-    Image renderEquirect(const Image& lens0, const Image& lens1, int width,
-                         const float* seamQ = nullptr, const SeamBlend* blend = nullptr) const;
+    Image renderEquirect(const Image &lens0, const Image &lens1, int width,
+                         const float *seamQ = nullptr, const SeamBlend *blend = nullptr) const;
 
     // Flattened geometry for a GPU port (see StitchGpuParams). Valid after a
     // successful configure().
     StitchGpuParams gpuParams() const;
 
     // --- introspection, for tests / debugging -----------------------------
-    const LensProjection& lensProjection(int i) const { return m_lens[i]; }
-    const Mat3& outRotation() const { return m_outRot; }
+    const LensProjection &lensProjection(int i) const { return m_lens[i]; }
+    const Mat3 &outRotation() const { return m_outRot; }
 
     // world dir -> (in front of the lens?, pixel u,v, off-axis angle theta).
-    bool project(int lens, const Vec3& world, double& u, double& v, double& theta) const;
+    bool project(int lens, const Vec3 &world, double &u, double &v, double &theta) const;
 
     // Image radius for an off-axis angle (radians), normalised to 1 at the
     // circle edge (fovDeg/2). Drives the edge feather.
@@ -385,9 +383,9 @@ public:
     // --- depth-aware seam (StitchParams::depthSeam) -----------------------
     bool depthSeam() const { return m_params.depthSeam; }
     // The seam frame (see StitchGpuParams::seamAxis) and lens i's centre.
-    const Vec3& seamAxis() const { return m_seamAxis; }
-    const Vec3& seamU() const { return m_seamU; }
-    const Vec3& seamV() const { return m_seamV; }
+    const Vec3 &seamAxis() const { return m_seamAxis; }
+    const Vec3 &seamU() const { return m_seamU; }
+    const Vec3 &seamV() const { return m_seamV; }
     Vec3 lensCentre(int lens) const;
     // The distance between the lenses' centres, metres.
     double baselineM() const { return 2.0 * std::fabs(m_halfBaseline); }
@@ -395,32 +393,32 @@ public:
     Vec3 seamDir(double phi, double e) const;
     // The inverse stitch distance for world dir `dir` from the per-bin table:
     // linear in azimuth, faded to 0 past the blend band. 0 when off / null.
-    double seamQAt(const Vec3& dir, const float* seamQ) const;
+    double seamQAt(const Vec3 &dir, const float *seamQ) const;
     // Where `dir` is on the seam: elevation e off the seam circle (radians,
     // towards lens 0) and its position among the azimuth bins -- bins i0 and
     // i1 = i0 + 1 (mod kSeamDepthBins) around it, t its fraction from i0 to
     // i1 (bin centres at (b + 0.5) * 2pi / kSeamDepthBins).
-    void seamPosition(const Vec3& dir, double& e, int& i0, int& i1, double& t) const;
+    void seamPosition(const Vec3 &dir, double &e, int &i0, int &i1, double &t) const;
     // The direction lens i sees the point at distance 1/q along `dir` in.
-    Vec3 lensRay(int lens, const Vec3& dir, double q) const;
+    Vec3 lensRay(int lens, const Vec3 &dir, double q) const;
     // The direction lens i is sampled in for `dir` with the seam flow `f`
     // (SeamFlow.h): `dir` moved along the seam frame by lens i's share of
     // the flow there; `dir` itself past the flow's reach.
-    Vec3 seamFlowRay(int lens, const Vec3& dir, const SeamFlowField& f) const;
+    Vec3 seamFlowRay(int lens, const Vec3 &dir, const SeamFlowField &f) const;
     // Blend weight of lens i for world dir `dir` (seam feather only, no
     // circle edge): from dir's own off-axis angle, whatever the depth.
-    double seamBlendWeight(int lens, const Vec3& dir) const;
+    double seamBlendWeight(int lens, const Vec3 &dir) const;
     // Both lenses' blend weights for `dir` with the per-bin `blend` (seam
     // feather only; the depth-aware seam's cut, or the new stitcher's
     // SeamVeilFade): the fade from dir's elevation off the seam circle. The
     // plain cross-fade (seamBlendWeight) when `blend` is null or not
     // measured yet. With `fadeField`'s fade (the new stitcher's, SeamFade.h)
     // the half-width is the wider of the bin's and the field's there.
-    void seamBlendWeights(const Vec3& dir, const SeamBlend* blend, double w[2],
-                          const SeamFlowField* fadeField = nullptr) const;
+    void seamBlendWeights(const Vec3 &dir, const SeamBlend *blend, double w[2],
+                          const SeamFlowField *fadeField = nullptr) const;
     // The field's fade share (SeamFlowField::fade) at dir's azimuth,
     // linear between columns; 1 (the whole band) without one.
-    double seamFadeShare(const Vec3& dir, const SeamFlowField& f) const;
+    double seamFadeShare(const Vec3 &dir, const SeamFlowField &f) const;
     // Each lens's log gain per channel for `dir` from the clip's lens colour
     // and the frame's residual and local correction (`blend`, null = none;
     // the local one in the band, faded out over kLensColourLocalRampDeg past
@@ -428,19 +426,19 @@ public:
     // LensColourGain, after `veil`: each lens's veiling light there
     // (linear, >= 0, faded out as the local correction), taken out with
     // LensVeilRemove.
-    void lensLogGains(const Vec3& dir, const SeamBlend* blend, double lg[2][3],
+    void lensLogGains(const Vec3 &dir, const SeamBlend *blend, double lg[2][3],
                       double veil[2][3]) const;
     // The seam colour blend's log ratio lens 0 / lens 1 for `dir` from the
     // per-bin `table` (StitchGpuParams::seamColour's layout): interpolated
     // between bins, faded across the seam (orbiscore::SeamColourFade). Lens 0
     // takes -L / 2, lens 1 L / 2, as lensLogGains.
-    void seamColourLog(const Vec3& dir, const float* table, double L[3]) const;
+    void seamColourLog(const Vec3 &dir, const float *table, double L[3]) const;
     // The new stitcher's veiling light for `dir` from the per-bin `table`
     // (StitchGpuParams::seamVeil's layout) into each lens's `veil` (linear,
     // >= 0; taken out with LensVeilRemove): interpolated between bins, in the
     // band and faded out over kLensColourLocalRampDeg past it, as
     // lensLogGains has the old stitcher's.
-    void seamVeil(const Vec3& dir, const float* table, double veil[2][3]) const;
+    void seamVeil(const Vec3 &dir, const float *table, double veil[2][3]) const;
     // Circle-edge weight for an off-axis angle (radians) actually sampled.
     double edgeWeight(double thetaRad) const;
 
@@ -449,19 +447,18 @@ public:
     // Whether lens i sees the scene at `dir`, not its own camera: from the
     // per-bin table (StitchGpuParams::seamClear), the more cautious of the
     // two bins round dir. Always true without a mask.
-    bool lensClear(int lens, const Vec3& dir) const;
+    bool lensClear(int lens, const Vec3 &dir) const;
     // The two lenses' feather `w` (seamBlendWeights) kept off the masks: as
     // dir nears where a lens's mask starts, that lens's weight goes over to
     // the other, by a smoothstep over the nearer of kLensMaskRampDeg and half
     // the clear stretch both share; where they share none, each lens up to
     // the middle of it. Untouched (to the bit) where neither mask is near.
-    void clearFade(const Vec3& dir, double w[2]) const;
+    void clearFade(const Vec3 &dir, double w[2]) const;
     static constexpr double kLensMaskRampDeg = 2.0;
 
 private:
     // project() without its cut-off at thetaMaxRad.
-    bool projectUnbounded(int lens, const Vec3& world, double& u, double& v,
-                          double& theta) const;
+    bool projectUnbounded(int lens, const Vec3 &world, double &u, double &v, double &theta) const;
     // The smallest off-axis angle (radians) at which lens i's picture leaves
     // the video frame, at most circleRad (the circle's own edge).
     double frameEdgeThetaRad(int lens, double circleRad) const;

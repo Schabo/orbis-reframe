@@ -49,22 +49,22 @@ EditToolbar::EditToolbar(QWidget *parent)
     connect(m_setOutButton, &QToolButton::clicked, this, &EditToolbar::trimOutRequested);
     connect(m_clearTrimButton, &QToolButton::clicked, this, &EditToolbar::trimCleared);
 
-    m_armReframeButton = makeButton("reframeArmButton", QStringLiteral("move-3d"),
+    m_armReframeButton = makeButton(
+        "reframeArmButton", QStringLiteral("move-3d"),
         tr("Arm reframe authoring  ( A ): while on, every drag or zoom in the viewport sets a "
            "keyframe at the playhead  ( K sets one without moving )"));
     m_armReframeButton->setCheckable(true);
-    m_deleteKeyButton = makeButton("reframeDeleteKeyButton", QStringLiteral("trash-2"),
-        tr("Delete keyframe  ( Shift+K ): the reframe keyframe at the playhead"));
+    m_deleteKeyButton =
+        makeButton("reframeDeleteKeyButton", QStringLiteral("trash-2"),
+                   tr("Delete keyframe  ( Shift+K ): the reframe keyframe at the playhead"));
     m_deleteKeyButton->setEnabled(false);
     m_clearReframeButton = makeButton("reframeDeleteAllButton", QStringLiteral("x"),
                                       tr("Delete all keyframes  ( Ctrl+Shift+K ): every reframe "
                                          "keyframe of the clip under the playhead"));
     m_clearReframeButton->setEnabled(false);
-    connect(m_armReframeButton, &QToolButton::toggled, this,
-            &EditToolbar::reframeArmedChanged);
+    connect(m_armReframeButton, &QToolButton::toggled, this, &EditToolbar::reframeArmedChanged);
     connect(m_deleteKeyButton, &QToolButton::clicked, this, &EditToolbar::deleteKeyRequested);
-    connect(m_clearReframeButton, &QToolButton::clicked, this,
-            &EditToolbar::clearReframeRequested);
+    connect(m_clearReframeButton, &QToolButton::clicked, this, &EditToolbar::clearReframeRequested);
 
     m_rangeSelectButton = makeButton(
         "rangeSelectButton", QStringLiteral("brackets"),
@@ -72,8 +72,7 @@ EditToolbar::EditToolbar(QWidget *parent)
            "or click a clip. Its handles in the ruler adjust the ends (Shift: no snapping); "
            "Esc stops picking."));
     m_rangeSelectButton->setCheckable(true);
-    connect(m_rangeSelectButton, &QToolButton::toggled, this,
-            &EditToolbar::rangeSelectRequested);
+    connect(m_rangeSelectButton, &QToolButton::toggled, this, &EditToolbar::rangeSelectRequested);
 
     m_zoomOutButton = makeButton("zoomOutButton", QStringLiteral("zoom-out"),
                                  tr("Zoom out  ( Ctrl+- ): show more of the timeline"));
@@ -156,15 +155,9 @@ EditToolbar::EditToolbar(QWidget *parent)
     layout->setColumnMinimumWidth(0, right->minimumSize().width());
 }
 
-void EditToolbar::toggleReframeArmed()
-{
-    m_armReframeButton->toggle();
-}
+void EditToolbar::toggleReframeArmed() { m_armReframeButton->toggle(); }
 
-void EditToolbar::setReframeArmed(bool armed)
-{
-    m_armReframeButton->setChecked(armed);
-}
+void EditToolbar::setReframeArmed(bool armed) { m_armReframeButton->setChecked(armed); }
 
 void EditToolbar::setHasReframeKeys(bool hasKeys)
 {

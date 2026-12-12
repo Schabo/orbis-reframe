@@ -55,8 +55,10 @@ struct GeneralWindReducer::Impl {
         : rate(r)
         , channels(std::max(1, ch))
         , binHz(static_cast<float>(r) / kFft)
-        , usedBins(std::min(kBins, static_cast<int>(kFadeToHz / (static_cast<float>(r) / kFft)) + 2))
-        , minHalf(std::max(1, static_cast<int>(std::lround(70.0f / (static_cast<float>(r) / kFft)))))
+        , usedBins(
+              std::min(kBins, static_cast<int>(kFadeToHz / (static_cast<float>(r) / kFft)) + 2))
+        , minHalf(
+              std::max(1, static_cast<int>(std::lround(70.0f / (static_cast<float>(r) / kFft)))))
         , stft(kFft, kLatency, channels)
     {
         power.assign(kBins, 0.0f);
@@ -77,7 +79,7 @@ struct GeneralWindReducer::Impl {
     // Weighted least-squares line through the floor, dB against octaves,
     // over kFitLoHz..kFitHiHz, each octave weighted alike. Returns the slope
     // (dB/octave) and sets `dbAt0` (the line's dB at log2(f) = 0).
-    float fitFloor(float& dbAt0) const
+    float fitFloor(float &dbAt0) const
     {
         double sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
         const int k0 = std::max(1, static_cast<int>(std::ceil(kFitLoHz / binHz)));
@@ -104,9 +106,9 @@ struct GeneralWindReducer::Impl {
     }
 
     // The gains for the frame in stft.spectra(); 1 above usedBins.
-    const float* frameGains(float strength)
+    const float *frameGains(float strength)
     {
-        const auto& spec = stft.spectra();
+        const auto &spec = stft.spectra();
         std::fill(power.begin(), power.end(), 0.0f);
         for (int c = 0; c < channels; ++c) {
             for (int k = 0; k < usedBins; ++k)
@@ -176,24 +178,15 @@ void GeneralWindReducer::setStrength(float strength)
     m_strength = std::clamp(strength, 0.0f, 1.0f);
 }
 
-void GeneralWindReducer::reset()
-{
-    m_impl->reset();
-}
+void GeneralWindReducer::reset() { m_impl->reset(); }
 
-int GeneralWindReducer::latency() const
-{
-    return kLatency;
-}
+int GeneralWindReducer::latency() const { return kLatency; }
 
-float GeneralWindReducer::lastWindConfidence() const
-{
-    return m_impl->confSm;
-}
+float GeneralWindReducer::lastWindConfidence() const { return m_impl->confSm; }
 
-void GeneralWindReducer::process(const float* in, float* out, int frames)
+void GeneralWindReducer::process(const float *in, float *out, int frames)
 {
-    StftStream& stft = m_impl->stft;
+    StftStream &stft = m_impl->stft;
     if (!stft.ok()) { // no FFT (never seen): silence
         std::fill(out, out + static_cast<size_t>(frames) * m_impl->channels, 0.0f);
         return;

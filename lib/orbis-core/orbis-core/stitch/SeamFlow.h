@@ -37,7 +37,7 @@ namespace orbiscore {
 // The strips' resolution: as good as 10 px/deg in the measurements, and
 // the flow on them half the time.
 constexpr double kSeamFlowPxDeg = 7.0;
-constexpr double kSeamFlowReachDeg = 8.0;  // the warp's reach either side of the seam
+constexpr double kSeamFlowReachDeg = 8.0;     // the warp's reach either side of the seam
 constexpr double kSeamFlowStripMaxDeg = 11.0; // the strips' half-height at most (reach + 3)
 // Frames averaged (SeamFlowWindow): this one and those before, alike. As still
 // as a longer window or smoothing in the measurements, and a seek has only
@@ -57,7 +57,7 @@ struct SeamFlowGrid {
     double eOf(double y) const;
     double xOf(double phi) const; // inverse of phiOf, phi in [0, 2 pi)
     double yOf(double e) const;   // inverse of eOf
-    bool operator==(const SeamFlowGrid& o) const
+    bool operator==(const SeamFlowGrid &o) const
     {
         return cols == o.cols && rows == o.rows && stripRad == o.stripRad && reachRad == o.reachRad;
     }
@@ -66,7 +66,7 @@ struct SeamFlowGrid {
 // The grid for a configured stitcher: the strips reach as far out as both
 // lenses still see the whole seam circle (some edge weight left), at most
 // kSeamFlowStripMaxDeg. Invalid if they share less than a degree.
-SeamFlowGrid SeamFlowGridFor(const FisheyeStitcher& st);
+SeamFlowGrid SeamFlowGridFor(const FisheyeStitcher &st);
 
 // The share b(e) of the flow a lens is moved by (lens 0 b, lens 1 1 - b):
 // 0 at e >= reach, 1/2 at e = 0, 1 at e <= -reach.
@@ -82,8 +82,8 @@ struct SeamFlowStrips {
 // The strips of a CPU-decoded pair at the stitcher's geometry (no
 // capture-time correction: the CPU stitch has none) -- the GPU's strip pass
 // on the CPU.
-void MeasureSeamFlowStrips(const FisheyeStitcher& st, const SeamFlowGrid& grid, const Image& lens0,
-                           const Image& lens1, SeamFlowStrips& out);
+void MeasureSeamFlowStrips(const FisheyeStitcher &st, const SeamFlowGrid &grid, const Image &lens0,
+                           const Image &lens1, SeamFlowStrips &out);
 
 // Where a strip has no texture, any shift matches: clipped sky, the
 // near-white veil the sun lays over the scene. The flow there is
@@ -116,7 +116,7 @@ float SeamFlowAnchorNoise(int x, int y);
 
 // `in`'s strips with the pattern added where they are bright and have no
 // texture, rounded to 8 bits.
-void AnchorSeamFlowStrips(const SeamFlowStrips& in, SeamFlowStrips& out);
+void AnchorSeamFlowStrips(const SeamFlowStrips &in, SeamFlowStrips &out);
 
 // A flow field on the grid: per cell four floats -- F10 (dphi, de), then F01
 // (dphi, de), radians. Empty = no flow (the template).
@@ -140,7 +140,7 @@ public:
     void reset() { frames_.clear(); }
     void add(SeamFlowField f);
     // The weighted mean of the frames held into `out` (empty with none).
-    void solve(SeamFlowField& out) const;
+    void solve(SeamFlowField &out) const;
     int size() const { return static_cast<int>(frames_.size()); }
 
 private:

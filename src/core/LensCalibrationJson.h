@@ -14,12 +14,12 @@
 
 namespace lenscal {
 
-nlohmann::json ToJson(const stitch::LensCalibration& c);
+nlohmann::json ToJson(const stitch::LensCalibration &c);
 // Nothing for anything that isn't a whole calibration of this version.
-std::optional<stitch::LensCalibration> FromJson(const nlohmann::json& j);
+std::optional<stitch::LensCalibration> FromJson(const nlohmann::json &j);
 
 // "none" | "standard" | "premium" (stitch::PreviewStitchConfig::LensGuard).
-const char* GuardName(int lensGuard);
-int GuardFromName(const std::string& name); // -1 if unknown
+const char *GuardName(int lensGuard);
+int GuardFromName(const std::string &name); // -1 if unknown
 
 } // namespace lenscal

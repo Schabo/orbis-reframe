@@ -5,7 +5,7 @@
 
 namespace orbiscore {
 
-bool ReadVarint(const std::vector<uint8_t>& b, size_t& i, uint64_t& v)
+bool ReadVarint(const std::vector<uint8_t> &b, size_t &i, uint64_t &v)
 {
     v = 0;
     for (int shift = 0; i < b.size() && shift < 64; shift += 7) {
@@ -17,9 +17,9 @@ bool ReadVarint(const std::vector<uint8_t>& b, size_t& i, uint64_t& v)
     return false;
 }
 
-void WalkProtobuf(const std::vector<uint8_t>& b,
-                  const std::function<void(uint32_t, int, uint64_t,
-                                           const std::vector<uint8_t>&)>& visit)
+void WalkProtobuf(
+    const std::vector<uint8_t> &b,
+    const std::function<void(uint32_t, int, uint64_t, const std::vector<uint8_t> &)> &visit)
 {
     size_t i = 0;
     while (i < b.size()) {
@@ -55,11 +55,11 @@ void WalkProtobuf(const std::vector<uint8_t>& b,
 namespace {
 
 // The first field `f` with wire type `wt`: its varint or its bytes.
-bool find(const std::vector<uint8_t>& b, uint32_t f, int wt, uint64_t& v,
-          std::vector<uint8_t>& bytes)
+bool find(const std::vector<uint8_t> &b, uint32_t f, int wt, uint64_t &v,
+          std::vector<uint8_t> &bytes)
 {
     bool found = false;
-    WalkProtobuf(b, [&](uint32_t g, int gwt, uint64_t gv, const std::vector<uint8_t>& gb) {
+    WalkProtobuf(b, [&](uint32_t g, int gwt, uint64_t gv, const std::vector<uint8_t> &gb) {
         if (found || g != f || gwt != wt)
             return;
         found = true;
@@ -71,7 +71,7 @@ bool find(const std::vector<uint8_t>& b, uint32_t f, int wt, uint64_t& v,
 
 } // namespace
 
-std::optional<std::vector<uint8_t>> ProtobufBytes(const std::vector<uint8_t>& b, uint32_t f)
+std::optional<std::vector<uint8_t>> ProtobufBytes(const std::vector<uint8_t> &b, uint32_t f)
 {
     uint64_t v = 0;
     std::vector<uint8_t> bytes;
@@ -80,7 +80,7 @@ std::optional<std::vector<uint8_t>> ProtobufBytes(const std::vector<uint8_t>& b,
     return bytes;
 }
 
-std::optional<std::string> ProtobufString(const std::vector<uint8_t>& b, uint32_t f)
+std::optional<std::string> ProtobufString(const std::vector<uint8_t> &b, uint32_t f)
 {
     const auto bytes = ProtobufBytes(b, f);
     if (!bytes)
@@ -88,7 +88,7 @@ std::optional<std::string> ProtobufString(const std::vector<uint8_t>& b, uint32_
     return std::string(bytes->begin(), bytes->end());
 }
 
-std::optional<uint64_t> ProtobufVarint(const std::vector<uint8_t>& b, uint32_t f)
+std::optional<uint64_t> ProtobufVarint(const std::vector<uint8_t> &b, uint32_t f)
 {
     uint64_t v = 0;
     std::vector<uint8_t> bytes;
@@ -97,7 +97,7 @@ std::optional<uint64_t> ProtobufVarint(const std::vector<uint8_t>& b, uint32_t f
     return v;
 }
 
-std::optional<float> ProtobufFloat(const std::vector<uint8_t>& b, uint32_t f)
+std::optional<float> ProtobufFloat(const std::vector<uint8_t> &b, uint32_t f)
 {
     uint64_t v = 0;
     std::vector<uint8_t> bytes;
@@ -108,7 +108,7 @@ std::optional<float> ProtobufFloat(const std::vector<uint8_t>& b, uint32_t f)
     return x;
 }
 
-std::optional<double> ProtobufDouble(const std::vector<uint8_t>& b, uint32_t f)
+std::optional<double> ProtobufDouble(const std::vector<uint8_t> &b, uint32_t f)
 {
     uint64_t v = 0;
     std::vector<uint8_t> bytes;
@@ -119,10 +119,10 @@ std::optional<double> ProtobufDouble(const std::vector<uint8_t>& b, uint32_t f)
     return x;
 }
 
-std::vector<float> ProtobufFloats(const std::vector<uint8_t>& b, uint32_t f)
+std::vector<float> ProtobufFloats(const std::vector<uint8_t> &b, uint32_t f)
 {
     std::vector<float> out;
-    WalkProtobuf(b, [&](uint32_t g, int wt, uint64_t, const std::vector<uint8_t>& gb) {
+    WalkProtobuf(b, [&](uint32_t g, int wt, uint64_t, const std::vector<uint8_t> &gb) {
         if (g != f)
             return;
         if (wt == 5 && gb.size() == 4) {
@@ -140,7 +140,7 @@ std::vector<float> ProtobufFloats(const std::vector<uint8_t>& b, uint32_t f)
     return out;
 }
 
-std::optional<std::vector<uint8_t>> ProtobufMessage(const std::vector<uint8_t>& b,
+std::optional<std::vector<uint8_t>> ProtobufMessage(const std::vector<uint8_t> &b,
                                                     std::initializer_list<uint32_t> path)
 {
     std::vector<uint8_t> cur = b;
@@ -153,7 +153,7 @@ std::optional<std::vector<uint8_t>> ProtobufMessage(const std::vector<uint8_t>& 
     return cur;
 }
 
-bool IsPrintableText(const std::vector<uint8_t>& b)
+bool IsPrintableText(const std::vector<uint8_t> &b)
 {
     if (b.empty())
         return false;
@@ -166,7 +166,10 @@ bool IsPrintableText(const std::vector<uint8_t>& b)
             continue;
         }
         // A UTF-8 sequence: its lead byte says how many continuation bytes.
-        const size_t n = (c & 0xe0) == 0xc0 ? 1 : (c & 0xf0) == 0xe0 ? 2 : (c & 0xf8) == 0xf0 ? 3 : 0;
+        const size_t n = (c & 0xe0) == 0xc0   ? 1
+                         : (c & 0xf0) == 0xe0 ? 2
+                         : (c & 0xf8) == 0xf0 ? 3
+                                              : 0;
         if (n == 0 || c == 0xc0 || c == 0xc1 || i + n >= b.size())
             return false;
         for (size_t k = 1; k <= n; ++k)
@@ -177,7 +180,8 @@ bool IsPrintableText(const std::vector<uint8_t>& b)
     return true;
 }
 
-std::optional<std::vector<ProtobufField>> DecodeProtobuf(const std::vector<uint8_t>& b, int maxDepth)
+std::optional<std::vector<ProtobufField>> DecodeProtobuf(const std::vector<uint8_t> &b,
+                                                         int maxDepth)
 {
     std::vector<ProtobufField> out;
     size_t i = 0;

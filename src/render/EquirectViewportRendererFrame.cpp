@@ -83,8 +83,8 @@ EquirectViewportRenderer::importFor(const render::LensFrame &f, bool &lasting)
         const bool uv = (i & 1) != 0;
         const bool deep = slot.bitDepth > 8; // 10-bit: 16-bit planes
         const VkFormat fmt = flow || cells ? VK_FORMAT_R16G16B16A16_SFLOAT
-                             : deep ? (uv ? VK_FORMAT_R16G16_UNORM : VK_FORMAT_R16_UNORM)
-                                    : (uv ? VK_FORMAT_R8G8_UNORM : VK_FORMAT_R8_UNORM);
+                             : deep        ? (uv ? VK_FORMAT_R16G16_UNORM : VK_FORMAT_R16_UNORM)
+                                           : (uv ? VK_FORMAT_R8G8_UNORM : VK_FORMAT_R8_UNORM);
         // Must match the exporter's image exactly (VulkanFisheyeStitcher).
         VkExternalMemoryImageCreateInfo emi{};
         emi.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO;
@@ -94,12 +94,13 @@ EquirectViewportRenderer::importFor(const render::LensFrame &f, bool &lasting)
         ii.pNext = &emi;
         ii.imageType = VK_IMAGE_TYPE_2D;
         ii.format = fmt;
-        ii.extent = flow    ? VkExtent3D{static_cast<uint32_t>(slot.flowW),
-                                         static_cast<uint32_t>(slot.flowH), 1}
-                    : cells ? VkExtent3D{static_cast<uint32_t>(render::LensSlot::kBlurCellsW),
-                                         static_cast<uint32_t>(render::LensSlot::kBlurCellsH), 1}
-                            : VkExtent3D{static_cast<uint32_t>(uv ? slot.lensW / 2 : slot.lensW),
-                                      static_cast<uint32_t>(uv ? slot.lensH / 2 : slot.lensH), 1};
+        ii.extent = flow ? VkExtent3D{static_cast<uint32_t>(slot.flowW),
+                                      static_cast<uint32_t>(slot.flowH), 1}
+                    : cells
+                        ? VkExtent3D{static_cast<uint32_t>(render::LensSlot::kBlurCellsW),
+                                     static_cast<uint32_t>(render::LensSlot::kBlurCellsH), 1}
+                        : VkExtent3D{static_cast<uint32_t>(uv ? slot.lensW / 2 : slot.lensW),
+                                     static_cast<uint32_t>(uv ? slot.lensH / 2 : slot.lensH), 1};
         ii.mipLevels = 1;
         ii.arrayLayers = 1;
         ii.samples = VK_SAMPLE_COUNT_1_BIT;
@@ -134,8 +135,7 @@ EquirectViewportRenderer::importFor(const render::LensFrame &f, bool &lasting)
             ai.pNext = &imf;
             ai.allocationSize = slot.memSize[i];
             ai.memoryTypeIndex = type;
-            ok = fd >= 0 &&
-                 vkAllocateMemory(device, &ai, nullptr, &imp.mem[i]) == VK_SUCCESS;
+            ok = fd >= 0 && vkAllocateMemory(device, &ai, nullptr, &imp.mem[i]) == VK_SUCCESS;
             if (!ok && fd >= 0)
                 ::close(fd); // not consumed on failure
         }
@@ -205,8 +205,8 @@ void EquirectViewportRenderer::recordTextureCopy(VkCommandBuffer cmd, uint32_t s
 {
     VkImageMemoryBarrier toTransferDst{};
     toTransferDst.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    toTransferDst.oldLayout = m_textureUndefined ? VK_IMAGE_LAYOUT_UNDEFINED
-                                                 : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    toTransferDst.oldLayout =
+        m_textureUndefined ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     toTransferDst.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     toTransferDst.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     toTransferDst.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
@@ -215,16 +215,16 @@ void EquirectViewportRenderer::recordTextureCopy(VkCommandBuffer cmd, uint32_t s
     toTransferDst.srcAccessMask = m_textureUndefined ? 0 : VK_ACCESS_SHADER_READ_BIT;
     toTransferDst.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
     const VkPipelineStageFlags srcStage = m_textureUndefined
-        ? VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT
-        : VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
-    vkCmdPipelineBarrier(cmd, srcStage, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr,
-                                     0, nullptr, 1, &toTransferDst);
+                                              ? VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT
+                                              : VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    vkCmdPipelineBarrier(cmd, srcStage, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr,
+                         1, &toTransferDst);
 
     VkBufferImageCopy region{};
     region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     region.imageExtent = {m_texWidth, m_texHeight, 1};
     vkCmdCopyBufferToImage(cmd, m_stagingBuffers[stagingSlot], m_textureImage,
-                                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
 
     VkImageMemoryBarrier toShaderRead{};
     toShaderRead.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -236,9 +236,8 @@ void EquirectViewportRenderer::recordTextureCopy(VkCommandBuffer cmd, uint32_t s
     toShaderRead.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     toShaderRead.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
     toShaderRead.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                     VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0,
-                                     nullptr, 1, &toShaderRead);
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                         0, 0, nullptr, 0, nullptr, 1, &toShaderRead);
 
     m_textureUndefined = false;
 }
@@ -247,11 +246,13 @@ void EquirectViewportRenderer::recordInsetUpload(VkCommandBuffer cmd, InsetSlot 
                                                  const std::vector<uint8_t> &rgba)
 {
     const uint32_t frame = static_cast<uint32_t>(m_window->currentFrame());
-    std::memcpy(slot.stagingMap[frame], rgba.data(), std::min<size_t>(rgba.size(), size_t(slot.w) * slot.h * 4));
+    std::memcpy(slot.stagingMap[frame], rgba.data(),
+                std::min<size_t>(rgba.size(), size_t(slot.w) * slot.h * 4));
 
     VkImageMemoryBarrier toDst{};
     toDst.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    toDst.oldLayout = slot.undefined ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    toDst.oldLayout =
+        slot.undefined ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     toDst.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     toDst.srcQueueFamilyIndex = toDst.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     toDst.image = slot.img;
@@ -259,23 +260,21 @@ void EquirectViewportRenderer::recordInsetUpload(VkCommandBuffer cmd, InsetSlot 
     toDst.srcAccessMask = slot.undefined ? 0 : VK_ACCESS_SHADER_READ_BIT;
     toDst.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
     vkCmdPipelineBarrier(cmd,
-                                     slot.undefined ? VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT
-                                                    : VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-                                     VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1,
-                                     &toDst);
+                         slot.undefined ? VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT
+                                        : VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                         VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &toDst);
     VkBufferImageCopy region{};
     region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
     region.imageExtent = {slot.w, slot.h, 1};
-    vkCmdCopyBufferToImage(cmd, slot.staging[frame], slot.img,
-                                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    vkCmdCopyBufferToImage(cmd, slot.staging[frame], slot.img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                           1, &region);
     VkImageMemoryBarrier toRead = toDst;
     toRead.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     toRead.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     toRead.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
     toRead.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                     VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0,
-                                     nullptr, 1, &toRead);
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                         0, 0, nullptr, 0, nullptr, 1, &toRead);
     slot.undefined = false;
 }
 
@@ -350,10 +349,9 @@ void EquirectViewportRenderer::startNextFrame()
     attachments.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
     attachments.srcAccessMask =
         VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
-    attachments.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
-                                VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
-                                VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
-                                VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    attachments.dstAccessMask =
+        VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+        VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     vkCmdPipelineBarrier(
         commandBuffer,
         VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
@@ -386,7 +384,8 @@ void EquirectViewportRenderer::startNextFrame()
         } else {
             // Upload recorded into this frame's own command buffer, before the
             // render pass begins -- no separate submit, no wait-idle.
-            if (ensureTextureResources(static_cast<uint32_t>(width), static_cast<uint32_t>(height))) {
+            if (ensureTextureResources(static_cast<uint32_t>(width),
+                                       static_cast<uint32_t>(height))) {
                 const uint32_t slot = static_cast<uint32_t>(m_window->currentFrame());
                 std::memcpy(m_stagingMapped[slot], rgba.data(), rgba.size());
                 recordTextureCopy(commandBuffer, slot);
@@ -447,8 +446,8 @@ void EquirectViewportRenderer::startNextFrame()
                 acq[i].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
             }
             vkCmdPipelineBarrier(commandBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
-                                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr,
-                                             0, nullptr, render::LensSlot::kImages, acq);
+                                 VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0, nullptr,
+                                 render::LensSlot::kImages, acq);
             imp->acquiredFill = m_currentLens->fill;
         }
         imp->lastUsed = m_frameCounter;
@@ -565,9 +564,9 @@ void EquirectViewportRenderer::startNextFrame()
     // initResources) or the texture (no room for it, ensureTextureResources)
     // the equirect preview isn't drawn, only the surround; the view straight
     // from the fisheyes still is.
-    const bool drawPicture = imp || (m_pipeline != VK_NULL_HANDLE &&
-                                     m_descriptorSet != VK_NULL_HANDLE &&
-                                     m_textureView != VK_NULL_HANDLE);
+    const bool drawPicture =
+        imp || (m_pipeline != VK_NULL_HANDLE && m_descriptorSet != VK_NULL_HANDLE &&
+                m_textureView != VK_NULL_HANDLE);
 
     // Letterbox / pillarbox the picture to the project's output aspect: the
     // render pass clears the whole window to black, the draw covers only the
@@ -619,9 +618,13 @@ void EquirectViewportRenderer::startNextFrame()
             split.isSplit() ? pane::rects(split, outW, outH) : std::vector<pane::Rect>{};
         for (size_t i = 0; i < rects.size(); ++i) {
             const pane::Rect &r = rects[i];
-            PaneDraw d{rectX + float(r.x) / outW * rectW, rectY + float(r.y) / outH * rectH,
-                       float(r.w) / outW * rectW, float(r.h) / outH * rectH,
-                       float(r.aspect()), poses[i], view::lens(poses[i], r.aspect())};
+            PaneDraw d{rectX + float(r.x) / outW * rectW,
+                       rectY + float(r.y) / outH * rectH,
+                       float(r.w) / outW * rectW,
+                       float(r.h) / outH * rectH,
+                       float(r.aspect()),
+                       poses[i],
+                       view::lens(poses[i], r.aspect())};
             panes.push_back(d);
         }
         if (panes.empty()) {
@@ -707,8 +710,8 @@ void EquirectViewportRenderer::startNextFrame()
         const VkPipelineLayout layout = imp ? m_lensPipelineLayout : m_pipelineLayout;
         beginCanvas(panes.size() > 1 ? gapColor : VkClearColorValue{{0.0f, 0.0f, 0.0f, 0.0f}});
         const VkDescriptorSet sets[2] = {imp ? m_lensSets[frameSlot] : m_descriptorSet, lutSet};
-        vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 2,
-                                sets, 0, nullptr);
+        vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 0, 2, sets,
+                                0, nullptr);
         VkPipeline canvasBound = VK_NULL_HANDLE;
         PushConstants cpc = pc;
         for (size_t i = 0; i < panes.size(); ++i) {
@@ -739,8 +742,8 @@ void EquirectViewportRenderer::startNextFrame()
             }
             // Each pane its own label, so it's sharpened against its own
             // pixels.
-            m_effects.bind(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 2,
-                           grade.effects, outputRect, lookSet, float(i + 1));
+            m_effects.bind(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, 2, grade.effects,
+                           outputRect, lookSet, float(i + 1));
             vkCmdPushConstants(commandBuffer, layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0,
                                sizeof(PushConstants), &cpc);
             vkCmdDraw(commandBuffer, 3, 1, 0, 0);
@@ -843,12 +846,12 @@ void EquirectViewportRenderer::startNextFrame()
         vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_lensPipeline);
         const VkDescriptorSet sets[2] = {m_lensSets[frameSlot], lutSet};
         vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                            m_lensPipelineLayout, 0, 2, sets, 0, nullptr);
+                                m_lensPipelineLayout, 0, 2, sets, 0, nullptr);
     } else if (drawPicture) {
         vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline);
         const VkDescriptorSet sets[2] = {m_descriptorSet, lutSet};
-        vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                            m_pipelineLayout, 0, 2, sets, 0, nullptr);
+        vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineLayout, 0,
+                                2, sets, 0, nullptr);
     }
     vkCmdSetViewport(commandBuffer, 0, 1, &viewport);
     vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
@@ -868,8 +871,8 @@ void EquirectViewportRenderer::startNextFrame()
 
     if (effects && !viewSharpened)
         m_effects.bind(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                       imp ? m_lensPipelineLayout : m_pipelineLayout, 2, grade.effects,
-                       outputRect, lookSet);
+                       imp ? m_lensPipelineLayout : m_pipelineLayout, 2, grade.effects, outputRect,
+                       lookSet);
     for (const PaneDraw &d : panes) {
         if (!drawPicture || viewSharpened)
             break;
@@ -963,8 +966,8 @@ void EquirectViewportRenderer::startNextFrame()
         if (!draws.empty() && regionPoints(frameSlot, pts)) {
             vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_regionPipeline);
             vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                    m_regionPipelineLayout, 0, 1,
-                                    &m_regionSlots[frameSlot].set, 0, nullptr);
+                                    m_regionPipelineLayout, 0, 1, &m_regionSlots[frameSlot].set, 0,
+                                    nullptr);
             for (const RegionDraw &r : draws) {
                 vkCmdSetScissor(commandBuffer, 0, 1, &r.scissor);
                 RegionPushConstants rpc{};
@@ -989,7 +992,7 @@ void EquirectViewportRenderer::startNextFrame()
     for (size_t i = 0; i < insets.size(); ++i) {
         const auto &d = insets[i];
         if (!insetSlots[i])
-            continue; // no picture yet, or no memory for it
+            continue;            // no picture yet, or no memory for it
         if (insetSharpened[i]) { // a flat clip with a sharpen, from its result
             drawSharpened(*insetSharpened[i], d.look.opacity);
             insetBound = m_insetPipeline;
@@ -1008,13 +1011,13 @@ void EquirectViewportRenderer::startNextFrame()
         }
         const VkDescriptorSet sets[2] = {slot.set, insetLutSets[i]};
         vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                            m_insetPipelineLayout, 0, 2, sets, 0, nullptr);
+                                m_insetPipelineLayout, 0, 2, sets, 0, nullptr);
         if (insetEffects && insetBound != m_insetPipeline) {
             // Its grain changes with its picture.
             fx::Render e = d.colorGrade.effects;
             e.setFrame(uint32_t(d.frameKey));
-            m_effects.bind(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_insetPipelineLayout,
-                           2, e, outputRect, insetLookSets[i]);
+            m_effects.bind(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_insetPipelineLayout, 2,
+                           e, outputRect, insetLookSets[i]);
         }
         InsetPushConstants ipc{};
         ipc.rect[0] = float(r.x);
@@ -1032,8 +1035,8 @@ void EquirectViewportRenderer::startNextFrame()
         std::copy(d.colorGrade.adjust.begin(), d.colorGrade.adjust.end(), ipc.grade);
         render::VulkanLutStore::pushValues(d.colorGrade.hasLut() ? d.colorGrade.lut.get() : nullptr,
                                            d.colorGrade.lutMix, ipc.lut);
-        vkCmdPushConstants(commandBuffer, m_insetPipelineLayout,
-                                       VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(ipc), &ipc);
+        vkCmdPushConstants(commandBuffer, m_insetPipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0,
+                           sizeof(ipc), &ipc);
         vkCmdDraw(commandBuffer, 3, 1, 0, 0);
     }
 
@@ -1062,8 +1065,7 @@ void EquirectViewportRenderer::startNextFrame()
     float marker[4];
     EquirectViewportWindow::MarkerStyle markerStyle{};
     if (m_markerPipeline && m_window->Marker(marker, &markerStyle)) {
-        vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                      m_markerPipeline);
+        vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_markerPipeline);
         MarkerPushConstants mpc{};
         mpc.rect[0] = active.x - float(rectX) + marker[0] * active.w;
         mpc.rect[1] = active.y - float(rectY) + marker[1] * active.h;
@@ -1079,8 +1081,8 @@ void EquirectViewportRenderer::startNextFrame()
         mpc.color[1] = col[1];
         mpc.color[2] = col[2];
         mpc.color[3] = 1.0f;
-        vkCmdPushConstants(commandBuffer, m_markerPipelineLayout,
-                                       VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(mpc), &mpc);
+        vkCmdPushConstants(commandBuffer, m_markerPipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0,
+                           sizeof(mpc), &mpc);
         vkCmdDraw(commandBuffer, 3, 1, 0, 0);
     }
 

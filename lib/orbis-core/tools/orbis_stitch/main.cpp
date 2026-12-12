@@ -32,15 +32,15 @@
 
 namespace {
 
-[[noreturn]] void die(const std::string& what)
+[[noreturn]] void die(const std::string &what)
 {
     std::fprintf(stderr, "error: %s\n", what.c_str());
     std::exit(1);
 }
 
-bool writePpm(const std::string& path, const orbiscore::Image& im)
+bool writePpm(const std::string &path, const orbiscore::Image &im)
 {
-    std::FILE* f = std::fopen(path.c_str(), "wb");
+    std::FILE *f = std::fopen(path.c_str(), "wb");
     if (!f)
         return false;
     std::fprintf(f, "P6\n%d %d\n255\n", im.w, im.h);
@@ -70,7 +70,7 @@ const char kUsage[] =
 
 } // namespace
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
@@ -86,7 +86,7 @@ int main(int argc, char** argv)
     int eqWidth = 2048;
     std::string outPath = "orbis_stitch.ppm";
     std::string lensProfile;
-    std::string lens1File; // empty: both lenses are streams of `clip`
+    std::string lens1File;                  // empty: both lenses are streams of `clip`
     double seamArg[6] = {0, 0, 0, 0, 0, 0}; // --seam: deg, deg, deg, %, %, %
     int64_t seamIn = -1, seamOut = -1, offsetIn = -1, offsetOut = -1;
     int seamFrames = 8;
@@ -137,12 +137,12 @@ int main(int argc, char** argv)
             baselineM = std::atof(next().c_str());
         else if (k == "--seam") {
             const std::string v = next();
-            const int n = std::sscanf(v.c_str(), "%lf,%lf,%lf,%lf,%lf,%lf", &seamArg[0], &seamArg[1],
-                                      &seamArg[2], &seamArg[3], &seamArg[4], &seamArg[5]);
+            const int n =
+                std::sscanf(v.c_str(), "%lf,%lf,%lf,%lf,%lf,%lf", &seamArg[0], &seamArg[1],
+                            &seamArg[2], &seamArg[3], &seamArg[4], &seamArg[5]);
             if (n != 3 && n != 6)
                 die("--seam wants yaw,pitch,roll[,cu,cv,scale]");
-        }
-        else
+        } else
             die("unknown option: " + k);
     }
     if (eqWidth <= 0 || eqWidth % 2)
@@ -154,7 +154,7 @@ int main(int argc, char** argv)
     std::printf("model=%s fw=%s\n", rawCalib->model.c_str(), rawCalib->firmware.c_str());
     std::printf("Parameters: %s\n", rawCalib->parameters.c_str());
 
-    const orbiscore::InsvModel& model = orbiscore::FindInsvModel(rawCalib->model);
+    const orbiscore::InsvModel &model = orbiscore::FindInsvModel(rawCalib->model);
     // Extended MEI calibration (Insta360 Studio's model): the 56-token
     // string, else the 40-token offset_v3 (the ONE X2's). Else field 5 as
     // equidistant lenses at the model's angle (the ONE R's,
@@ -163,7 +163,8 @@ int main(int argc, char** argv)
     const auto ext = orbiscore::ReadInsvExtendedCalibrationString(clip);
     const bool mei = (ext && orbiscore::ParseExtendedCalibrationString(*ext, calib)) ||
                      orbiscore::ParseCalibrationV3String(rawCalib->offset_v3, calib);
-    if (!mei && !orbiscore::ParseParametersString(rawCalib->parameters, model.parametersFovDeg, calib))
+    if (!mei &&
+        !orbiscore::ParseParametersString(rawCalib->parameters, model.parametersFovDeg, calib))
         die("no lens calibration in the trailer");
     // fx / fy are in field 27's sensor window; the model's, or the
     // calibration frame's, when it's absent (FindInsvFocalReference).
@@ -172,7 +173,7 @@ int main(int argc, char** argv)
     if (!ref.from)
         die("no focal reference: no field 27, none known for the model, no calibration frame");
     const double focalRefW = ref.w;
-    for (orbiscore::LensCalibExt& e : calib.lensesExt)
+    for (orbiscore::LensCalibExt &e : calib.lensesExt)
         e.focalRefW = focalRefW;
     // The model's corrections to the MEI strings (InsvModel::radialModelsExchanged).
     if (mei) {
@@ -180,12 +181,13 @@ int main(int argc, char** argv)
         std::printf("extended MEI calibration: xi=%.3f fx=%.1f (lens 0), focal reference %g (%s)\n",
                     calib.lensesExt[0].xi, calib.lensesExt[0].fx, focalRefW, ref.from);
     } else {
-        std::printf("equidistant calibration (field 5, %g deg): fx=%.1f (lens 0), focal reference %g (%s)\n",
+        std::printf("equidistant calibration (field 5, %g deg): fx=%.1f (lens 0), focal reference "
+                    "%g (%s)\n",
                     model.parametersFovDeg, calib.lensesExt[0].fx, focalRefW, ref.from);
     }
 
     // How the camera holds its lenses: the model's (InsvModel::mountDeg).
-    const auto mount = [&model, mei](orbiscore::StitchParams& p) {
+    const auto mount = [&model, mei](orbiscore::StitchParams &p) {
         p.lensModel = mei ? orbiscore::LensModel::Mei : orbiscore::LensModel::ThetaPoly;
         for (int i = 0; i < 2; ++i)
             p.lensPose[i] = orbiscore::Insta360LensPose(i);
@@ -195,10 +197,11 @@ int main(int argc, char** argv)
     };
 
     // The lens-guard / dive-case profile by its field-145 name; "" = bare.
-    const orbiscore::LensProfile* bareProfile = orbiscore::FindLensProfile(*rawCalib, "bare");
-    const orbiscore::LensProfile* accProfile =
-        lensProfile.empty() || lensProfile == "bare" ? nullptr
-                                                     : orbiscore::FindLensProfile(*rawCalib, lensProfile);
+    const orbiscore::LensProfile *bareProfile = orbiscore::FindLensProfile(*rawCalib, "bare");
+    const orbiscore::LensProfile *accProfile =
+        lensProfile.empty() || lensProfile == "bare"
+            ? nullptr
+            : orbiscore::FindLensProfile(*rawCalib, lensProfile);
     const bool profileMissing = !accProfile && !lensProfile.empty() && lensProfile != "bare";
 
     orbiscore::FisheyeDemux demux;
@@ -264,8 +267,8 @@ int main(int argc, char** argv)
         profileMissing)
         die("no \"" + lensProfile + "\" lens profile in the trailer");
     params.seam = seamCorrection();
-    std::printf("lens profile: %s (fov %.0f deg)\n", lensProfile.empty() ? "bare" : lensProfile.c_str(),
-                params.fovDeg);
+    std::printf("lens profile: %s (fov %.0f deg)\n",
+                lensProfile.empty() ? "bare" : lensProfile.c_str(), params.fovDeg);
     if (!stitcher.configure(calib, lens0.w, lens0.h, params))
         die("stitcher configure failed");
     // --colour in the stitch's units: log ratios, per degree.
@@ -278,7 +281,7 @@ int main(int argc, char** argv)
         // depth, frames evenly over the range.
         constexpr int kColourFrames = 24;
         std::vector<std::unique_ptr<orbiscore::SeamCutStats>> stats;
-        std::vector<const orbiscore::SeamCutStats*> frames;
+        std::vector<const orbiscore::SeamCutStats *> frames;
         for (int k = 0; k < kColourFrames; ++k) {
             const int64_t t = orbiscore::SnapToKeyframeMs(
                 colourIn + (colourOut - colourIn) * (2 * k + 1) / (2 * kColourFrames),
@@ -319,7 +322,7 @@ int main(int argc, char** argv)
         window.add(timeMs, *costs, *cutStats);
         window.solve(timeMs, state);
         orbiscore::SeamDepthData(*costs, stitcher.baselineM(), window.tuning.depth, depthData);
-        const float* q = state.q;
+        const float *q = state.q;
         std::printf("depth seam: baseline %+.4f m, mean confidence %.2f\n",
                     2 * stitcher.lensCentre(0).x * stitcher.seamAxis().x +
                         2 * stitcher.lensCentre(0).y * stitcher.seamAxis().y +
@@ -341,7 +344,8 @@ int main(int argc, char** argv)
                 if (costs->texture[b][k0] > 6.0) {
                     int kt = 0; // the candidate nearest the solved table
                     for (int k = 1; k < orbiscore::kSeamDepthCands; ++k)
-                        if (std::fabs(orbiscore::SeamCandQ(k) - q[b]) < std::fabs(orbiscore::SeamCandQ(kt) - q[b]))
+                        if (std::fabs(orbiscore::SeamCandQ(k) - q[b]) <
+                            std::fabs(orbiscore::SeamCandQ(kt) - q[b]))
                             kt = k;
                     sum0 += costs->ncc[b][k0];
                     sumBest += costs->ncc[b][kb];
@@ -362,9 +366,8 @@ int main(int argc, char** argv)
         }
     }
 
-    orbiscore::Image eq = stitcher.renderEquirect(lens0, lens1, eqWidth,
-                                                  depthSeam ? state.q : nullptr,
-                                                  depthSeam ? &state.blend : nullptr);
+    orbiscore::Image eq = stitcher.renderEquirect(
+        lens0, lens1, eqWidth, depthSeam ? state.q : nullptr, depthSeam ? &state.blend : nullptr);
     std::printf("rendered equirect %dx%d\n", eq.w, eq.h);
 
     if (!writePpm(outPath, eq))

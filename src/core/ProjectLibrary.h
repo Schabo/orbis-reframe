@@ -17,9 +17,9 @@
 class ProjectLibrary {
 public:
     struct Entry {
-        QString path;          // the project file
-        QDateTime lastOpened;  // invalid: never opened here (found, or added)
-        QDateTime sortTime;    // lastOpened, else the file's modification time
+        QString path;         // the project file
+        QDateTime lastOpened; // invalid: never opened here (found, or added)
+        QDateTime sortTime;   // lastOpened, else the file's modification time
     };
 
     // `listFile`: where the list is kept (tests pass a temporary file).
@@ -67,13 +67,13 @@ private:
 // a source's presence is checked on disk).
 struct ProjectSummary {
     QString path;
-    QString name;            // the file name without .orp
+    QString name; // the file name without .orp
     bool fileMissing = false;
-    QString error;           // the file exists but can't be read
-    int clipCount = 0;       // clips on the main track
-    qint64 durationMs = 0;   // the main track's length
-    int missingMedia = 0;    // source files (any track) not found
-    QString firstClip;       // the main track's first source, for the thumbnail
+    QString error;              // the file exists but can't be read
+    int clipCount = 0;          // clips on the main track
+    qint64 durationMs = 0;      // the main track's length
+    int missingMedia = 0;       // source files (any track) not found
+    QString firstClip;          // the main track's first source, for the thumbnail
     bool firstClipFlat = false; // ... a flat video (ClipItem::flat), not an .insv
 
     // Reads `path`. Safe to call from a worker thread.

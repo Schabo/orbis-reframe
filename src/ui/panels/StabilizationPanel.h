@@ -33,7 +33,13 @@ class StabilizationPanel : public SettingsPanel {
     Q_OBJECT
 
 public:
-    enum class Mode { Off, LeanFollow, HorizonLock, Custom, DirectionLock };
+    enum class Mode {
+        Off,
+        LeanFollow,
+        HorizonLock,
+        Custom,
+        DirectionLock
+    };
 
     explicit StabilizationPanel(QWidget *parent = nullptr);
 
@@ -75,11 +81,11 @@ private:
     void updateModeVisibility();
 
     QComboBox *m_mode = nullptr;
-    QWidget *m_leanRow = nullptr; // shown only for Lean follow
-    QSlider *m_leanStrength = nullptr;    // 0..100 %, maps to the shared window
+    QWidget *m_leanRow = nullptr;      // shown only for Lean follow
+    QSlider *m_leanStrength = nullptr; // 0..100 %, maps to the shared window
     QLabel *m_leanStrengthValue = nullptr;
-    QWidget *m_horizonRow = nullptr; // shown only for Horizon Lock
-    QSlider *m_horizonAmount = nullptr;   // 0..100 %, maps to horizonLockAmount
+    QWidget *m_horizonRow = nullptr;    // shown only for Horizon Lock
+    QSlider *m_horizonAmount = nullptr; // 0..100 %, maps to horizonLockAmount
     QLabel *m_horizonAmountValue = nullptr;
     QWidget *m_horizonSmoothRow = nullptr; // shown only for Horizon Lock
     QSlider *m_horizonSmooth = nullptr;    // 0..100 %, maps to the heading window
@@ -90,12 +96,12 @@ private:
     QDoubleSpinBox *m_lockAmount = nullptr;
     QDoubleSpinBox *m_pitchOffset = nullptr;
     QDoubleSpinBox *m_rollOffset = nullptr;
-    QCheckBox *m_autoLevel = nullptr; // Custom: StabConfig::autoLevel
+    QCheckBox *m_autoLevel = nullptr;           // Custom: StabConfig::autoLevel
     QCheckBox *m_customLockDirection = nullptr; // Custom: StabConfig::lockDirection
-    QString m_lockDirectionTip; // its own tooltip, while setNoHeading's reason shows
+    QString m_lockDirectionTip;        // its own tooltip, while setNoHeading's reason shows
     QWidget *m_directionRow = nullptr; // Direction lock, or Custom holding a direction
     QLabel *m_directionStatus = nullptr;
-    float m_directionSec = 0.0f; // the shown clip's StabConfig::directionSec, passed back
+    float m_directionSec = 0.0f;     // the shown clip's StabConfig::directionSec, passed back
     QWidget *m_customRows = nullptr; // shown only for Custom
     QWidget *m_accelLpRow = nullptr; // accel low-pass; shown for Horizon lock / Custom
     QDoubleSpinBox *m_accelLowPass = nullptr; // accel fusion low-pass cutoff, Hz (0 = off)

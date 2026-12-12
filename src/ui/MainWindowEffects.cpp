@@ -38,7 +38,7 @@ void MainWindow::connectEffects()
                     return;
                 if (c->flat)
                     pushInsetsToController(); // its picture is a layer, graded there
-                if (id == m_clipId) // on screen
+                if (id == m_clipId)           // on screen
                     applyColorGrade(*c);
                 if (id == editClipId()) // in the panel
                     syncEffectsPanel(*c);
@@ -80,7 +80,8 @@ void MainWindow::syncEffectsPanel(const ClipItem &clip)
     std::string why;
     clip.renderGrade(nullptr, &why);
     m_clipEffectsPanel->setLookProblem(
-        why.empty() ? QString() : tr("The look isn't applied: %1.").arg(QString::fromStdString(why)));
+        why.empty() ? QString()
+                    : tr("The look isn't applied: %1.").arg(QString::fromStdString(why)));
 }
 
 QStringList MainWindow::availableLooks() const

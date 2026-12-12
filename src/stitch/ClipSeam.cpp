@@ -13,10 +13,9 @@ namespace {
 constexpr int kSeamFrames = 8;
 } // namespace
 
-ClipSeamResult MeasureClipSeam(const std::string& clipPath, int64_t trimInMs, int64_t trimOutMs,
+ClipSeamResult MeasureClipSeam(const std::string &clipPath, int64_t trimInMs, int64_t trimOutMs,
                                PreviewStitchConfig::LensGuard lensGuard,
-                               const LensCalibration* calibration,
-                               const std::atomic<bool>* cancel)
+                               const LensCalibration *calibration, const std::atomic<bool> *cancel)
 {
     ClipSeamResult out;
     const auto fail = [&out](MeasureFailure why, std::string message) {
@@ -58,11 +57,11 @@ ClipSeamResult MeasureClipSeam(const std::string& clipPath, int64_t trimInMs, in
     }
     if (frames.empty())
         return fail(MeasureFailure::Unreadable, "no frame decoded: " + err);
-    static_cast<orbiscore::SeamAlignmentResult&>(out) =
+    static_cast<orbiscore::SeamAlignmentResult &>(out) =
         orbiscore::EstimateSeamAlignment(calib, params, w, h, frames, cancel);
     if (!out.ok)
-        out.failure = cancel && cancel->load() ? MeasureFailure::Cancelled
-                                               : MeasureFailure::TooLittleDetail;
+        out.failure =
+            cancel && cancel->load() ? MeasureFailure::Cancelled : MeasureFailure::TooLittleDetail;
     return out;
 }
 

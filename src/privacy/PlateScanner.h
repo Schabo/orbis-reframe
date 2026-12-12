@@ -72,8 +72,8 @@ struct ScanParams {
     int minHits = 3; // tracks with fewer detections are dropped
     double dilateW = 1.3, dilateH = 1.5;
     // Quad tracker.
-    int quadMax = 90;      // frames a quad may run past its last detection
-    double quadNcc = 0.5;  // verification threshold
+    int quadMax = 90;     // frames a quad may run past its last detection
+    double quadNcc = 0.5; // verification threshold
     int quadMaxUnverified = 6, quadHold = 5;
 };
 
@@ -91,7 +91,7 @@ struct FollowParams {
     double platePx = 25.0;
     double minTileFovDeg = 6.0, maxTileFovDeg = 70.0;
     int maxWithoutDetection = 300; // quad-tracked frames in a row (vs the scan's 90)
-    int hold = 10; // frames held where it was lost, still looking for it there
+    int hold = 10;                 // frames held where it was lost, still looking for it there
 };
 
 struct FollowResult {
@@ -106,7 +106,7 @@ struct FollowResult {
 // build, the source tree's) models/plates -- core::paths::modelDir.
 std::string defaultModelParam();
 // The .param and its .bin are there and not empty.
-bool modelAvailable(const std::string& param);
+bool modelAvailable(const std::string &param);
 
 // A view of the frame, in the levelled frame: centred at lon / lat (deg; lon
 // 0 = forward, + right; lat + up), hfovDeg wide, no roll, rendered w x h at
@@ -124,26 +124,26 @@ public:
     // (row-major 3x3, levelled direction -> the stitch's sphere direction:
     // orbiscore::GyroStabilizer::correctionMatrix in Horizon lock). False at the
     // end (err empty) or on error.
-    virtual bool next(int64_t& tMs, float level[9], std::string& err) = 0;
+    virtual bool next(int64_t &tMs, float level[9], std::string &err) = 0;
     // `views` of the current frame into a canvasW x canvasH RGBA8 canvas
     // (the rest grey, 114). As often as wanted until the next next() /
     // release().
-    virtual bool render(int canvasW, int canvasH, const std::vector<ScanView>& views,
-                        std::vector<uint8_t>& rgba, std::string& err) = 0;
+    virtual bool render(int canvasW, int canvasH, const std::vector<ScanView> &views,
+                        std::vector<uint8_t> &rgba, std::string &err) = 0;
     // Done with the current frame (it may be let go).
-    virtual void release() {}
+    virtual void release() { }
 };
 
 class PlateScanner {
 public:
     PlateScanner();
     ~PlateScanner();
-    PlateScanner(const PlateScanner&) = delete;
-    PlateScanner& operator=(const PlateScanner&) = delete;
+    PlateScanner(const PlateScanner &) = delete;
+    PlateScanner &operator=(const PlateScanner &) = delete;
 
     // Loads the model and runs it once on a blank mosaic. False (+ err) when
     // it can't be loaded or that run fails.
-    bool init(const ScanParams& params, std::string& err);
+    bool init(const ScanParams &params, std::string &err);
     // "Vulkan: <device>" or "CPU", after init.
     std::string device() const;
 
@@ -151,8 +151,8 @@ public:
     // (optional) gets each settled frame's time. False (+ err) on a source
     // error or when the detector fails on a frame (err names it and the
     // frame's time); what was scanned before is kept either way.
-    bool run(FrameSource& src, const std::atomic<bool>* stop,
-             const std::function<void(int64_t tMs)>& progress, std::string& err);
+    bool run(FrameSource &src, const std::atomic<bool> *stop,
+             const std::function<void(int64_t tMs)> &progress, std::string &err);
 
     // Tracks -> regions per frame, sphere frame. `fps` is the clip's.
     PlateScan finish(double fps);
@@ -163,9 +163,10 @@ public:
     // gets each frame's time and whether the detector found the plate on it.
     // False (+ err) on a source error before the first frame, or when the
     // detector fails on any frame. Independent of run() / finish().
-    bool follow(FrameSource& src, const orbiscore::BlurQuad& seed, const FollowParams& fp,
-                const std::atomic<bool>* stop, const std::function<void(int64_t tMs, bool detected)>& progress,
-                FollowResult& out, std::string& err);
+    bool follow(FrameSource &src, const orbiscore::BlurQuad &seed, const FollowParams &fp,
+                const std::atomic<bool> *stop,
+                const std::function<void(int64_t tMs, bool detected)> &progress, FollowResult &out,
+                std::string &err);
 
     struct Stats {
         int frames = 0;
@@ -177,7 +178,7 @@ public:
         double quadMs = 0;   //   quad steps + anchors
         double wallMs = 0;
     };
-    const Stats& stats() const;
+    const Stats &stats() const;
 
     // Tests: from the `fromInference`-th detector run on (0 = init's
     // warm-up), the model's head `head` (0..2) fails as an ncnn error would.

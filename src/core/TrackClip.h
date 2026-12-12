@@ -79,7 +79,7 @@ struct TrackClip {
     // the default one (orbiscore::AudioDemux::open's convention).
     int stream = -1;
 
-    qint64 startMs = 0; // timeline position of the clip's first sample
+    qint64 startMs = 0;  // timeline position of the clip's first sample
     qint64 trimInMs = 0; // source time
     qint64 trimOutMs = 0;
     // Playback speed, pitch kept (as ClipItem::speed). Always 1 for a music
@@ -88,8 +88,8 @@ struct TrackClip {
     double speed = 1.0;
 
     // Linked to a main-track video clip (each of its streams, put on the
-    // stream tracks when the clip is added), or to an overlay clip (set when its sound is put on an audio track). Then
-    // it follows that clip: `speed` is the clip's, and `startMs` is derived --
+    // stream tracks when the clip is added), or to an overlay clip (set when its sound is put on an
+    // audio track). Then it follows that clip: `speed` is the clip's, and `startMs` is derived --
     // the clip's timeline start, plus where `trimInMs` falls in the clip's
     // source range, plus `syncOffsetMs` (set when linking, from where the clip
     // was: a linked clip can't be moved in time itself). Trimming the clip
@@ -129,7 +129,8 @@ struct TrackClip {
 
     double aspect() const
     {
-        return sourceWidth > 0 && sourceHeight > 0 ? double(sourceWidth) / sourceHeight : 16.0 / 9.0;
+        return sourceWidth > 0 && sourceHeight > 0 ? double(sourceWidth) / sourceHeight
+                                                   : 16.0 / 9.0;
     }
     // The look at source time `sourceMs`, before the fades.
     inset::Look lookAt(qint64 sourceMs) const
@@ -137,12 +138,12 @@ struct TrackClip {
         return insetKeys.isEmpty() ? look : insetKeys.sample(sourceMs);
     }
 
-    qint64 timelineDurationMs() const
-    {
-        return std::llround((trimOutMs - trimInMs) / speed);
-    }
+    qint64 timelineDurationMs() const { return std::llround((trimOutMs - trimInMs) / speed); }
     qint64 endMs() const { return startMs + timelineDurationMs(); }
-    qint64 sourceAtLocalMs(qint64 localMs) const { return trimInMs + std::llround(localMs * speed); }
+    qint64 sourceAtLocalMs(qint64 localMs) const
+    {
+        return trimInMs + std::llround(localMs * speed);
+    }
 
     // The whole source, trims reset, fades cleared.
     void resetToFullSource();
@@ -173,22 +174,34 @@ private:
 // insets over the output, followed by its own audio track while it has one.
 // Among overlay tracks the first is the top row and draws on top.
 struct Track {
-    enum class Kind { Audio, Video };
+    enum class Kind {
+        Audio,
+        Video
+    };
     // What an audio track holds. The main video's sound is on the stream
     // tracks, right under it -- one per kind of .insv audio stream, named by
     // what it is rather than by its order in the file; an overlay's sound is
     // on its overlay track's audio track (`ownerTrackId`); a Free track holds
     // anything (music, voice-over, an unlinked mic).
-    enum class Role { Free, CameraMic, ExternalMic, OverlayAudio };
-    enum class Group { Main, Audio, Overlay };
+    enum class Role {
+        Free,
+        CameraMic,
+        ExternalMic,
+        OverlayAudio
+    };
+    enum class Group {
+        Main,
+        Audio,
+        Overlay
+    };
 
     int id = 0; // unique among the tracks
     Kind kind = Kind::Audio;
     Role role = Role::Free; // audio tracks only
     int ownerTrackId = 0;   // OverlayAudio: the overlay track it belongs to
     QString name;
-    double gainDb = 0.0; // on top of each clip's own level
-    bool muted = false;  // a muted video track is hidden
+    double gainDb = 0.0;    // on top of each clip's own level
+    bool muted = false;     // a muted video track is hidden
     QList<TrackClip> clips; // kept sorted by startMs
 
     Group group() const
@@ -213,7 +226,8 @@ struct Track {
 
     void sortClips()
     {
-        std::stable_sort(clips.begin(), clips.end(),
-                         [](const TrackClip &a, const TrackClip &b) { return a.startMs < b.startMs; });
+        std::stable_sort(clips.begin(), clips.end(), [](const TrackClip &a, const TrackClip &b) {
+            return a.startMs < b.startMs;
+        });
     }
 };

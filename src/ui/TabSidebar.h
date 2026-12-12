@@ -21,7 +21,10 @@ class TabSidebar : public QWidget {
     Q_OBJECT
 
 public:
-    enum class Side { Left, Right };
+    enum class Side {
+        Left,
+        Right
+    };
 
     TabSidebar(Side side, const QString &objectName, QWidget *parent = nullptr);
 

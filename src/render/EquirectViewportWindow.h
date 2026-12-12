@@ -77,9 +77,8 @@ public:
     // (full detail; look-around re-renders the resident pair). Thread-safe,
     // like SetFrame(); whichever of the two was called last wins. `stab` as
     // for SetFrame(). Only valid while LensFramesSupported().
-    void SetLensFrame(std::shared_ptr<const render::LensFrame> frame,
-                      const float stab[9] = nullptr, std::vector<RegionOutline> outlines = {},
-                      const FrameView &view = {});
+    void SetLensFrame(std::shared_ptr<const render::LensFrame> frame, const float stab[9] = nullptr,
+                      std::vector<RegionOutline> outlines = {}, const FrameView &view = {});
     // The viewport can't draw: QVulkanWindow couldn't create its device or
     // build its swapchain -- with a GPU present, most often because the
     // graphics memory is full. QVulkanWindow doesn't try again after that,
@@ -120,15 +119,15 @@ public:
     // when its frameKey changes.
     struct InsetDraw {
         int clipId = 0;
-        uint64_t frameKey = 0; // new for every decoded picture
+        uint64_t frameKey = 0;                            // new for every decoded picture
         std::shared_ptr<const std::vector<uint8_t>> rgba; // width * height * 4
         int width = 0;
         int height = 0;
         inset::Look look; // fades applied to the opacity
         inset::Frame frame;
         double aspect = 16.0 / 9.0; // the video's display aspect (sizes the rect)
-        color::Grade colorGrade; // ColorGrade::render(); a flat main clip's
-        bool locked = false; // a flat main clip: fills its place, can't be picked or dragged
+        color::Grade colorGrade;    // ColorGrade::render(); a flat main clip's
+        bool locked = false;        // a flat main clip: fills its place, can't be picked or dragged
         // Where it's drawn (look's centre) less where the clip says it is: a
         // title pinned by its left or right edge (title::drawnLook), a clip
         // sliding in or out (inset::moved). A drag reports the clip's
@@ -164,8 +163,8 @@ public:
     // Split screen: the picture in panes (PaneLayout.h), each with its own
     // view. The window's pose (Pose(), SetPose, a drag) is the
     // *active* pane's -- the one the user steers; `poses` are every pane's
-    // (by pane), of which the active one's is ignored. Thread-safe; also set with a presented frame (FrameView).
-    // Single = one picture, as before.
+    // (by pane), of which the active one's is ignored. Thread-safe; also set with a presented frame
+    // (FrameView). Single = one picture, as before.
     void SetPanes(const pane::Split &split, const view::Pose poses[pane::kMaxPanes]);
     pane::Split Split() const;
     // The pane the window's pose steers: a click on another pane, or
@@ -233,7 +232,11 @@ public:
     bool BoxSelectMode() const { return m_boxSelect; }
     // How the marker is drawn: the box being drawn, a subject being tracked,
     // a subject lost.
-    enum class MarkerStyle { Select, Tracking, Lost };
+    enum class MarkerStyle {
+        Select,
+        Tracking,
+        Lost
+    };
     void SetMarker(const QRectF &fractions, MarkerStyle style = MarkerStyle::Select);
     void ClearMarker();
     // The marker as output-rect fractions {x, y, w, h}; false when none.
@@ -353,7 +356,8 @@ private:
     view::Pose m_pose;
     // Row-major 3x3, identity by default (no stabilization).
     float m_stab[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
-    float m_pendingStab[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1}; // with the pending frame, guarded by m_frameMutex
+    float m_pendingStab[9] = {1, 0, 0, 0, 1,
+                              0, 0, 0, 1}; // with the pending frame, guarded by m_frameMutex
     bool m_pendingHasStab = false;
     std::vector<RegionOutline> m_pendingOutlines; // with the pending frame, guarded by m_frameMutex
     std::vector<RegionOutline> m_outlines;        // the shown frame's; renderer thread
@@ -361,7 +365,7 @@ private:
     color::Grade m_colorGrade; // guarded by m_gradeMutex
     float m_surround[3] = {0, 0, 0};
     float m_markerColors[3][3] = {{1.0f, 0.8f, 0.1f}, {0.2f, 0.9f, 0.3f}, {1.0f, 0.25f, 0.2f}};
-    float m_outputAspect = 16.0f / 9.0f;   // project output width / height
+    float m_outputAspect = 16.0f / 9.0f;    // project output width / height
     int m_outputW = 1920, m_outputH = 1080; // SetOutputSize
 
     // Split screen (SetPanes), guarded by m_paneMutex; the active pane is
@@ -397,7 +401,7 @@ private:
     MarkerStyle m_markerStyle = MarkerStyle::Select;
     bool m_pendingHasOverlay = false; // with the pending frame, guarded by m_frameMutex
     FrameOverlay m_pendingOverlay;
-    FrameView m_pendingView; // with the pending frame, guarded by m_frameMutex
-    bool m_insetsHeld = false;          // RenderInsets, guarded by m_insetMutex
+    FrameView m_pendingView;               // with the pending frame, guarded by m_frameMutex
+    bool m_insetsHeld = false;             // RenderInsets, guarded by m_insetMutex
     std::vector<InsetDraw> m_renderInsets; // ... and what it drew last
 };

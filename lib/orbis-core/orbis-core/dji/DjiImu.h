@@ -13,7 +13,7 @@ namespace orbiscore {
 // The sensor's readout, seconds: DJI's line time over all its lines (the
 // stream is the whole frame scaled), 9.4 ms on the Avata 360 at 100 fps,
 // 16.2 ms in its 24-60 fps modes; 0 when the file doesn't say.
-double DjiReadoutSec(const DjiClipMeta& meta);
+double DjiReadoutSec(const DjiClipMeta &meta);
 
 // The camera's fused attitude as an orientation track: 4 kHz on the Avata
 // 360, the only motion its files record (no raw gyro, docs/formats/dji-360.md
@@ -28,8 +28,8 @@ double DjiReadoutSec(const DjiClipMeta& meta);
 // five at 30 and 60 fps, against 8.1). `frames` are every sample's frame
 // metadata, the video at `fps`; the orientation is mapped to the sphere by
 // `model`'s IMU axes. nullopt with fewer than two batches.
-std::optional<ImuTrack> MakeDjiAttitudeTrack(const std::vector<DjiFrameMeta>& frames,
-                                             const DjiClipMeta& meta, const DjiModel& model,
+std::optional<ImuTrack> MakeDjiAttitudeTrack(const std::vector<DjiFrameMeta> &frames,
+                                             const DjiClipMeta &meta, const DjiModel &model,
                                              double fps);
 
 } // namespace orbiscore

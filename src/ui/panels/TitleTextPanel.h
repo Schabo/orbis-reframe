@@ -50,7 +50,7 @@ private:
 
     QPlainTextEdit *m_text = nullptr;
     QPushButton *m_insert = nullptr;
-    QComboBox *m_hours = nullptr; // title::Hours order
+    QComboBox *m_hours = nullptr;        // title::Hours order
     QComboBox *m_speedUnit = nullptr;    // title::SpeedUnit order
     QComboBox *m_altitudeUnit = nullptr; // title::AltitudeUnit order
     // Show the hours row while the text has a time field, a unit's while
@@ -64,7 +64,7 @@ private:
     QPushButton *m_color = nullptr;
     QWidget *m_alignRow = nullptr;
     QPushButton *m_align[3] = {}; // title::Align order
-    title::Style m_style; // as last set
+    title::Style m_style;         // as last set
     uint32_t m_rgb = 0xffffff;
     bool m_updating = false;
 };

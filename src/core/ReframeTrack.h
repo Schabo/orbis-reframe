@@ -75,8 +75,8 @@ public:
 
     // Pose at timeMs: the first key's pose at or before the first key, the last
     // key's pose at or after the last, otherwise interpolated between the two
-    // bracketing keys, eased by the earlier one's ease. Returns a default pose if the track is empty (callers are
-    // expected to check isEmpty() and free-look instead).
+    // bracketing keys, eased by the earlier one's ease. Returns a default pose if the track is
+    // empty (callers are expected to check isEmpty() and free-look instead).
     ReframePose sample(qint64 timeMs) const;
 
 private:

@@ -18,16 +18,16 @@ namespace {
 // get_format: take AV_PIX_FMT_VULKAN and build a hw_frames_ctx that keeps the
 // NV12 image as a single 2-plane image (default) with SAMPLED usage, so the
 // compute stitch can sample it through a ycbcr-conversion sampler.
-enum AVPixelFormat pickVulkan(AVCodecContext* ctx, const enum AVPixelFormat* fmts)
+enum AVPixelFormat pickVulkan(AVCodecContext *ctx, const enum AVPixelFormat *fmts)
 {
-    for (const enum AVPixelFormat* p = fmts; *p != AV_PIX_FMT_NONE; ++p) {
+    for (const enum AVPixelFormat *p = fmts; *p != AV_PIX_FMT_NONE; ++p) {
         if (*p != AV_PIX_FMT_VULKAN)
             continue;
         if (avcodec_get_hw_frames_parameters(ctx, ctx->hw_device_ctx, AV_PIX_FMT_VULKAN,
                                              &ctx->hw_frames_ctx) < 0)
             return AV_PIX_FMT_NONE;
-        auto* fc = reinterpret_cast<AVHWFramesContext*>(ctx->hw_frames_ctx->data);
-        auto* vfc = reinterpret_cast<AVVulkanFramesContext*>(fc->hwctx);
+        auto *fc = reinterpret_cast<AVHWFramesContext *>(ctx->hw_frames_ctx->data);
+        auto *vfc = reinterpret_cast<AVVulkanFramesContext *>(fc->hwctx);
         vfc->usage = static_cast<VkImageUsageFlagBits>(vfc->usage | VK_IMAGE_USAGE_SAMPLED_BIT);
         if (av_hwframe_ctx_init(ctx->hw_frames_ctx) < 0)
             return AV_PIX_FMT_NONE;
@@ -55,7 +55,7 @@ namespace {
 // llvmpipe, other vendors' or older GPUs / drivers), so check up front and let
 // the caller fall back to CPU decode.
 // AV_CODEC_ID_NONE asks whether the device decodes any video at all.
-bool CanDecode(const AVBufferRef* hwDevice, AVCodecID codec)
+bool CanDecode(const AVBufferRef *hwDevice, AVCodecID codec)
 {
     VkVideoCodecOperationFlagsKHR op = 0;
     switch (codec) {
@@ -74,8 +74,8 @@ bool CanDecode(const AVBufferRef* hwDevice, AVCodecID codec)
     default:
         return false;
     }
-    const auto* dctx = reinterpret_cast<const AVHWDeviceContext*>(hwDevice->data);
-    const auto* vk = static_cast<const AVVulkanDeviceContext*>(dctx->hwctx);
+    const auto *dctx = reinterpret_cast<const AVHWDeviceContext *>(hwDevice->data);
+    const auto *vk = static_cast<const AVVulkanDeviceContext *>(dctx->hwctx);
     for (int i = 0; i < vk->nb_qf; ++i)
         if ((vk->qf[i].flags & VK_QUEUE_VIDEO_DECODE_BIT_KHR) && (vk->qf[i].video_caps & op))
             return true;
@@ -83,7 +83,7 @@ bool CanDecode(const AVBufferRef* hwDevice, AVCodecID codec)
 }
 
 // The name people know a codec by, for messages.
-std::string CodecName(AVCodecID codec, const AVCodec* dec)
+std::string CodecName(AVCodecID codec, const AVCodec *dec)
 {
     switch (codec) {
     case AV_CODEC_ID_HEVC:
@@ -99,42 +99,42 @@ std::string CodecName(AVCodecID codec, const AVCodec* dec)
 
 } // namespace
 
-bool VulkanVideoDecoder::open(AVBufferRef* hwDevice, const std::string& path, std::string& err)
+bool VulkanVideoDecoder::open(AVBufferRef *hwDevice, const std::string &path, std::string &err)
 {
     return open(
         hwDevice,
-        [this, &path](const LensDemuxer::DecoderSetup& setup, std::string& e) {
+        [this, &path](const LensDemuxer::DecoderSetup &setup, std::string &e) {
             return m_demux.open(path, setup, e);
         },
         err);
 }
 
-bool VulkanVideoDecoder::open(AVBufferRef* hwDevice, const std::vector<LensSource>& lenses,
-                              std::string& err)
+bool VulkanVideoDecoder::open(AVBufferRef *hwDevice, const std::vector<LensSource> &lenses,
+                              std::string &err)
 {
     return open(
         hwDevice,
-        [this, &lenses](const LensDemuxer::DecoderSetup& setup, std::string& e) {
+        [this, &lenses](const LensDemuxer::DecoderSetup &setup, std::string &e) {
             return m_demux.open(lenses, setup, e);
         },
         err);
 }
 
-bool VulkanVideoDecoder::open(AVBufferRef* hwDevice, const std::vector<ClipPart>& parts,
-                              std::string& err)
+bool VulkanVideoDecoder::open(AVBufferRef *hwDevice, const std::vector<ClipPart> &parts,
+                              std::string &err)
 {
     return open(
         hwDevice,
-        [this, &parts](const LensDemuxer::DecoderSetup& setup, std::string& e) {
+        [this, &parts](const LensDemuxer::DecoderSetup &setup, std::string &e) {
             return m_demux.open(parts, setup, e);
         },
         err);
 }
 
 bool VulkanVideoDecoder::open(
-    AVBufferRef* hwDevice,
-    const std::function<bool(const LensDemuxer::DecoderSetup&, std::string&)>& openDemux,
-    std::string& err)
+    AVBufferRef *hwDevice,
+    const std::function<bool(const LensDemuxer::DecoderSetup &, std::string &)> &openDemux,
+    std::string &err)
 {
     close();
     m_unsupported = false;
@@ -145,7 +145,7 @@ bool VulkanVideoDecoder::open(
         err = "no Vulkan hw device (no driver support, or the graphics memory is full)";
         return false;
     }
-    if (reinterpret_cast<const AVHWDeviceContext*>(hwDevice->data)->type !=
+    if (reinterpret_cast<const AVHWDeviceContext *>(hwDevice->data)->type !=
         AV_HWDEVICE_TYPE_VULKAN) {
         err = "the hw device given isn't a Vulkan one";
         return false;
@@ -155,12 +155,12 @@ bool VulkanVideoDecoder::open(
         err = "out of memory";
         return false;
     }
-    AVBufferRef* hw = m_hwDevice;
+    AVBufferRef *hw = m_hwDevice;
     bool unsupported = false;
     std::string unsupportedCodec;
     const bool ok = openDemux(
-        [hw, &unsupported, &unsupportedCodec](const AVStream* st, const AVCodec* dec,
-                                              AVCodecContext* ctx, std::string& e) {
+        [hw, &unsupported, &unsupportedCodec](const AVStream *st, const AVCodec *dec,
+                                              AVCodecContext *ctx, std::string &e) {
             if (!CanDecode(hw, st->codecpar->codec_id)) {
                 unsupported = true;
                 if (CanDecode(hw, AV_CODEC_ID_NONE))
@@ -191,7 +191,7 @@ bool VulkanVideoDecoder::open(
     // that isn't on the GPU.
     for (int l = 0; l < 2; ++l) {
         std::string e;
-        const AVFrame* f = m_demux.peekFrame(l, &e);
+        const AVFrame *f = m_demux.peekFrame(l, &e);
         if (f && f->hw_frames_ctx)
             continue;
         err = "the Vulkan video decoder didn't start on lens " + std::to_string(l) +
@@ -204,12 +204,12 @@ bool VulkanVideoDecoder::open(
     return true;
 }
 
-void VulkanVideoDecoder::deviceHandles(VkInstance& inst, VkPhysicalDevice& phys, VkDevice& dev,
-                                       uint32_t& computeQueueFamily,
-                                       VkDeviceQueueCreateFlags& queueFlags) const
+void VulkanVideoDecoder::deviceHandles(VkInstance &inst, VkPhysicalDevice &phys, VkDevice &dev,
+                                       uint32_t &computeQueueFamily,
+                                       VkDeviceQueueCreateFlags &queueFlags) const
 {
-    auto* dctx = reinterpret_cast<AVHWDeviceContext*>(m_hwDevice->data);
-    auto* vk = reinterpret_cast<AVVulkanDeviceContext*>(dctx->hwctx);
+    auto *dctx = reinterpret_cast<AVHWDeviceContext *>(m_hwDevice->data);
+    auto *vk = reinterpret_cast<AVVulkanDeviceContext *>(dctx->hwctx);
     inst = vk->inst;
     phys = vk->phys_dev;
     dev = vk->act_dev;
@@ -237,16 +237,17 @@ VkFormat VulkanVideoDecoder::frameFormat()
 {
     VkFormat fmt[2] = {VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED};
     for (int l = 0; l < 2; ++l) {
-        const AVFrame* f = m_demux.peekFrame(l);
+        const AVFrame *f = m_demux.peekFrame(l);
         if (!f || !f->hw_frames_ctx)
             return VK_FORMAT_UNDEFINED;
-        auto* fc = reinterpret_cast<AVHWFramesContext*>(f->hw_frames_ctx->data);
-        fmt[l] = reinterpret_cast<AVVulkanFramesContext*>(fc->hwctx)->format[0];
+        auto *fc = reinterpret_cast<AVHWFramesContext *>(f->hw_frames_ctx->data);
+        fmt[l] = reinterpret_cast<AVVulkanFramesContext *>(fc->hwctx)->format[0];
     }
     return fmt[0] == fmt[1] ? fmt[0] : VK_FORMAT_UNDEFINED;
 }
 
-void VulkanVideoDecoder::keyframesAroundMs(int64_t timestampMs, int64_t& before, int64_t& after) const
+void VulkanVideoDecoder::keyframesAroundMs(int64_t timestampMs, int64_t &before,
+                                           int64_t &after) const
 {
     m_demux.keyframesAroundMs(timestampMs, before, after);
 }
@@ -256,27 +257,27 @@ int64_t VulkanVideoDecoder::nearestKeyframeMs(int64_t timestampMs) const
     return m_demux.nearestKeyframeMs(timestampMs);
 }
 
-bool VulkanVideoDecoder::seekTo(int64_t timestampMs, std::string& err)
+bool VulkanVideoDecoder::seekTo(int64_t timestampMs, std::string &err)
 {
     return m_demux.seekTo(timestampMs, err);
 }
 
-bool VulkanVideoDecoder::seekToUs(int64_t fromUs, std::string& err)
+bool VulkanVideoDecoder::seekToUs(int64_t fromUs, std::string &err)
 {
     return m_demux.seekToUs(fromUs, err);
 }
 
-bool VulkanVideoDecoder::readNextPair(AVFrame*& out0, AVFrame*& out1, FramePts* pts,
-                                      std::string& err)
+bool VulkanVideoDecoder::readNextPair(AVFrame *&out0, AVFrame *&out1, FramePts *pts,
+                                      std::string &err)
 {
     return m_demux.readNextPair(out0, out1, pts, err);
 }
 
-void VulkanVideoDecoder::lockFrame(AVFrame* f, VulkanLensFrame& lf)
+void VulkanVideoDecoder::lockFrame(AVFrame *f, VulkanLensFrame &lf)
 {
-    auto* fc = reinterpret_cast<AVHWFramesContext*>(f->hw_frames_ctx->data);
-    auto* vfc = reinterpret_cast<AVVulkanFramesContext*>(fc->hwctx);
-    auto* vkf = reinterpret_cast<AVVkFrame*>(f->data[0]);
+    auto *fc = reinterpret_cast<AVHWFramesContext *>(f->hw_frames_ctx->data);
+    auto *vfc = reinterpret_cast<AVVulkanFramesContext *>(fc->hwctx);
+    auto *vkf = reinterpret_cast<AVVkFrame *>(f->data[0]);
     if (vfc->lock_frame)
         vfc->lock_frame(fc, vkf);
     lf.image = vkf->img[0];
@@ -290,11 +291,11 @@ void VulkanVideoDecoder::lockFrame(AVFrame* f, VulkanLensFrame& lf)
     lf.usage = vfc->usage;
 }
 
-void VulkanVideoDecoder::unlockFrame(AVFrame* f, const VulkanLensFrameResult& r)
+void VulkanVideoDecoder::unlockFrame(AVFrame *f, const VulkanLensFrameResult &r)
 {
-    auto* fc = reinterpret_cast<AVHWFramesContext*>(f->hw_frames_ctx->data);
-    auto* vfc = reinterpret_cast<AVVulkanFramesContext*>(fc->hwctx);
-    auto* vkf = reinterpret_cast<AVVkFrame*>(f->data[0]);
+    auto *fc = reinterpret_cast<AVHWFramesContext *>(f->hw_frames_ctx->data);
+    auto *vfc = reinterpret_cast<AVVulkanFramesContext *>(fc->hwctx);
+    auto *vkf = reinterpret_cast<AVVkFrame *>(f->data[0]);
     vkf->sem_value[0] = r.semSignalValue;
     vkf->layout[0] = r.newLayout;
     // VkAccessFlagBits2 in newer FFmpeg (9), VkAccessFlagBits in older
@@ -304,8 +305,8 @@ void VulkanVideoDecoder::unlockFrame(AVFrame* f, const VulkanLensFrameResult& r)
         vfc->unlock_frame(fc, vkf);
 }
 
-void VulkanVideoDecoder::lockPair(AVFrame* f0, AVFrame* f1, VulkanLensFrame& lf0,
-                                  VulkanLensFrame& lf1)
+void VulkanVideoDecoder::lockPair(AVFrame *f0, AVFrame *f1, VulkanLensFrame &lf0,
+                                  VulkanLensFrame &lf1)
 {
     lockFrame(f0, lf0);
     if (f1->data[0] == f0->data[0])
@@ -314,21 +315,21 @@ void VulkanVideoDecoder::lockPair(AVFrame* f0, AVFrame* f1, VulkanLensFrame& lf0
         lockFrame(f1, lf1);
 }
 
-void VulkanVideoDecoder::unlockPair(AVFrame* f0, AVFrame* f1, const VulkanLensFrameResult& r0,
-                                    const VulkanLensFrameResult& r1)
+void VulkanVideoDecoder::unlockPair(AVFrame *f0, AVFrame *f1, const VulkanLensFrameResult &r0,
+                                    const VulkanLensFrameResult &r1)
 {
     unlockFrame(f0, r0);
     if (f1->data[0] != f0->data[0])
         unlockFrame(f1, r1);
 }
 
-void VulkanVideoDecoder::freeFrame(AVFrame*& f) { av_frame_free(&f); }
+void VulkanVideoDecoder::freeFrame(AVFrame *&f) { av_frame_free(&f); }
 
 VulkanVideoDecoder::QueueLock VulkanVideoDecoder::queueLock(uint32_t family, uint32_t index) const
 {
     std::shared_ptr<void> keep = deviceKeepAlive();
-    auto* dctx = reinterpret_cast<AVHWDeviceContext*>(m_hwDevice->data);
-    auto* vk = reinterpret_cast<AVVulkanDeviceContext*>(dctx->hwctx);
+    auto *dctx = reinterpret_cast<AVHWDeviceContext *>(m_hwDevice->data);
+    auto *vk = reinterpret_cast<AVVulkanDeviceContext *>(dctx->hwctx);
     // Deprecated for VK_KHR_internally_synchronized_queues, which this
     // FFmpeg / driver pair doesn't offer; FFmpeg itself still locks with it.
 #pragma GCC diagnostic push
@@ -344,9 +345,9 @@ std::shared_ptr<void> VulkanVideoDecoder::deviceKeepAlive() const
 {
     if (!m_hwDevice)
         return nullptr;
-    AVBufferRef* ref = av_buffer_ref(m_hwDevice);
-    return std::shared_ptr<void>(ref, [](void* p) {
-        auto* r = static_cast<AVBufferRef*>(p);
+    AVBufferRef *ref = av_buffer_ref(m_hwDevice);
+    return std::shared_ptr<void>(ref, [](void *p) {
+        auto *r = static_cast<AVBufferRef *>(p);
         av_buffer_unref(&r);
     });
 }

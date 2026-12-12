@@ -28,15 +28,15 @@ namespace orbiscore {
 // pitch at a given video source-time. Built by ResidualPanEstimator::finish();
 // held by the app and sampled at playback / export time (cheap).
 struct ResidualTrack {
-    std::vector<double> t;    // seconds, video-source time, strictly increasing
-    std::vector<float> dyaw;  // radians, add to pose yaw at t[i]
+    std::vector<double> t;   // seconds, video-source time, strictly increasing
+    std::vector<float> dyaw; // radians, add to pose yaw at t[i]
     std::vector<float> dpitch;
 
     bool empty() const { return t.size() < 2; }
 
     // Linear interpolation; holds the endpoints outside [t.front(), t.back()].
     // Writes (0, 0) when empty().
-    void sample(double tSec, float& dYaw, float& dPitch) const
+    void sample(double tSec, float &dYaw, float &dPitch) const
     {
         dYaw = 0.0f;
         dPitch = 0.0f;

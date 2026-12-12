@@ -53,20 +53,23 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
-double msSince(Clock::time_point t0) {
+double msSince(Clock::time_point t0)
+{
     return std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
 }
 
 struct Stats {
     std::vector<double> v;
     void add(double x) { v.push_back(x); }
-    double mean() const {
+    double mean() const
+    {
         double s = 0;
         for (double x : v)
             s += x;
         return v.empty() ? 0 : s / v.size();
     }
-    double pct(double p) const {
+    double pct(double p) const
+    {
         if (v.empty())
             return 0;
         std::vector<double> s = v;
@@ -76,15 +79,17 @@ struct Stats {
 };
 
 constexpr int kWarmup = 5;
-stitch::PreviewStitchConfig::Method gMethod = stitch::PreviewStitchConfig::Method::New; // as a new clip's
+stitch::PreviewStitchConfig::Method gMethod =
+    stitch::PreviewStitchConfig::Method::New; // as a new clip's
 bool gSeamColourBlend = true;
 bool gSeamFlow = true;
 bool gProxy = false; // --proxy: the picture from the camera's preview file
 
-void benchDecode(const std::string& path, int frames, double fps) {
+void benchDecode(const std::string &path, int frames, double fps)
+{
     orbiscore::VulkanVideoDecoder dec;
     std::string err;
-    AVBufferRef* hw = core::sharedVulkanDevice(); // the app's device
+    AVBufferRef *hw = core::sharedVulkanDevice(); // the app's device
     const bool opened = dec.open(hw, path, err);
     av_buffer_unref(&hw);
     if (!opened) {
@@ -103,8 +108,8 @@ void benchDecode(const std::string& path, int frames, double fps) {
     for (int i = 0; i < frames + kWarmup; ++i) {
         if (i == kWarmup)
             t0 = Clock::now();
-        AVFrame* f0 = nullptr;
-        AVFrame* f1 = nullptr;
+        AVFrame *f0 = nullptr;
+        AVFrame *f1 = nullptr;
         orbiscore::FramePts pts;
         if (!dec.readNextPair(f0, f1, &pts, err))
             break;
@@ -128,11 +133,12 @@ void benchDecode(const std::string& path, int frames, double fps) {
             ++n;
     }
     const double ms = msSince(t0);
-    std::printf("  decode      %4d pairs  %6.2f ms/pair  %6.1f fps  (%.2fx real time)\n", n,
-                ms / n, 1000.0 * n / ms, 1000.0 * n / ms / fps);
+    std::printf("  decode      %4d pairs  %6.2f ms/pair  %6.1f fps  (%.2fx real time)\n", n, ms / n,
+                1000.0 * n / ms, 1000.0 * n / ms / fps);
 }
 
-std::unique_ptr<stitch::NativeStitchSource> openSource(const std::string& path, int eqW) {
+std::unique_ptr<stitch::NativeStitchSource> openSource(const std::string &path, int eqW)
+{
     auto src = std::make_unique<stitch::NativeStitchSource>();
     stitch::PreviewStitchConfig cfg;
     cfg.width = eqW;
@@ -152,7 +158,8 @@ std::unique_ptr<stitch::NativeStitchSource> openSource(const std::string& path, 
     return src;
 }
 
-void benchEquirect(const std::string& path, int eqW, int frames, double fps) {
+void benchEquirect(const std::string &path, int eqW, int frames, double fps)
+{
     auto src = openSource(path, eqW);
     if (!src)
         return;
@@ -165,7 +172,7 @@ void benchEquirect(const std::string& path, int eqW, int frames, double fps) {
             break;
         if (i < kWarmup)
             continue;
-        const stitch::ReadTiming& t = src->LastReadTiming();
+        const stitch::ReadTiming &t = src->LastReadTiming();
         total.add(ms);
         dec.add(t.decodeMs);
         wait.add(t.fenceWaitMs);
@@ -182,9 +189,14 @@ void benchEquirect(const std::string& path, int eqW, int frames, double fps) {
                 1000.0 / total.mean() >= fps ? "" : "  < real time");
 }
 
-enum class FlatKind { ViaEquirect, FusedNv12, FusedRgba };
+enum class FlatKind {
+    ViaEquirect,
+    FusedNv12,
+    FusedRgba
+};
 
-void benchFlat(const std::string& path, int eqW, int frames, double fps, FlatKind kind) {
+void benchFlat(const std::string &path, int eqW, int frames, double fps, FlatKind kind)
+{
     if (kind == FlatKind::ViaEquirect)
         setenv("ORBIS_FLAT_VIA_EQUIRECT", "1", 1);
     else
@@ -197,8 +209,9 @@ void benchFlat(const std::string& path, int eqW, int frames, double fps, FlatKin
         return;
     }
     const view::Pose pose;
-    const auto fixedPose =
-        [&pose](const orbiscore::FramePts &, view::Pose &p, float[9]) { p = pose; };
+    const auto fixedPose = [&pose](const orbiscore::FramePts &, view::Pose &p, float[9]) {
+        p = pose;
+    };
     Stats total, dec, wait, gpu, rf, copy, seam;
     for (int i = 0; i < frames + kWarmup; ++i) {
         const auto t0 = Clock::now();
@@ -210,7 +223,7 @@ void benchFlat(const std::string& path, int eqW, int frames, double fps, FlatKin
             break;
         if (i < kWarmup)
             continue;
-        const stitch::ReadTiming& t = src->LastReadTiming();
+        const stitch::ReadTiming &t = src->LastReadTiming();
         total.add(ms);
         dec.add(t.decodeMs);
         wait.add(t.fenceWaitMs);
@@ -219,9 +232,9 @@ void benchFlat(const std::string& path, int eqW, int frames, double fps, FlatKin
         copy.add(t.copyMs);
         seam.add(t.seamMs);
     }
-    const char* label = kind == FlatKind::ViaEquirect ? "flat" : kind == FlatKind::FusedNv12
-                                                                     ? "fused"
-                                                                     : "view";
+    const char *label = kind == FlatKind::ViaEquirect ? "flat"
+                        : kind == FlatKind::FusedNv12 ? "fused"
+                                                      : "view";
     char name[32];
     if (kind == FlatKind::ViaEquirect)
         std::snprintf(name, sizeof name, "%s %4d", label, eqW);
@@ -230,11 +243,13 @@ void benchFlat(const std::string& path, int eqW, int frames, double fps, FlatKin
     std::printf("  %-10s %4zu frames  %6.2f ms/frame (p95 %6.2f)  %6.1f fps  |  decode %5.2f  "
                 "seam %5.2f  wait %5.2f  gpu %5.2f  reframe-gpu %5.2f  copy %5.2f%s\n",
                 name, total.v.size(), total.mean(), total.pct(0.95), 1000.0 / total.mean(),
-                dec.mean(), seam.mean(), wait.mean(), gpu.mean(), kind == FlatKind::ViaEquirect ? rf.mean() : 0.0,
-                copy.mean(), 1000.0 / total.mean() >= fps ? "" : "  < real time");
+                dec.mean(), seam.mean(), wait.mean(), gpu.mean(),
+                kind == FlatKind::ViaEquirect ? rf.mean() : 0.0, copy.mean(),
+                1000.0 / total.mean() >= fps ? "" : "  < real time");
 }
 
-void benchLens(const std::string& path, int frames, double fps) {
+void benchLens(const std::string &path, int frames, double fps)
+{
     auto src = openSource(path, 0); // Auto: the measure grid of the preview
     if (!src)
         return;
@@ -259,7 +274,7 @@ void benchLens(const std::string& path, int frames, double fps) {
             held.erase(held.begin());
         if (i < kWarmup)
             continue;
-        const stitch::ReadTiming& t = src->LastReadTiming();
+        const stitch::ReadTiming &t = src->LastReadTiming();
         total.add(ms);
         dec.add(t.decodeMs);
         wait.add(t.fenceWaitMs);
@@ -271,7 +286,8 @@ void benchLens(const std::string& path, int frames, double fps) {
                 seam.mean(), wait.mean(), 1000.0 / total.mean() >= fps ? "" : "  < real time");
 }
 
-void benchSeek(const std::string& path, int64_t durationMs, int eqW) {
+void benchSeek(const std::string &path, int64_t durationMs, int eqW)
+{
     auto src = openSource(path, eqW);
     if (!src)
         return;
@@ -313,7 +329,8 @@ const char kUsage[] =
 
 } // namespace
 
-int main(int argc, char** argv) {
+int main(int argc, char **argv)
+{
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
             std::fputs(kUsage, stdout);
@@ -356,7 +373,7 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    for (const std::string& path : clips) {
+    for (const std::string &path : clips) {
         stitch::NativeStitchSource probe;
         if (!probe.Open(path, stitch::PreviewStitchConfig{})) {
             std::printf("%s: open failed: %s\n", path.c_str(), probe.GetLastError().c_str());

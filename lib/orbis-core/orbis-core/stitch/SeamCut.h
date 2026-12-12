@@ -62,7 +62,7 @@ double SeamCutRowMax(double bandRad);
 double SeamCutRowE(int r, double bandRad);
 // Row patch sample (bin, row, sample index s = el * kSeamCutPatchAz + az) ->
 // azimuth, elevation (radians). The GPU pass computes the same.
-void SeamCutSample(int bin, int row, int s, double bandRad, double& phi, double& e);
+void SeamCutSample(int bin, int row, int s, double bandRad, double &phi, double &e);
 
 // One frame's statistics, per bin and row.
 struct SeamCutStats {
@@ -82,45 +82,46 @@ struct SeamCutStats {
 // CPU statistics for one decoded lens pair (full-res RGB), each lens warped
 // by `seamQ` (kSeamDepthBins values; the depth table the frame before).
 // Multithreaded.
-void MeasureSeamCutStats(const FisheyeStitcher& st, const Image& lens0, const Image& lens1,
-                         const float* seamQ, SeamCutStats& out);
+void MeasureSeamCutStats(const FisheyeStitcher &st, const Image &lens0, const Image &lens1,
+                         const float *seamQ, SeamCutStats &out);
 
 struct SeamCutTuning {
-    double texFloor = 4.0;    // disagreement = zsad / (texture + texFloor)
-    double agreeLo = 0.35;    // disagreement: narrow fade up to here ...
-    double agreeHi = 0.7;     // ... the full cross-fade from here
-    double rowChange = 0.08;  // DP cost per degree of row change between neighbour bins
-    double offCentre = 0.01;  // cost per degree away from the seam circle
-    double widthSigma = 1.0;  // smoothing of the fade width along the azimuth, bins
-    double localSigma = 3.0;        // the local correction's smoothing along the azimuth, bins
-    double localMinSamples = 128.0; // unclipped samples near where the lenses meet, bin +-1, for all of it
+    double texFloor = 4.0;   // disagreement = zsad / (texture + texFloor)
+    double agreeLo = 0.35;   // disagreement: narrow fade up to here ...
+    double agreeHi = 0.7;    // ... the full cross-fade from here
+    double rowChange = 0.08; // DP cost per degree of row change between neighbour bins
+    double offCentre = 0.01; // cost per degree away from the seam circle
+    double widthSigma = 1.0; // smoothing of the fade width along the azimuth, bins
+    double localSigma = 3.0; // the local correction's smoothing along the azimuth, bins
+    double localMinSamples =
+        128.0; // unclipped samples near where the lenses meet, bin +-1, for all of it
 };
 
 // One frame's disagreement per cell (bin-major, kSeamCutRows per bin): the
 // zero-mean grey difference against the texture, so a busy patch that
 // matches isn't taken for an occlusion; a cell the lenses don't both see
 // can't be chosen.
-void SeamCutDisagreement(const SeamCutStats& stats, const SeamCutTuning& tuning, float* dis);
+void SeamCutDisagreement(const SeamCutStats &stats, const SeamCutTuning &tuning, float *dis);
 
 // The cut from a disagreement (SeamCutDisagreement's layout, averaged over
 // frames): one row per bin by a circular DP along the azimuth, and the
 // fade's width share per bin (0 narrow .. 1 the full band) from the
 // disagreement at that row, smoothed along the azimuth. A function of `dis`
 // alone.
-void SolveSeamCut(const float* dis, double bandRad, const SeamCutTuning& tuning, int* row,
-                  float* width);
+void SolveSeamCut(const float *dis, double bandRad, const SeamCutTuning &tuning, int *row,
+                  float *width);
 
 // Where the lenses meet in each bin for a cut (`row`, `width`): the fade's
 // centre (elevation, radians) and its reach (as wide as the fade, at least
 // a row) -- where the colour is matched.
-void SeamCutMeet(const int* row, const float* width, double bandRad, float* meetRad,
-                 float* reachRad);
+void SeamCutMeet(const int *row, const float *width, double bandRad, float *meetRad,
+                 float *reachRad);
 
 // One frame's departure from the clip's lens colour `c` with its own
 // veiling light taken out (LensVeilPerBin / RemoveLensVeil, then
 // LensColourResidual on both): false when it says nothing (too few usable
 // cells, or flare -- judged before the veil is taken out).
-bool SeamFrameResidual(const SeamCutStats& stats, double bandRad, const LensColour& c,
+bool SeamFrameResidual(const SeamCutStats &stats, double bandRad, const LensColour &c,
                        double out[3]);
 
 // One frame's local correction round the seam (SeamBlend::local's layout,
@@ -130,15 +131,15 @@ bool SeamFrameResidual(const SeamCutStats& stats, double bandRad, const LensColo
 // faded to none where the bin and its neighbours have little of their own
 // -- a stretch without its own data isn't given the next one's correction.
 // Per channel: a sky clipped in blue still has red and green.
-void SeamLocalCorrection(const SeamCutStats& clean, double bandRad, const LensColour& c,
-                         const double residual[3], const float* meetRad, const float* reachRad,
-                         const SeamCutTuning& tuning, float* local);
+void SeamLocalCorrection(const SeamCutStats &clean, double bandRad, const LensColour &c,
+                         const double residual[3], const float *meetRad, const float *reachRad,
+                         const SeamCutTuning &tuning, float *local);
 
 // The blend's cut and fade from the cut and the veiling light: where one
 // lens has veiling light the fade takes the full band -- what is left of it
 // past the seam (it grows towards the sun, the other lens can't say by how
 // much) fades across the band instead of meeting the other lens on a line.
-void SeamCutBlend(const int* row, const float* width, double bandRad, SeamBlend& blend);
+void SeamCutBlend(const int *row, const float *width, double bandRad, SeamBlend &blend);
 
 // The fade's half-width for a share of the band (0 the narrow fade,
 // kSeamCutFadeDeg, .. 1 the whole band), radians.

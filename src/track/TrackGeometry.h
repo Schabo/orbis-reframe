@@ -22,13 +22,13 @@ struct Vec3 {
     double x = 0.0, y = 0.0, z = 0.0;
 };
 
-inline Vec3 normalized(const Vec3& v)
+inline Vec3 normalized(const Vec3 &v)
 {
     const double n = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
     return n > 0.0 ? Vec3{v.x / n, v.y / n, v.z / n} : Vec3{0.0, 0.0, -1.0};
 }
 
-inline double angleBetween(const Vec3& a, const Vec3& b)
+inline double angleBetween(const Vec3 &a, const Vec3 &b)
 {
     return std::acos(std::clamp(a.x * b.x + a.y * b.y + a.z * b.z, -1.0, 1.0));
 }
@@ -39,14 +39,14 @@ inline Vec3 dirFromYawPitch(double yaw, double pitch)
     return {-std::cos(pitch) * std::sin(yaw), std::sin(pitch), -std::cos(pitch) * std::cos(yaw)};
 }
 
-inline void yawPitchFromDir(const Vec3& q, double& yaw, double& pitch)
+inline void yawPitchFromDir(const Vec3 &q, double &yaw, double &pitch)
 {
     yaw = std::atan2(-q.x, -q.z);
     pitch = std::asin(std::clamp(q.y, -1.0, 1.0));
 }
 
 // Camera-frame view ray -> stabilized direction, through the pose.
-inline Vec3 viewToStab(const Vec3& v, double yaw, double pitch, double roll = 0.0)
+inline Vec3 viewToStab(const Vec3 &v, double yaw, double pitch, double roll = 0.0)
 {
     const double cR = std::cos(roll), sR = std::sin(roll);
     const double rx = v.x * cR - v.y * sR, ry = v.x * sR + v.y * cR, rz = v.z;
@@ -57,7 +57,7 @@ inline Vec3 viewToStab(const Vec3& v, double yaw, double pitch, double roll = 0.
 }
 
 // Inverse of viewToStab (the transpose, roll last).
-inline Vec3 stabToView(const Vec3& q, double yaw, double pitch, double roll = 0.0)
+inline Vec3 stabToView(const Vec3 &q, double yaw, double pitch, double roll = 0.0)
 {
     const double cY = std::cos(yaw), sY = std::sin(yaw);
     const double px = q.x * cY - q.z * sY, pz = q.x * sY + q.z * cY, py = q.y;
@@ -93,8 +93,7 @@ inline Seed seedFromViewBox(double x, double y, double w, double h, double yaw, 
                             double panini = 0.0, double fisheye = 0.0)
 {
     const auto at = [&](double fx, double fy) {
-        return viewPointToStab(fx, fy, yaw, pitch, roll, fovY, distortion, aspect, panini,
-                               fisheye);
+        return viewPointToStab(fx, fy, yaw, pitch, roll, fovY, distortion, aspect, panini, fisheye);
     };
     Seed s;
     yawPitchFromDir(at(x + w * 0.5, y + h * 0.5), s.yaw, s.pitch);

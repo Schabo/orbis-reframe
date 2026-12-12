@@ -23,9 +23,10 @@ struct MotionStream {
     std::vector<int64_t> ptsUs; // per chunk: the packet's video time
 
     // Rows are found by name and data tag; a chunk missing either is skipped.
-    static const GpmfStream* find(const std::vector<GpmfStream>& s, const char* name,
-                                  const char* tag) {
-        for (const GpmfStream& st : s)
+    static const GpmfStream *find(const std::vector<GpmfStream> &s, const char *name,
+                                  const char *tag)
+    {
+        for (const GpmfStream &st : s)
             if (st.name == name && st.dataTag == tag)
                 return &st;
         return nullptr;
@@ -40,17 +41,19 @@ struct MotionStream {
     // the per-chunk STMP gaps run slightly longer than the rows they bound —
     // and MakeGoproImuTrack clamps the join to stay strictly ordered if a chunk's own
     // rate ever dips below the median far enough to close that margin.
-    int64_t rowUs(size_t i, size_t n) const {
+    int64_t rowUs(size_t i, size_t n) const
+    {
         return chunks[i].stmpUs +
                static_cast<int64_t>(std::llround(static_cast<double>(n) * 1e6 / rateHz));
     }
 
     // Measure the rate and clock from the parsed chunks. False when the
     // stream isn't there or its clock doesn't advance.
-    bool collect(const std::vector<GpmfSample>& samples, const std::vector<int64_t>& packetPtsUs,
-                 const char* name, const char* tag) {
+    bool collect(const std::vector<GpmfSample> &samples, const std::vector<int64_t> &packetPtsUs,
+                 const char *name, const char *tag)
+    {
         for (size_t i = 0; i < samples.size() && i < packetPtsUs.size(); ++i) {
-            const GpmfStream* st = find(samples[i], name, tag);
+            const GpmfStream *st = find(samples[i], name, tag);
             if (!st || st->payload.empty())
                 continue;
             chunks.push_back(*st);
@@ -82,7 +85,8 @@ struct MotionStream {
 
 // A stream's rows as body-axis doubles: raw / SCAL, then MTRX (measured:
 // MTRX rotates sensor axes to camera body axes, applied as MTRX @ v).
-std::vector<std::array<double, 3>> bodyRows(const GpmfStream& st) {
+std::vector<std::array<double, 3>> bodyRows(const GpmfStream &st)
+{
     std::vector<std::array<double, 3>> out;
     const std::vector<int16_t> raw = st.rowsI16();
     const size_t rows = raw.size() / 3;
@@ -93,8 +97,8 @@ std::vector<std::array<double, 3>> bodyRows(const GpmfStream& st) {
         double b[3];
         if (st.hasMtrx) {
             for (int k = 0; k < 3; ++k)
-                b[k] = st.mtrx[k * 3] * v[0] + st.mtrx[k * 3 + 1] * v[1] +
-                       st.mtrx[k * 3 + 2] * v[2];
+                b[k] =
+                    st.mtrx[k * 3] * v[0] + st.mtrx[k * 3 + 1] * v[1] + st.mtrx[k * 3 + 2] * v[2];
         } else {
             b[0] = v[0];
             b[1] = v[1];
@@ -107,14 +111,16 @@ std::vector<std::array<double, 3>> bodyRows(const GpmfStream& st) {
 
 } // namespace
 
-double GoproGyroRateHz(const std::vector<GpmfSample>& samples, const std::vector<int64_t>& ptsUs) {
+double GoproGyroRateHz(const std::vector<GpmfSample> &samples, const std::vector<int64_t> &ptsUs)
+{
     MotionStream gyro;
     return gyro.collect(samples, ptsUs, "Gyroscope", "GYRO") ? gyro.rateHz : 0.0;
 }
 
-std::optional<ImuTrack> MakeGoproImuTrack(const std::vector<GpmfSample>& samples,
-                                          const std::vector<int64_t>& ptsUs,
-                                          const GoproMode& mode, std::string& err) {
+std::optional<ImuTrack> MakeGoproImuTrack(const std::vector<GpmfSample> &samples,
+                                          const std::vector<int64_t> &ptsUs, const GoproMode &mode,
+                                          std::string &err)
+{
     MotionStream gyro, accel;
     if (!gyro.collect(samples, ptsUs, "Gyroscope", "GYRO")) {
         err = "its sensor track has no usable gyroscope";
@@ -132,7 +138,7 @@ std::optional<ImuTrack> MakeGoproImuTrack(const std::vector<GpmfSample>& samples
     std::vector<Row> rows;
     {
         size_t total = 0;
-        for (const GpmfStream& c : gyro.chunks)
+        for (const GpmfStream &c : gyro.chunks)
             total += c.count;
         rows.reserve(total);
     }
@@ -150,7 +156,8 @@ std::optional<ImuTrack> MakeGoproImuTrack(const std::vector<GpmfSample>& samples
         out[0] = out[1] = out[2] = 0.0;
         if (aRows.empty())
             return;
-        while (ai + 1 < aRows.size() && std::abs(aRows[ai + 1].us - us) <= std::abs(aRows[ai].us - us))
+        while (ai + 1 < aRows.size() &&
+               std::abs(aRows[ai + 1].us - us) <= std::abs(aRows[ai].us - us))
             ++ai;
         out[0] = aRows[ai].body[0] / kG;
         out[1] = aRows[ai].body[1] / kG;
@@ -162,7 +169,7 @@ std::optional<ImuTrack> MakeGoproImuTrack(const std::vector<GpmfSample>& samples
     // or past the join. The track's clock is the camera's, two rows of one
     // stream never share a microsecond, and the stabilizer integrates
     // differences: keep the join strictly increasing.
-    const auto advance = [](int64_t& prev, int64_t us) {
+    const auto advance = [](int64_t &prev, int64_t us) {
         if (us <= prev)
             us = prev + 1;
         prev = us;
@@ -195,7 +202,7 @@ std::optional<ImuTrack> MakeGoproImuTrack(const std::vector<GpmfSample>& samples
 
     ImuTrack track;
     track.samples.reserve(rows.size());
-    for (const Row& r : rows) {
+    for (const Row &r : rows) {
         ImuSample s;
         s.timestamp = static_cast<uint64_t>(r.us);
         for (int k = 0; k < 3; ++k) {

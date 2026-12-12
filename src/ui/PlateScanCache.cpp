@@ -17,16 +17,13 @@ void PlateScanCache::setDirectory(const QString &dir)
     m_scans.clear();
 }
 
-QString PlateScanCache::newKey()
-{
-    return QUuid::createUuid().toString(QUuid::Id128).left(12);
-}
+QString PlateScanCache::newKey() { return QUuid::createUuid().toString(QUuid::Id128).left(12); }
 
 QString PlateScanCache::diskPathIn(const QString &dir, const QString &source, const QString &key)
 {
     const QFileInfo fi(source);
-    return diskPathIn(dir, fi.absoluteFilePath(), fi.size(),
-                      fi.lastModified().toMSecsSinceEpoch(), key);
+    return diskPathIn(dir, fi.absoluteFilePath(), fi.size(), fi.lastModified().toMSecsSinceEpoch(),
+                      key);
 }
 
 QString PlateScanCache::identity(const QString &dir, const QString &absPath)

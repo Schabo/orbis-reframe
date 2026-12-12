@@ -155,7 +155,7 @@ public:
         qint64 trimOutMs = 0;
         qint64 sourceDurationMs = 0;
         bool missing = false;
-        bool flat = false; // a flat video: it cannot hold reframe keys
+        bool flat = false;           // a flat video: it cannot hold reframe keys
         QVector<qint64> keySourceMs; // reframe key times, in the clip's source time
         // The highlight marks it shows, in the clip's source time: dots on
         // the clip's top edge, placed and clicked like keys. `own`: the
@@ -174,8 +174,8 @@ public:
             QString file; // empty: a part never found
         };
         QVector<Gap> gaps;
-        double speed = 1.0;          // ClipItem::speed
-        bool effects = false;        // an effect on (fx::Render::any): a ✦ by its name
+        double speed = 1.0;   // ClipItem::speed
+        bool effects = false; // an effect on (fx::Render::any): a ✦ by its name
         // Span on the timeline, same rounding as ClipItem::timelineDurationMs.
         qint64 timelineSpanMs() const
         {
@@ -234,11 +234,11 @@ public:
         qint64 fadeOutMs = 0;
         bool muted = false;
         bool missing = false;
-        bool drawn = false; // a title or gauge: no file behind it
+        bool drawn = false;    // a title or gauge: no file behind it
         bool linked = false;   // follows a video clip
         bool linkable = false; // could be linked: a video clip shows the same footage
         Peaks peaks;
-        double gain = 1.0; // the clip's level, linear (not the track's)
+        double gain = 1.0;           // the clip's level, linear (not the track's)
         QVector<qint64> keySourceMs; // an overlay's look keys, in its source time
         // An overlay whose file has sound: the context menu offers to put it
         // on an audio track.
@@ -262,7 +262,11 @@ public:
         }
     };
     struct TrackView {
-        enum class Group { Main, Audio, Overlay }; // as Track::Group
+        enum class Group {
+            Main,
+            Audio,
+            Overlay
+        }; // as Track::Group
         int id = 0;
         QString name;
         bool muted = false; // an overlay track: hidden
@@ -288,15 +292,15 @@ public:
     void setTracks(const QVector<TrackView> &tracks);
     void setPlayhead(qint64 timelineMs);
     qint64 playhead() const { return m_playheadMs; }
-    void setActiveClip(int clipId); // -1 = none
+    void setActiveClip(int clipId);        // -1 = none
     void setSelectedTrackClip(int clipId); // -1 = none; does not emit
     // The clips selected for a menu action: main-track ids and extra-track
     // ids. Does not emit; a user gesture emits clipSelectionChanged.
     void setSelectedClips(const QVector<int> &mainClipIds, const QVector<int> &trackClipIds);
-    QVector<int> selectedMainClipIds() const;   // timeline order
-    QVector<int> selectedTrackClipIds() const;  // track order
+    QVector<int> selectedMainClipIds() const;  // timeline order
+    QVector<int> selectedTrackClipIds() const; // track order
     bool hasClipSelection() const;
-    void setCanPasteGrade(bool canPaste);  // a colour grade has been copied
+    void setCanPasteGrade(bool canPaste);         // a colour grade has been copied
     void setCanPasteStabilization(bool canPaste); // a stabilization setting has been copied
     // A reframe keyframe block has been copied: the clip menu can paste it.
     void setReframeKeysCopied(int count);
@@ -304,7 +308,10 @@ public:
     // doesn't emit). `videoTrackId` 0 = the main track; else an overlay
     // track's id.
     void setSoundCollapsed(int videoTrackId, bool collapsed);
-    bool isSoundCollapsed(int videoTrackId) const { return m_collapsedSound.contains(videoTrackId); }
+    bool isSoundCollapsed(int videoTrackId) const
+    {
+        return m_collapsedSound.contains(videoTrackId);
+    }
     // Keys selected in a clip's lane (view state; doesn't emit): a
     // main-track clip's, or an overlay clip's.
     bool hasKeySelection() const { return !m_keySel.keys.isEmpty(); }
@@ -335,12 +342,12 @@ public:
     static constexpr qint64 kMinRangeMs = 100;
 
 public slots:
-    void zoomIn();   // around the playhead if it's in view, else the centre
+    void zoomIn(); // around the playhead if it's in view, else the centre
     void zoomOut();
     void zoomToFit();
 
 signals:
-    void seekRequested(qint64 timelineMs);  // exact: a press, a drag's release
+    void seekRequested(qint64 timelineMs);               // exact: a press, a drag's release
     void exportRangeChanged(qint64 fromMs, qint64 toMs); // 0, 0 = none
     void rangeSelectModeChanged(bool on);
     // Remove the reframe keys at these source times from clip `clipId` (the
@@ -383,16 +390,13 @@ signals:
     void clipSelected(int clipId); // a video clip clicked; 0 = a click on empty space
     // A rectangle selection: every main-track and extra-track clip it touched.
     // MainWindow keeps its active clip for the panels separate.
-    void clipSelectionChanged(const QVector<int> &mainClipIds,
-                              const QVector<int> &trackClipIds);
+    void clipSelectionChanged(const QVector<int> &mainClipIds, const QVector<int> &trackClipIds);
     // The clip menu's bulk edits: every selected clip, main track and extra
     // tracks. `clipsRemoveRequested` takes them off the timeline;
     // `clipsTrashRequested` / `clipsDeletePermanentlyRequested` take their
     // source files off the disk too, after MainWindow asks.
-    void clipsRemoveRequested(const QVector<int> &mainClipIds,
-                              const QVector<int> &trackClipIds);
-    void clipsTrashRequested(const QVector<int> &mainClipIds,
-                             const QVector<int> &trackClipIds);
+    void clipsRemoveRequested(const QVector<int> &mainClipIds, const QVector<int> &trackClipIds);
+    void clipsTrashRequested(const QVector<int> &mainClipIds, const QVector<int> &trackClipIds);
     void clipsDeletePermanentlyRequested(const QVector<int> &mainClipIds,
                                          const QVector<int> &trackClipIds);
     // Save clip report… on one clip with a file.
@@ -412,7 +416,7 @@ signals:
     void trackClipRemoveRequested(int clipId);
     void trackClipSplitRequested(int clipId, qint64 atTimelineMs);
     void audioClipLinkRequested(int clipId, bool link); // link to its video clip / unlink
-    void overlayAudioRequested(int clipId); // put an overlay's sound on an audio track
+    void overlayAudioRequested(int clipId);             // put an overlay's sound on an audio track
     void trackMuteToggled(int trackId, bool muted);
     void trackRemoveRequested(int trackId);
     void trackRenameRequested(int trackId, const QString &name);
@@ -449,7 +453,7 @@ protected:
     void dragLeaveEvent(QDragLeaveEvent *) override;
     void dropEvent(QDropEvent *) override;
     void contextMenuEvent(QContextMenuEvent *) override;
-    bool event(QEvent *) override; // tooltips
+    bool event(QEvent *) override;                              // tooltips
     bool eventFilter(QObject *watched, QEvent *event) override; // the rename box's Escape
 
 private:
@@ -460,7 +464,16 @@ private:
         QRect rect;
     };
     struct Hit { // what's under a point
-        enum Kind { None, Ruler, Header, MainClip, MainEmpty, TrackClip, TrackEmpty, Transition } kind = None;
+        enum Kind {
+            None,
+            Ruler,
+            Header,
+            MainClip,
+            MainEmpty,
+            TrackClip,
+            TrackEmpty,
+            Transition
+        } kind = None;
         int row = -1;   // main: index into m_rows; a transition: into m_transitions
         int track = -1; // audio: index into m_tracks
         int clip = -1;  // audio: index into that track's clips
@@ -474,7 +487,10 @@ private:
     int trackH(int index) const; // its row's height: an overlay track's has a key lane
     // The main track (-1) or an overlay track has sound tracks to fold.
     bool hasOwnSound(int trackIndex) const;
-    int videoTrackIdAt(int trackIndex) const { return trackIndex < 0 ? 0 : m_tracks[trackIndex].id; }
+    int videoTrackIdAt(int trackIndex) const
+    {
+        return trackIndex < 0 ? 0 : m_tracks[trackIndex].id;
+    }
     // The triangle in a header (the main track's: trackIndex -1).
     QRect foldBox(int trackIndex) const;
     void toggleSound(int trackIndex); // by the user: emits
@@ -492,7 +508,11 @@ private:
     // selection from before the Shift range (m_shiftBase*). The
     // start is a timeline time and a row position, so scrolling or zooming
     // doesn't move the corner under the pointer.
-    enum class RubberBandMode { Replace, Flip, Range };
+    enum class RubberBandMode {
+        Replace,
+        Flip,
+        Range
+    };
     void startRubberBand(qint64 startMs, int startContentY, RubberBandMode mode);
     // A Shift range's start: the anchor clip's current centre, so a reorder
     // or a folded track doesn't move it. One selected clip stands in when the
@@ -551,9 +571,9 @@ private:
     QRect transitionRect(int index) const;
     int trackTop(int trackIndex) const; // y of an extra track's row
     QRect trackClipRect(int trackIndex, const TrackClipView &c) const;
-    int trackAtY(int y) const; // index, or -1
-    qint64 timelineMsAt(int x) const;       // clamped to [0, extent]
-    int xForTimelineMs(qint64 ms) const;    // may lie off screen when zoomed
+    int trackAtY(int y) const;           // index, or -1
+    qint64 timelineMsAt(int x) const;    // clamped to [0, extent]
+    int xForTimelineMs(qint64 ms) const; // may lie off screen when zoomed
     int contentLeft() const;
     int contentWidth() const;
     // Zoom: the span of timeline shown across the content width.
@@ -592,12 +612,16 @@ private:
     // rect): `startMs` its timeline start, source time trimInMs + local *
     // speed; `gain` linear; fades in timeline ms.
     void drawWaveform(QPainter &p, const QRect &rc, const Peaks &peaks, qint64 startMs,
-                      qint64 trimInMs, double speed, double gain, qint64 fadeInMs,
-                      qint64 fadeOutMs, qint64 spanMs, const QColor &color) const;
+                      qint64 trimInMs, double speed, double gain, qint64 fadeInMs, qint64 fadeOutMs,
+                      qint64 spanMs, const QColor &color) const;
     // The files of one kind among a drag's URLs.
-    enum class DropKind { Audio, Overlay, Clip };
+    enum class DropKind {
+        Audio,
+        Overlay,
+        Clip
+    };
     static QStringList droppableFiles(const QMimeData *mime, DropKind kind);
-    int dropIndexForX(int x) const;         // gap index in [0, count]
+    int dropIndexForX(int x) const; // gap index in [0, count]
     // `ms` snapped to the nearest playhead / cut / audio edge within a few px
     // (excluding the clip being dragged).
     // `playheadMs` >= 0: snap to that instead of the playhead (a drag that
@@ -614,12 +638,12 @@ private:
     QVector<TransitionView> m_transitions;
     int m_selectedTransition = 0; // its leftClipId
     QVector<TrackView> m_tracks;
-    QVector<int> m_trackY;  // each track's row, y under the main track's top
-    QVector<bool> m_shown;  // ... not folded away
-    int m_rowsEndY = 0;     // ... and the end of the last one
+    QVector<int> m_trackY;      // each track's row, y under the main track's top
+    QVector<bool> m_shown;      // ... not folded away
+    int m_rowsEndY = 0;         // ... and the end of the last one
     QSet<int> m_collapsedSound; // video track ids, 0 = the main track
-    qint64 m_totalMs = 0;  // the main track: the timeline's length
-    qint64 m_extentMs = 0; // what the view spans: the main track, or longer audio
+    qint64 m_totalMs = 0;       // the main track: the timeline's length
+    qint64 m_extentMs = 0;      // what the view spans: the main track, or longer audio
     qint64 m_playheadMs = 0;
     int m_activeClipId = -1;
     // The clips a menu action or Delete works on. The active clip is always
@@ -635,7 +659,7 @@ private:
     RubberBandMode m_rubberMode = RubberBandMode::Replace;
     QSet<int> m_rubberBaseMain;
     QSet<int> m_rubberBaseTrack;
-    int m_rubberClickMainId = 0;  // a Ctrl click's clip, toggled on release
+    int m_rubberClickMainId = 0; // a Ctrl click's clip, toggled on release
     int m_rubberClickTrackId = 0;
     // The last clicked clip, for Shift+click's range. Its current rectangle
     // is the start, so a reorder or a folded track doesn't move it.
@@ -664,13 +688,25 @@ private:
         QVector<qint64> clipKeys;
     };
     KeySelection m_keySel;
-    KeySelection m_keySelBase; // a KeySelect drag's start: kept (Ctrl) or empty
-    bool m_keyFlip = false;    // a Ctrl KeySelect drag: flips the keys it sweeps
+    KeySelection m_keySelBase;        // a KeySelect drag's start: kept (Ctrl) or empty
+    bool m_keyFlip = false;           // a Ctrl KeySelect drag: flips the keys it sweeps
     bool m_keyPressOnDiamond = false; // the KeySelect press sought to a key
 
     enum class Drag {
-        None, Seek, TrimIn, TrimOut, Reorder, KeySelect, AudioMove, AudioTrimIn, AudioTrimOut,
-        TrackMove, RangeNew, RangeIn, RangeOut, RubberBand
+        None,
+        Seek,
+        TrimIn,
+        TrimOut,
+        Reorder,
+        KeySelect,
+        AudioMove,
+        AudioTrimIn,
+        AudioTrimOut,
+        TrackMove,
+        RangeNew,
+        RangeIn,
+        RangeOut,
+        RubberBand
     };
     Drag m_drag = Drag::None;
     // A gesture on a main-track clip: the clip, and its row in m_rows. The
@@ -682,7 +718,7 @@ private:
     int m_dragClipId = 0;
     int m_dragRow = -1;
     QPoint m_pressPos;
-    qint64 m_pressMs = 0;  // timeline ms under the press (the view may scroll)
+    qint64 m_pressMs = 0; // timeline ms under the press (the view may scroll)
     QPoint m_lastDragPos; // also a file drag's, for the auto-scroll
     bool m_dragMoved = false;
     qint64 m_provTrimMs = 0; // provisional trim edge during a TrimIn/TrimOut drag
@@ -709,14 +745,15 @@ private:
 
     // A file drag hovering over the timeline: where it would land.
     bool m_dropActive = false;
-    int m_dropTrack = -1; // track index, -1 = first with room / new
-    bool m_dropVideo = false; // the drag carries video files (else audio)
-    bool m_dropClip = false;  // ... .insv clips, for the main track
-    bool m_dropTitle = false; // ... a title, for an overlay track
+    int m_dropTrack = -1;          // track index, -1 = first with room / new
+    bool m_dropVideo = false;      // the drag carries video files (else audio)
+    bool m_dropClip = false;       // ... .insv clips, for the main track
+    bool m_dropTitle = false;      // ... a title, for an overlay track
     bool m_dropTransition = false; // ... a transition, for a cut (m_dropIndex: the clip after it)
-    bool m_dropEffect = false; // ... an effect, for a clip (m_dropIndex: that clip, -1 = none)
-    bool m_dropMain = false;  // the video files go on the main track (pointer over it, or no clips yet)
-    int m_dropIndex = 0;      // the main-track position they'd go in at
+    bool m_dropEffect = false;     // ... an effect, for a clip (m_dropIndex: that clip, -1 = none)
+    bool m_dropMain =
+        false;           // the video files go on the main track (pointer over it, or no clips yet)
+    int m_dropIndex = 0; // the main-track position they'd go in at
     qint64 m_dropMs = 0;
 
     // The export range (timeline ms; none when to <= from) and its select
@@ -725,7 +762,7 @@ private:
     qint64 m_rangeToMs = 0;
     bool m_rangeSelect = false;
     qint64 m_rangeAnchorMs = 0;
-    int m_rangeGrabDx = 0; // a handle drag: its end's x less the pointer's
+    int m_rangeGrabDx = 0;             // a handle drag: its end's x less the pointer's
     qint64 m_rangePressPlayheadMs = 0; // a range drag: the playhead at the press
     // The timeline ms a range drag shows in the viewport: the end it moves
     // (the end's last frame for the range's end, which it doesn't include).

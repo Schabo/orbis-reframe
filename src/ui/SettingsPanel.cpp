@@ -11,7 +11,8 @@
 #include "Theme.h"
 
 SettingsPanel::SettingsPanel(const QString &title, QWidget *parent)
-    : QWidget(parent), m_title(title)
+    : QWidget(parent)
+    , m_title(title)
 {
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);

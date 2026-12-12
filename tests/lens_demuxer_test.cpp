@@ -38,7 +38,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -56,7 +56,7 @@ int greyB(int n) { return 226 - 4 * n; }
 
 // The frame index whose grey is nearest the decoded picture's mean (green;
 // the grey is limited-range luma, which the decode expands).
-int frameOf(const orbiscore::Image& img, int (*grey)(int))
+int frameOf(const orbiscore::Image &img, int (*grey)(int))
 {
     double sum = 0;
     for (size_t i = 1; i < img.rgb.size(); i += 3)
@@ -74,7 +74,7 @@ int frameOf(const orbiscore::Image& img, int (*grey)(int))
     return best;
 }
 
-bool writeLens(const std::string& path, int (*grey)(int))
+bool writeLens(const std::string &path, int (*grey)(int))
 {
     testmedia::VideoSpec spec;
     spec.width = 64;
@@ -86,7 +86,7 @@ bool writeLens(const std::string& path, int (*grey)(int))
 }
 
 // The next pair's frame indices, {-1, -1} at the end.
-std::pair<int, int> nextPair(orbiscore::FisheyeDemux& d, int (*grey0)(int), int (*grey1)(int))
+std::pair<int, int> nextPair(orbiscore::FisheyeDemux &d, int (*grey0)(int), int (*grey1)(int))
 {
     orbiscore::Image a, b;
     std::string err;
@@ -98,7 +98,7 @@ std::pair<int, int> nextPair(orbiscore::FisheyeDemux& d, int (*grey0)(int), int 
     return {frameOf(a, grey0), frameOf(b, grey1)};
 }
 
-void testPairsInStep(const std::string& a, const std::string& b)
+void testPairsInStep(const std::string &a, const std::string &b)
 {
     std::printf("  two files: every pair in step\n");
     orbiscore::FisheyeDemux d;
@@ -122,7 +122,7 @@ void testPairsInStep(const std::string& a, const std::string& b)
     CHECK(n == kFrames);
 }
 
-void testSeek(const std::string& a, const std::string& b)
+void testSeek(const std::string &a, const std::string &b)
 {
     std::printf("  two files: seeks land both lenses on the same frame\n");
     orbiscore::FisheyeDemux d;
@@ -140,7 +140,7 @@ void testSeek(const std::string& a, const std::string& b)
     CHECK(nextPair(d, greyA, greyB) == std::make_pair(-1, -1));
 }
 
-void testLensOrder(const std::string& a, const std::string& b)
+void testLensOrder(const std::string &a, const std::string &b)
 {
     std::printf("  two files: the lenses in the order given\n");
     orbiscore::FisheyeDemux d;
@@ -158,21 +158,23 @@ void testLensOrder(const std::string& a, const std::string& b)
 // frame is left out and every other pair is one moment, in content and in
 // time, read in order and after seeks at and around the gaps. With a file
 // per lens and with both lenses in one file.
-void testMissingFrames(const std::string& dir)
+void testMissingFrames(const std::string &dir)
 {
     std::printf("  a frame missing from one lens: left out, every other pair in step\n");
     const auto keep = [](int lens, int frame) {
         return !(lens == 1 && frame == 9) && !(lens == 0 && frame == 19);
     };
     const std::string a = dir + "/gap0.mp4", b = dir + "/gap1.mp4", both = dir + "/gap2.mp4";
-    const auto write = [&](const std::string& path, int streams, int lens, int (*grey)(int)) {
+    const auto write = [&](const std::string &path, int streams, int lens, int (*grey)(int)) {
         testmedia::VideoSpec spec;
         spec.width = 64;
         spec.height = 64;
         spec.fps = kFps;
         spec.frames = kFrames;
         spec.streams = streams;
-        spec.keep = [=](int stream, int frame) { return keep(streams == 1 ? lens : stream, frame); };
+        spec.keep = [=](int stream, int frame) {
+            return keep(streams == 1 ? lens : stream, frame);
+        };
         spec.luma = [grey](int frame, int, int) { return static_cast<uint8_t>(grey(frame)); };
         return testmedia::writeVideo(path, spec);
     };
@@ -181,13 +183,13 @@ void testMissingFrames(const std::string& dir)
     CHECK(write(both, 2, 0, greyA)); // the same picture in both streams
 
     struct Layout {
-        const char* name;
+        const char *name;
         std::vector<orbiscore::LensSource> lenses;
         int (*grey1)(int);
     };
     const Layout layouts[] = {{"a file per lens", {{a, 0}, {b, 0}}, greyB},
                               {"one file", {{both, 0}, {both, 1}}, greyA}};
-    for (const Layout& l : layouts) {
+    for (const Layout &l : layouts) {
         orbiscore::FisheyeDemux d;
         std::string err;
         CHECK(d.open(l.lenses, err));
@@ -209,7 +211,8 @@ void testMissingFrames(const std::string& dir)
                 continue;
             const auto got = next();
             if (got != std::make_pair(want, want)) {
-                std::printf("    %s: pair %d read as %d / %d\n", l.name, want, got.first, got.second);
+                std::printf("    %s: pair %d read as %d / %d\n", l.name, want, got.first,
+                            got.second);
                 ++wrong;
             }
         }
@@ -230,7 +233,7 @@ void testMissingFrames(const std::string& dir)
     }
 }
 
-void testSideBySide(const std::string& dir)
+void testSideBySide(const std::string &dir)
 {
     std::printf("  one stream, two lenses side by side: one decode, each lens its half\n");
     const std::string path = dir + "/proxy.mp4";
@@ -256,7 +259,7 @@ void testSideBySide(const std::string& dir)
     CHECK(a.w == 64 && a.h == 64 && b.w == 64 && b.h == 64);
     CHECK(a.w == d.lensWidth(0) && b.h == d.lensHeight(1));
     // Away from the seam between the halves, which the codec blurs.
-    const auto inner = [](const orbiscore::Image& img) {
+    const auto inner = [](const orbiscore::Image &img) {
         orbiscore::Image c;
         c.alloc(img.w - 8, img.h);
         for (int y = 0; y < img.h; ++y)
@@ -274,10 +277,11 @@ void testSideBySide(const std::string& dir)
 
     // The decoder's own pair: the same frame for both lenses.
     orbiscore::LensDemuxer demux;
-    CHECK(demux.open({{path, 0, left}, {path, 0, right}},
-                     [](const auto*, const auto*, auto*, std::string&) { return true; }, err));
-    AVFrame* f0 = nullptr;
-    AVFrame* f1 = nullptr;
+    CHECK(demux.open(
+        {{path, 0, left}, {path, 0, right}},
+        [](const auto *, const auto *, auto *, std::string &) { return true; }, err));
+    AVFrame *f0 = nullptr;
+    AVFrame *f1 = nullptr;
     CHECK(demux.readNextPair(f0, f1, nullptr, err) && f0 && f1 && f0->data[0] == f1->data[0]);
     av_frame_free(&f0);
     av_frame_free(&f1);
@@ -294,10 +298,10 @@ void testSideBySide(const std::string& dir)
 // What a decoded pair holds: a picture per stream (both lenses in one stream
 // share theirs), each in the stream's own format -- 10-bit samples in two
 // bytes, as the GPU's P010.
-void testPairPictureBytes(const std::string& a, const std::string& b, const std::string& dir)
+void testPairPictureBytes(const std::string &a, const std::string &b, const std::string &dir)
 {
     std::printf("  a pair's picture bytes: per stream, at the stream's bit depth\n");
-    const auto setup = [](const auto*, const auto*, auto*, std::string&) { return true; };
+    const auto setup = [](const auto *, const auto *, auto *, std::string &) { return true; };
     std::string err;
     orbiscore::LensDemuxer twoFiles;
     CHECK(twoFiles.open({{a, 0, {}}, {b, 0, {}}}, setup, err));
@@ -328,11 +332,11 @@ void testPairPictureBytes(const std::string& a, const std::string& b, const std:
 
 // At 29.97 fps a frame's time isn't a whole millisecond: `ms` is rounded as
 // ever, `us` is the stream's time (what the stabilizer's correction takes).
-void testExactTimes(const std::string& dir)
+void testExactTimes(const std::string &dir)
 {
     std::printf("  29.97 fps: each pair's time exact to the microsecond\n");
     const std::string a = dir + "/ntsc0.mp4", b = dir + "/ntsc1.mp4";
-    for (const std::string& path : {a, b}) {
+    for (const std::string &path : {a, b}) {
         testmedia::VideoSpec spec;
         spec.width = 64;
         spec.height = 64;
@@ -366,12 +370,12 @@ void testExactTimes(const std::string& dir)
 // a ms past it, the next one (a frame a hair under the ms isn't taken for
 // it); to the microsecond past a frame's exact time, the next one; to a
 // keyframe's time as the index gives it, that keyframe.
-void testSeekAtReportedTimes(const std::string& dir)
+void testSeekAtReportedTimes(const std::string &dir)
 {
     std::printf("  30 fps: a seek to a reported time finds that frame, a ms past it the next\n");
     const std::string a = dir + "/thirty0.mp4", b = dir + "/thirty1.mp4";
     using Lens = std::pair<std::string, int (*)(int)>;
-    for (const auto& [path, grey] : {Lens{a, greyA}, Lens{b, greyB}}) {
+    for (const auto &[path, grey] : {Lens{a, greyA}, Lens{b, greyB}}) {
         testmedia::VideoSpec spec;
         spec.width = 64;
         spec.height = 64;
@@ -413,7 +417,7 @@ void testSeekAtReportedTimes(const std::string& dir)
     CHECK(frameAt(d.seekTo(kf, err)) == 10);
 }
 
-void testErrors(const std::string& a, const std::string& dir)
+void testErrors(const std::string &a, const std::string &dir)
 {
     std::printf("  two files: errors name the other file\n");
     orbiscore::FisheyeDemux d;
@@ -436,7 +440,7 @@ struct Run {
     bool inOrder = true; // pair n frame n (counting from `first`)
 };
 
-Run readThrough(orbiscore::FisheyeDemux& d, int first = 0)
+Run readThrough(orbiscore::FisheyeDemux &d, int first = 0)
 {
     Run run;
     for (int errorsInARow = 0;;) {
@@ -460,10 +464,10 @@ Run readThrough(orbiscore::FisheyeDemux& d, int first = 0)
     return run;
 }
 
-void testReadErrors(const std::string& a, const std::string& b)
+void testReadErrors(const std::string &a, const std::string &b)
 {
     using ffmpegfaults::Call;
-    const auto open = [&](orbiscore::FisheyeDemux& d) {
+    const auto open = [&](orbiscore::FisheyeDemux &d) {
         ffmpegfaults::reset();
         std::string err;
         CHECK(d.open({{a, 0}, {b, 0}}, err));
@@ -534,7 +538,7 @@ void testReadErrors(const std::string& a, const std::string& b)
 }
 
 // The frames of the next pair, {-1, -1} when it fails.
-std::pair<int, int> pairAt(orbiscore::FisheyeDemux& d, int64_t* ms = nullptr)
+std::pair<int, int> pairAt(orbiscore::FisheyeDemux &d, int64_t *ms = nullptr)
 {
     orbiscore::Image l0, l1;
     orbiscore::FramePts pts;
@@ -548,7 +552,7 @@ std::pair<int, int> pairAt(orbiscore::FisheyeDemux& d, int64_t* ms = nullptr)
 
 // A seek that moves one lens's file and not the other's: no read until a
 // seek works, and none from where the reads were, nor half from each file.
-void testFailedSeek(const std::string& a, const std::string& b, const std::string& dir)
+void testFailedSeek(const std::string &a, const std::string &b, const std::string &dir)
 {
     using ffmpegfaults::Call;
     std::printf("  a seek failing for the second file: no pair, then the seek's frame\n");
@@ -561,7 +565,8 @@ void testFailedSeek(const std::string& a, const std::string& b, const std::strin
             CHECK(pairAt(d).first == i);
         ffmpegfaults::arm(Call::SeekFrame, 1, AVERROR(EIO)); // the first file's works
         CHECK(!d.seekTo(1000, err));
-        CHECK(err.find("Input/output error") != std::string::npos && err.find(b) != std::string::npos);
+        CHECK(err.find("Input/output error") != std::string::npos &&
+              err.find(b) != std::string::npos);
         orbiscore::Image l0, l1;
         std::string readErr;
         CHECK(!d.readNextPair(l0, l1, nullptr, readErr) && readErr == err);
@@ -589,21 +594,24 @@ void testFailedSeek(const std::string& a, const std::string& b, const std::strin
         orbiscore::FisheyeDemux d;
         ffmpegfaults::reset();
         std::string err;
-        CHECK(d.open(std::vector<orbiscore::ClipPart>{{0, {{a, 0}, {b, 0}}}, {partUs, {{a2, 0}, {b2, 0}}}},
-                     err));
+        CHECK(d.open(
+            std::vector<orbiscore::ClipPart>{{0, {{a, 0}, {b, 0}}}, {partUs, {{a2, 0}, {b2, 0}}}},
+            err));
         for (int i = 0; i < kFrames; ++i)
             CHECK(pairAt(d).first == i);
         ffmpegfaults::arm(Call::SeekFrame, 1, AVERROR(EIO)); // the second part's second file
         orbiscore::Image l0, l1;
         CHECK(!d.readNextPair(l0, l1, nullptr, err));
-        CHECK(err.find("Input/output error") != std::string::npos && err.find(b2) != std::string::npos);
+        CHECK(err.find("Input/output error") != std::string::npos &&
+              err.find(b2) != std::string::npos);
         int pairs = 0;
         bool inOrder = true;
         for (int64_t ms = -1;; ++pairs) {
             const auto [f0, f1] = pairAt(d, &ms);
             if (f0 < 0)
                 break;
-            inOrder = inOrder && f0 == pairs && f1 == pairs && ms == partUs / 1000 + pairs * 1000 / kFps;
+            inOrder =
+                inOrder && f0 == pairs && f1 == pairs && ms == partUs / 1000 + pairs * 1000 / kFps;
         }
         CHECK(inOrder && pairs == kFrames);
         std::filesystem::remove(a2);
@@ -612,12 +620,12 @@ void testFailedSeek(const std::string& a, const std::string& b, const std::strin
     ffmpegfaults::reset();
 }
 
-void testAllocErrors(const std::string& a, const std::string& b, const std::string& dir)
+void testAllocErrors(const std::string &a, const std::string &b, const std::string &dir)
 {
     using ffmpegfaults::Call;
     // The demux fails to open with `want` in the error, and the same demux
     // then opens and reads the clip to its end.
-    const auto failsOpen = [&](Call call, int after, int rc, const std::string& want) {
+    const auto failsOpen = [&](Call call, int after, int rc, const std::string &want) {
         orbiscore::FisheyeDemux d;
         ffmpegfaults::reset();
         ffmpegfaults::arm(call, after, rc);
@@ -688,7 +696,7 @@ void testAllocErrors(const std::string& a, const std::string& b, const std::stri
     // The Vulkan decoder's per-lens device reference; needs a GPU that
     // decodes H.264.
     // On the app's GPU (core::gpuChoice), the one that decodes.
-    AVBufferRef* dev = nullptr;
+    AVBufferRef *dev = nullptr;
     const int gpu = core::gpuChoice().bestIndex();
     const std::string gpuIndex = gpu >= 0 ? std::to_string(gpu) : std::string();
     if (av_hwdevice_ctx_create(&dev, AV_HWDEVICE_TYPE_VULKAN,
@@ -704,8 +712,10 @@ void testAllocErrors(const std::string& a, const std::string& b, const std::stri
     spec.streams = 2;
     spec.h264 = true;
     std::string err;
-    if (!testmedia::writeVideo(clip, spec) || !orbiscore::VulkanVideoDecoder().open(dev, clip, err)) {
-        std::printf("  (no H.264 encoder or Vulkan H.264 decode: the device reference not checked)\n");
+    if (!testmedia::writeVideo(clip, spec) ||
+        !orbiscore::VulkanVideoDecoder().open(dev, clip, err)) {
+        std::printf(
+            "  (no H.264 encoder or Vulkan H.264 decode: the device reference not checked)\n");
         av_buffer_unref(&dev);
         return;
     }
@@ -740,8 +750,8 @@ void testFrameState()
     AVHWFramesContext fc{};
     fc.hwctx = &vfc;
     AVBufferRef fcRef{};
-    fcRef.data = reinterpret_cast<uint8_t*>(&fc);
-    AVVkFrame* vk[2] = {av_vk_frame_alloc(), av_vk_frame_alloc()};
+    fcRef.data = reinterpret_cast<uint8_t *>(&fc);
+    AVVkFrame *vk[2] = {av_vk_frame_alloc(), av_vk_frame_alloc()};
     AVFrame frame[2]{};
     for (int i = 0; i < 2; ++i) {
         vk[i]->layout[0] = VK_IMAGE_LAYOUT_VIDEO_DECODE_DPB_KHR;
@@ -750,7 +760,7 @@ void testFrameState()
             VK_ACCESS_2_TRANSFER_WRITE_BIT);
         vk[i]->sem_value[0] = 5;
         frame[i].hw_frames_ctx = &fcRef;
-        frame[i].data[0] = reinterpret_cast<uint8_t*>(vk[i]);
+        frame[i].data[0] = reinterpret_cast<uint8_t *>(vk[i]);
     }
     orbiscore::VulkanVideoDecoder dec;
     orbiscore::VulkanLensFrame l0, l1;
@@ -794,17 +804,16 @@ void testFrameState()
                    {8, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_ACCESS_2_SHADER_READ_BIT});
     CHECK(stateIs(0, 8, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_ACCESS_2_SHADER_READ_BIT));
     CHECK(stateIs(1, 7, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_ACCESS_2_TRANSFER_READ_BIT));
-    for (AVVkFrame* f : vk)
+    for (AVVkFrame *f : vk)
         av_free(f);
 }
 
 // A series of photos (an Insta360 Interval series: JPEGs, both lenses side
 // by side), one a part: each photo at its part's start to the microsecond,
-// whatever the image demuxer's own rate (25 a second for jpeg_pipe); on through all of them, seeks into
-// any, read ahead with no file left open; a photo gone or unlike the first
-// fails when it is read, named as open() would name it, and the rest still
-// reads.
-void testPhotoSeries(const std::string& dir)
+// whatever the image demuxer's own rate (25 a second for jpeg_pipe); on through all of them, seeks
+// into any, read ahead with no file left open; a photo gone or unlike the first fails when it is
+// read, named as open() would name it, and the rest still reads.
+void testPhotoSeries(const std::string &dir)
 {
     std::printf("  a series of photos, one a part: their times, seeks, few files open\n");
     constexpr int kPhotos = 20;
@@ -822,10 +831,11 @@ void testPhotoSeries(const std::string& dir)
             return;
         }
         paths.push_back(path);
-        parts.push_back({startUs(i), {{path, 0, left}, {path, 0, right}}, startUs(i + 1) - startUs(i)});
+        parts.push_back(
+            {startUs(i), {{path, 0, left}, {path, 0, right}}, startUs(i + 1) - startUs(i)});
     }
     // Full-range JPEG greys come back as they were; away from the halves' seam.
-    const auto photoOf = [](const orbiscore::Image& img, int (*grey)(int)) {
+    const auto photoOf = [](const orbiscore::Image &img, int (*grey)(int)) {
         double sum = 0;
         int n = 0;
         for (int y = 0; y < img.h; ++y)
@@ -837,7 +847,7 @@ void testPhotoSeries(const std::string& dir)
                 best = i;
         return best;
     };
-    const auto next = [&](orbiscore::FisheyeDemux& d, int64_t* us = nullptr) {
+    const auto next = [&](orbiscore::FisheyeDemux &d, int64_t *us = nullptr) {
         orbiscore::Image a, b;
         orbiscore::FramePts pts;
         std::string err;
@@ -876,12 +886,12 @@ void testPhotoSeries(const std::string& dir)
     std::printf("  ... read ahead: no file left open, through all and back\n");
     {
         orbiscore::LensDemuxer demux;
-        CHECK(demux.open(parts, [](const auto*, const auto*, auto*, std::string&) { return true; },
-                         err));
+        CHECK(demux.open(
+            parts, [](const auto *, const auto *, auto *, std::string &) { return true; }, err));
         CHECK(demux.openFileCount() == 2); // the first and the last
         int most = 0, read = 0;
-        AVFrame* f0 = nullptr;
-        AVFrame* f1 = nullptr;
+        AVFrame *f0 = nullptr;
+        AVFrame *f1 = nullptr;
         while (demux.readNextPair(f0, f1, nullptr, err)) {
             ++read;
             most = std::max(most, demux.openFileCount());
@@ -902,17 +912,17 @@ void testPhotoSeries(const std::string& dir)
         CHECK(g.open(parts, err));
         std::filesystem::rename(paths[10], paths[10] + ".gone");
         int i = 0;
-        while ((i = next(g)) >= 0 && i < 9) {
-        }
+        while ((i = next(g)) >= 0 && i < 9) { }
         CHECK(i == 9);
         orbiscore::Image a, b;
         CHECK(!g.readNextPair(a, b, nullptr, err));
-        CHECK(err.find("(part 11)") != std::string::npos && err.find(paths[10]) != std::string::npos);
+        CHECK(err.find("(part 11)") != std::string::npos &&
+              err.find(paths[10]) != std::string::npos);
         err.clear();
         CHECK(!g.readNextPair(a, b, nullptr, err) && err.find("(part 11)") != std::string::npos);
         err.clear(); // a seek to it opens nothing; its read says why
-        CHECK(g.seekTo(orbiscore::MsOfUs(startUs(10)), err) && !g.readNextPair(a, b, nullptr, err) &&
-              err.find("(part 11)") != std::string::npos);
+        CHECK(g.seekTo(orbiscore::MsOfUs(startUs(10)), err) &&
+              !g.readNextPair(a, b, nullptr, err) && err.find("(part 11)") != std::string::npos);
         err.clear();
         CHECK(g.seekTo(orbiscore::MsOfUs(startUs(12)), err) && next(g) == 12);
         std::filesystem::rename(paths[10] + ".gone", paths[10]);
@@ -929,20 +939,20 @@ void testPhotoSeries(const std::string& dir)
         CHECK(g.open(withOdd, err));
         orbiscore::Image a, b;
         CHECK(g.seekTo(orbiscore::MsOfUs(startUs(5)), err) && !g.readNextPair(a, b, nullptr, err));
-        CHECK(err.find("isn't coded like") != std::string::npos && err.find("(part 6)") != std::string::npos &&
-              err.find(odd) != std::string::npos);
+        CHECK(err.find("isn't coded like") != std::string::npos &&
+              err.find("(part 6)") != std::string::npos && err.find(odd) != std::string::npos);
         err.clear();
         CHECK(g.seekTo(orbiscore::MsOfUs(startUs(6)), err) && next(g) == 6);
         std::filesystem::remove(odd);
     }
-    for (const std::string& p : paths)
+    for (const std::string &p : paths)
         std::filesystem::remove(p);
 }
 
 // A split recording's later part coded unlike the first is refused, and the
 // error names what differs with both values; CompareLensStreams on its own
 // names a codec header that differs in one byte, or in size.
-void testPartCodedUnlike(const std::string& a, const std::string& b, const std::string& dir)
+void testPartCodedUnlike(const std::string &a, const std::string &b, const std::string &dir)
 {
     std::printf("a later part coded unlike the first: the refusal names the field\n");
     const std::string a2 = dir + "/unlike_lens0.mp4";
@@ -959,22 +969,21 @@ void testPartCodedUnlike(const std::string& a, const std::string& b, const std::
     if (d.open(std::vector<orbiscore::ClipPart>{{0, {{a, 0}, {b, 0}}}, {partUs, {{a2, 0}, {b, 0}}}},
                err)) {
         orbiscore::Image l0, l1;
-        while (d.readNextPair(l0, l1, nullptr, err)) {
-        }
+        while (d.readNextPair(l0, l1, nullptr, err)) { }
     }
     CHECK(err.find("lens 0 isn't coded like the first part's: size 64x64 against 48x64") !=
           std::string::npos);
     CHECK(err.find("codec header") != std::string::npos); // the SPS holds the size
 
-    AVFormatContext* fa = nullptr;
-    AVFormatContext* fb = nullptr;
+    AVFormatContext *fa = nullptr;
+    AVFormatContext *fb = nullptr;
     CHECK(avformat_open_input(&fa, a.c_str(), nullptr, nullptr) == 0);
     CHECK(avformat_open_input(&fb, b.c_str(), nullptr, nullptr) == 0);
     if (fa && fb) {
-        AVStream* sa = fa->streams[0];
-        AVStream* sb = fb->streams[0];
+        AVStream *sa = fa->streams[0];
+        AVStream *sb = fb->streams[0];
         CHECK(orbiscore::CompareLensStreams(sa, sb).empty()); // the same encoder settings
-        AVCodecParameters* pb = sb->codecpar;
+        AVCodecParameters *pb = sb->codecpar;
         CHECK(pb->extradata_size > 10);
         if (pb->extradata_size > 10) {
             pb->extradata[7] ^= 0x01;
@@ -989,8 +998,8 @@ void testPartCodedUnlike(const std::string& a, const std::string& b, const std::
             pb->extradata_size = size - 1;
             const auto shorter = orbiscore::CompareLensStreams(sa, sb);
             CHECK(orbiscore::DescribeDifferences(shorter) ==
-                  "codec header " + std::to_string(size) + " bytes against " + std::to_string(size - 1) +
-                      " bytes");
+                  "codec header " + std::to_string(size) + " bytes against " +
+                      std::to_string(size - 1) + " bytes");
             pb->extradata_size = size;
         }
         sb->time_base = AVRational{1, 1000};

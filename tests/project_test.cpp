@@ -48,8 +48,8 @@ void testProjectJson()
         p.timeline()->upsertClipReframeKey(a, 5000, {1.5f, 0.0f, 0.0f, 0.9f});
         p.timeline()->setClipReframeEase(a, 3000, keytrack::Ease::Out); // 2000's segment
         { // Audio panel: the camera mic's clip (stream 1 of 2)
-            const Track *cam = p.timeline()->trackById(
-                p.timeline()->streamTrackId(Track::Role::CameraMic));
+            const Track *cam =
+                p.timeline()->trackById(p.timeline()->streamTrackId(Track::Role::CameraMic));
             CHECK(cam && cam->clips.size() == 2);
             if (cam && !cam->clips.isEmpty()) {
                 const int mic = cam->clips.first().id;
@@ -62,8 +62,8 @@ void testProjectJson()
         grade.contrast = 25.0f;
         grade.saturation = -30.0f;
         grade.temperature = 15.0f;
-        p.timeline()->setClipColor(a, grade); // Colour panel
-        p.timeline()->setClipBlurPlates(a, true); // Privacy panel
+        p.timeline()->setClipColor(a, grade);              // Colour panel
+        p.timeline()->setClipBlurPlates(a, true);          // Privacy panel
         p.timeline()->setClipPlateScan(a, "3f9c0a7d21be"); // its scan
         {
             privacy::BlurRemoval rm; // a blur track removed by hand
@@ -87,7 +87,8 @@ void testProjectJson()
         }
         p.timeline()->setClipSpeed(a, 0.5);
         p.timeline()->setSourceSyncAdjust(insideSrc, -3.1); // sync fine-tune
-        p.timeline()->setSourceSeamCorrection(insideSrc, {{-0.55, 0.05, -0.05}, {0.0012, -0.0004}, 0.9992},
+        p.timeline()->setSourceSeamCorrection(insideSrc,
+                                              {{-0.55, 0.05, -0.05}, {0.0012, -0.0004}, 0.9992},
                                               2); // seam fine-tune
         CHECK(p.modified());
 
@@ -125,7 +126,7 @@ void testProjectJson()
         QString err;
         CHECK(p.save(projFile, &err));
         CHECK(err.isEmpty());
-        CHECK(!p.modified());           // save clears the flag
+        CHECK(!p.modified()); // save clears the flag
         CHECK(p.filePath() == projFile);
     }
 
@@ -161,7 +162,7 @@ void testProjectJson()
         CHECK(a.reframe.keys()[0].pose.yaw > 0.49f && a.reframe.keys()[0].pose.yaw < 0.51f);
         CHECK(a.reframe.keys()[0].pose.roll > 0.09f && a.reframe.keys()[0].pose.roll < 0.11f);
         CHECK(a.reframe.keys()[1].pose.roll == 0.0f); // key 2 authored with roll 0
-        CHECK(a.reframe.keys()[1].pose.fov == 0.9f); // exactly: saved as a double
+        CHECK(a.reframe.keys()[1].pose.fov == 0.9f);  // exactly: saved as a double
         CHECK(a.reframe.keys()[1].pose.distortionIsAuto());
         CHECK(a.reframe.keys()[0].ease == keytrack::Ease::Out);
         CHECK(a.reframe.keys()[1].ease == keytrack::Ease::Linear);
@@ -193,7 +194,7 @@ void testProjectJson()
         const ClipItem &b = tl->clipAt(1);
         CHECK(b.sourcePath == outsideSrc);
         CHECK(b.trimOutMs == 6000);
-        CHECK(b.color == ColorGrade{}); // never touched -- defaults
+        CHECK(b.color == ColorGrade{});       // never touched -- defaults
         CHECK(a.blurPlates && !b.blurPlates); // privacy blur
         CHECK(a.plateScan == "3f9c0a7d21be" && b.plateScan.isEmpty());
         CHECK(a.blurRemovals.size() == 1 && b.blurRemovals.empty());
@@ -244,14 +245,14 @@ void testProjectJson()
         CHECK(out.fps == 25.0);
         CHECK(out.effectiveFps(29.97) == 25.0);
         CHECK(out.tenBit);
-
     }
 
     // missing blocks load with defaults
     {
         const QString bare = projDir + "/bare.orp";
-        writeFile(bare, QByteArrayLiteral(
-                            R"({"format":"orbis-reframe-project","version":8,"timeline":{"clips":[]}})"));
+        writeFile(bare,
+                  QByteArrayLiteral(
+                      R"({"format":"orbis-reframe-project","version":8,"timeline":{"clips":[]}})"));
         Project p;
         QString err;
         CHECK(p.load(bare, &err));
@@ -266,8 +267,10 @@ void testProjectJson()
     // a hand-broken "output" block falls back to the aspect's default size
     {
         const QString badSize = projDir + "/badsize.orp";
-        writeFile(badSize, QByteArrayLiteral(
-                               R"({"format":"orbis-reframe-project","version":8,"output":{"aspect":"1:1","width":0,"height":-5,"fps":-3},"timeline":{"clips":[]}})"));
+        writeFile(
+            badSize,
+            QByteArrayLiteral(
+                R"({"format":"orbis-reframe-project","version":8,"output":{"aspect":"1:1","width":0,"height":-5,"fps":-3},"timeline":{"clips":[]}})"));
         Project p;
         QString err;
         CHECK(p.load(badSize, &err));
@@ -316,24 +319,30 @@ void testProjectJson()
         writeFile(junk, QByteArrayLiteral(R"({"format":"something-else","version":1})"));
         CHECK(!p.load(junk, &err));
 
-        writeFile(junk, QByteArrayLiteral(
-                            R"({"format":"insta-editor-project","version":8,"timeline":{"clips":[]}})"));
+        writeFile(junk,
+                  QByteArrayLiteral(
+                      R"({"format":"insta-editor-project","version":8,"timeline":{"clips":[]}})"));
         CHECK(!p.load(junk, &err));
 
-        writeFile(junk, QByteArrayLiteral(
-                            R"({"format":"orbis-reframe-project","version":7,"timeline":{"clips":[]}})"));
+        writeFile(junk,
+                  QByteArrayLiteral(
+                      R"({"format":"orbis-reframe-project","version":7,"timeline":{"clips":[]}})"));
         CHECK(!p.load(junk, &err));
         CHECK(err.contains("version 7"));
 
-        writeFile(junk, QByteArrayLiteral(
-                            R"({"format":"orbis-reframe-project","version":999,"timeline":{"clips":[]}})"));
+        writeFile(
+            junk,
+            QByteArrayLiteral(
+                R"({"format":"orbis-reframe-project","version":999,"timeline":{"clips":[]}})"));
         CHECK(!p.load(junk, &err));
 
         CHECK(p.timeline()->count() == before);
 
         // a clip without a frame rate
-        writeFile(junk, QByteArrayLiteral(
-                            R"({"format":"orbis-reframe-project","version":8,"timeline":{"clips":[{"source":"a.insv","sourceDurationMs":1000}]}})"));
+        writeFile(
+            junk,
+            QByteArrayLiteral(
+                R"({"format":"orbis-reframe-project","version":8,"timeline":{"clips":[{"source":"a.insv","sourceDurationMs":1000}]}})"));
         CHECK(!p.load(junk, &err));
         CHECK(err.contains("frame rate"));
         CHECK(p.timeline()->count() == before);
@@ -377,7 +386,7 @@ void testProjectUndoRedo()
     p.timeline()->setClipColor(idAfterRedo, warm);
     p.undo();
     CHECK(p.timeline()->clipAt(0).color == ColorGrade{}); // just the colour edit undone
-    CHECK(p.timeline()->clipAt(0).trimInMs == 2000);       // the earlier step survives
+    CHECK(p.timeline()->clipAt(0).trimInMs == 2000);      // the earlier step survives
     CHECK(p.canUndo() && p.canRedo()); // one more step (append+trim) still behind us
 
     p.undo(); // back past the append+trim step too
@@ -574,22 +583,27 @@ void testProjectTracksJson()
         const Track &t2 = tl->trackAt(1);
         CHECK(t2.name == "Audio 1" && t2.muted && t2.clips.size() == 4);
         CHECK(t2.clips[0].stream == 1 && t2.clips[0].speed == 0.5);
-        CHECK(t2.clips[0].noise.mode == orbiscore::NoiseMode::Wind && t2.clips[0].noise.strength == 0.4f);
+        CHECK(t2.clips[0].noise.mode == orbiscore::NoiseMode::Wind &&
+              t2.clips[0].noise.strength == 0.4f);
         CHECK(t2.clips[0].timelineDurationMs() == 8000);
         CHECK(t2.clips[1].startMs == 9000);
-        CHECK(t2.clips[1].noise.mode == orbiscore::NoiseMode::Hiss && t2.clips[1].noise.strength == 0.8f);
-        CHECK(t2.clips[2].noise.mode == orbiscore::NoiseMode::Voice && t2.clips[2].noise.strength == 1.0f);
-        CHECK(t2.clips[3].noise.mode == orbiscore::NoiseMode::VoiceAmbience && t2.clips[3].noise.strength == 0.5f);
+        CHECK(t2.clips[1].noise.mode == orbiscore::NoiseMode::Hiss &&
+              t2.clips[1].noise.strength == 0.8f);
+        CHECK(t2.clips[2].noise.mode == orbiscore::NoiseMode::Voice &&
+              t2.clips[2].noise.strength == 1.0f);
+        CHECK(t2.clips[3].noise.mode == orbiscore::NoiseMode::VoiceAmbience &&
+              t2.clips[3].noise.strength == 0.5f);
     }
 
     // A file without "tracks" loads with no extra tracks but the clip's
     // sound (an old file: its one stream on the camera mic track).
     {
         const QString noTracks = projDir + "/notracks.orp";
-        writeFile(noTracks, QByteArrayLiteral(
-                                R"({"format":"orbis-reframe-project","version":8,)"
-                                R"("timeline":{"clips":[{"source":"clip.insv","sourceDurationMs":10000,)"
-                                R"("fps":30.0}]}})"));
+        writeFile(noTracks,
+                  QByteArrayLiteral(
+                      R"({"format":"orbis-reframe-project","version":8,)"
+                      R"("timeline":{"clips":[{"source":"clip.insv","sourceDurationMs":10000,)"
+                      R"("fps":30.0}]}})"));
         Project q;
         QString err;
         CHECK(q.load(noTracks, &err));
@@ -665,7 +679,9 @@ void testProjectTracksJson()
         QFile f(projFile);
         CHECK(f.open(QIODevice::ReadOnly));
         const QJsonArray tracks = QJsonDocument::fromJson(f.readAll())
-                                      .object()["timeline"].toObject()["tracks"].toArray();
+                                      .object()["timeline"]
+                                      .toObject()["tracks"]
+                                      .toArray();
         CHECK(tracks.size() == 3);
         for (const QJsonValue &jt : tracks)
             CHECK(!jt.toObject().contains("id"));
@@ -903,11 +919,12 @@ void testMediaPool()
         const int t = v.timeline()->addTrack(Track::Kind::Audio);
         v.timeline()->addAudioClip(t, oldClip, 20000, 0); // its sound, detached
         CHECK(v.mediaPool()->item(oldClip) && v.mediaPool()->item(oldClip)->missing);
-        v.undo(); v.redo(); // settle the adds into their own step
+        v.undo();
+        v.redo(); // settle the adds into their own step
         const int before = v.mediaPool()->indexOf(oldClip);
 
-        CHECK(v.relinkMedia(oldClip, {newClip, MediaItem::Kind::Clip360, 20000, 3840, 3840,
-                                      29.97}) == 2);
+        CHECK(v.relinkMedia(oldClip,
+                            {newClip, MediaItem::Kind::Clip360, 20000, 3840, 3840, 29.97}) == 2);
         CHECK(!v.mediaPool()->contains(oldClip));
         CHECK(v.mediaPool()->indexOf(newClip) == before); // in its place
         CHECK(!v.mediaPool()->item(newClip)->missing);
@@ -1029,7 +1046,8 @@ void testTakeFiles()
     take.companions = {second};
     CHECK(p.mediaPool()->add(take));
     p.timeline()->appendClip(lead, 20000, 25.0, 2880, 2880);
-    CHECK(p.mediaPool()->count() == 1 && p.mediaPool()->item(lead)->companions == QStringList{second});
+    CHECK(p.mediaPool()->count() == 1 &&
+          p.mediaPool()->item(lead)->companions == QStringList{second});
     const QString orp = dir + "/ride.orp";
     CHECK(p.save(orp));
     {
@@ -1042,7 +1060,8 @@ void testTakeFiles()
     // missing from the start.
     Project q;
     CHECK(q.load(orp));
-    CHECK(q.mediaPool()->item(lead) && q.mediaPool()->item(lead)->companions == QStringList{second});
+    CHECK(q.mediaPool()->item(lead) &&
+          q.mediaPool()->item(lead)->companions == QStringList{second});
     CHECK(!q.mediaPool()->item(lead)->missing && !q.timeline()->clipAt(0).mediaMissing);
     CHECK(QFile::rename(second, second + ".away"));
     Project r;
@@ -1067,7 +1086,8 @@ void testTakeFiles()
     CHECK(Project::copyFile(orp, copy));
     Project c;
     CHECK(c.load(copy));
-    CHECK(c.mediaPool()->item(lead) && c.mediaPool()->item(lead)->companions == QStringList{second});
+    CHECK(c.mediaPool()->item(lead) &&
+          c.mediaPool()->item(lead)->companions == QStringList{second});
 
     // Relinked to the same clip file: its other files are taken afresh.
     MediaItem moved = take;
@@ -1140,7 +1160,8 @@ void testResetWithClipKeepsFiles()
     CHECK(p.save(orp));
     Project q;
     CHECK(q.load(orp));
-    CHECK(q.mediaPool()->item(lead) && q.mediaPool()->item(lead)->companions == QStringList{second} &&
+    CHECK(q.mediaPool()->item(lead) &&
+          q.mediaPool()->item(lead)->companions == QStringList{second} &&
           q.mediaPool()->item(lead)->parts == item.parts);
     // Gone: the take by its clip file, the part by its own.
     CHECK(QFile::remove(part2));
@@ -1185,8 +1206,9 @@ void testRecordingParts()
         CHECK(f.open(QIODevice::ReadOnly));
         const QByteArray text = f.readAll();
         CHECK(text.contains("\"version\":22"));
-        CHECK(text.contains("{\"durationMs\":445500,\"source\":\"card/VID_20250927_144221_00_020.insv\","
-                            "\"startMs\":1799798}"));
+        CHECK(text.contains(
+            "{\"durationMs\":445500,\"source\":\"card/VID_20250927_144221_00_020.insv\","
+            "\"startMs\":1799798}"));
     }
 
     Project q;
@@ -1280,7 +1302,8 @@ void testProjectFolder()
 
     // ensure() remakes a folder deleted by hand.
     QDir(parent + "/Summer trip/exports").removeRecursively();
-    CHECK(projectfolder::ensure(projectfolder::exportsDir(file)) == parent + "/Summer trip/exports");
+    CHECK(projectfolder::ensure(projectfolder::exportsDir(file)) ==
+          parent + "/Summer trip/exports");
     CHECK(QFileInfo(parent + "/Summer trip/exports").isDir());
     CHECK(projectfolder::ensure(QString()).isEmpty());
 
@@ -1439,7 +1462,8 @@ void testMeasurementsWritten()
     CHECK(std::isnan(p.timeline()->sourceSyncAdjust(b)));
     CHECK(std::isnan(p.timeline()->sourceSyncAdjust(tmp.path() + "/c.insv")));
     CHECK(p.timeline()->sourceSeamCorrection(b, 2, seam) && seam.lens1RotDeg[1] == 0.25);
-    CHECK(!p.timeline()->sourceSeamCorrection(b, 1, seam) && seam.lens1RotDeg[1] == 0.0); // another guard
+    CHECK(!p.timeline()->sourceSeamCorrection(b, 1, seam) &&
+          seam.lens1RotDeg[1] == 0.0); // another guard
     CHECK(!p.timeline()->sourceSeamCorrection(a, 2, seam));
     CHECK(savedClip(0).measured.syncAdjustMs == -3.1 && savedClip(2).measured.syncAdjustMs == -3.1);
     CHECK(std::isnan(savedClip(1).measured.syncAdjustMs));
@@ -1676,9 +1700,8 @@ void testProjectLock()
     {
         QFile f(ProjectLock::pathFor(file));
         CHECK(f.open(QIODevice::WriteOnly));
-        f.write(QByteArray::number(pid) + "\n" +
-                QCoreApplication::applicationName().toUtf8() + "\n" +
-                QSysInfo::machineHostName().toUtf8() + "\n");
+        f.write(QByteArray::number(pid) + "\n" + QCoreApplication::applicationName().toUtf8() +
+                "\n" + QSysInfo::machineHostName().toUtf8() + "\n");
     }
     CHECK(ProjectLock(file).state() == ProjectLock::State::Locked);
 
@@ -1693,8 +1716,8 @@ void testProjectLock()
     QFile::setPermissions(readOnly, QFileDevice::ReadOwner | QFileDevice::ExeOwner);
     if (!QFileInfo(readOnly).isWritable())
         CHECK(ProjectLock(readOnly + "/Ride.orp").state() == ProjectLock::State::Unavailable);
-    QFile::setPermissions(readOnly, QFileDevice::ReadOwner | QFileDevice::WriteOwner |
-                                        QFileDevice::ExeOwner);
+    QFile::setPermissions(readOnly,
+                          QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
 }
 
 // A seam fine-tune measured by an older estimator (lens-1 rotation only, no
@@ -2039,9 +2062,14 @@ void testLensCalibrationJson()
         CHECK(p.save(file, &err));
         CHECK(document().value("version").toInt() == Project::kStitchFormatVersion);
         const QJsonObject st = document()
-                                   .value("timeline").toObject()
-                                   .value("clips").toArray().at(0).toObject()
-                                   .value("stitch").toObject();
+                                   .value("timeline")
+                                   .toObject()
+                                   .value("clips")
+                                   .toArray()
+                                   .at(0)
+                                   .toObject()
+                                   .value("stitch")
+                                   .toObject();
         CHECK(st.value("calibration").toObject().value("serial").toString() == "IAHEA25088AYDQ");
     }
     {
@@ -2052,12 +2080,14 @@ void testLensCalibrationJson()
         // Read back to the last bit: it stitches the same.
         CHECK(tl->clipAt(0).sourceStitch.lensCalibration == cal &&
               tl->clipAt(1).sourceStitch.lensCalibration == cal);
-        setFileStitch(p, a, G::Premium, stitch::PreviewStitchConfig::Method::DepthSeam, std::nullopt);
+        setFileStitch(p, a, G::Premium, stitch::PreviewStitchConfig::Method::DepthSeam,
+                      std::nullopt);
         CHECK(!tl->clipAt(0).sourceStitch.lensCalibration &&
               !tl->clipAt(1).sourceStitch.lensCalibration);
         p.undo();
         CHECK(tl->clipAt(0).sourceStitch.lensCalibration == cal);
-        setFileStitch(p, a, G::Premium, stitch::PreviewStitchConfig::Method::DepthSeam, std::nullopt);
+        setFileStitch(p, a, G::Premium, stitch::PreviewStitchConfig::Method::DepthSeam,
+                      std::nullopt);
         CHECK(p.save(file, &err));
         CHECK(document().value("version").toInt() < Project::kStitchFormatVersion);
     }
@@ -2091,7 +2121,8 @@ void testMarksJson()
         const int f = tl->appendClip(v, 5000, 30.0, 1920, 1080, 0, true);
         CHECK(p.save(file, &err));
         CHECK(document().value("version").toInt() < Project::kMarkFormatVersion);
-        QJsonObject jc = document().value("timeline").toObject().value("clips").toArray().at(0).toObject();
+        QJsonObject jc =
+            document().value("timeline").toObject().value("clips").toArray().at(0).toObject();
         CHECK(!jc.contains("marks") && !jc.contains("hiddenMarks"));
 
         tl->addClipMark(c, 6000);
@@ -2133,15 +2164,19 @@ void testMarksJson()
     {
         // A version 20 file: no marks; one with a version past this
         // build's is refused.
-        writeFile(file, QByteArrayLiteral(
-                            R"({"format":"orbis-reframe-project","version":20,"timeline":{"clips":[{"source":"a.insv","sourceDurationMs":10000,"fps":30}]}})"));
+        writeFile(
+            file,
+            QByteArrayLiteral(
+                R"({"format":"orbis-reframe-project","version":20,"timeline":{"clips":[{"source":"a.insv","sourceDurationMs":10000,"fps":30}]}})"));
         Project p;
         CHECK(p.load(file, &err));
         CHECK(p.timeline()->count() == 1 && p.timeline()->clipAt(0).marks.isEmpty() &&
               p.timeline()->clipAt(0).hiddenMarks.isEmpty());
-        writeFile(file, QStringLiteral(R"({"format":"orbis-reframe-project","version":%1,"timeline":{"clips":[]}})")
-                .arg(Project::kFormatVersion + 1)
-                .toUtf8());
+        writeFile(file,
+                  QStringLiteral(
+                      R"({"format":"orbis-reframe-project","version":%1,"timeline":{"clips":[]}})")
+                      .arg(Project::kFormatVersion + 1)
+                      .toUtf8());
         CHECK(!p.load(file, &err));
     }
 }
@@ -2175,8 +2210,8 @@ void testMediaMarks()
     const auto item = [&](const QString &path) { return *pool->item(path); };
 
     pool->addMark(a, 2000, camera);
-    pool->addMark(a, 2010, camera); // within a frame of it
-    pool->addMark(a, 20000, camera); // clamped to the end
+    pool->addMark(a, 2010, camera);        // within a frame of it
+    pool->addMark(a, 20000, camera);       // clamped to the end
     pool->removeMarkNear(a, 4100, camera); // the camera's: hidden
     CHECK(item(a).marks == (QList<qint64>{2000, 10000}));
     CHECK(item(a).hiddenMarks == QList<qint64>{4000});
@@ -2558,15 +2593,20 @@ void testFileMeasured()
               on.seamCorrection == seam && on.lensColour == colour);
         CHECK(q.save(file, &err));
         CHECK(!mediaEntry(a).contains("measured"));
-        CHECK(document().value("timeline").toObject().value("clips").toArray().at(0)
-                  .toObject().value("syncFineTuneMs").toDouble() == 1.5);
+        CHECK(document()
+                  .value("timeline")
+                  .toObject()
+                  .value("clips")
+                  .toArray()
+                  .at(0)
+                  .toObject()
+                  .value("syncFineTuneMs")
+                  .toDouble() == 1.5);
         q.timeline()->removeClip(clip);
         CHECK(q.save(file, &err));
-        CHECK(mediaEntry(a).value("measured").toObject().value("syncFineTuneMs").toDouble() ==
-              1.5);
+        CHECK(mediaEntry(a).value("measured").toObject().value("syncFineTuneMs").toDouble() == 1.5);
         // Measured both ways now: under the file's calibration and another.
-        CHECK(mediaEntry(a).value("measured").toObject().value("seamAdjust").toArray().size() ==
-              2);
+        CHECK(mediaEntry(a).value("measured").toObject().value("seamAdjust").toArray().size() == 2);
 
         // A relink carries them.
         MediaItem to{moved, MediaItem::Kind::Clip360, 10000, 3840, 1920, 30.0};
@@ -2619,7 +2659,6 @@ void testClipStitchJson()
               "none");
         CHECK(clips.at(2).toObject().value("stitch").toObject().value("lensGuard").toString() ==
               "standard");
-
     }
     {
         Project p;
@@ -2796,10 +2835,14 @@ void testClipStitchJson()
         p.timeline()->appendClip(a, 10000, 30.0, 7680, 3840, 2);
         CHECK(p.save(file, &err));
         const QJsonObject st = document()
-                                   .value("timeline").toObject()
-                                   .value("clips").toArray()
-                                   .at(0).toObject()
-                                   .value("stitch").toObject();
+                                   .value("timeline")
+                                   .toObject()
+                                   .value("clips")
+                                   .toArray()
+                                   .at(0)
+                                   .toObject()
+                                   .value("stitch")
+                                   .toObject();
         CHECK(st.value("method").toString() == "new");
         Project q;
         CHECK(q.load(file, &err));
@@ -2948,9 +2991,16 @@ void testTitleJson()
         CHECK(p.save(file, &err));
         CHECK(document().value("version").toInt() == Project::kTitleFormatVersion);
         const QJsonObject jc = document()
-                                   .value("timeline").toObject()
-                                   .value("tracks").toArray().at(0).toObject()
-                                   .value("clips").toArray().at(0).toObject();
+                                   .value("timeline")
+                                   .toObject()
+                                   .value("tracks")
+                                   .toArray()
+                                   .at(0)
+                                   .toObject()
+                                   .value("clips")
+                                   .toArray()
+                                   .at(0)
+                                   .toObject();
         CHECK(!jc.contains("source") && !jc.contains("sourceWidth"));
         CHECK(jc.value("title").toObject().value("color").toString() == "#10ff80");
         CHECK(p.mediaPool()->count() == 1); // the 360 clip only
@@ -2989,10 +3039,18 @@ void testTitleJson()
         CHECK(p.save(file, &err));
         CHECK(document().value("version").toInt() == Project::kTitleLookFormatVersion);
         const QJsonObject jt = document()
-                                   .value("timeline").toObject()
-                                   .value("tracks").toArray().at(0).toObject()
-                                   .value("clips").toArray().at(0).toObject()
-                                   .value("title").toObject();
+                                   .value("timeline")
+                                   .toObject()
+                                   .value("tracks")
+                                   .toArray()
+                                   .at(0)
+                                   .toObject()
+                                   .value("clips")
+                                   .toArray()
+                                   .at(0)
+                                   .toObject()
+                                   .value("title")
+                                   .toObject();
         CHECK(jt.value("align").toString() == "right");
         CHECK(jt.value("box").toObject().value("color").toString() == "#ffcc00");
     }
@@ -3012,10 +3070,18 @@ void testTitleJson()
         CHECK(p.save(file, &err));
         CHECK(document().value("version").toInt() == Project::kTitleFormatVersion);
         const QJsonObject jt = document()
-                                   .value("timeline").toObject()
-                                   .value("tracks").toArray().at(0).toObject()
-                                   .value("clips").toArray().at(0).toObject()
-                                   .value("title").toObject();
+                                   .value("timeline")
+                                   .toObject()
+                                   .value("tracks")
+                                   .toArray()
+                                   .at(0)
+                                   .toObject()
+                                   .value("clips")
+                                   .toArray()
+                                   .at(0)
+                                   .toObject()
+                                   .value("title")
+                                   .toObject();
         for (const char *key : {"align", "lineSpacing", "letterSpacing"})
             CHECK(!jt.contains(QLatin1String(key)));
         CHECK(!jt.value("box").toObject().value("on").toBool(true));
@@ -3039,10 +3105,18 @@ void testTitleJson()
         CHECK(p.save(file, &err));
         CHECK(document().value("version").toInt() == Project::kMotionFormatVersion);
         const QJsonObject jm = document()
-                                   .value("timeline").toObject()
-                                   .value("tracks").toArray().at(0).toObject()
-                                   .value("clips").toArray().at(0).toObject()
-                                   .value("motion").toObject();
+                                   .value("timeline")
+                                   .toObject()
+                                   .value("tracks")
+                                   .toArray()
+                                   .at(0)
+                                   .toObject()
+                                   .value("clips")
+                                   .toArray()
+                                   .at(0)
+                                   .toObject()
+                                   .value("motion")
+                                   .toObject();
         CHECK(jm.value("in").toObject().value("side").toString() == "bottom");
         CHECK(jm.value("out").toObject().value("kind").toString() == "pop" &&
               !jm.value("out").toObject().contains("side"));
@@ -3059,10 +3133,18 @@ void testTitleJson()
         tl->setTrackClipMotion(tl->trackAt(0).clips.at(0).id, typed);
         CHECK(p.save(file, &err));
         const QJsonObject jm = document()
-                                   .value("timeline").toObject()
-                                   .value("tracks").toArray().at(0).toObject()
-                                   .value("clips").toArray().at(0).toObject()
-                                   .value("motion").toObject();
+                                   .value("timeline")
+                                   .toObject()
+                                   .value("tracks")
+                                   .toArray()
+                                   .at(0)
+                                   .toObject()
+                                   .value("clips")
+                                   .toArray()
+                                   .at(0)
+                                   .toObject()
+                                   .value("motion")
+                                   .toObject();
         CHECK(jm.value("in").toObject().value("kind").toString() == "type" &&
               !jm.value("in").toObject().contains("side"));
         Project back;
@@ -3072,9 +3154,16 @@ void testTitleJson()
         CHECK(p.save(file, &err));
         CHECK(document().value("version").toInt() == Project::kTitleFormatVersion);
         CHECK(!document()
-                   .value("timeline").toObject()
-                   .value("tracks").toArray().at(0).toObject()
-                   .value("clips").toArray().at(0).toObject()
+                   .value("timeline")
+                   .toObject()
+                   .value("tracks")
+                   .toArray()
+                   .at(0)
+                   .toObject()
+                   .value("clips")
+                   .toArray()
+                   .at(0)
+                   .toObject()
                    .contains("motion"));
     }
     // A clock field (a brace in the text): written with the version that
@@ -3094,9 +3183,20 @@ void testTitleJson()
         CHECK(back.timeline()->trackAt(0).clips.at(0).title->text == "{time:ss} {{ok}");
         CHECK(back.timeline()->trackAt(0).clips.at(0).title->hours == title::Hours::H24);
         // Metric units aren't written; others are, and read back.
-        CHECK(!document().value("timeline").toObject().value("tracks").toArray().at(0)
-                   .toObject().value("clips").toArray().at(0).toObject().value("title")
-                   .toObject().contains("speedUnit"));
+        CHECK(!document()
+                   .value("timeline")
+                   .toObject()
+                   .value("tracks")
+                   .toArray()
+                   .at(0)
+                   .toObject()
+                   .value("clips")
+                   .toArray()
+                   .at(0)
+                   .toObject()
+                   .value("title")
+                   .toObject()
+                   .contains("speedUnit"));
         clock.text = "{speed} {altitude}";
         clock.units = {title::SpeedUnit::Mph, title::AltitudeUnit::Feet};
         tl->setTrackClipTitle(tl->trackAt(0).clips.at(0).id, clock);
@@ -3173,8 +3273,16 @@ void testGaugeJson()
     CHECK(f.open(QIODevice::ReadOnly));
     const QJsonObject doc = QJsonDocument::fromJson(f.readAll()).object();
     CHECK(doc.value("version").toInt() == Project::kGaugeFormatVersion);
-    const QJsonObject clip = doc.value("timeline").toObject().value("tracks").toArray().at(0)
-                                 .toObject().value("clips").toArray().at(0).toObject();
+    const QJsonObject clip = doc.value("timeline")
+                                 .toObject()
+                                 .value("tracks")
+                                 .toArray()
+                                 .at(0)
+                                 .toObject()
+                                 .value("clips")
+                                 .toArray()
+                                 .at(0)
+                                 .toObject();
     CHECK(clip.contains("gauge") && !clip.contains("source"));
     CHECK(clip.value("gauge").toObject().value("kind").toString() == "tape");
     Project back;
@@ -3211,8 +3319,8 @@ void testGaugeJson()
         CHECK(mb.load(file, &err));
         CHECK(*mb.timeline()->trackAt(0).clips.at(0).gauge == m);
     }
-    for (const QString &text : {QStringLiteral("{lean}"), QStringLiteral("{g}"),
-                                QStringLiteral("{{lean} {speed}")}) {
+    for (const QString &text :
+         {QStringLiteral("{lean}"), QStringLiteral("{g}"), QStringLiteral("{{lean} {speed}")}) {
         Project p;
         p.timeline()->appendClip("a.insv", 60000, 30.0);
         useOldStitcher(p);
@@ -3258,7 +3366,8 @@ void testTransitionJson()
         CHECK(p.modified());
         CHECK(p.save(file, &err));
         CHECK(document().value("version").toInt() == Project::kTransitionFormatVersion);
-        const QJsonArray jt = document().value("timeline").toObject().value("transitions").toArray();
+        const QJsonArray jt =
+            document().value("timeline").toObject().value("transitions").toArray();
         CHECK(jt.size() == 1);
         CHECK(jt.at(0).toObject().value("cut").toInt() == 1);
         CHECK(jt.at(0).toObject().value("type").toString() == "crossfade");
@@ -3280,7 +3389,8 @@ void testTransitionJson()
         // A dip to black by its name.
         p.timeline()->setTransition(p.timeline()->clipAt(1).id, Transition::Type::DipToBlack, 800);
         CHECK(p.save(file, &err));
-        const QJsonArray jt = document().value("timeline").toObject().value("transitions").toArray();
+        const QJsonArray jt =
+            document().value("timeline").toObject().value("transitions").toArray();
         CHECK(jt.size() == 1 && jt.at(0).toObject().value("type").toString() == "dipToBlack");
     }
     {
@@ -3318,7 +3428,7 @@ void testLutJson()
     const QString copy = projectfolder::importLut(file, downloads + "/X5 Log.cube", &err);
     CHECK(copy == tmp.path() + "/Ride/luts/X5 Log.cube" && QFileInfo::exists(copy));
     CHECK(projectfolder::importLut(file, downloads + "/X5 Log.cube") == copy); // same file
-    CHECK(projectfolder::importLut(file, copy) == copy);                      // already there
+    CHECK(projectfolder::importLut(file, copy) == copy);                       // already there
     QDir().mkpath(downloads + "/other");
     writeLut(downloads + "/other/X5 Log.cube", "LUT_3D_SIZE 2\n");
     CHECK(projectfolder::importLut(file, downloads + "/other/X5 Log.cube") ==
@@ -3336,8 +3446,14 @@ void testLutJson()
     };
     auto firstColor = [&](const QString &path) {
         return document(path)
-            .value("timeline").toObject().value("clips").toArray().at(0).toObject()
-            .value("color").toObject();
+            .value("timeline")
+            .toObject()
+            .value("clips")
+            .toArray()
+            .at(0)
+            .toObject()
+            .value("color")
+            .toObject();
     };
     {
         Project p;
@@ -3405,8 +3521,15 @@ void testLookJson()
         QFile f(path);
         CHECK(f.open(QIODevice::ReadOnly));
         return QJsonDocument::fromJson(f.readAll())
-            .object().value("timeline").toObject().value("clips").toArray().at(i).toObject()
-            .value("effects").toObject();
+            .object()
+            .value("timeline")
+            .toObject()
+            .value("clips")
+            .toArray()
+            .at(i)
+            .toObject()
+            .value("effects")
+            .toObject();
     };
     {
         Project p;
@@ -3436,8 +3559,8 @@ void testLookJson()
     {
         Project p;
         CHECK(p.load(file, &err));
-        const fx::Look *la = p.timeline()->clipAt(0).effects.look ?
-                                 &*p.timeline()->clipAt(0).effects.look : nullptr;
+        const fx::Look *la =
+            p.timeline()->clipAt(0).effects.look ? &*p.timeline()->clipAt(0).effects.look : nullptr;
         CHECK(la && la->on && la->preset == "bw" && la->lut.empty() && la->strength == 60.0f);
         const auto &lb = p.timeline()->clipAt(1).effects.look;
         CHECK(lb && !lb->on && lb->lut == copy.toStdString() && lb->preset.empty());
@@ -3473,7 +3596,13 @@ void testSplitJson()
                                            : QJsonObject();
     };
     auto firstClip = [&](const QString &path) {
-        return document(path).value("timeline").toObject().value("clips").toArray().at(0).toObject();
+        return document(path)
+            .value("timeline")
+            .toObject()
+            .value("clips")
+            .toArray()
+            .at(0)
+            .toObject();
     };
     {
         Project p;
@@ -3606,8 +3735,16 @@ void testWideViewJson()
         CHECK(f.open(QIODevice::ReadOnly));
         const QJsonObject doc = QJsonDocument::fromJson(f.readAll()).object();
         CHECK(doc.value("version").toInt() == Project::kWideViewFormatVersion);
-        const QJsonArray keys = doc.value("timeline").toObject().value("clips").toArray().at(0)
-                                    .toObject().value("reframe").toObject().value("keys").toArray();
+        const QJsonArray keys = doc.value("timeline")
+                                    .toObject()
+                                    .value("clips")
+                                    .toArray()
+                                    .at(0)
+                                    .toObject()
+                                    .value("reframe")
+                                    .toObject()
+                                    .value("keys")
+                                    .toArray();
         CHECK(keys.size() == 2);
         const QJsonObject k0 = keys.at(0).toObject(), k1 = keys.at(1).toObject();
         CHECK(k0.contains("diag") && !k0.contains("fovY") && !k0.contains("distortion"));
@@ -3624,8 +3761,8 @@ void testWideViewJson()
         CHECK(c.reframe.keys()[0].pose.fov == view::fovFor<double>(1.309f, 0.0, 1080.0 / 1920.0));
         CHECK(c.reframe.keys()[0].pose.distortionIsAuto());
         CHECK(c.reframe.keys()[1].pose.distortion == 0.35f);
-        CHECK(c.panes[0].keys()[0].pose.fov == view::fovFor<double>(
-                  1.0f, 0.0, pane::rects(c.split, 1080, 1920)[1].aspect()));
+        CHECK(c.panes[0].keys()[0].pose.fov ==
+              view::fovFor<double>(1.0f, 0.0, pane::rects(c.split, 1080, 1920)[1].aspect()));
     }
 }
 
@@ -3644,7 +3781,7 @@ void testGlobeJson()
            "fps": 30, "reframe": {"keys": [
              {"tMs": 0, "yaw": 0, "pitch": 0, "roll": 0, "diag": 3.5, "distortion": 1.6},
              {"tMs": 1000, "yaw": 0, "pitch": 0, "roll": 0, "diag": 3.5, "distortion": 3.0}]}}]}})")
-                       .toUtf8());
+                      .toUtf8());
     const auto version = [](const QString &path) {
         QFile f(path);
         if (!f.open(QIODevice::ReadOnly))
@@ -3708,7 +3845,7 @@ void testNaturalJson()
               "panini": 0.75},
              {"tMs": 1000, "yaw": 0, "pitch": 0, "roll": 0, "diag": 2.8, "panini": 4.0},
              {"tMs": 2000, "yaw": 0, "pitch": 0, "roll": 0, "diag": 2.8}]}}]}})")
-                       .toUtf8());
+                      .toUtf8());
     const auto version = [](const QString &path) {
         QFile f(path);
         if (!f.open(QIODevice::ReadOnly))
@@ -3766,7 +3903,7 @@ void testFisheyeJson()
              {"tMs": 1000, "yaw": 0, "pitch": 0, "roll": 0, "diag": 2.8, "fisheye": 9.0},
              {"tMs": 2000, "yaw": 0, "pitch": 0, "roll": 0, "diag": 2.8, "fisheye": -1.0},
              {"tMs": 3000, "yaw": 0, "pitch": 0, "roll": 0, "diag": 2.8}]}}]}})")
-                       .toUtf8());
+                      .toUtf8());
     const auto version = [](const QString &path) {
         QFile f(path);
         if (!f.open(QIODevice::ReadOnly))
@@ -3857,22 +3994,20 @@ void testEffectsJson()
         CHECK(p.timeline()->clipById(b)->effects == e);
         // a split's halves and a duplicate keep them
         const int half = p.timeline()->splitClip(a, 5000);
-        CHECK(half > 0 && p.timeline()->clipById(half)->effects ==
-                              p.timeline()->clipById(a)->effects);
+        CHECK(half > 0 &&
+              p.timeline()->clipById(half)->effects == p.timeline()->clipById(a)->effects);
         const int copy = p.timeline()->duplicateClip(b);
         CHECK(copy > 0 && p.timeline()->clipById(copy)->effects == e);
         CHECK(p.save(file, &err));
         CHECK(document().value("version").toInt() == Project::kEffectsFormatVersion);
-        const QJsonObject v =
-            clipJson(0).value("effects").toObject().value("vignette").toObject();
+        const QJsonObject v = clipJson(0).value("effects").toObject().value("vignette").toObject();
         CHECK(v.value("on").toBool() && v.value("amount").toDouble() == -100.0 &&
               v.value("size").toDouble() == 40.0 && v.value("softness").toDouble() == 100.0);
         const QJsonObject g = clipJson(0).value("effects").toObject().value("grain").toObject();
         CHECK(g.value("on").toBool() && g.value("amount").toDouble() == 40.0 &&
               g.value("size").toDouble() == 50.0 && g.value("colour").toDouble() == 100.0);
         CHECK(!clipJson(2).value("effects").toObject().contains("grain"));
-        const QJsonObject s =
-            clipJson(0).value("effects").toObject().value("sharpen").toObject();
+        const QJsonObject s = clipJson(0).value("effects").toObject().value("sharpen").toObject();
         CHECK(s.value("on").toBool() && s.value("amount").toDouble() == 80.0 &&
               s.value("radius").toDouble() == 300.0 && s.value("threshold").toDouble() == 20.0);
         CHECK(!clipJson(2).value("effects").toObject().contains("sharpen"));

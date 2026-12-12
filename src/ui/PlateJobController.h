@@ -46,8 +46,7 @@ signals:
 
 private:
     // Start `job` on m_thread; `done` runs on the GUI thread after it returns.
-    template <typename Job, typename Done>
-    void launch(Job job, Done done);
+    template <typename Job, typename Done> void launch(Job job, Done done);
 
     QThread *m_thread = nullptr;
     bool m_following = false;

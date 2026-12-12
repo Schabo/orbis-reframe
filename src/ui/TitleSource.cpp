@@ -8,13 +8,18 @@
 
 TitleSource::TitleSource(title::Style style, inset::Motion motion, int64_t spanMs, int fontPx,
                          int outW, int outH, title::Clock clock, int64_t startMs)
-    : m_style(std::move(style)), m_motion(motion), m_spanMs(spanMs), m_fontPx(fontPx),
-      m_widthScale(outW > 0 ? double(outH) / outW : 0.0),
-      m_types(motion.in.kind == inset::Motion::Kind::Type ||
-              motion.out.kind == inset::Motion::Kind::Type),
-      m_clock(std::move(clock)), m_startMs(startMs), m_fields(title::hasFields(m_style.text)),
-      m_gpsFields(title::hasTelemetryFields(m_style.text)),
-      m_clockStepS(m_style.text.contains(title::kTimeSecondsField) ? 1 : 60)
+    : m_style(std::move(style))
+    , m_motion(motion)
+    , m_spanMs(spanMs)
+    , m_fontPx(fontPx)
+    , m_widthScale(outW > 0 ? double(outH) / outW : 0.0)
+    , m_types(motion.in.kind == inset::Motion::Kind::Type ||
+              motion.out.kind == inset::Motion::Kind::Type)
+    , m_clock(std::move(clock))
+    , m_startMs(startMs)
+    , m_fields(title::hasFields(m_style.text))
+    , m_gpsFields(title::hasTelemetryFields(m_style.text))
+    , m_clockStepS(m_style.text.contains(title::kTimeSecondsField) ? 1 : 60)
 {
 }
 
@@ -22,9 +27,8 @@ QString TitleSource::textAt(int64_t localMs) const
 {
     const int64_t t = m_startMs + localMs;
     return title::withFields(m_style.text, m_fields ? m_clock.at(t) : QDateTime(), QLocale(),
-                             m_style.hours,
-                             m_gpsFields ? m_clock.gpsAt(t) : std::nullopt, m_style.units,
-                             m_gpsFields ? m_clock.motionAt(t) : std::nullopt);
+                             m_style.hours, m_gpsFields ? m_clock.gpsAt(t) : std::nullopt,
+                             m_style.units, m_gpsFields ? m_clock.motionAt(t) : std::nullopt);
 }
 
 exportpipe::Still TitleSource::still(int64_t localMs, int visible, bool make)
@@ -32,9 +36,8 @@ exportpipe::Still TitleSource::still(int64_t localMs, int visible, bool make)
     title::Style style = m_style;
     style.text = textAt(localMs);
     // A clock's digits all as wide: it doesn't shift as it ticks.
-    const titlerender::Picture pic =
-        make ? titlerender::render(style, m_fontPx, visible, m_fields)
-             : titlerender::cached(style, m_fontPx, visible, m_fields);
+    const titlerender::Picture pic = make ? titlerender::render(style, m_fontPx, visible, m_fields)
+                                          : titlerender::cached(style, m_fontPx, visible, m_fields);
     exportpipe::Still s;
     if (pic.empty())
         return s;
@@ -46,10 +49,7 @@ exportpipe::Still TitleSource::still(int64_t localMs, int visible, bool make)
     return s;
 }
 
-exportpipe::Still TitleSource::full()
-{
-    return still(0, -1, true);
-}
+exportpipe::Still TitleSource::full() { return still(0, -1, true); }
 
 int TitleSource::stateAt(int64_t localMs) const
 {

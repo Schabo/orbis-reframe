@@ -15,7 +15,10 @@ double orZero(double syncMs) { return std::isnan(syncMs) ? 0.0 : syncMs; }
 
 } // namespace
 
-StabilizerCache::StabilizerCache() : m_shared(std::make_shared<Shared>()) {}
+StabilizerCache::StabilizerCache()
+    : m_shared(std::make_shared<Shared>())
+{
+}
 
 void StabilizerCache::setTracks(TrackFn tracks) { m_tracks = std::move(tracks); }
 

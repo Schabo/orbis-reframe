@@ -43,7 +43,12 @@ protected:
     void reject() override;
 
 private:
-    enum Page { ChartPage, FilmPage, MeasurePage, ResultPage };
+    enum Page {
+        ChartPage,
+        FilmPage,
+        MeasurePage,
+        ResultPage
+    };
     void showPage(int page);
     void updateButtons();
     void screenChosen();

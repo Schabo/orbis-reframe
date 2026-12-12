@@ -21,13 +21,16 @@ struct SeamFlowEstimator::Impl {
     cv::Ptr<cv::DISOpticalFlow> dis = cv::DISOpticalFlow::create(cv::DISOpticalFlow::PRESET_FAST);
 };
 
-SeamFlowEstimator::SeamFlowEstimator() : d_(std::make_unique<Impl>()) {}
+SeamFlowEstimator::SeamFlowEstimator()
+    : d_(std::make_unique<Impl>())
+{
+}
 SeamFlowEstimator::~SeamFlowEstimator() = default;
 
-bool SeamFlowEstimator::estimate(const SeamFlowStrips& s, SeamFlowField& out)
+bool SeamFlowEstimator::estimate(const SeamFlowStrips &s, SeamFlowField &out)
 {
     out.v.clear();
-    const SeamFlowGrid& g = s.grid;
+    const SeamFlowGrid &g = s.grid;
     if (!g.valid() || s.grey[0].size() != static_cast<size_t>(g.rows) * g.cols ||
         s.grey[1].size() != s.grey[0].size())
         return false;
@@ -45,12 +48,12 @@ bool SeamFlowEstimator::estimate(const SeamFlowStrips& s, SeamFlowField& out)
 
     out.grid = g;
     out.v.resize(static_cast<size_t>(g.rows) * g.cols * 4);
-    const double perX = 2.0 * std::numbers::pi / g.cols;    // rad of phi per column
-    const double perY = -2.0 * g.stripRad / (g.rows - 1);   // rad of e per row (down)
+    const double perX = 2.0 * std::numbers::pi / g.cols;  // rad of phi per column
+    const double perY = -2.0 * g.stripRad / (g.rows - 1); // rad of e per row (down)
     for (int y = 0; y < g.rows; ++y) {
-        const cv::Vec2f* f01 = flow[0].ptr<cv::Vec2f>(y) + pad;
-        const cv::Vec2f* f10 = flow[1].ptr<cv::Vec2f>(y) + pad;
-        float* o = out.v.data() + static_cast<size_t>(y) * g.cols * 4;
+        const cv::Vec2f *f01 = flow[0].ptr<cv::Vec2f>(y) + pad;
+        const cv::Vec2f *f10 = flow[1].ptr<cv::Vec2f>(y) + pad;
+        float *o = out.v.data() + static_cast<size_t>(y) * g.cols * 4;
         for (int x = 0; x < g.cols; ++x, o += 4) {
             o[0] = static_cast<float>(f10[x][0] * perX);
             o[1] = static_cast<float>(f10[x][1] * perY);

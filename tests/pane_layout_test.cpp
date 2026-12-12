@@ -22,9 +22,14 @@ void testSingle()
 
 void testLayouts()
 {
-    for (const auto &[w, h] : {std::pair{1920, 1080}, {3840, 2160}, {1080, 1920}, {1080, 1080},
-                               {1280, 720}, {2704, 1520}}) {
-        for (pane::Layout l : {pane::Layout::SideBySide, pane::Layout::Stacked, pane::Layout::Grid}) {
+    for (const auto &[w, h] : {std::pair{1920, 1080},
+                               {3840, 2160},
+                               {1080, 1920},
+                               {1080, 1080},
+                               {1280, 720},
+                               {2704, 1520}}) {
+        for (pane::Layout l :
+             {pane::Layout::SideBySide, pane::Layout::Stacked, pane::Layout::Grid}) {
             for (float gap : {0.0f, pane::Split::kDefaultGap, 0.02f}) {
                 pane::Split s;
                 s.layout = l;
@@ -80,7 +85,8 @@ void testHitAndFill()
     constexpr float pi = 3.14159265f;
     CHECK(pane::fillYawOffset(pane::Layout::Grid, 0) == 0.0f);
     CHECK(std::abs(pane::fillYawOffset(pane::Layout::Grid, 3) - pi) < 1e-6f);
-    CHECK(std::abs(pane::fillYawOffset(pane::Layout::Grid, 1) + pane::fillYawOffset(pane::Layout::Grid, 2)) < 1e-6f);
+    CHECK(std::abs(pane::fillYawOffset(pane::Layout::Grid, 1) +
+                   pane::fillYawOffset(pane::Layout::Grid, 2)) < 1e-6f);
     CHECK(std::abs(pane::fillYawOffset(pane::Layout::Stacked, 1) - pi) < 1e-6f);
     // 90 degrees across a square pane is 2 atan(sqrt 2) corner to corner;
     // a 16:9 one, as wide, has nearer corners.

@@ -72,7 +72,8 @@ void testClipItemReframe()
     c.upsertReframeKey(2500, {0.3f, 0.0f, 0.0f, 1.3f});
     c.upsertReframeKey(4000, {0.4f, 0.0f, 0.0f, 1.3f});
     c.reframe.replaceSpan(1000, 3000,
-                          {{2000, {1.0f, 0.1f, 0.0f, 1.0f}}, {1000, {0.9f, 0.1f, 0.0f, 1.0f}},
+                          {{2000, {1.0f, 0.1f, 0.0f, 1.0f}},
+                           {1000, {0.9f, 0.1f, 0.0f, 1.0f}},
                            {3500, {1.1f, 0.1f, 0.0f, 1.0f}}});
     CHECK(c.reframe.count() == 5);
     CHECK(c.reframe.keyTimes() == QList<qint64>({500, 1000, 2000, 3000, 4000}));
@@ -150,14 +151,15 @@ void testSoftMoves()
     // distance grows with t^3 there (an even ramp's with t^2: ratio 1/4) ...
     const float ramp = keytrack::kSoftRamp;
     CHECK(std::abs(eased(Ease::Linear, 0.002f, true, false) /
-                   eased(Ease::Linear, 0.004f, true, false) - 0.125f) < 0.01f);
+                       eased(Ease::Linear, 0.004f, true, false) -
+                   0.125f) < 0.01f);
     // ... and it covers what an even ramp would: by its end, (ramp/2) of the
     // (1 - ramp/2) the move takes in all.
     CHECK(std::abs(eased(Ease::Linear, ramp, true, false) - (ramp / 2) / (1 - ramp / 2)) < 1e-6f);
     // Soft at both ends, Linear is symmetric; in between at its pace.
     CHECK(std::abs(eased(Ease::Linear, 0.5f, true, true) - 0.5f) < 1e-6f);
-    CHECK(std::abs(eased(Ease::Linear, 0.1f, true, true) +
-                   eased(Ease::Linear, 0.9f, true, true) - 1.0f) < 1e-6f);
+    CHECK(std::abs(eased(Ease::Linear, 0.1f, true, true) + eased(Ease::Linear, 0.9f, true, true) -
+                   1.0f) < 1e-6f);
 
     // Through a key: a pan 0 -> 1 -> 2 at an even pace eases out of the first
     // key and into the last, and doesn't stop at the middle one.
@@ -165,10 +167,12 @@ void testSoftMoves()
     r.upsert(0, {0.0f, 0.0f, 0.0f, 1.0f}, 40);
     r.upsert(1000, {1.0f, 0.0f, 0.0f, 1.0f}, 40);
     r.upsert(2000, {2.0f, 0.0f, 0.0f, 1.0f}, 40);
-    const auto speed = [&r](qint64 ms) { return (r.sample(ms + 5).yaw - r.sample(ms - 5).yaw) / 10; };
+    const auto speed = [&r](qint64 ms) {
+        return (r.sample(ms + 5).yaw - r.sample(ms - 5).yaw) / 10;
+    };
     CHECK(speed(10) < 0.1f * speed(1000));
     CHECK(speed(1990) < 0.1f * speed(1000));
-    CHECK(speed(1000) > 0.001f);                                    // no stop at the middle key
+    CHECK(speed(1000) > 0.001f);                                     // no stop at the middle key
     CHECK(std::abs(speed(995) - speed(1005)) < 0.05f * speed(1000)); // nor a jump
     // A hold (the same view twice) stops the motion: leaving it starts from rest.
     r.upsert(3000, {2.0f, 0.0f, 0.0f, 1.0f}, 40);
@@ -196,7 +200,7 @@ void testKeyEasing()
     r.upsert(1000, {0.0f, 0.0f, 0.0f, 1.0f}, 40);
     r.upsert(2000, {1.0f, 0.0f, 0.0f, 2.0f}, 40);
     r.upsert(3000, {2.0f, 0.0f, 0.0f, 2.0f}, 40);
-    CHECK(keytrack::segmentAt(r.keys(), 500, 150) == -1);  // before the first key
+    CHECK(keytrack::segmentAt(r.keys(), 500, 150) == -1); // before the first key
     CHECK(keytrack::segmentAt(r.keys(), 1500, 150) == 0);
     CHECK(keytrack::segmentAt(r.keys(), 1900, 150) == 1);  // near the 2000 key: its segment
     CHECK(keytrack::segmentAt(r.keys(), 3000, 150) == -1); // the last key has none
@@ -213,7 +217,7 @@ void testKeyEasing()
     // last key): symmetric, half way at half time.
     CHECK(std::abs(r.sample(2500).yaw - 1.5f) < 1e-5f);
     CHECK(r.sample(1000).yaw == 0.0f && r.sample(2000).yaw == 1.0f); // keys hit exactly
-    r.upsert(1010, {0.1f, 0.0f, 0.0f, 1.0f}, 40); // re-authored: the ease stays
+    r.upsert(1010, {0.1f, 0.0f, 0.0f, 1.0f}, 40);                    // re-authored: the ease stays
     CHECK(r.count() == 3 && r.keys()[0].ease == Ease::Out);
     r.upsert(1500, {0.5f, 0.0f, 0.0f, 1.0f}, 40); // a new key in the segment: linear
     CHECK(r.keys()[1].timeMs == 1500 && r.keys()[1].ease == Ease::Linear);

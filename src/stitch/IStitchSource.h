@@ -18,14 +18,14 @@ namespace orbiscore {
 struct BlurQuad;       // orbis-core/stitch/BlurQuads.h
 struct SeamCorrection; // orbis-core/stitch/SeamCorrection.h
 struct LensColour;     // orbis-core/stitch/LensColour.h
-}
+} // namespace orbiscore
 
 namespace stitch {
 
 // Privacy blur: the regions to blur in the frame at source time ptsMs
 // (orbiscore::BlurQuad, equirect / sphere frame), appended to `out`. Called on the
 // reading thread for every frame stitched.
-using BlurQuadsFn = std::function<void(int64_t ptsMs, std::vector<orbiscore::BlurQuad>& out)>;
+using BlurQuadsFn = std::function<void(int64_t ptsMs, std::vector<orbiscore::BlurQuad> &out)>;
 
 // Camera rotation from video time tSec to tSec + dtSec as a rotation vector
 // (rad, sphere frame at tSec) -- orbiscore::GyroStabilizer::bodyRotation.
@@ -73,7 +73,11 @@ struct PreviewStitchConfig {
     // (docs/formats/insta360-x5.md §5.4). Guards shift the image ~2 % outward at the
     // seam -- the wrong choice leaves a ~4 deg ghost there. Defaults to
     // Premium: all the project's footage is shot with them.
-    enum class LensGuard { None, Standard, Premium };
+    enum class LensGuard {
+        None,
+        Standard,
+        Premium
+    };
     LensGuard lensGuard = LensGuard::Premium;
 
     // How the two lenses are joined.
@@ -89,11 +93,16 @@ struct PreviewStitchConfig {
     //     calibration as they are, a fixed cross-fade, nothing measured from
     //     the clip -- the clip's seam correction and lens colour are not
     //     applied. Its layers, worked out from each frame and the frames just
-    //     before it, come on top: the seam colour blend (seamColourBlend) and the seam flow (seamFlow).
+    //     before it, come on top: the seam colour blend (seamColourBlend) and the seam flow
+    //     (seamFlow).
     // New is the default for a clip that has no setting yet; a project
     // file that doesn't say is from before that and loads as DepthSeam
     // (Project::kOlderFileStitchMethod).
-    enum class Method { DepthSeam, FixedSeam, New };
+    enum class Method {
+        DepthSeam,
+        FixedSeam,
+        New
+    };
     Method method = Method::New;
     bool depthSeam() const { return method == Method::DepthSeam; }
 
@@ -125,13 +134,13 @@ struct PreviewStitchConfig {
     // screenshot and the seam analysis always read the full file.
     bool proxy = false;
 
-    bool operator==(const PreviewStitchConfig& o) const {
-        return width == o.width && height == o.height &&
-               lensGuard == o.lensGuard && method == o.method &&
-               seamColourBlend == o.seamColourBlend && seamFlow == o.seamFlow &&
-               lensCalibration == o.lensCalibration && proxy == o.proxy;
+    bool operator==(const PreviewStitchConfig &o) const
+    {
+        return width == o.width && height == o.height && lensGuard == o.lensGuard &&
+               method == o.method && seamColourBlend == o.seamColourBlend &&
+               seamFlow == o.seamFlow && lensCalibration == o.lensCalibration && proxy == o.proxy;
     }
-    bool operator!=(const PreviewStitchConfig& o) const { return !(*this == o); }
+    bool operator!=(const PreviewStitchConfig &o) const { return !(*this == o); }
 };
 
 // Which lens-guard profiles a clip's file carries (camera::ClipMetadata::
@@ -151,9 +160,12 @@ struct LensGuardProfiles {
     bool has(PreviewStitchConfig::LensGuard g) const
     {
         switch (g) {
-        case PreviewStitchConfig::LensGuard::Standard: return standard;
-        case PreviewStitchConfig::LensGuard::Premium: return premium;
-        case PreviewStitchConfig::LensGuard::None: break;
+        case PreviewStitchConfig::LensGuard::Standard:
+            return standard;
+        case PreviewStitchConfig::LensGuard::Premium:
+            return premium;
+        case PreviewStitchConfig::LensGuard::None:
+            break;
         }
         return true;
     }
@@ -175,7 +187,8 @@ struct LensGuardProfiles {
         if (!setting)
             return usable(g);
         switch (*setting) {
-        case S::Bare: return G::None;
+        case S::Bare:
+            return G::None;
         case S::Standard:
             if (standard)
                 return G::Standard;
@@ -184,13 +197,14 @@ struct LensGuardProfiles {
             if (premium)
                 return G::Premium;
             break;
-        case S::Fitted: break;
+        case S::Fitted:
+            break;
         }
         if (usable(g) == G::None)
             return premium ? G::Premium : standard ? G::Standard : G::None;
         return usable(g);
     }
-    bool operator==(const LensGuardProfiles& o) const
+    bool operator==(const LensGuardProfiles &o) const
     {
         return standard == o.standard && premium == o.premium && setting == o.setting;
     }
@@ -205,7 +219,8 @@ inline int FullSphereWidth(int lensWidth) { return lensWidth > 0 ? 2 * lensWidth
 // 20.7 ms at 5760 for 8K30, 14 ms at 5120 for 5.7K60, 5.4 ms at 3840 for
 // 4K120). 4K120's sphere is 3840, so every mode gets as close to full source
 // detail as it can afford.
-inline int AutoPreviewWidth(int lensWidth, double fps) {
+inline int AutoPreviewWidth(int lensWidth, double fps)
+{
     const int cap = fps > 90.0 ? 3840 : fps > 45.0 ? 5120 : 5760;
     const int full = FullSphereWidth(lensWidth);
     return (full < cap ? full : cap) & ~1;
@@ -213,7 +228,8 @@ inline int AutoPreviewWidth(int lensWidth, double fps) {
 
 // Export: all the detail the clip has, and at least 2x the output width so the
 // rectilinear reproject never magnifies the equirect.
-inline int ExportStitchWidth(int lensWidth, int outWidth) {
+inline int ExportStitchWidth(int lensWidth, int outWidth)
+{
     int w = FullSphereWidth(lensWidth);
     if (w < 2 * outWidth)
         w = 2 * outWidth;
@@ -270,10 +286,10 @@ public:
     // Opens the clip for stitching with `config` (preview size, lens guard,
     // depth seam). Returns false on failure, with GetLastError() set and
     // naming the file.
-    virtual bool Open(const std::string& clip_path, const PreviewStitchConfig& config) = 0;
+    virtual bool Open(const std::string &clip_path, const PreviewStitchConfig &config) = 0;
 
     // Valid only after a successful Open().
-    virtual const ClipInfo& GetInfo() const = 0;
+    virtual const ClipInfo &GetInfo() const = 0;
 
     // Random-access single frame: the frame at timestamp_ms. Equivalent to
     // SeekTo(timestamp_ms) + ReadFrame(), and it moves the sequential playhead
@@ -296,7 +312,7 @@ public:
     // analysed); the frame keeps the last frame's. For the frames a scrub
     // passes through; the scrub's final seek is exact. Default: nothing to
     // skip.
-    virtual void SetQuickSeek(bool /*on*/) {}
+    virtual void SetQuickSeek(bool /*on*/) { }
 
     // The source time (ms) of the keyframe nearest `timestamp_ms`: SeekTo() of
     // it decodes a single frame, so it's the cheap target while scrubbing. The
@@ -305,7 +321,8 @@ public:
     // The keyframes at or before / at or after `timestamp_ms` (source ms, as
     // NearestKeyframeMs); -1 where there's none. The default (no index)
     // knows none.
-    virtual void KeyframesAround(int64_t timestamp_ms, int64_t& before, int64_t& after) const {
+    virtual void KeyframesAround(int64_t timestamp_ms, int64_t &before, int64_t &after) const
+    {
         (void)timestamp_ms;
         before = after = -1;
     }
@@ -316,7 +333,7 @@ public:
     // set. Not safe to call concurrently with itself, GetFrame, or SeekTo.
     virtual Frame ReadFrame() = 0;
 
-    virtual const std::string& GetLastError() const = 0;
+    virtual const std::string &GetLastError() const = 0;
 
     // Why the last read gave no frame, beside GetLastError()'s text.
     enum class ReadFailure {
@@ -331,7 +348,8 @@ public:
         TooManyBlurRegions,
     };
     // After a read that gave no frame. Default: from GetLastError().
-    virtual ReadFailure GetLastFailure() const {
+    virtual ReadFailure GetLastFailure() const
+    {
         return GetLastError().empty() ? ReadFailure::None : ReadFailure::Error;
     }
 
@@ -362,7 +380,9 @@ public:
     // Safe to call from another thread than the reader. Default:
     // unsupported, ignored.
     virtual void SetCaptureTiming(CaptureTiming /*timing*/, int64_t /*untilMs*/,
-                                  CaptureTiming /*after*/) {}
+                                  CaptureTiming /*after*/)
+    {
+    }
     // One timing for every frame.
     void SetCaptureTiming(CaptureTiming timing)
     {
@@ -373,13 +393,13 @@ public:
     // stitch::MeasureClipSeam) for subsequently stitched frames. Call from
     // the reading thread. Default: unsupported, ignored. The new stitcher
     // (PreviewStitchConfig::Method::New) ignores it.
-    virtual void SetSeamCorrection(const orbiscore::SeamCorrection& /*c*/) {}
+    virtual void SetSeamCorrection(const orbiscore::SeamCorrection & /*c*/) { }
 
     // The clip's lens colour (orbiscore::StitchParams::lensColour, measured by
     // stitch::MeasureClipLensColour) for subsequently stitched frames. Call
     // from the reading thread. Default: unsupported, ignored. The new
     // stitcher ignores it.
-    virtual void SetLensColour(const orbiscore::LensColour& /*c*/) {}
+    virtual void SetLensColour(const orbiscore::LensColour & /*c*/) { }
 
     // Privacy blur for subsequent frames: every frame stitched is blurred
     // inside the quads `fn` returns for its time (empty fn = off). Safe to
@@ -396,10 +416,10 @@ public:
     // again (the graphics memory may have been full for a moment). Default:
     // unsupported; LensFramesAvailable() tells.
     virtual bool LensFramesAvailable() const { return false; }
-    virtual bool ReadLensFrame(render::LensFrame& /*out*/) { return false; }
+    virtual bool ReadLensFrame(render::LensFrame & /*out*/) { return false; }
     // Let go of GPU memory held for lens frames that nobody is using (the
     // source went idle). Default: nothing to do.
-    virtual void TrimLensFrames() {}
+    virtual void TrimLensFrames() { }
 
     // Give back everything the source holds on the graphics card -- its
     // decoders and their frame pools, the GPU stitch -- and keep the parsed

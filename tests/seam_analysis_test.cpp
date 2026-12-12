@@ -18,7 +18,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -46,13 +46,13 @@ orbiscore::SeamState stateFor(int64_t pts)
     return s;
 }
 
-bool same(const orbiscore::SeamState& a, const orbiscore::SeamState& b)
+bool same(const orbiscore::SeamState &a, const orbiscore::SeamState &b)
 {
     return std::memcmp(a.q, b.q, sizeof a.q) == 0 &&
            std::memcmp(&a.blend, &b.blend, sizeof a.blend) == 0 && a.depthConf == b.depthConf;
 }
 
-void testStore(const std::filesystem::path& clip, const std::filesystem::path& dir)
+void testStore(const std::filesystem::path &clip, const std::filesystem::path &dir)
 {
     stitch::SeamAnalysisKey key;
     key.path = clip.string();
@@ -85,7 +85,8 @@ void testStore(const std::filesystem::path& clip, const std::filesystem::path& d
     stitch::SetSeamAnalysisDir(dir.string());
     auto disk = stitch::SeamAnalysisFor(key);
     CHECK(disk != mem && !disk->stateAt(66, s)); // memory isn't the folder
-    CHECK(!std::filesystem::exists(dir) || std::filesystem::is_empty(dir)); // only looked up: no file
+    CHECK(!std::filesystem::exists(dir) ||
+          std::filesystem::is_empty(dir)); // only looked up: no file
     for (int64_t t = 0; t <= 200; t += 33)
         disk->put(t, stateFor(t));
     disk->markDone(0, 198);
@@ -100,7 +101,7 @@ void testStore(const std::filesystem::path& clip, const std::filesystem::path& d
     // A stop mid-write leaves a torn record at the end: the whole ones are
     // kept, and the next write goes over it.
     std::filesystem::path file;
-    for (const auto& e : std::filesystem::directory_iterator(dir))
+    for (const auto &e : std::filesystem::directory_iterator(dir))
         file = e.path();
     {
         std::ofstream torn(file, std::ios::binary | std::ios::app);

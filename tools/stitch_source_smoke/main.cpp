@@ -9,7 +9,7 @@
 #include <NativeStitchSource.h>
 #include <VulkanHwDevice.h> // core::sharedDeviceMemory
 
-#include <ClipMetadata.h>  // camera::ReadClipImu
+#include <ClipMetadata.h> // camera::ReadClipImu
 #include <orbis-core/stab/GyroStabilizer.h>
 
 #include <nlohmann/json.hpp>
@@ -28,7 +28,8 @@ namespace {
 
 // --release-gpu: let go of the source's graphics memory (IStitchSource::
 // ReleaseGpu) and say how much came back; the next read takes it up again.
-void ReleaseGpu(stitch::IStitchSource& source) {
+void ReleaseGpu(stitch::IStitchSource &source)
+{
     const core::GpuMemory before = core::sharedDeviceMemory();
     if (!source.ReleaseGpu()) {
         std::cout << "ReleaseGpu: nothing released" << std::endl;
@@ -43,11 +44,12 @@ void ReleaseGpu(stitch::IStitchSource& source) {
         std::cout << "ReleaseGpu: released (no memory budget to say how much)" << std::endl;
 }
 
-void WritePpm(const stitch::Frame& frame, const std::string& path) {
+void WritePpm(const stitch::Frame &frame, const std::string &path)
+{
     std::ofstream out(path, std::ios::binary);
     out << "P6\n" << frame.width << " " << frame.height << "\n255\n";
     for (size_t i = 0; i < frame.rgba.size(); i += 4) {
-        out.write(reinterpret_cast<const char*>(&frame.rgba[i]), 3); // drop alpha for PPM
+        out.write(reinterpret_cast<const char *>(&frame.rgba[i]), 3); // drop alpha for PPM
     }
 }
 
@@ -63,7 +65,8 @@ const char kUsage[] =
 
 } // namespace
 
-int main(int argc, char** argv) {
+int main(int argc, char **argv)
+{
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
             std::fputs(kUsage, stdout);
@@ -100,9 +103,9 @@ int main(int argc, char** argv) {
             // pitch / roll (deg), its centre and the radial scale (% of the
             // lens width, %), as the app's status line shows it
             double cu = 0, cv = 0, scalePct = 0;
-            const int n = std::sscanf(argv[++arg], "%lf,%lf,%lf,%lf,%lf,%lf", &seam.lens1RotDeg[0],
-                                      &seam.lens1RotDeg[1], &seam.lens1RotDeg[2], &cu, &cv,
-                                      &scalePct);
+            const int n =
+                std::sscanf(argv[++arg], "%lf,%lf,%lf,%lf,%lf,%lf", &seam.lens1RotDeg[0],
+                            &seam.lens1RotDeg[1], &seam.lens1RotDeg[2], &cu, &cv, &scalePct);
             seam_ok = n == 3 || n == 6;
             seam.lens1Centre[0] = cu * 0.01;
             seam.lens1Centre[1] = cv * 0.01;
@@ -138,8 +141,7 @@ int main(int argc, char** argv) {
             // lens_calib --out writes it and the app keeps it) in place of
             // the file's
             std::ifstream cf(argv[++arg]);
-            config.lensCalibration =
-                lenscal::FromJson(nlohmann::json::parse(cf, nullptr, false));
+            config.lensCalibration = lenscal::FromJson(nlohmann::json::parse(cf, nullptr, false));
             if (!config.lensCalibration) {
                 std::cerr << "can't read the calibration " << argv[arg] << std::endl;
                 return 2;
@@ -173,26 +175,28 @@ int main(int argc, char** argv) {
         }
     }
     if (argc - arg < (range_step > 0 ? 1 : 2)) {
-        std::cerr << "need <input.insv>" << (range_step > 0 ? "" : " and at least one <timestamp_ms>")
-                  << std::endl;
+        std::cerr << "need <input.insv>"
+                  << (range_step > 0 ? "" : " and at least one <timestamp_ms>") << std::endl;
         return 2;
     }
     const std::string input_path = argv[arg++];
 
     std::unique_ptr<stitch::IStitchSource> source = stitch::MakeStitchSource();
-    std::cout << "Opening " << input_path << " (native backend, "
-              << config.width << "x" << config.height
-              << ", metadata + trailer only, no stitching yet)..." << std::endl;
-    const stitch::LensCalibration* cal = config.lensCalibration ? &*config.lensCalibration : nullptr;
+    std::cout << "Opening " << input_path << " (native backend, " << config.width << "x"
+              << config.height << ", metadata + trailer only, no stitching yet)..." << std::endl;
+    const stitch::LensCalibration *cal =
+        config.lensCalibration ? &*config.lensCalibration : nullptr;
     if (seam_in >= 0) {
-        const auto r = stitch::MeasureClipSeam(input_path, seam_in, seam_out, config.lensGuard, cal);
+        const auto r =
+            stitch::MeasureClipSeam(input_path, seam_in, seam_out, config.lensGuard, cal);
         std::cout << "Seam: " << (r.ok ? "ok" : "FAILED") << " (" << r.message << ")" << std::endl;
         seam_ok = r.ok;
         seam = r.correction;
     }
     if (colour_in >= 0) {
-        const auto r = stitch::MeasureClipLensColour(input_path, colour_in, colour_out,
-                                                     config.lensGuard, cal, seam_ok ? seam : orbiscore::SeamCorrection{});
+        const auto r =
+            stitch::MeasureClipLensColour(input_path, colour_in, colour_out, config.lensGuard, cal,
+                                          seam_ok ? seam : orbiscore::SeamCorrection{});
         std::cout << "Lens colour: " << (r.ok ? "ok" : "FAILED") << " (" << r.message << ")"
                   << std::endl;
         if (r.ok)
@@ -215,15 +219,16 @@ int main(int argc, char** argv) {
         }
         stitch::CaptureTiming t;
         t.readoutSec[0] = t.readoutSec[1] = stab->readoutSec();
-        t.rotationAt = [stab](double tSec, double dtSec, float r[3]) { stab->bodyRotation(tSec, dtSec, r); };
+        t.rotationAt = [stab](double tSec, double dtSec, float r[3]) {
+            stab->bodyRotation(tSec, dtSec, r);
+        };
         source->SetCaptureTiming(std::move(t));
     }
 
-    const stitch::ClipInfo& info = source->GetInfo();
+    const stitch::ClipInfo &info = source->GetInfo();
     std::cout << "Source: " << info.width << "x" << info.height << " @ " << info.fps << " fps, "
               << info.duration_ms << " ms"
-              << (source->UsingProxy() ? ", from the preview file" : "")
-              << std::endl;
+              << (source->UsingProxy() ? ", from the preview file" : "") << std::endl;
 
     if (range_step > 0) {
         if (!source->SeekTo(range_start)) {
@@ -252,8 +257,8 @@ int main(int argc, char** argv) {
                             static_cast<long long>(frame.timestamp_ms),
                             static_cast<long long>(frame.timestamp_us));
             if (dump_depth)
-                if (auto* ns = dynamic_cast<stitch::NativeStitchSource*>(source.get())) {
-                    const float* q = ns->SeamDepthTable();
+                if (auto *ns = dynamic_cast<stitch::NativeStitchSource *>(source.get())) {
+                    const float *q = ns->SeamDepthTable();
                     std::printf("depth %lld:", static_cast<long long>(frame.timestamp_ms));
                     for (int b = 0; b < orbiscore::kSeamDepthBins; ++b)
                         std::printf(" %.3f", q[b]);
@@ -287,13 +292,14 @@ int main(int argc, char** argv) {
                       << std::endl;
             return 1;
         }
-        const std::string output_path = "stitch_source_smoke_" + std::to_string(timestamp_ms) + ".ppm";
+        const std::string output_path =
+            "stitch_source_smoke_" + std::to_string(timestamp_ms) + ".ppm";
         WritePpm(frame, output_path);
         std::cout << "GetFrame(" << timestamp_ms << ") -> " << frame.width << "x" << frame.height
                   << " in " << elapsed_s << "s, wrote " << output_path << std::endl;
         if (dump_depth)
-            if (auto* ns = dynamic_cast<stitch::NativeStitchSource*>(source.get())) {
-                const float* q = ns->SeamDepthTable();
+            if (auto *ns = dynamic_cast<stitch::NativeStitchSource *>(source.get())) {
+                const float *q = ns->SeamDepthTable();
                 std::cout << "seam depth q (1/m) per bin:";
                 for (int b = 0; b < orbiscore::kSeamDepthBins; ++b)
                     std::printf("%s%+.2f", b % 16 ? " " : "\n  ", q[b]);

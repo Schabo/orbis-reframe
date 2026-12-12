@@ -36,11 +36,9 @@ struct Picture {
 // by its typed part. `tabularDigits`: every digit as wide as the others (the
 // font's "tnum" feature, where it has one), so a clock doesn't shift as it
 // ticks.
-Picture render(const title::Style &style, int fontPx, int visible = -1,
-               bool tabularDigits = false);
+Picture render(const title::Style &style, int fontPx, int visible = -1, bool tabularDigits = false);
 // The same if it has been made and is still kept, else an empty picture.
-Picture cached(const title::Style &style, int fontPx, int visible = -1,
-               bool tabularDigits = false);
+Picture cached(const title::Style &style, int fontPx, int visible = -1, bool tabularDigits = false);
 
 // How many graphemes (letters as a reader counts them; spaces and line
 // breaks count too) `text` has.

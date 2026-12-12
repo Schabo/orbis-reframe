@@ -129,7 +129,7 @@ void testLinkedAudio()
     Timeline tl;
     const int a = tl.appendClip("a.insv", 10000, 30.0); // 0..10 s
     const int b = tl.appendClip("b.insv", 20000, 30.0); // 10..30 s
-    tl.setClipTrimIn(b, 5000);                           // b: 10..25 s, source 5..20 s
+    tl.setClipTrimIn(b, 5000);                          // b: 10..25 s, source 5..20 s
     const int t = tl.addTrack(Track::Kind::Audio, "Mics");
     const int m = addLinkedMic(tl, t, b);
     auto mic = [&] { return tl.trackClipById(m); };
@@ -499,7 +499,8 @@ void testVideoTracks()
     const int v2 = tl.addTrack(Track::Kind::Video);
     // The Audio group goes ahead of the Overlay group; each in the order added.
     CHECK(tl.trackAt(0).id == a1 && tl.trackAt(1).id == v1 && tl.trackAt(2).id == v2);
-    CHECK(tl.trackAt(0).group() == Track::Group::Audio && tl.trackAt(2).group() == Track::Group::Overlay);
+    CHECK(tl.trackAt(0).group() == Track::Group::Audio &&
+          tl.trackAt(2).group() == Track::Group::Overlay);
     CHECK(tl.trackAt(1).name == "Overlay 1" && tl.trackAt(2).name == "Overlay 2");
     { // a new track's name is the lowest number free, not a count
         Timeline n;

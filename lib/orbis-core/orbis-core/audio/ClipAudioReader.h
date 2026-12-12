@@ -28,8 +28,8 @@ class ClipAudioReader {
 public:
     ClipAudioReader(int sampleRate, int channels);
     ~ClipAudioReader();
-    ClipAudioReader(const ClipAudioReader&) = delete;
-    ClipAudioReader& operator=(const ClipAudioReader&) = delete;
+    ClipAudioReader(const ClipAudioReader &) = delete;
+    ClipAudioReader &operator=(const ClipAudioReader &) = delete;
 
     // How long a part's sound fades into the next's. The camera doesn't
     // record across the cut: on the X5 the first file's sound runs a few
@@ -42,8 +42,8 @@ public:
     // part, in clip order. False if no part has audio -- the reader then just
     // yields silence (so does a part without). Leaves the position at source
     // frame 0.
-    bool open(const std::vector<AudioPart>& parts, int track);
-    bool open(const std::string& path, int track) { return open({{path, 0}}, track); }
+    bool open(const std::vector<AudioPart> &parts, int track);
+    bool open(const std::string &path, int track) { return open({{path, 0}}, track); }
     bool hasAudio() const;
 
     void setMuted(bool muted) { m_muted = muted; }
@@ -57,7 +57,7 @@ public:
     // (NoiseFilter::warmupSeconds, 0.5-2 s) before the position, and its
     // look-ahead read past it. A change
     // of mode re-seeks to the current position; of strength alone, not.
-    void setNoiseReduction(const NoiseReduction& nr);
+    void setNoiseReduction(const NoiseReduction &nr);
 
     // The next read() starts at source frame `frame` (at the output rate).
     void seek(int64_t frame);
@@ -66,17 +66,17 @@ public:
     // Writes exactly `frames` output frames (frames * channels floats) to
     // `out`. The source position advances by that much at tempo 1, by about
     // frames * tempo otherwise (plus the stretcher's lookahead).
-    void read(float* out, int64_t frames);
+    void read(float *out, int64_t frames);
 
 private:
     bool filtering() const { return m_filter != nullptr; }
-    void readFiltered(float* out, int64_t frames); // readSource + noise reduction
+    void readFiltered(float *out, int64_t frames); // readSource + noise reduction
     void primeFilter();
-    void readSource(float* out, int64_t frames); // the tempo-1 read
+    void readSource(float *out, int64_t frames); // the tempo-1 read
     // One part's audio stream, placed in clip frames.
     struct Part {
         std::unique_ptr<AudioDemux> demux; // null: no audio in this file
-        int64_t start = 0;                     // clip frame of its stream's time 0
+        int64_t start = 0;                 // clip frame of its stream's time 0
         bool eof = false;
         bool seekPending = true; // demux not yet positioned at pos
         int64_t pos = 0;         // clip frame its next read returns
@@ -85,10 +85,10 @@ private:
     };
     // Part `p`'s sound for clip frames [from, from + frames), silence where it
     // has none.
-    void readPart(Part& p, float* out, int64_t from, int64_t frames);
-    void repositionParts(); // after a jump of m_pos: each part seeks on its next read
-    struct Tempo;                                 // libavfilter atempo graph
-    std::unique_ptr<Tempo> m_tempo;               // null at tempo 1
+    void readPart(Part &p, float *out, int64_t from, int64_t frames);
+    void repositionParts();         // after a jump of m_pos: each part seeks on its next read
+    struct Tempo;                   // libavfilter atempo graph
+    std::unique_ptr<Tempo> m_tempo; // null at tempo 1
     double m_speed = 1.0;
     const int m_rate;
     const int m_channels;

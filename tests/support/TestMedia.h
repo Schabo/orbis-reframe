@@ -23,10 +23,10 @@ struct VideoSpec {
     int fps = 25;
     int fpsDen = 1; // the rate is fps / fpsDen: 30000 / 1001 for 29.97
     int frames = 50;
-    int rotationCw = 0; // tags the stream with a display matrix
-    bool hlg = false;   // tags the stream HDR: HLG transfer, BT.2020
-    int streams = 1;    // video streams carrying the same picture (a lens each)
-    bool h264 = false;  // H.264 (what GPUs decode), not MPEG-4 Part 2; fails without the encoder
+    int rotationCw = 0;  // tags the stream with a display matrix
+    bool hlg = false;    // tags the stream HDR: HLG transfer, BT.2020
+    int streams = 1;     // video streams carrying the same picture (a lens each)
+    bool h264 = false;   // H.264 (what GPUs decode), not MPEG-4 Part 2; fails without the encoder
     bool tenBit = false; // 10-bit 4:2:0 (yuv420p10), as lossless FFV1: write it to a .mkv
     // Pixel (x, y)'s luma in frame `frame`; chroma is neutral. Empty = mid grey.
     std::function<uint8_t(int frame, int x, int y)> luma;

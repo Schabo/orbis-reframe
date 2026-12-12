@@ -6,10 +6,7 @@
 namespace {
 
 // The angle `a` moved by whole turns to within half a turn of `near`.
-double unwrapNear(double a, double near)
-{
-    return a - 360.0 * std::round((a - near) / 360.0);
-}
+double unwrapNear(double a, double near) { return a - 360.0 * std::round((a - near) / 360.0); }
 
 // Fritsch-Carlson slopes of a monotone cubic through (t[i], y[i]), i in
 // [first, last]: the weighted harmonic mean of the neighbouring secants, 0

@@ -12,9 +12,9 @@
 
 #include <orbis-core/stitch/SeamColourBlend.h> // orbiscore::SeamVeilFade, the new stitcher's fade
 #include <orbis-core/stitch/SeamCut.h>         // SeamCutStats, the cut pass's rows / patch
-#include <orbis-core/stitch/SeamDepth.h>       // orbiscore::SeamCosts, the cost pass's candidates / patch
-#include <orbis-core/stitch/SeamFade.h>        // orbiscore::SeamFadeRows, the fade passes' patches
-#include <orbis-core/stitch/SeamFlow.h>        // orbiscore::SeamFlowField, the seam flow texture
+#include <orbis-core/stitch/SeamDepth.h> // orbiscore::SeamCosts, the cost pass's candidates / patch
+#include <orbis-core/stitch/SeamFade.h>  // orbiscore::SeamFadeRows, the fade passes' patches
+#include <orbis-core/stitch/SeamFlow.h>  // orbiscore::SeamFlowField, the seam flow texture
 
 #include <vulkan/vulkan.h>
 
@@ -36,7 +36,7 @@ namespace render {
 // How many images a lens pair is: one when both lenses are halves of one
 // decoded frame (a camera's proxy, LensSource::rect), whose barriers and
 // semaphore are then the one image's.
-inline int lensImages(const VulkanLensInput& f0, const VulkanLensInput& f1)
+inline int lensImages(const VulkanLensInput &f0, const VulkanLensInput &f1)
 {
     return f1.image == f0.image ? 1 : 2;
 }
@@ -50,12 +50,13 @@ struct ShaderParams {
     float seam[4];
     float edge[4];
     int32_t dims[4];
-    float meiA[4];  // xi0, xi1, fx0, fx1
-    float meiB[4];  // fy0, fy1, -, accessory
-    float kd0[4];   // lens 0 radial k1..k4
-    float kd1[4];   // lens 1 radial k1..k4
-    float rs[4];    // capture timing: active, useColumns, -, -
-    float rsRot[2 * orbiscore::StitchGpuParams::kRsTaps][4]; // per lens, rotation vectors (stitch world frame), -
+    float meiA[4]; // xi0, xi1, fx0, fx1
+    float meiB[4]; // fy0, fy1, -, accessory
+    float kd0[4];  // lens 0 radial k1..k4
+    float kd1[4];  // lens 1 radial k1..k4
+    float rs[4];   // capture timing: active, useColumns, -, -
+    float rsRot[2 * orbiscore::StitchGpuParams::kRsTaps]
+               [4]; // per lens, rotation vectors (stitch world frame), -
     float pd0[4];   // lens 0 tangential p1, p2, thin-prism s1, s2
     float pd1[4];   // lens 1 likewise
     float sd[4];    // thin-prism s3, s4 of lens 0, then of lens 1
@@ -65,9 +66,11 @@ struct ShaderParams {
     float seamA[4]; // depth-aware seam: axis xyz, active
     float seamU[4]; // seam-plane u xyz, half baseline (m)
     float seamV[4]; // seam-plane v xyz, ramp past the band (rad)
-    float seamC[4]; // cost pass: q min, q max (1/m), patch elevation half-range (rad); cut pass: row max (rad)
+    float seamC[4]; // cost pass: q min, q max (1/m), patch elevation half-range (rad); cut pass:
+                    // row max (rad)
     float seamQ[orbiscore::kSeamDepthBins]; // vec4[kSeamDepthBins / 4]: per-bin inverse distance
-    float seamCF[orbiscore::kSeamDepthBins][2]; // vec4[kSeamDepthBins / 2]: per-bin fade centre, half-width
+    float seamCF[orbiscore::kSeamDepthBins]
+                [2];   // vec4[kSeamDepthBins / 2]: per-bin fade centre, half-width
     float lensCol[4];  // lens colour: log(lens 0 / lens 1) RGB (with the frame's residual), -
     float lensColS[4]; // its slope per radian of elevation, RGB, -
     float lensLocal[orbiscore::kSeamDepthBins][4]; // per-bin local correction RGB, -
@@ -75,8 +78,8 @@ struct ShaderParams {
     float seamCol[orbiscore::kSeamDepthBins][4];   // per-bin seam colour blend RGB, - (on: edge.z)
     float seamFlow[4];    // seam flow: active, strip half-height (rad), reach (rad), -
     int32_t seamFlowN[4]; // its grid: columns, rows, -, -
-    float blur0[4]; // privacy blur: count, -, -, - (the regions: blurBuf)
-    float ycc[3][4]; // lens Y'CbCr -> R'G'B' rows (orbiscore::YcbcrToRgbRows), lens frames only
+    float blur0[4];       // privacy blur: count, -, -, - (the regions: blurBuf)
+    float ycc[3][4];    // lens Y'CbCr -> R'G'B' rows (orbiscore::YcbcrToRgbRows), lens frames only
     float lensModel[4]; // theta-polynomial (0/1), its theta^10 term of lens 0, 1, masks on (0/1)
     // vec4[kSeamDepthBins / 2]: per bin where lens 0's and lens 1's clear parts end (rad)
     float seamClear[orbiscore::kSeamDepthBins][2];
@@ -88,16 +91,20 @@ struct ShaderParams {
     float prd[4];  // tangential growth with r^2: pr1, pr2 of lens 0, then of lens 1
 };
 static_assert(sizeof(ShaderParams) == 9616, "ShaderParams must match the std140 UBO");
-static_assert(sizeof(ShaderParams) == LensFrame::kParamsBytes, "LensFrame::params carries ShaderParams");
-static_assert(LensSlot::kBlurCellsW == orbiscore::kBlurCellsPerQuad && LensSlot::kBlurCellsH == orbiscore::kMaxBlurQuads,
+static_assert(sizeof(ShaderParams) == LensFrame::kParamsBytes,
+              "LensFrame::params carries ShaderParams");
+static_assert(LensSlot::kBlurCellsW == orbiscore::kBlurCellsPerQuad &&
+                  LensSlot::kBlurCellsH == orbiscore::kMaxBlurQuads,
               "the blur cell table: a row of kBlurCellsPerQuad per quad");
 
 // The privacy blur's regions as the shaders read them (BlurQuads at binding
 // 10, fisheye_stitch_common.glsl): per region 6 vec4, in the stitch world
 // frame. Room for orbiscore::kMaxBlurQuads.
 constexpr int kBlurQuadVec4s = 6;
-static_assert(kBlurQuadVec4s * 4 == LensFrame::kBlurQuadFloats, "LensFrame::blurQuads carries them");
-constexpr VkDeviceSize kBlurQuadBytes = sizeof(float) * 4 * kBlurQuadVec4s * orbiscore::kMaxBlurQuads;
+static_assert(kBlurQuadVec4s * 4 == LensFrame::kBlurQuadFloats,
+              "LensFrame::blurQuads carries them");
+constexpr VkDeviceSize kBlurQuadBytes =
+    sizeof(float) * 4 * kBlurQuadVec4s * orbiscore::kMaxBlurQuads;
 
 // Push constants for reframe_reproject.comp. 4 ints + 8 words, then the
 // stabilization matrix as three vec4 columns (a mat3's std430 layout); the
@@ -114,10 +121,10 @@ struct ReframePush {
     float roll;
     float fovY;
     float aspect;
-    int32_t origin; // the view's top-left in a canvas of views: x | y << 16 (x % 4 == 0,
-                    // y % 2 == 0) ...
-    int32_t canvas; // ... and the canvas: width | height << 16; 0 = the view alone
-    float distortion; // view::Pose::distortion
+    int32_t origin;      // the view's top-left in a canvas of views: x | y << 16 (x % 4 == 0,
+                         // y % 2 == 0) ...
+    int32_t canvas;      // ... and the canvas: width | height << 16; 0 = the view alone
+    float distortion;    // view::Pose::distortion
     float stab[12];      // 3 columns, each a vec3 padded to 16 bytes (col-major);
                          // stab[3] = Natural, stab[7] = Fisheye
     float colorGrade[4]; // exposureEv, contrast%, saturation%, temperature%
@@ -139,9 +146,9 @@ struct ViewPush {
     float roll;
     float fovY;
     float aspect;
-    int32_t origin; // the view's top-left in a canvas of views: x | y << 16 (x % 4 == 0,
-                    // y % 2 == 0) ...
-    int32_t canvas; // ... and the canvas: width | height << 16; 0 = the view alone
+    int32_t origin;   // the view's top-left in a canvas of views: x | y << 16 (x % 4 == 0,
+                      // y % 2 == 0) ...
+    int32_t canvas;   // ... and the canvas: width | height << 16; 0 = the view alone
     float distortion; // view::Pose::distortion
     float stab[12];
     float colorGrade[4];
@@ -169,18 +176,18 @@ struct LensRingCore {
     std::vector<std::unique_ptr<Slot>> slots; // guarded by mx
     // The graphics memory had no room for another slot at this many: the
     // ring makes do with them until memoryCapUntil, then tries to grow again.
-    size_t memoryCap = 0;                              // guarded by mx
+    size_t memoryCap = 0;                                 // guarded by mx
     std::chrono::steady_clock::time_point memoryCapUntil; // guarded by mx
 
     static std::atomic<uint64_t> nextId;
 
     ~LensRingCore()
     {
-        for (auto& sl : slots)
+        for (auto &sl : slots)
             destroySlot(*sl);
     }
 
-    void destroySlot(Slot& sl)
+    void destroySlot(Slot &sl)
     {
         for (int i = 0; i < LensSlot::kImages; ++i) {
             if (sl.pub.fd[i] >= 0)
@@ -266,7 +273,7 @@ struct VulkanFisheyeStitcher::Impl {
     // of what that submission uses, and the hand-back of its lens slot.
     std::vector<std::function<void()>> afterPending;
 
-    VkResult submit(const VkSubmitInfo& si)
+    VkResult submit(const VkSubmitInfo &si)
     {
         if (lockQueue)
             lockQueue();
@@ -291,13 +298,13 @@ struct VulkanFisheyeStitcher::Impl {
     {
         std::vector<std::function<void()>> run;
         run.swap(afterPending);
-        for (auto& fn : run)
+        for (auto &fn : run)
             fn();
     }
     // Waits for the submission on `fence`. Fails if it doesn't finish in
     // kSubmitWaitNs (it stays pending) or the device is lost (on a lost
     // device nothing runs any more, so what waited for it is let go).
-    bool waitSubmitted(std::string& err)
+    bool waitSubmitted(std::string &err)
     {
         const VkResult r = vkWaitForFences(device, 1, &fence, VK_TRUE, kSubmitWaitNs);
         if (r == VK_SUCCESS) {
@@ -321,7 +328,7 @@ struct VulkanFisheyeStitcher::Impl {
     }
     // First thing in every call that records or touches the stitch's
     // resources: the last call's submission, if its wait gave up, finished.
-    bool settle(std::string& err)
+    bool settle(std::string &err)
     {
         if (lost) {
             err = "the GPU device was lost";
@@ -343,11 +350,10 @@ struct VulkanFisheyeStitcher::Impl {
     // decoder -- once submitted, even if the wait then
     // fails: the decoder's next use of the frames has to wait for it.
     // *submitted (if given): when it was submitted.
-    bool submitAfterLenses(VkCommandBuffer c, const VulkanLensInput& f0, const VulkanLensInput& f1,
-                           VkImageLayout newLayout, VkAccessFlags2 newAccess,
-                           VulkanLensOutcome* r0, VulkanLensOutcome* r1,
-                           std::string& err,
-                           std::chrono::steady_clock::time_point* submitted = nullptr)
+    bool submitAfterLenses(VkCommandBuffer c, const VulkanLensInput &f0, const VulkanLensInput &f1,
+                           VkImageLayout newLayout, VkAccessFlags2 newAccess, VulkanLensOutcome *r0,
+                           VulkanLensOutcome *r1, std::string &err,
+                           std::chrono::steady_clock::time_point *submitted = nullptr)
     {
         const VkSemaphore sems[2] = {f0.semaphore, f1.semaphore};
         const uint64_t waitVals[2] = {f0.semWaitValue, f1.semWaitValue};
@@ -395,7 +401,7 @@ struct VulkanFisheyeStitcher::Impl {
     uint8_t deviceUuid[16] = {};
     std::shared_ptr<void> keepAlive;
     std::shared_ptr<LensRingCore> ring;
-    bool nv12 = false;    // stitchVk path: sample decoder NV12 images via ycbcr
+    bool nv12 = false; // stitchVk path: sample decoder NV12 images via ycbcr
     // The decoder's 2-plane format, the ycbcr conversion's: NV12, or P010
     // for 10-bit (initAdopt). Every image it hands over must have it.
     VkFormat lensFormat = VK_FORMAT_G8_B8R8_2PLANE_420_UNORM;
@@ -412,9 +418,9 @@ struct VulkanFisheyeStitcher::Impl {
     VkImageView fisheyeView[2] = {VK_NULL_HANDLE, VK_NULL_HANDLE};
     VkBuffer staging = VK_NULL_HANDLE, ubo = VK_NULL_HANDLE, outBuf = VK_NULL_HANDLE;
     VkDeviceMemory stagingMem = VK_NULL_HANDLE, uboMem = VK_NULL_HANDLE, outMem = VK_NULL_HANDLE;
-    void* stagingMap = nullptr;
-    void* uboMap = nullptr;
-    void* outMap = nullptr;
+    void *stagingMap = nullptr;
+    void *uboMap = nullptr;
+    void *outMap = nullptr;
     // Depth-aware seam measures (binding 5): the cost volume, (NCC, texture)
     // per bin x candidate, then the cut statistics, four vec4 per bin x row.
     static constexpr VkDeviceSize kSeamCostBytes =
@@ -423,7 +429,7 @@ struct VulkanFisheyeStitcher::Impl {
         kSeamCostBytes + sizeof(float) * 16 * orbiscore::kSeamDepthBins * orbiscore::kSeamCutRows;
     VkBuffer seamBuf = VK_NULL_HANDLE;
     VkDeviceMemory seamMem = VK_NULL_HANDLE;
-    void* seamMap = nullptr;
+    void *seamMap = nullptr;
     // The new stitcher's seam flow (binding 6): the frame's field as an
     // RGBA16F texture of its grid (1 x 1 of zeros until a field comes),
     // wrapping round in azimuth, clamped across, and under the grid's rows
@@ -442,7 +448,7 @@ struct VulkanFisheyeStitcher::Impl {
     int flowW = 0, flowH = 0;
     VkBuffer flowStage = VK_NULL_HANDLE;
     VkDeviceMemory flowStageMem = VK_NULL_HANDLE;
-    void* flowStageMap = nullptr;
+    void *flowStageMap = nullptr;
     VkDeviceSize flowStageBytes = 0;
     std::shared_ptr<const orbiscore::SeamFlowField> flowHeld;
     bool flowCopy = false;  // flowStage waits to be copied into flowImg
@@ -455,21 +461,21 @@ struct VulkanFisheyeStitcher::Impl {
     // UBO for each submission (writeParams).
     VkBuffer blurBuf = VK_NULL_HANDLE;
     VkDeviceMemory blurMem = VK_NULL_HANDLE;
-    void* blurMap = nullptr;
+    void *blurMap = nullptr;
     VkSampler blurCellSampler = VK_NULL_HANDLE; // nearest: texelFetch only
     VkImage blurCellImg = VK_NULL_HANDLE;
     VkDeviceMemory blurCellMem = VK_NULL_HANDLE;
     VkImageView blurCellView = VK_NULL_HANDLE;
-    bool ensureBlurCells(std::string& err);
+    bool ensureBlurCells(std::string &err);
     // Pass 5 for p's quads into the begun `cmd` (the stitch pipeline, its set
     // bound to this frame's lenses), the table left readable by every later
     // stage. Nothing without quads.
-    void recordBlurCells(VkCommandBuffer cmd, const orbiscore::StitchGpuParams& p);
+    void recordBlurCells(VkCommandBuffer cmd, const orbiscore::StitchGpuParams &p);
     // The seam flow's strips (binding 7, pass 4), device-local: the seam
     // flow (below) reads them.
     VkBuffer stripBuf = VK_NULL_HANDLE;
     VkDeviceMemory stripMem = VK_NULL_HANDLE;
-    void* stripMap = nullptr;
+    void *stripMap = nullptr;
     VkDeviceSize stripBytes = 0;
     // The seam flow on the GPU (VulkanSeamFlow.cpp, seam_flow.comp): its
     // pipeline (built when first used), per pyramid scale the shader's
@@ -487,13 +493,13 @@ struct VulkanFisheyeStitcher::Impl {
         VkPipeline pipeline = VK_NULL_HANDLE;
         VkBuffer work = VK_NULL_HANDLE, ring = VK_NULL_HANDLE;
         VkDeviceMemory workMem = VK_NULL_HANDLE, ringMem = VK_NULL_HANDLE;
-        int cols = 0, rows = 0;              // the grid the buffers are for
-        float radX = 0, radY = 0;            // radians per strip pixel
-        float reachRad = 0;                  // the grid's (readSeamFlow)
-        std::vector<SeamFlowScale> scales;   // finest first
-        int slot = 0;  // the ring slot the next frame goes into
-        int count = 0; // frames held
-        int anchor = 0;    // offset into work of the anchored strips (floats)
+        int cols = 0, rows = 0;            // the grid the buffers are for
+        float radX = 0, radY = 0;          // radians per strip pixel
+        float reachRad = 0;                // the grid's (readSeamFlow)
+        std::vector<SeamFlowScale> scales; // finest first
+        int slot = 0;                      // the ring slot the next frame goes into
+        int count = 0;                     // frames held
+        int anchor = 0;                    // offset into work of the anchored strips (floats)
         // The fade (orbiscore::SeamFadeFrame on the GPU): per ring slot both
         // lenses' patch means, fadeN patch centres from strip row fadeRow0;
         // the colour table it's solved with; per column the share, before
@@ -504,31 +510,31 @@ struct VulkanFisheyeStitcher::Impl {
     // The pipeline, the buffers for params' grid, the set pointed at the
     // strips and the texture (both made here if they aren't yet). Before
     // recording.
-    bool ensureSeamFlow(const orbiscore::StitchGpuParams& p, std::string& err);
+    bool ensureSeamFlow(const orbiscore::StitchGpuParams &p, std::string &err);
     // The fade's share per column from the ring's patch means and p's seam
     // colour (orbiscore::SeamFadeWindow::solve) into the texture's fade row,
     // where p stitches with the GPU's own field and its seam colour blend;
     // nothing otherwise. Before the passes that sample the texture.
-    void recordSeamFade(VkCommandBuffer cmd, const orbiscore::StitchGpuParams& p);
+    void recordSeamFade(VkCommandBuffer cmd, const orbiscore::StitchGpuParams &p);
     // The flow of the strips in stripBuf added to the window and its mean
     // written into the flow texture, into the begun `cmd`; the texture left
     // readable by every later stage.
     void recordSeamFlow(VkCommandBuffer cmd);
-    bool buildSeamFlowPipeline(std::string& err);
+    bool buildSeamFlowPipeline(std::string &err);
     // A one-off submission of what `rec` records into `cmd`, waited on (the
     // seam flow's tool and test calls).
-    bool submitOnce(const std::function<void(VkCommandBuffer)>& rec, std::string& err);
+    bool submitOnce(const std::function<void(VkCommandBuffer)> &rec, std::string &err);
     void destroySeamFlow();         // the buffers
     void destroySeamFlowPipeline(); // and the pipeline
     // The flow texture for a frame's params: (re)made at the field's size
     // (with seamFlowGpu, the grid's), the field staged when it isn't the
     // one up. Before recording.
-    bool ensureFlow(const orbiscore::StitchGpuParams& p, std::string& err);
+    bool ensureFlow(const orbiscore::StitchGpuParams &p, std::string &err);
     // The staged field copied into the texture, into the begun `cmd`; left
     // readable by every later stage. Nothing when nothing is staged.
     void recordFlowUpload(VkCommandBuffer cmd);
     // The strip buffer holding `bytes` (grows only), bound at 7 in both sets.
-    bool ensureStrips(VkDeviceSize bytes, std::string& err);
+    bool ensureStrips(VkDeviceSize bytes, std::string &err);
 
     // Reproject pass (stitchAndReframeVk): equirect OutBuf -> rectilinear NV12.
     VkDescriptorSetLayout rfSetLayout = VK_NULL_HANDLE;
@@ -538,7 +544,7 @@ struct VulkanFisheyeStitcher::Impl {
     VkPipeline rfPipeline = VK_NULL_HANDLE;
     VkBuffer flatBuf = VK_NULL_HANDLE; // host-visible flat output (NV12 or RGBA)
     VkDeviceMemory flatMem = VK_NULL_HANDLE;
-    void* flatMap = nullptr;
+    void *flatMap = nullptr;
     VkDeviceSize flatBytes = 0; // size backing flatBuf
 
     // Fused fisheye -> view pass (renderViewVk): the stitch's set layout, its
@@ -562,13 +568,12 @@ struct VulkanFisheyeStitcher::Impl {
 
     // (Re)allocate the host-visible flat output buffer to hold `bytes`. Grows
     // only, so switching NV12 <-> RGBA or sizes doesn't thrash.
-    bool ensureFlat(VkDeviceSize bytes, std::string& err);
+    bool ensureFlat(VkDeviceSize bytes, std::string &err);
 
-    bool findMemoryType(uint32_t typeBits, VkMemoryPropertyFlags want, uint32_t& out) const
+    bool findMemoryType(uint32_t typeBits, VkMemoryPropertyFlags want, uint32_t &out) const
     {
         for (uint32_t i = 0; i < memProps.memoryTypeCount; ++i) {
-            if ((typeBits & (1u << i)) &&
-                (memProps.memoryTypes[i].propertyFlags & want) == want) {
+            if ((typeBits & (1u << i)) && (memProps.memoryTypes[i].propertyFlags & want) == want) {
                 out = i;
                 return true;
             }
@@ -580,11 +585,11 @@ struct VulkanFisheyeStitcher::Impl {
     // it. Plain HOST_VISIBLE|COHERENT system memory is write-combined, and CPU
     // reads from it run at ~0.3 GB/s (tools/playback_bench: 100 ms to copy a
     // 3840x1920 RGBA frame, vs 1 ms for the stitch itself).
-    bool makeReadbackBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkBuffer& buf,
-                            VkDeviceMemory& mem, void** map);
+    bool makeReadbackBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkBuffer &buf,
+                            VkDeviceMemory &mem, void **map);
 
     bool makeBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags mprops,
-                    VkBuffer& buf, VkDeviceMemory& mem, void** map);
+                    VkBuffer &buf, VkDeviceMemory &mem, void **map);
 
     void destroyResources();
 
@@ -623,29 +628,29 @@ struct VulkanFisheyeStitcher::Impl {
 
     // UBO + seam cost buffer + blur region buffer, created once, and bound
     // (0, 5 and 10) in both the stitch set and the view set.
-    bool ensureUbo(std::string& err);
+    bool ensureUbo(std::string &err);
 
     // `sp` (packed from `p`) into the UBO and p's blur regions into blurBuf,
     // for the submission about to be recorded; after ensureUbo. False, with
     // nothing written, when p has more regions than blurBuf holds: the frame
     // must not be stitched with some left out.
-    bool writeParams(const ShaderParams& sp, const orbiscore::StitchGpuParams& p, std::string& err);
+    bool writeParams(const ShaderParams &sp, const orbiscore::StitchGpuParams &p, std::string &err);
 
     // The equirect output SSBO (stitch set binding 3), plus ensureUbo(). Both
     // modes.
-    bool ensureOutput(int new_, int neh, std::string& err);
+    bool ensureOutput(int new_, int neh, std::string &err);
 
     // One exportable image with its own dedicated memory, and the memory's FD.
-    bool makeExportImage(VkFormat fmt, int w, int h, VkImage& img, VkDeviceMemory& mem,
-                         uint64_t& size, int& fd, std::string& err);
+    bool makeExportImage(VkFormat fmt, int w, int h, VkImage &img, VkDeviceMemory &mem,
+                         uint64_t &size, int &fd, std::string &err);
 
     // A free ring slot for lensW x lensH lenses and a flowW x flowH seam flow
     // field, marked busy -- reusing one, allocating a new one, or waiting for
     // one to come back.
-    LensRingCore::Slot* acquireLensSlot(int lensW, int lensH, int flowW, int flowH,
-                                        std::string& err);
+    LensRingCore::Slot *acquireLensSlot(int lensW, int lensH, int flowW, int flowH,
+                                        std::string &err);
 
-    bool ensureResources(int nfw, int nfh, int new_, int neh, std::string& err);
+    bool ensureResources(int nfw, int nfh, int new_, int neh, std::string &err);
 };
 
 } // namespace render

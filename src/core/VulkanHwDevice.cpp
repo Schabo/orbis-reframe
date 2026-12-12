@@ -25,7 +25,7 @@ namespace core {
 namespace {
 
 std::mutex g_mx;
-AVBufferRef* g_device = nullptr; // guarded by g_mx
+AVBufferRef *g_device = nullptr; // guarded by g_mx
 
 // Whether `phys` has VK_EXT_memory_budget. The query below only needs the
 // extension supported, not enabled on the device (a physical-device query).
@@ -37,7 +37,7 @@ bool HasMemoryBudget(VkPhysicalDevice phys)
     std::vector<VkExtensionProperties> ext(n);
     if (vkEnumerateDeviceExtensionProperties(phys, nullptr, &n, ext.data()) != VK_SUCCESS)
         return false;
-    for (const VkExtensionProperties& e : ext)
+    for (const VkExtensionProperties &e : ext)
         if (std::strcmp(e.extensionName, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME) == 0)
             return true;
     return false;
@@ -45,28 +45,29 @@ bool HasMemoryBudget(VkPhysicalDevice phys)
 
 } // namespace
 
-AVBufferRef* sharedVulkanDevice()
+AVBufferRef *sharedVulkanDevice()
 {
     std::lock_guard<std::mutex> lk(g_mx);
     if (!g_device) {
         // FFmpeg's device string is the place in the loader's order, which
         // its own instance shares with the choice's in this process; the
         // UUID check below catches a list that came out different.
-        const GpuChoice& choice = gpuChoice();
+        const GpuChoice &choice = gpuChoice();
         const std::string index =
             choice.bestIndex() >= 0 ? std::to_string(choice.bestIndex()) : std::string();
         if (av_hwdevice_ctx_create(&g_device, AV_HWDEVICE_TYPE_VULKAN,
                                    index.empty() ? nullptr : index.c_str(), nullptr, 0) < 0) {
             g_device = nullptr;
-        } else if (const GpuInfo* best = choice.best()) {
-            const auto* dctx = reinterpret_cast<const AVHWDeviceContext*>(g_device->data);
+        } else if (const GpuInfo *best = choice.best()) {
+            const auto *dctx = reinterpret_cast<const AVHWDeviceContext *>(g_device->data);
             const VkPhysicalDevice phys =
-                static_cast<const AVVulkanDeviceContext*>(dctx->hwctx)->phys_dev;
+                static_cast<const AVVulkanDeviceContext *>(dctx->hwctx)->phys_dev;
             if (deviceUuid(phys) != best->uuid) {
                 VkPhysicalDeviceProperties props{};
                 vkGetPhysicalDeviceProperties(phys, &props);
-                std::fprintf(stderr, "[gpu] FFmpeg's Vulkan device %s is %s, not the chosen %s; "
-                                     "decoding there\n",
+                std::fprintf(stderr,
+                             "[gpu] FFmpeg's Vulkan device %s is %s, not the chosen %s; "
+                             "decoding there\n",
                              index.c_str(), props.deviceName, best->name.c_str());
             }
         }
@@ -80,8 +81,8 @@ GpuMemory sharedDeviceMemory()
     {
         std::lock_guard<std::mutex> lk(g_mx);
         if (g_device) {
-            const auto* dctx = reinterpret_cast<const AVHWDeviceContext*>(g_device->data);
-            phys = static_cast<const AVVulkanDeviceContext*>(dctx->hwctx)->phys_dev;
+            const auto *dctx = reinterpret_cast<const AVHWDeviceContext *>(g_device->data);
+            phys = static_cast<const AVVulkanDeviceContext *>(dctx->hwctx)->phys_dev;
         }
     }
     if (!phys)
@@ -114,7 +115,7 @@ GpuMemory sharedDeviceMemory()
     return m;
 }
 
-uint64_t gpuMargin(const GpuMemory& m)
+uint64_t gpuMargin(const GpuMemory &m)
 {
     return std::max<uint64_t>(uint64_t(512) << 20, m.budget / 10);
 }
@@ -123,36 +124,21 @@ namespace {
 std::atomic<uint64_t> g_clipBytes{0};
 }
 
-void setClipGpuBytes(uint64_t bytes)
-{
-    g_clipBytes.store(bytes);
-}
+void setClipGpuBytes(uint64_t bytes) { g_clipBytes.store(bytes); }
 
-uint64_t clipGpuBytes()
-{
-    return g_clipBytes.load();
-}
+uint64_t clipGpuBytes() { return g_clipBytes.load(); }
 
 namespace {
 std::atomic<int> g_jobs{0};
 }
 
-GpuJobScope::GpuJobScope()
-{
-    g_jobs.fetch_add(1);
-}
+GpuJobScope::GpuJobScope() { g_jobs.fetch_add(1); }
 
-GpuJobScope::~GpuJobScope()
-{
-    g_jobs.fetch_sub(1);
-}
+GpuJobScope::~GpuJobScope() { g_jobs.fetch_sub(1); }
 
-bool gpuJobRunning()
-{
-    return g_jobs.load() > 0;
-}
+bool gpuJobRunning() { return g_jobs.load() > 0; }
 
-bool waitForGpuRoom(int maxMs, const std::atomic<bool>* cancel)
+bool waitForGpuRoom(int maxMs, const std::atomic<bool> *cancel)
 {
     const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(maxMs);
     for (;;) {

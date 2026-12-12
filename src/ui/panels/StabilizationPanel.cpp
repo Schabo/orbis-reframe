@@ -189,7 +189,6 @@ StabilizationPanel::StabilizationPanel(QWidget *parent)
     connect(lockDirection, &QPushButton::clicked, this,
             &StabilizationPanel::lockDirectionRequested);
 
-
     // Accel-fusion low-pass: cutoff (Hz) for the accelerometer before it feeds
     // the horizon-leveling Mahony term. The stick mount leaks ~11 Hz resonance
     // onto the accel; without this it rides into the "leveled" orientation as
@@ -248,8 +247,8 @@ StabilizationPanel::StabilizationPanel(QWidget *parent)
         emitIfEdited();
     });
     connect(m_leanStrength, &QSlider::valueChanged, this, [this](int v) {
-        m_leanStrengthValue->setText(strengthLabel(v,
-                                                   orbiscore::leanWindowFromStrength(v / 100.0f)));
+        m_leanStrengthValue->setText(
+            strengthLabel(v, orbiscore::leanWindowFromStrength(v / 100.0f)));
         emitIfEdited();
     });
     connect(m_horizonSmooth, &QSlider::valueChanged, this, [this](int v) {
@@ -339,13 +338,12 @@ void StabilizationPanel::setState(Mode mode, const orbiscore::StabConfig &cfg)
     // Lean-follow Strength: invert the shared window when that's the mode we're
     // reflecting; otherwise sit at the default so switching to Lean follow lands
     // on the tuned preset.
-    const float strength01 = mode == Mode::LeanFollow
-                                 ? orbiscore::leanStrengthFromWindow(cfg.windowRollSec)
-                                 : 0.5f;
+    const float strength01 =
+        mode == Mode::LeanFollow ? orbiscore::leanStrengthFromWindow(cfg.windowRollSec) : 0.5f;
     const int pct = int(std::lround(strength01 * 100.0f));
     m_leanStrength->setValue(pct);
-    m_leanStrengthValue->setText(strengthLabel(pct,
-                                               orbiscore::leanWindowFromStrength(pct / 100.0f)));
+    m_leanStrengthValue->setText(
+        strengthLabel(pct, orbiscore::leanWindowFromStrength(pct / 100.0f)));
 
     const int hpct = mode == Mode::HorizonLock || mode == Mode::DirectionLock
                          ? std::clamp(int(std::lround(cfg.horizonLockAmount * 100.0f)), 0, 100)
@@ -420,7 +418,4 @@ void StabilizationPanel::setNoHeading(const QString &why)
     m_customLockDirection->setToolTip(why.isEmpty() ? m_lockDirectionTip : why);
 }
 
-void StabilizationPanel::setCanPaste(bool canPaste)
-{
-    m_paste->setEnabled(canPaste);
-}
+void StabilizationPanel::setCanPaste(bool canPaste) { m_paste->setEnabled(canPaste); }

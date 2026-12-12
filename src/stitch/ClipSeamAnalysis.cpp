@@ -27,7 +27,7 @@ constexpr int kB = orbiscore::kSeamDepthBins;
 constexpr size_t kStateHalves = static_cast<size_t>(kB) * 9 + 3 + 1;
 constexpr size_t kFrameBytes = 8 + kStateHalves * 2;
 
-void Pack(const orbiscore::SeamState& s, uint16_t* h)
+void Pack(const orbiscore::SeamState &s, uint16_t *h)
 {
     size_t i = 0;
     for (int b = 0; b < kB; ++b) {
@@ -44,7 +44,7 @@ void Pack(const orbiscore::SeamState& s, uint16_t* h)
     h[i++] = orbiscore::FloatToHalf(s.depthConf);
 }
 
-void Unpack(const uint16_t* h, orbiscore::SeamState& s)
+void Unpack(const uint16_t *h, orbiscore::SeamState &s)
 {
     size_t i = 0;
     for (int b = 0; b < kB; ++b) {
@@ -62,7 +62,7 @@ void Unpack(const uint16_t* h, orbiscore::SeamState& s)
 }
 
 // 64-bit FNV-1a, for the cache file's name.
-uint64_t Fnv1a(const std::string& s)
+uint64_t Fnv1a(const std::string &s)
 {
     uint64_t h = 1469598103934665603ull;
     for (unsigned char c : s) {
@@ -72,11 +72,11 @@ uint64_t Fnv1a(const std::string& s)
     return h;
 }
 
-void Merge(std::vector<std::pair<int64_t, int64_t>>& v)
+void Merge(std::vector<std::pair<int64_t, int64_t>> &v)
 {
     std::sort(v.begin(), v.end());
     std::vector<std::pair<int64_t, int64_t>> out;
-    for (const auto& r : v) {
+    for (const auto &r : v) {
         if (!out.empty() && r.first <= out.back().second)
             out.back().second = std::max(out.back().second, r.second);
         else
@@ -91,7 +91,7 @@ struct Registry {
     std::map<std::string, std::shared_ptr<SeamAnalysis>> open;
 };
 
-Registry& TheRegistry()
+Registry &TheRegistry()
 {
     static Registry r;
     return r;
@@ -109,11 +109,12 @@ std::string SeamAnalysisKey::id() const
     std::snprintf(buf, sizeof(buf),
                   "v%d|%s|%llu|%lld|g%d|seam %.17g %.17g %.17g %.17g %.17g %.17g|"
                   "colour %.17g %.17g %.17g %.17g %.17g %.17g %.17g",
-                  kSeamAnalysisVersion, path.c_str(), static_cast<unsigned long long>(ec ? 0 : size),
-                  ticks, static_cast<int>(guard), seam.lens1RotDeg[0], seam.lens1RotDeg[1],
-                  seam.lens1RotDeg[2], seam.lens1Centre[0], seam.lens1Centre[1], seam.radialScale,
-                  colour.logRatio[0], colour.logRatio[1], colour.logRatio[2], colour.slope[0],
-                  colour.slope[1], colour.slope[2], colour.spread);
+                  kSeamAnalysisVersion, path.c_str(),
+                  static_cast<unsigned long long>(ec ? 0 : size), ticks, static_cast<int>(guard),
+                  seam.lens1RotDeg[0], seam.lens1RotDeg[1], seam.lens1RotDeg[2],
+                  seam.lens1Centre[0], seam.lens1Centre[1], seam.radialScale, colour.logRatio[0],
+                  colour.logRatio[1], colour.logRatio[2], colour.slope[0], colour.slope[1],
+                  colour.slope[2], colour.spread);
     std::string out = buf;
     if (calibration) {
         // Which calibration: when it was made, and its lenses' focal lengths
@@ -127,7 +128,8 @@ std::string SeamAnalysisKey::id() const
 }
 
 SeamAnalysis::SeamAnalysis(std::string id, std::string file)
-    : m_id(std::move(id)), m_file(std::move(file))
+    : m_id(std::move(id))
+    , m_file(std::move(file))
 {
     if (!m_file.empty())
         load();
@@ -219,14 +221,15 @@ bool SeamAnalysis::load()
     return true;
 }
 
-void SeamAnalysis::appendRecord(uint8_t type, const void* data, size_t size)
+void SeamAnalysis::appendRecord(uint8_t type, const void *data, size_t size)
 {
     if (!m_fp) {
         if (m_file.empty() || m_failed)
             return;
         if (!create()) {
             m_failed = true;
-            core::log::Info("[seam analysis] can't write %s; keeping it in memory\n", m_file.c_str());
+            core::log::Info("[seam analysis] can't write %s; keeping it in memory\n",
+                            m_file.c_str());
             return;
         }
     }
@@ -235,7 +238,7 @@ void SeamAnalysis::appendRecord(uint8_t type, const void* data, size_t size)
     std::fwrite(data, 1, size, m_fp);
 }
 
-bool SeamAnalysis::stateAt(int64_t ptsMs, orbiscore::SeamState& out) const
+bool SeamAnalysis::stateAt(int64_t ptsMs, orbiscore::SeamState &out) const
 {
     std::lock_guard<std::mutex> lk(m_mx);
     std::vector<uint16_t> h(kStateHalves);
@@ -259,7 +262,7 @@ bool SeamAnalysis::stateAt(int64_t ptsMs, orbiscore::SeamState& out) const
 bool SeamAnalysis::covers(int64_t inMs, int64_t outMs) const
 {
     std::lock_guard<std::mutex> lk(m_mx);
-    for (const auto& r : m_done)
+    for (const auto &r : m_done)
         if (r.first <= inMs && r.second >= outMs)
             return true;
     return false;
@@ -271,7 +274,7 @@ double SeamAnalysis::coverage(int64_t inMs, int64_t outMs) const
         return covers(inMs, outMs) ? 1.0 : 0.0;
     std::lock_guard<std::mutex> lk(m_mx);
     int64_t sum = 0;
-    for (const auto& r : m_done)
+    for (const auto &r : m_done)
         sum += std::max<int64_t>(0, std::min(r.second, outMs) - std::max(r.first, inMs));
     return std::min(1.0, static_cast<double>(sum) / static_cast<double>(outMs - inMs));
 }
@@ -281,7 +284,7 @@ std::vector<std::pair<int64_t, int64_t>> SeamAnalysis::missing(int64_t inMs, int
     std::lock_guard<std::mutex> lk(m_mx);
     std::vector<std::pair<int64_t, int64_t>> gaps;
     int64_t at = inMs;
-    for (const auto& r : m_done) {
+    for (const auto &r : m_done) {
         if (r.second < at)
             continue;
         if (r.first > outMs)
@@ -299,7 +302,7 @@ std::vector<std::pair<int64_t, int64_t>> SeamAnalysis::missing(int64_t inMs, int
     return gaps;
 }
 
-void SeamAnalysis::put(int64_t ptsMs, const orbiscore::SeamState& s)
+void SeamAnalysis::put(int64_t ptsMs, const orbiscore::SeamState &s)
 {
     std::vector<uint16_t> h(kStateHalves);
     Pack(s, h.data());
@@ -334,9 +337,9 @@ void SeamAnalysis::flush()
         std::fflush(m_fp);
 }
 
-void SetSeamAnalysisDir(const std::string& dir)
+void SetSeamAnalysisDir(const std::string &dir)
 {
-    Registry& r = TheRegistry();
+    Registry &r = TheRegistry();
     std::lock_guard<std::mutex> lk(r.mx);
     if (dir == r.dir)
         return;
@@ -344,10 +347,10 @@ void SetSeamAnalysisDir(const std::string& dir)
     r.open.clear(); // the next lookups open this folder's
 }
 
-std::shared_ptr<SeamAnalysis> SeamAnalysisFor(const SeamAnalysisKey& key)
+std::shared_ptr<SeamAnalysis> SeamAnalysisFor(const SeamAnalysisKey &key)
 {
     const std::string id = key.id();
-    Registry& r = TheRegistry();
+    Registry &r = TheRegistry();
     std::lock_guard<std::mutex> lk(r.mx);
     auto it = r.open.find(id);
     if (it != r.open.end())
@@ -366,9 +369,9 @@ std::shared_ptr<SeamAnalysis> SeamAnalysisFor(const SeamAnalysisKey& key)
 namespace {
 
 // The id in a cache file's header, or "".
-std::string FileId(const std::filesystem::path& p)
+std::string FileId(const std::filesystem::path &p)
 {
-    std::FILE* f = std::fopen(p.c_str(), "rb");
+    std::FILE *f = std::fopen(p.c_str(), "rb");
     if (!f)
         return {};
     char magic[8];
@@ -385,24 +388,25 @@ std::string FileId(const std::filesystem::path& p)
 }
 
 // The clip in an id ("v1|<path>|<size>|..."), or "".
-std::string IdPath(const std::string& id)
+std::string IdPath(const std::string &id)
 {
     const auto a = id.find('|'), b = id.find('|', a == std::string::npos ? a : a + 1);
-    return a == std::string::npos || b == std::string::npos ? std::string() : id.substr(a + 1, b - a - 1);
+    return a == std::string::npos || b == std::string::npos ? std::string()
+                                                            : id.substr(a + 1, b - a - 1);
 }
 
 // Removes the cache folder's other analyses of `id`'s clip that nothing has
 // open: those of an earlier seam correction, lens colour, lens guard or
 // version, which nothing will read again.
-void PruneSuperseded(const std::string& id)
+void PruneSuperseded(const std::string &id)
 {
-    Registry& r = TheRegistry();
+    Registry &r = TheRegistry();
     std::lock_guard<std::mutex> lk(r.mx);
     if (r.dir.empty())
         return;
     const std::string path = IdPath(id);
     std::error_code ec;
-    for (const auto& e : std::filesystem::directory_iterator(r.dir, ec)) {
+    for (const auto &e : std::filesystem::directory_iterator(r.dir, ec)) {
         if (e.path().extension() != ".seam")
             continue;
         const std::string other = FileId(e.path());
@@ -415,9 +419,9 @@ void PruneSuperseded(const std::string& id)
 
 } // namespace
 
-SeamAnalysisResult AnalyseClipSeam(const SeamAnalysisKey& key, int64_t inMs, int64_t outMs,
-                                   const std::atomic<bool>* cancel,
-                                   const std::function<void(double)>& progress, bool gpuOnly)
+SeamAnalysisResult AnalyseClipSeam(const SeamAnalysisKey &key, int64_t inMs, int64_t outMs,
+                                   const std::atomic<bool> *cancel,
+                                   const std::function<void(double)> &progress, bool gpuOnly)
 {
     SeamAnalysisResult res;
     const auto t0 = std::chrono::steady_clock::now();
@@ -453,7 +457,7 @@ SeamAnalysisResult AnalyseClipSeam(const SeamAnalysisKey& key, int64_t inMs, int
 
     int frames = 0;
     auto lastReport = std::chrono::steady_clock::now();
-    for (const auto& [a, b] : gaps) {
+    for (const auto &[a, b] : gaps) {
         if (!src.SeekTo(std::max<int64_t>(0, a - w.lookBackMs()))) {
             res.message = "seek failed: " + src.GetLastError();
             return res;
@@ -486,7 +490,8 @@ SeamAnalysisResult AnalyseClipSeam(const SeamAnalysisKey& key, int64_t inMs, int
                 eof = true;
             }
             // A frame is solved once the frames lookAheadMs() after it are in.
-            while (!pending.empty() && (eof || pending.front() + w.lookAheadMs() <= w.latestPts())) {
+            while (!pending.empty() &&
+                   (eof || pending.front() + w.lookAheadMs() <= w.latestPts())) {
                 orbiscore::SeamState s;
                 w.solve(pending.front(), s);
                 analysis->put(pending.front(), s);
@@ -498,11 +503,14 @@ SeamAnalysisResult AnalyseClipSeam(const SeamAnalysisKey& key, int64_t inMs, int
                 w.dropBefore((pending.empty() ? w.latestPts() : pending.front()) - w.lookBackMs());
             if (eof || (pending.empty() && afterTaken))
                 break;
-            if (progress && std::chrono::steady_clock::now() - lastReport > std::chrono::milliseconds(500)) {
+            if (progress &&
+                std::chrono::steady_clock::now() - lastReport > std::chrono::milliseconds(500)) {
                 lastReport = std::chrono::steady_clock::now();
                 analysis->flush();
                 progress(analysis->coverage(inMs, outMs) +
-                         (lastSolved >= a ? static_cast<double>(lastSolved - a) / std::max<int64_t>(1, outMs - inMs) : 0.0));
+                         (lastSolved >= a ? static_cast<double>(lastSolved - a) /
+                                                std::max<int64_t>(1, outMs - inMs)
+                                          : 0.0));
             }
         }
         if (res.cancelled) {
@@ -515,7 +523,8 @@ SeamAnalysisResult AnalyseClipSeam(const SeamAnalysisKey& key, int64_t inMs, int
     analysis->flush();
     if (progress)
         progress(analysis->coverage(inMs, outMs));
-    const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    const double secs =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     char msg[160];
     std::snprintf(msg, sizeof(msg), "%d frames analysed in %.1f s%s", frames, secs,
                   res.cancelled ? " (stopped)" : "");

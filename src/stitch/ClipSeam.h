@@ -21,9 +21,9 @@ struct ClipSeamResult : orbiscore::SeamAlignmentResult {
 // `calibration` (null: the file's). CPU
 // decode; a few seconds -- run it off the GUI thread. `cancel` (optional) is
 // polled between frames and fit steps.
-ClipSeamResult MeasureClipSeam(const std::string& clipPath, int64_t trimInMs, int64_t trimOutMs,
+ClipSeamResult MeasureClipSeam(const std::string &clipPath, int64_t trimInMs, int64_t trimOutMs,
                                PreviewStitchConfig::LensGuard lensGuard,
-                               const LensCalibration* calibration,
-                               const std::atomic<bool>* cancel = nullptr);
+                               const LensCalibration *calibration,
+                               const std::atomic<bool> *cancel = nullptr);
 
 } // namespace stitch

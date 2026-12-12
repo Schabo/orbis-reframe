@@ -17,12 +17,12 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
-    do {                                                                                            \
-        if (!(cond)) {                                                                              \
+#define CHECK(cond)                                                                                \
+    do {                                                                                           \
+        if (!(cond)) {                                                                             \
             std::fprintf(stderr, "%s:%d: CHECK(%s) failed\n", __FILE__, __LINE__, #cond);          \
-            ++g_failures;                                                                           \
-        }                                                                                           \
+            ++g_failures;                                                                          \
+        }                                                                                          \
     } while (0)
 
 ExportOptionsDialog::Scope whole()
@@ -89,7 +89,8 @@ int main(int argc, char **argv)
     CHECK(from && to);
     if (!from || !to)
         return 1;
-    CHECK(from->time().msecsSinceStartOfDay() == 12000 && to->time().msecsSinceStartOfDay() == 17000);
+    CHECK(from->time().msecsSinceStartOfDay() == 12000 &&
+          to->time().msecsSinceStartOfDay() == 17000);
     // A time typed in asks nothing until the field is left (Enter): the part
     // doesn't jump while it's half typed.
     QSignalSpy edited(&d, &ExportOptionsDialog::rangeEdited);

@@ -54,16 +54,13 @@ struct NoiseReduction {
     }
 
     // This with the strength clamped to [0, 1] (the edit model stores it so).
-    NoiseReduction clamped() const
-    {
-        return {mode, std::clamp(strength, 0.0f, 1.0f)};
-    }
+    NoiseReduction clamped() const { return {mode, std::clamp(strength, 0.0f, 1.0f)}; }
 
-    bool operator==(const NoiseReduction& o) const
+    bool operator==(const NoiseReduction &o) const
     {
         return mode == o.mode && strength == o.strength;
     }
-    bool operator!=(const NoiseReduction& o) const { return !(*this == o); }
+    bool operator!=(const NoiseReduction &o) const { return !(*this == o); }
 };
 
 } // namespace orbiscore

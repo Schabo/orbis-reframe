@@ -116,23 +116,20 @@ QIcon presetTile(const titlepresets::Preset &preset, const QSize &size, qreal dp
     QPainter p(&pm);
     tileBackground(p, size);
 
-    constexpr double kScale = 1.5;  // the text, larger than in a frame
+    constexpr double kScale = 1.5;   // the text, larger than in a frame
     constexpr double kMinFontPx = 7; // logical pixels
     const double W = size.width(), H = size.height();
     const QDateTime now = QDateTime::currentDateTime();
     title::Style style = titlepresets::styleFor(preset);
     // A date or clock tile shows the time now, a GPS one a ride's values.
     const bool clock = title::hasFields(style.text);
-    style.text =
-        title::withFields(style.text, now, QLocale(), style.hours, sampleRide(), style.units,
-                          sampleMotion());
+    style.text = title::withFields(style.text, now, QLocale(), style.hours, sampleRide(),
+                                   style.units, sampleMotion());
     const double fontPx = std::max(preset.look.width * H * kScale, kMinFontPx);
     // Typing on or off: the picture changes as the frame's would.
-    const int visible =
-        spanMs > 0
-            ? titlerender::visibleAt(titlerender::graphemeCount(style.text), preset.motion,
-                                     localMs, spanMs)
-            : -1;
+    const int visible = spanMs > 0 ? titlerender::visibleAt(titlerender::graphemeCount(style.text),
+                                                            preset.motion, localMs, spanMs)
+                                   : -1;
     const titlerender::Picture pic =
         titlerender::render(style, qRound(fontPx * dpr), visible, clock);
     if (pic.empty())
@@ -174,8 +171,8 @@ QIcon gaugeTile(const titlepresets::GaugePreset &preset, const QSize &size, qrea
     const double W = size.width(), H = size.height();
     const double aspect = gauge::aspect(style.kind);
     // Big enough to read on a tile, and inside it.
-    const double h = std::min({std::max(preset.look.width * H * kScale, 0.45 * H), H - 6.0,
-                               (W - 6.0) / aspect});
+    const double h =
+        std::min({std::max(preset.look.width * H * kScale, 0.45 * H), H - 6.0, (W - 6.0) / aspect});
     const double w = h * aspect;
     const int px = std::max(8, int(std::lround(h * dpr)));
     static const gaugerender::Route route = sampleRoute();
@@ -199,7 +196,8 @@ QIcon gaugeTile(const titlepresets::GaugePreset &preset, const QSize &size, qrea
 
 } // namespace
 
-TitleList::TitleList(QWidget *parent) : DoubleClickToAddList(parent)
+TitleList::TitleList(QWidget *parent)
+    : DoubleClickToAddList(parent)
 {
     setObjectName(QStringLiteral("titleList"));
     setViewMode(QListView::IconMode);
@@ -213,10 +211,7 @@ TitleList::TitleList(QWidget *parent) : DoubleClickToAddList(parent)
     setFrameShape(QFrame::NoFrame);
 }
 
-QStringList TitleList::mimeTypes() const
-{
-    return {QString::fromLatin1(title::kMimeType)};
-}
+QStringList TitleList::mimeTypes() const { return {QString::fromLatin1(title::kMimeType)}; }
 
 QMimeData *TitleList::mimeData(const QList<QListWidgetItem *> &items) const
 {
@@ -228,7 +223,8 @@ QMimeData *TitleList::mimeData(const QList<QListWidgetItem *> &items) const
     return mime;
 }
 
-TitlesPanel::TitlesPanel(QWidget *parent) : QWidget(parent)
+TitlesPanel::TitlesPanel(QWidget *parent)
+    : QWidget(parent)
 {
     setObjectName(QStringLiteral("titlesPanel"));
     setAttribute(Qt::WA_StyledBackground);
@@ -392,6 +388,5 @@ void TitlesPanel::stepPreview()
     }
     const qint64 span = previewSpanMs(*p);
     const qint64 t = m_previewClock.elapsed() % (span + kPreviewGapMs);
-    m_previewItem->setIcon(
-        presetTile(*p, kTileSize, devicePixelRatioF(), std::min(t, span), span));
+    m_previewItem->setIcon(presetTile(*p, kTileSize, devicePixelRatioF(), std::min(t, span), span));
 }

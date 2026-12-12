@@ -20,7 +20,7 @@ namespace {
 
 // The clip's removed blur tracks as they fall in `scan` (null when none).
 std::shared_ptr<const privacy::RemovedSpans> resolveRemovals(const ClipItem &c,
-                                                              const privacy::PlateScan &scan)
+                                                             const privacy::PlateScan &scan)
 {
     if (c.blurRemovals.empty())
         return {};
@@ -44,7 +44,8 @@ stitch::BlurQuadsFn PrivacyBlur::blurFor(const ClipItem &c) const
     if (scan)
         removed = resolveRemovals(c, *scan);
     const double fps = c.fps;
-    return [scan, removed, added = c.blurAdditions, fps](int64_t ptsMs, std::vector<orbiscore::BlurQuad> &out) {
+    return [scan, removed, added = c.blurAdditions, fps](int64_t ptsMs,
+                                                         std::vector<orbiscore::BlurQuad> &out) {
         if (scan)
             scan->quadsAt(ptsMs, out, removed.get());
         privacy::addedQuadsAt(added, ptsMs, fps, out);
@@ -108,7 +109,8 @@ void PrivacyBlur::pushTo(PlaybackController &controller, const Timeline &timelin
             const float *kAdded = kAddedRgb.data();
             if (r->added)
                 for (const privacy::BlurAddition &a : *r->added)
-                    if (const privacy::BlurAddition::Frame *af = privacy::addedFrameAt(a, sourceMs, r->fps)) {
+                    if (const privacy::BlurAddition::Frame *af =
+                            privacy::addedFrameAt(a, sourceMs, r->fps)) {
                         EquirectViewportWindow::RegionOutline o;
                         std::memcpy(o.corner, af->corner, sizeof(o.corner));
                         std::copy_n(kAdded, 3, o.rgb);
@@ -121,8 +123,9 @@ void PrivacyBlur::pushTo(PlaybackController &controller, const Timeline &timelin
                 EquirectViewportWindow::RegionOutline o;
                 std::memcpy(o.corner, reg.quad.corner, sizeof(o.corner));
                 const bool removed = privacy::PlateScan::isRemoved(reg, f->tMs, r->removed.get());
-                std::copy_n(removed ? kRemoved : kColour[std::min<int>(static_cast<int>(reg.kind), 3)].data(), 3,
-                            o.rgb);
+                std::copy_n(removed ? kRemoved
+                                    : kColour[std::min<int>(static_cast<int>(reg.kind), 3)].data(),
+                            3, o.rgb);
                 out.push_back(o);
             }
         });
@@ -162,13 +165,13 @@ QString PrivacyBlur::staleness(const ClipItem &c, qint64 fromMs, qint64 toMs, bo
     const QString then = on ? tr("off") : tr("on");
     QString what;
     if (scanStale && handStale)
-        what = (handStale == 1
-                    ? tr("The plate scan and 1 plate blurred by hand were found with the "
-                         "stabilization %1")
-                    : tr("The plate scan and %1 plates blurred by hand were found with the "
-                         "stabilization %2")
-                          .arg(handStale))
-                   .arg(then);
+        what =
+            (handStale == 1 ? tr("The plate scan and 1 plate blurred by hand were found with the "
+                                 "stabilization %1")
+                            : tr("The plate scan and %1 plates blurred by hand were found with the "
+                                 "stabilization %2")
+                                  .arg(handStale))
+                .arg(then);
     else if (scanStale)
         what = tr("The plate scan was made with the stabilization %1").arg(then);
     else
@@ -187,10 +190,7 @@ QString PrivacyBlur::staleness(const ClipItem &c, qint64 fromMs, qint64 toMs, bo
     return text;
 }
 
-QString PrivacyBlur::status(const ClipItem &c) const
-{
-    return status(c, c.trimInMs, c.trimOutMs);
-}
+QString PrivacyBlur::status(const ClipItem &c) const { return status(c, c.trimInMs, c.trimOutMs); }
 
 QString PrivacyBlur::status(const ClipItem &c, qint64 fromMs, qint64 toMs) const
 {
@@ -216,10 +216,10 @@ QString PrivacyBlur::status(const ClipItem &c, qint64 fromMs, qint64 toMs) const
     if (c.blurPlates && !covered)
         status += QLatin1Char(' ') + tr("Exports with the blur on are refused until it is.");
     if (!c.blurAdditions.empty())
-        status += QLatin1Char(' ') + (c.blurAdditions.size() == 1
-                                          ? tr("1 plate blurred by hand.")
-                                          : tr("%1 plates blurred by hand.")
-                                                .arg(c.blurAdditions.size()));
+        status +=
+            QLatin1Char(' ') + (c.blurAdditions.size() == 1
+                                    ? tr("1 plate blurred by hand.")
+                                    : tr("%1 plates blurred by hand.").arg(c.blurAdditions.size()));
     return status;
 }
 
@@ -259,11 +259,10 @@ std::vector<privacy::BlurAddition> PrivacyBlur::cutAddition(const ClipItem &c, i
     if (index < 0 || index >= int(all.size()))
         return all;
     auto &frames = all[index].frames;
-    frames.erase(std::lower_bound(frames.begin(), frames.end(), fromMs,
-                                  [](const privacy::BlurAddition::Frame &f, qint64 t) {
-                                      return f.tMs < t;
-                                  }),
-                 frames.end());
+    frames.erase(
+        std::lower_bound(frames.begin(), frames.end(), fromMs,
+                         [](const privacy::BlurAddition::Frame &f, qint64 t) { return f.tMs < t; }),
+        frames.end());
     if (frames.empty())
         all.erase(all.begin() + index);
     return all;

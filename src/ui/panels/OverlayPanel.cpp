@@ -21,8 +21,9 @@ using panelfields::numberBox;
 using panelfields::sliderRow;
 
 OverlayPanel::OverlayPanel(Kind kind, QWidget *parent)
-    : SettingsPanel(kind == Kind::Title ? tr("Position and timing") : tr("Picture in picture"), parent),
-      m_kind(kind)
+    : SettingsPanel(kind == Kind::Title ? tr("Position and timing") : tr("Picture in picture"),
+                    parent)
+    , m_kind(kind)
 {
     const bool title = kind == Kind::Title;
     m_trackName = new QLabel(this);
@@ -60,8 +61,8 @@ OverlayPanel::OverlayPanel(Kind kind, QWidget *parent)
     m_y = numberBox(this, -50.0, 150.0, 1, 1.0, QStringLiteral(" %"));
     m_y->setToolTip(tr("The inset's centre, down the output frame (0% = top edge)."));
     form()->addRow(tr("Position Y"), m_y);
-    m_size = numberBox(this, inset::Look::kMinWidth * 100.0, inset::Look::kMaxWidth * 100.0, 1,
-                       1.0, QStringLiteral(" %"));
+    m_size = numberBox(this, inset::Look::kMinWidth * 100.0, inset::Look::kMaxWidth * 100.0, 1, 1.0,
+                       QStringLiteral(" %"));
     m_size->setToolTip(title ? tr("The text's size: its font's height, as a share of the "
                                   "video's height.")
                              : tr("The inset's width, as a share of the video's. Its height "
@@ -119,18 +120,18 @@ OverlayPanel::OverlayPanel(Kind kind, QWidget *parent)
     m_start = numberBox(this, 0.0, 24 * 3600.0, 3, 0.04, QStringLiteral(" s"));
     m_start->setToolTip(tr("Where the clip starts on the timeline."));
     form()->addRow(tr("Start"), m_start);
-    m_duration = numberBox(this, TrackClip::kMinTrimMs / 1000.0, 24 * 3600.0, 3, 0.5,
-                           QStringLiteral(" s"));
+    m_duration =
+        numberBox(this, TrackClip::kMinTrimMs / 1000.0, 24 * 3600.0, 3, 0.5, QStringLiteral(" s"));
     m_duration->setObjectName(partName("Duration"));
     m_duration->setToolTip(tr("How long the clip shows. Its start stays put; the end moves."));
     form()->addRow(tr("Duration"), m_duration);
 
-    m_clipRows = {layerRow, m_x,      m_y,      m_size,        m_opacity, keyRow, m_ease,
+    m_clipRows = {layerRow, m_x,      m_y,           m_size,   m_opacity, keyRow,  m_ease,
                   m_radius, m_border, m_borderColor, m_fadeIn, m_fadeOut, m_start, m_duration};
     if (title) // a title has no frame
-        for (QWidget *w : {static_cast<QWidget *>(m_radius->parentWidget()),
-                           static_cast<QWidget *>(m_border), static_cast<QWidget *>(m_borderColor),
-                           static_cast<QWidget *>(sep2)})
+        for (QWidget *w :
+             {static_cast<QWidget *>(m_radius->parentWidget()), static_cast<QWidget *>(m_border),
+              static_cast<QWidget *>(m_borderColor), static_cast<QWidget *>(sep2)})
             form()->setRowVisible(w, false);
 
     setNoClip();
@@ -156,8 +157,8 @@ OverlayPanel::OverlayPanel(Kind kind, QWidget *parent)
     });
     connect(m_border, &QDoubleSpinBox::valueChanged, this, frame);
     connect(m_borderColor, &QPushButton::clicked, this, [this, frame] {
-        const QColor c = QColorDialog::getColor(QColor::fromRgb(m_borderRgb), this,
-                                                tr("Border colour"));
+        const QColor c =
+            QColorDialog::getColor(QColor::fromRgb(m_borderRgb), this, tr("Border colour"));
         if (!c.isValid())
             return;
         setBorderColor(c.rgb() & 0xffffff);
@@ -244,10 +245,9 @@ void OverlayPanel::setState(const State &s)
         order << tr("Behind “%1”.").arg(s.behind);
     if (!s.inFrontOf.isEmpty())
         order << tr("In front of “%1”.").arg(s.inFrontOf);
-    m_layer->setToolTip(order.isEmpty()
-                            ? tr("The only overlay track: drawn over the main video.")
-                            : order.join(QLatin1Char(' ')) +
-                                  tr(" Lower layers are drawn in front."));
+    m_layer->setToolTip(order.isEmpty() ? tr("The only overlay track: drawn over the main video.")
+                                        : order.join(QLatin1Char(' ')) +
+                                              tr(" Lower layers are drawn in front."));
     m_forward->setEnabled(s.layer > 1);
     m_backward->setEnabled(s.layer > 0 && s.layer < s.layerCount);
     m_x->setValue(s.look.centerX * 100.0);
@@ -270,7 +270,9 @@ void OverlayPanel::setState(const State &s)
     m_duration->setValue(s.spanMs / 1000.0);
 
     // Short: a wrapped label here gets clipped by the form layout.
-    m_keys->setText(s.keyCount == 0 ? tr("None") : s.keyCount == 1 ? tr("1 key") : tr("%1 keys").arg(s.keyCount));
+    m_keys->setText(s.keyCount == 0   ? tr("None")
+                    : s.keyCount == 1 ? tr("1 key")
+                                      : tr("%1 keys").arg(s.keyCount));
     m_keys->setToolTip(s.keyCount == 0
                            ? tr("The same position, size and opacity for the whole clip. \"Set "
                                 "key\" starts animating it.")
@@ -292,10 +294,10 @@ void OverlayPanel::setState(const State &s)
                                : tr("Drag the title in the view to move it."));
     else
         setHint(s.keyCount == 0
-                ? tr("The PiP clip selected on the timeline or in the view. Drag it in the "
-                     "view to move it.")
-                : tr("The PiP clip selected on the timeline or in the view. It is keyframed: "
-                     "moving it, here or in the view, sets a key at the playhead."));
+                    ? tr("The PiP clip selected on the timeline or in the view. Drag it in the "
+                         "view to move it.")
+                    : tr("The PiP clip selected on the timeline or in the view. It is keyframed: "
+                         "moving it, here or in the view, sets a key at the playhead."));
     m_updating = false;
 }
 
@@ -312,7 +314,8 @@ void OverlayPanel::setNoClip(const QString &hint)
     if (!hint.isEmpty())
         setHint(hint);
     else if (m_kind == Kind::Title)
-        setHint(tr("Select a title on the timeline, or add one from the Overlays tab on the left."));
+        setHint(
+            tr("Select a title on the timeline, or add one from the Overlays tab on the left."));
     else
         setHint(tr("Select a clip on an overlay track. Add one with Media > Add picture in "
                    "picture, or drop a video file on the timeline."));

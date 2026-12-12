@@ -7,7 +7,7 @@
 #include <array>
 #include <cmath>
 
-#include <ClipLensColour.h> // stitch::MeasureClipLensColour
+#include <ClipLensColour.h>   // stitch::MeasureClipLensColour
 #include <ClipSeamAnalysis.h> // stitch::AnalyseClipSeam
 #ifdef ORBIS_REFRAME_HAVE_CLIP_SYNC
 #include <ClipSync.h> // stitch::MeasureClipSync
@@ -21,7 +21,10 @@
 #include "../core/VulkanHwDevice.h" // core::sharedDeviceMemory
 
 ClipMeasurements::ClipMeasurements(Project *project, bool enabled, QObject *parent)
-    : QObject(parent), m_project(project), m_enabled(enabled), m_previewDelay(new QTimer(this))
+    : QObject(parent)
+    , m_project(project)
+    , m_enabled(enabled)
+    , m_previewDelay(new QTimer(this))
 {
     m_previewDelay->setSingleShot(true);
     m_previewDelay->setInterval(kPreviewDelayMs);
@@ -161,30 +164,33 @@ void ClipMeasurements::schedule()
     if (m_queued)
         return;
     m_queued = true;
-    QMetaObject::invokeMethod(this, [this] {
-        m_queued = false;
-        if (m_playing || m_scrubbing)
-            return; // picked up again on pause, or when the scrub rests
-        const Timeline *t = m_project->timeline();
-        QStringList paths; // the file previewed first, then the playhead's source
-        for (int i = 0; i < t->count(); ++i)
-            if (!t->clipAt(i).flat && !paths.contains(t->clipAt(i).sourcePath))
-                paths << t->clipAt(i).sourcePath;
-        if (paths.removeOne(m_priorityPath))
-            paths.prepend(m_priorityPath);
-        if (m_previewDue && !m_previewPath.isEmpty()) {
-            paths.removeOne(m_previewPath);
-            paths.prepend(m_previewPath);
-        }
-        for (const QString &path : std::as_const(paths)) {
-            maybeMeasureSync(path);
-            maybeMeasureSeam(path);
-            maybeMeasureColour(path);
-        }
-        for (const QString &path : std::as_const(paths))
-            maybeAnalyseSeam(path); // after any measurement it depends on
-        emit statusChanged();
-    }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+            m_queued = false;
+            if (m_playing || m_scrubbing)
+                return; // picked up again on pause, or when the scrub rests
+            const Timeline *t = m_project->timeline();
+            QStringList paths; // the file previewed first, then the playhead's source
+            for (int i = 0; i < t->count(); ++i)
+                if (!t->clipAt(i).flat && !paths.contains(t->clipAt(i).sourcePath))
+                    paths << t->clipAt(i).sourcePath;
+            if (paths.removeOne(m_priorityPath))
+                paths.prepend(m_priorityPath);
+            if (m_previewDue && !m_previewPath.isEmpty()) {
+                paths.removeOne(m_previewPath);
+                paths.prepend(m_previewPath);
+            }
+            for (const QString &path : std::as_const(paths)) {
+                maybeMeasureSync(path);
+                maybeMeasureSeam(path);
+                maybeMeasureColour(path);
+            }
+            for (const QString &path : std::as_const(paths))
+                maybeAnalyseSeam(path); // after any measurement it depends on
+            emit statusChanged();
+        },
+        Qt::QueuedConnection);
 }
 
 void ClipMeasurements::yieldGpu()
@@ -287,25 +293,30 @@ void ClipMeasurements::maybeAnalyseSeam(const QString &clipPath)
             auto progress = [this, before, len, total](double share) {
                 m_analysisPermille =
                     static_cast<int>(total > 0 ? 1000.0 * (before + share * len) / total : 0.0);
-                QMetaObject::invokeMethod(this, [this] { emit statusChanged(); }, Qt::QueuedConnection);
+                QMetaObject::invokeMethod(
+                    this, [this] { emit statusChanged(); }, Qt::QueuedConnection);
             };
             r = stitch::AnalyseClipSeam(key, in, out, &m_analysisCancel, progress, true);
             before += len;
             if (!r.ok)
                 break;
         }
-        QMetaObject::invokeMethod(this, [this, clipPath, r, session] {
-            m_analysisThread->wait(); // its function has just returned
-            m_analysisThread->deleteLater();
-            m_analysisThread = nullptr;
-            m_analysisPath.clear();
-            core::log::Info("[seam analysis] %s: %s\n", qPrintable(clipPath), r.message.c_str());
-            if (!r.ok && !r.cancelled && session == m_session)
-                m_analysisFailed.insert(clipPath, QString::fromStdString(r.message));
-            emit seamAnalysed(clipPath);
-            emit statusChanged();
-            schedule(); // another source may be waiting for its turn
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            this,
+            [this, clipPath, r, session] {
+                m_analysisThread->wait(); // its function has just returned
+                m_analysisThread->deleteLater();
+                m_analysisThread = nullptr;
+                m_analysisPath.clear();
+                core::log::Info("[seam analysis] %s: %s\n", qPrintable(clipPath),
+                                r.message.c_str());
+                if (!r.ok && !r.cancelled && session == m_session)
+                    m_analysisFailed.insert(clipPath, QString::fromStdString(r.message));
+                emit seamAnalysed(clipPath);
+                emit statusChanged();
+                schedule(); // another source may be waiting for its turn
+            },
+            Qt::QueuedConnection);
     });
     startJob(m_analysisThread);
     core::log::Info("[seam analysis] %s: analysing\n", qPrintable(clipPath));
@@ -333,24 +344,27 @@ void ClipMeasurements::maybeMeasureSync(const QString &clipPath)
     stitch::ImuWait imu = m_tracks ? m_tracks(clipPath) : stitch::ImuWait();
     m_syncThread = QThread::create([this, path, in, out, clipPath, guard, cal, session,
                                     imu = std::move(imu)] {
-        const stitch::ClipSyncResult r = stitch::MeasureClipSync(
-            path, in, out, &m_syncCancel, guard, cal ? &*cal : nullptr, imu);
-        QMetaObject::invokeMethod(this, [this, clipPath, r, session] {
-            m_syncThread->wait(); // its function has just returned
-            m_syncThread->deleteLater();
-            m_syncThread = nullptr;
-            m_syncMeasuringPath.clear();
-            core::log::Info("[sync] %s: %s\n", qPrintable(clipPath), r.message.c_str());
-            // Dropped when it's another project's, or a value came
-            // meanwhile (an undo).
-            const bool current = session == m_session;
-            if (current && r.ok && std::isnan(m_project->fileMeasured(clipPath).syncAdjustMs))
-                m_project->setMeasuredSync(clipPath, r.adjustMs); // -> sourceMeasured
-            else if (current && !r.ok && !m_syncCancel)
-                m_syncFailed.insert(clipPath, r.failure);
-            emit statusChanged();
-            schedule(); // another source may be waiting for its turn
-        }, Qt::QueuedConnection);
+        const stitch::ClipSyncResult r = stitch::MeasureClipSync(path, in, out, &m_syncCancel,
+                                                                 guard, cal ? &*cal : nullptr, imu);
+        QMetaObject::invokeMethod(
+            this,
+            [this, clipPath, r, session] {
+                m_syncThread->wait(); // its function has just returned
+                m_syncThread->deleteLater();
+                m_syncThread = nullptr;
+                m_syncMeasuringPath.clear();
+                core::log::Info("[sync] %s: %s\n", qPrintable(clipPath), r.message.c_str());
+                // Dropped when it's another project's, or a value came
+                // meanwhile (an undo).
+                const bool current = session == m_session;
+                if (current && r.ok && std::isnan(m_project->fileMeasured(clipPath).syncAdjustMs))
+                    m_project->setMeasuredSync(clipPath, r.adjustMs); // -> sourceMeasured
+                else if (current && !r.ok && !m_syncCancel)
+                    m_syncFailed.insert(clipPath, r.failure);
+                emit statusChanged();
+                schedule(); // another source may be waiting for its turn
+            },
+            Qt::QueuedConnection);
     });
     startJob(m_syncThread);
     core::log::Info("[sync] %s: measuring\n", qPrintable(clipPath));
@@ -364,8 +378,7 @@ void ClipMeasurements::maybeMeasureSeam(const QString &clipPath)
 {
     orbiscore::SeamCorrection seam;
     if (!m_enabled || clipPath.isEmpty() || m_seamThread ||
-        m_project->fileSeamCorrection(clipPath, seam) ||
-        m_seamFailed.contains(clipPath))
+        m_project->fileSeamCorrection(clipPath, seam) || m_seamFailed.contains(clipPath))
         return;
     const std::optional<ClipItem> clip = measurableClip(clipPath);
     if (!clip || !usesOldStitcher(*clip))
@@ -377,33 +390,36 @@ void ClipMeasurements::maybeMeasureSeam(const QString &clipPath)
     m_seamMeasuringPath = clipPath;
     m_seamCancel = false;
     const int session = m_session;
-    m_seamThread = QThread::create([this, path, in, out, clipPath, guard, cal, session,
-                                    measure = m_measureSeam] {
-        const stitch::ClipSeamResult r =
-            measure(path, in, out, guard, cal ? &*cal : nullptr, &m_seamCancel);
-        QMetaObject::invokeMethod(this, [this, clipPath, r, guard, cal, session] {
-            m_seamThread->wait(); // its function has just returned
-            m_seamThread->deleteLater();
-            m_seamThread = nullptr;
-            m_seamMeasuringPath.clear();
-            core::log::Info("[seam] %s: %s\n", qPrintable(clipPath), r.message.c_str());
-            // Stale if the guard or the calibration changed meanwhile: drop
-            // it and let the re-measure below run under the new one. Also
-            // another project's, or when a value came meanwhile.
-            const std::optional<ClipItem> now = measurableClip(clipPath);
-            orbiscore::SeamCorrection had;
-            const bool current = session == m_session;
-            if (current && r.ok && now && guard == now->sourceStitch.lensGuard &&
-                cal == now->sourceStitch.lensCalibration &&
-                !m_project->fileSeamCorrection(clipPath, had))
-                m_project->setMeasuredSeam(clipPath, r.correction,
-                                           static_cast<int>(guard)); // -> sourceMeasured
-            else if (current && !r.ok && !m_seamCancel)
-                m_seamFailed.insert(clipPath, r.failure);
-            emit statusChanged();
-            schedule(); // another source may be waiting for its turn
-        }, Qt::QueuedConnection);
-    });
+    m_seamThread = QThread::create(
+        [this, path, in, out, clipPath, guard, cal, session, measure = m_measureSeam] {
+            const stitch::ClipSeamResult r =
+                measure(path, in, out, guard, cal ? &*cal : nullptr, &m_seamCancel);
+            QMetaObject::invokeMethod(
+                this,
+                [this, clipPath, r, guard, cal, session] {
+                    m_seamThread->wait(); // its function has just returned
+                    m_seamThread->deleteLater();
+                    m_seamThread = nullptr;
+                    m_seamMeasuringPath.clear();
+                    core::log::Info("[seam] %s: %s\n", qPrintable(clipPath), r.message.c_str());
+                    // Stale if the guard or the calibration changed meanwhile: drop
+                    // it and let the re-measure below run under the new one. Also
+                    // another project's, or when a value came meanwhile.
+                    const std::optional<ClipItem> now = measurableClip(clipPath);
+                    orbiscore::SeamCorrection had;
+                    const bool current = session == m_session;
+                    if (current && r.ok && now && guard == now->sourceStitch.lensGuard &&
+                        cal == now->sourceStitch.lensCalibration &&
+                        !m_project->fileSeamCorrection(clipPath, had))
+                        m_project->setMeasuredSeam(clipPath, r.correction,
+                                                   static_cast<int>(guard)); // -> sourceMeasured
+                    else if (current && !r.ok && !m_seamCancel)
+                        m_seamFailed.insert(clipPath, r.failure);
+                    emit statusChanged();
+                    schedule(); // another source may be waiting for its turn
+                },
+                Qt::QueuedConnection);
+        });
     startJob(m_seamThread);
     core::log::Info("[seam] %s: measuring\n", qPrintable(clipPath));
 }
@@ -415,10 +431,8 @@ void ClipMeasurements::maybeMeasureColour(const QString &clipPath)
     orbiscore::LensColour colour;
     orbiscore::SeamCorrection seam;
     if (!m_enabled || clipPath.isEmpty() || m_colourThread || m_seamThread ||
-        m_project->fileLensColour(clipPath, colour) ||
-        m_colourFailed.contains(clipPath) ||
-        (!m_project->fileSeamCorrection(clipPath, seam) &&
-         !m_seamFailed.contains(clipPath)))
+        m_project->fileLensColour(clipPath, colour) || m_colourFailed.contains(clipPath) ||
+        (!m_project->fileSeamCorrection(clipPath, seam) && !m_seamFailed.contains(clipPath)))
         return;
     const std::optional<ClipItem> clip = measurableClip(clipPath);
     if (!clip || !usesOldStitcher(*clip))
@@ -433,30 +447,33 @@ void ClipMeasurements::maybeMeasureColour(const QString &clipPath)
     m_colourThread = QThread::create([this, path, in, out, clipPath, guard, cal, seam, session] {
         const stitch::ClipLensColourResult r = stitch::MeasureClipLensColour(
             path, in, out, guard, cal ? &*cal : nullptr, seam, &m_colourCancel);
-        QMetaObject::invokeMethod(this, [this, clipPath, r, guard, cal, seam, session] {
-            m_colourThread->wait(); // its function has just returned
-            m_colourThread->deleteLater();
-            m_colourThread = nullptr;
-            m_colourMeasuringPath.clear();
-            core::log::Info("[colour] %s: %s\n", qPrintable(clipPath), r.message.c_str());
-            // Stale if the guard, the calibration or the seam changed
-            // meanwhile: dropped, and measured again below. Also another
-            // project's, or when a value came meanwhile.
-            const std::optional<ClipItem> now = measurableClip(clipPath);
-            orbiscore::SeamCorrection seamNow;
-            m_project->fileSeamCorrection(clipPath, seamNow);
-            orbiscore::LensColour had;
-            const bool current = session == m_session;
-            if (current && r.ok && now && guard == now->sourceStitch.lensGuard &&
-                cal == now->sourceStitch.lensCalibration && seam == seamNow &&
-                !m_project->fileLensColour(clipPath, had))
-                m_project->setMeasuredLensColour(clipPath, r.colour,
-                                                 static_cast<int>(guard)); // -> sourceMeasured
-            else if (current && !r.ok && !m_colourCancel)
-                m_colourFailed.insert(clipPath, r.failure);
-            emit statusChanged();
-            schedule(); // another source may be waiting for its turn
-        }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            this,
+            [this, clipPath, r, guard, cal, seam, session] {
+                m_colourThread->wait(); // its function has just returned
+                m_colourThread->deleteLater();
+                m_colourThread = nullptr;
+                m_colourMeasuringPath.clear();
+                core::log::Info("[colour] %s: %s\n", qPrintable(clipPath), r.message.c_str());
+                // Stale if the guard, the calibration or the seam changed
+                // meanwhile: dropped, and measured again below. Also another
+                // project's, or when a value came meanwhile.
+                const std::optional<ClipItem> now = measurableClip(clipPath);
+                orbiscore::SeamCorrection seamNow;
+                m_project->fileSeamCorrection(clipPath, seamNow);
+                orbiscore::LensColour had;
+                const bool current = session == m_session;
+                if (current && r.ok && now && guard == now->sourceStitch.lensGuard &&
+                    cal == now->sourceStitch.lensCalibration && seam == seamNow &&
+                    !m_project->fileLensColour(clipPath, had))
+                    m_project->setMeasuredLensColour(clipPath, r.colour,
+                                                     static_cast<int>(guard)); // -> sourceMeasured
+                else if (current && !r.ok && !m_colourCancel)
+                    m_colourFailed.insert(clipPath, r.failure);
+                emit statusChanged();
+                schedule(); // another source may be waiting for its turn
+            },
+            Qt::QueuedConnection);
     });
     startJob(m_colourThread);
     core::log::Info("[colour] %s: measuring\n", qPrintable(clipPath));
@@ -490,7 +507,12 @@ QString ClipMeasurements::stitchStatus(const ClipItem *c, QString *details) cons
         return QString();
     if (!usesOldStitcher(*c))
         return tr("The new stitcher measures nothing from this clip.");
-    enum class State { None, Measuring, Done, Failed };
+    enum class State {
+        None,
+        Measuring,
+        Done,
+        Failed
+    };
     const QString &path = c->sourcePath;
 
     orbiscore::SeamCorrection seam;

@@ -31,7 +31,8 @@ QString lookData(const fx::Look &l)
 
 } // namespace
 
-ClipEffectsPanel::ClipEffectsPanel(QWidget *parent) : SettingsPanel(tr("Effects"), parent)
+ClipEffectsPanel::ClipEffectsPanel(QWidget *parent)
+    : SettingsPanel(tr("Effects"), parent)
 {
     m_none = new QLabel(tr("No effects. Drag one from the Effects tab on the left onto the "
                            "clip, or double-click it there."),
@@ -76,8 +77,8 @@ ClipEffectsPanel::ClipEffectsPanel(QWidget *parent) : SettingsPanel(tr("Effects"
                QStringLiteral("sharpenAmount"),
                tr("How much crisper edges and detail get. Only the brightness is sharpened, so "
                   "the colours stay as they are."));
-    addSetting(m_sharpen, tr("Radius"), int(fx::Sharpen::kMinRadius),
-               int(fx::Sharpen::kMaxRadius), QStringLiteral("sharpenRadius"),
+    addSetting(m_sharpen, tr("Radius"), int(fx::Sharpen::kMinRadius), int(fx::Sharpen::kMaxRadius),
+               QStringLiteral("sharpenRadius"),
                tr("How wide the edges it sharpens are: 100 % is about one pixel of a 1080p "
                   "video, and it scales with the export size."));
     addSetting(m_sharpen, tr("Threshold"), 0, int(fx::Sharpen::kMaxThreshold),
@@ -139,8 +140,8 @@ ClipEffectsPanel::Group ClipEffectsPanel::addGroup(const char *name, const QStri
     return g;
 }
 
-void ClipEffectsPanel::addSetting(Group &g, const QString &label, int lo, int hi,
-                                  const QString &id, const QString &tip)
+void ClipEffectsPanel::addSetting(Group &g, const QString &label, int lo, int hi, const QString &id,
+                                  const QString &tip)
 {
     Setting s;
     s.row = panelfields::sliderRow(this, lo, hi, &s.slider, &s.value);

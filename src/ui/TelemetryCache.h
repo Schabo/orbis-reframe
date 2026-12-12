@@ -124,10 +124,10 @@ private:
         std::shared_future<Readings> result;
         std::shared_future<Track> imu; // ready before `result`
         std::shared_ptr<std::atomic<double>> progress;
-        quint64 id = 0;        // which read, so one forgotten meanwhile isn't kept
+        quint64 id = 0; // which read, so one forgotten meanwhile isn't kept
         bool trackDropped = false;
         bool trackWanted = false; // a stabilizer asked for it: kept
-        Readings before;       // what readings() gives while it's read again
+        Readings before;          // what readings() gives while it's read again
     };
 
     void work();

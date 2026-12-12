@@ -47,7 +47,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -69,9 +69,9 @@ constexpr uint8_t kLens0Grey = 220;
 constexpr uint8_t kLens1Grey = 40;
 
 std::vector<uint8_t> oneX2Trailer(bool lensPictures = false, uint64_t creationTime = 0,
-                                  const std::vector<uint8_t>& gps = {},
+                                  const std::vector<uint8_t> &gps = {},
                                   uint64_t firstFrameUnixMs = 0,
-                                  const std::vector<uint8_t>& anchors = {})
+                                  const std::vector<uint8_t> &anchors = {})
 {
     Bytes meta;
     meta.pbString(1, "IXSE0000000001").pbString(2, "Insta360 ONE X2").pbString(3, "v1.0.92_build1");
@@ -95,7 +95,8 @@ std::vector<uint8_t> oneX2Trailer(bool lensPictures = false, uint64_t creationTi
     Bytes imu;
     for (int i = 0; i < 101; ++i) {
         imu.u64(2800 + uint64_t(i) * 2);
-        for (double v : {0.0, 0.0, 1.0, 0.0, 0.0, 0.0}) imu.f64(v);
+        for (double v : {0.0, 0.0, 1.0, 0.0, 0.0, 0.0})
+            imu.f64(v);
     }
     std::vector<testtrailer::TrailerRecord> records = {{0x300, imu.b}};
     if (!gps.empty())
@@ -111,7 +112,7 @@ std::vector<uint8_t> oneX2Trailer(bool lensPictures = false, uint64_t creationTi
 }
 
 // An MP4 under the camera's name (the writer goes by the extension).
-bool writeLens(const std::string& path, int size, int frames, int fps = kFps)
+bool writeLens(const std::string &path, int size, int frames, int fps = kFps)
 {
     testmedia::VideoSpec spec;
     spec.width = spec.height = size;
@@ -123,10 +124,10 @@ bool writeLens(const std::string& path, int size, int frames, int fps = kFps)
     return true;
 }
 
-void appendTo(const std::string& path, const std::vector<uint8_t>& bytes)
+void appendTo(const std::string &path, const std::vector<uint8_t> &bytes)
 {
     std::ofstream f(path, std::ios::binary | std::ios::app);
-    f.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+    f.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
 }
 
 struct Take {
@@ -135,7 +136,7 @@ struct Take {
 
 // Writes the take: lens 0 with the trailer, lens 1 one frame shorter (as the
 // camera writes it), the proxy. `stamp` is the name's date and time.
-Take writeTake(const std::filesystem::path& dir, const std::string& stamp = "20250816_103807",
+Take writeTake(const std::filesystem::path &dir, const std::string &stamp = "20250816_103807",
                uint64_t creationTime = 0, int fps = kFps)
 {
     Take t{(dir / ("VID_" + stamp + "_00_001.insv")).string(),
@@ -168,7 +169,8 @@ std::vector<uint8_t> oneRTrailer(uint64_t frameTicks, uint64_t msTicks)
     Bytes imu;
     for (int i = 0; i < 101; ++i) {
         imu.u64(90 * msTicks + uint64_t(i) * 2 * msTicks);
-        for (double v : {0.0, 0.0, 1.0, 0.0, 0.0, 0.0}) imu.f64(v);
+        for (double v : {0.0, 0.0, 1.0, 0.0, 0.0, 0.0})
+            imu.f64(v);
     }
     std::vector<testtrailer::TrailerRecord> records = {{0x300, imu.b}};
     if (frameTicks) {
@@ -181,20 +183,20 @@ std::vector<uint8_t> oneRTrailer(uint64_t frameTicks, uint64_t msTicks)
     return testtrailer::insvTrailer(records, false);
 }
 
-void testOneR(const std::filesystem::path& dir)
+void testOneR(const std::filesystem::path &dir)
 {
     std::printf("  ONE R: field 5's lenses, the clock told per file\n");
-    const auto take = [&](const std::string& stamp, uint64_t frameTicks, uint64_t msTicks) {
+    const auto take = [&](const std::string &stamp, uint64_t frameTicks, uint64_t msTicks) {
         const std::string lead = (dir / ("VID_" + stamp + "_00_002.insv")).string();
         CHECK(writeLens(lead, 64, 50));
         appendTo(lead, oneRTrailer(frameTicks, msTicks));
         CHECK(writeLens((dir / ("VID_" + stamp + "_10_002.insv")).string(), 64, 49));
         return lead;
     };
-    const double halfFov = 0.5 * orbiscore::FindInsvModel("Insta360 OneR").parametersFovDeg *
-                           std::numbers::pi / 180.0;
+    const double halfFov =
+        0.5 * orbiscore::FindInsvModel("Insta360 OneR").parametersFovDeg * std::numbers::pi / 180.0;
     // 25 fps: 40 ms a frame on 1.x, 40000 us on 2.x.
-    for (const auto& [stamp, frame, ms] : {std::tuple{"20200301_120000", 40ull, 1ull},
+    for (const auto &[stamp, frame, ms] : {std::tuple{"20200301_120000", 40ull, 1ull},
                                            std::tuple{"20240301_120000", 40000ull, 1000ull}}) {
         std::string err;
         const auto clip = camera::ReadClipMetadata(take(stamp, frame, ms), &err);
@@ -207,11 +209,12 @@ void testOneR(const std::filesystem::path& dir)
         CHECK(clip->calibrated && clip->lenses.size() == 2);
         if (clip->lenses.size() != 2)
             continue;
-        for (const camera::Lens& l : clip->lenses)
+        for (const camera::Lens &l : clip->lenses)
             CHECK(l.model == orbiscore::LensModel::ThetaPoly && l.calibration.xi == 0.0 &&
                   l.calibration.focalRefW == 2880.0);
         CHECK(std::fabs(clip->lenses[0].calibration.fx - 1480.5 / halfFov) < 1e-9);
-        CHECK(clip->lenses[1].calibration.cx == 4563.5 && clip->lenses[0].calibration.roll == -178.75);
+        CHECK(clip->lenses[1].calibration.cx == 4563.5 &&
+              clip->lenses[0].calibration.roll == -178.75);
         CHECK(clip->hasMotion && clip->telemetryTickUs == (ms == 1 ? 1000.0 : 1.0));
         CHECK(clip->imuRateHz > 499.0 && clip->imuRateHz < 501.0); // each clock read as its own
     }
@@ -232,7 +235,7 @@ void testOneR(const std::filesystem::path& dir)
 // A seek of the take that fails for the second lens's file (the first's has
 // moved): the next read seeks again rather than reading on from before it,
 // and fails while that does too -- no frame from the old place.
-void testFailedSeek(const Take& t)
+void testFailedSeek(const Take &t)
 {
     using ffmpegfaults::Call;
     std::printf("  a failed seek: the next read goes to its target, not on from before\n");
@@ -280,7 +283,7 @@ void testFailedSeek(const Take& t)
 // their own); a seek a ms past it finds the next one. A source given back
 // and taken up again after any frame -- frame 0 too -- carries on with the
 // next frame, never that one again.
-void testExactFrameTimes(const std::filesystem::path& dir)
+void testExactFrameTimes(const std::filesystem::path &dir)
 {
     std::printf("  30 fps: seeks find the frame a read reported, a resume the next one\n");
     setenv("ORBIS_NO_GPU_STITCH", "1", 1); // the same everywhere, GPU or not
@@ -343,7 +346,7 @@ void testExactFrameTimes(const std::filesystem::path& dir)
     }
 }
 
-void testPair(const Take& t)
+void testPair(const Take &t)
 {
     std::printf("  a lens per file: the take is one clip\n");
     std::string err;
@@ -368,7 +371,7 @@ void testPair(const Take& t)
     const auto proxy = clip->proxySources();
     CHECK(proxy.size() == 1 && proxy[0].lenses.size() == 2);
     if (proxy.size() == 1 && proxy[0].lenses.size() == 2) {
-        const auto& l = proxy[0].lenses;
+        const auto &l = proxy[0].lenses;
         CHECK(l[0].path == t.proxy && l[0].stream == 0 && l[1].path == t.proxy && l[1].stream == 0);
         CHECK(l[0].rect.x == 0.0 && l[1].rect.x == 0.5 && l[0].rect.w == 0.5 &&
               l[1].rect.w == 0.5 && l[0].rect.h == 1.0);
@@ -379,7 +382,7 @@ void testPair(const Take& t)
 
 // When recording started, by the camera's clock: field 7 where the file has
 // it, else the file's name; nothing when neither makes a date and time.
-void testRecordingTime(const Take& t, const std::filesystem::path& dir)
+void testRecordingTime(const Take &t, const std::filesystem::path &dir)
 {
     std::printf("  the recording time: field 7, else the file name\n");
     const auto named = camera::ReadClipMetadata(t.lead);
@@ -402,12 +405,12 @@ void testRecordingTime(const Take& t, const std::filesystem::path& dir)
     CHECK(none && none->recordedLocal.empty());
 }
 
-void testSecondLensChecked(const Take& t)
+void testSecondLensChecked(const Take &t)
 {
     std::printf("  the second lens's file is checked, and followed\n");
     std::string err;
     camera::ReadFailure why = camera::ReadFailure::NotCamera;
-    const auto expectFailure = [&](const char* what) {
+    const auto expectFailure = [&](const char *what) {
         err.clear();
         const bool none = !camera::ReadClipMetadata(t.lead, &err, &why);
         CHECK(none);
@@ -440,7 +443,7 @@ void testSecondLensChecked(const Take& t)
     CHECK(camera::ReadClipMetadata(t.lead));
 }
 
-void testClipFileOf(const Take& t)
+void testClipFileOf(const Take &t)
 {
     std::printf("  any file of the take names its clip\n");
     std::string err;
@@ -460,7 +463,7 @@ void testClipFileOf(const Take& t)
 
 // No stitched preview in the trailer, but each lens's first frame: the
 // preview is stitched from them, so both lenses' pictures are in it.
-void testStitchedThumbnail(const Take& t)
+void testStitchedThumbnail(const Take &t)
 {
     std::printf("  the preview stitched from the lens pictures\n");
     if (testmedia::encodeH264Picture(64, 64, 128).empty()) {
@@ -489,7 +492,7 @@ void testStitchedThumbnail(const Take& t)
 
 // The GPS track in the clip's video time: field 98.3 is its first frame.
 // Without field 98 it isn't used; without GPS there's none.
-void testGps(const std::filesystem::path& dir)
+void testGps(const std::filesystem::path &dir)
 {
     std::printf("  the GPS track, lined up with the video\n");
     constexpr uint64_t t0 = 1700000000000ull;
@@ -497,7 +500,7 @@ void testGps(const std::filesystem::path& dir)
     for (int i = 0; i < 30; ++i) // a fix a second, each over 10 records
         gps.raw(testtrailer::gpsRecord(t0 + uint64_t(i / 10) * 1000 + 996, 'A', 45.5, 'N', 7.25,
                                        'E', i < 20 ? 0.1 : 5.0, i < 20 ? -1.0 : 90.0, 8.0));
-    const auto take = [&](const char* sub, uint64_t firstFrame) {
+    const auto take = [&](const char *sub, uint64_t firstFrame) {
         std::filesystem::create_directories(dir / sub);
         const Take t = writeTake(dir / sub);
         CHECK(writeLens(t.lead, 64, 50));
@@ -508,8 +511,9 @@ void testGps(const std::filesystem::path& dir)
     const auto clip = camera::ReadClipMetadata(lined.lead);
     CHECK(clip && clip->gpsFixes == 30);
     const camera::ClipTelemetry tele = camera::ReadClipTelemetry(lined.lead);
-    const auto& track = tele.gps;
-    CHECK(track && track->fixes.size() == 3 && track->clockStamped); // nothing for the IMU to match: as stamped
+    const auto &track = tele.gps;
+    CHECK(track && track->fixes.size() == 3 &&
+          track->clockStamped); // nothing for the IMU to match: as stamped
     if (track && track->fixes.size() == 3) {
         CHECK(track->fixes[0].timeMs == 592 && track->fixes[2].timeMs == 2592);
         CHECK(track->fixes[0].latitude == 45.5 && track->fixes[0].longitude == 7.25);
@@ -527,7 +531,7 @@ void testGps(const std::filesystem::path& dir)
     CHECK(!missing.gps && missing.motion.empty());
 }
 
-void testHighlights(const std::filesystem::path& dir)
+void testHighlights(const std::filesystem::path &dir)
 {
     std::printf("  the highlight marks, as video time\n");
     // Field 24 is 4407 in the ONE X2's ms ticks; the take is 2 s (50 frames
@@ -594,7 +598,7 @@ std::vector<uint8_t> a1Trailer(uint64_t firstFrame = 1000300)
 // streams of one VID_<date>_<time>_<n>.insv, the trailer in 256 KiB slots
 // with no record headers (cut down here), the proxy PRX_….prx with the
 // clip's own name.
-void testAntigravityA1(const std::filesystem::path& dir)
+void testAntigravityA1(const std::filesystem::path &dir)
 {
     std::printf("  Antigravity A1: one file, a proxy named without a lens token\n");
     const std::string vid = (dir / "VID_20261028_165044_011.insv").string();
@@ -629,8 +633,8 @@ void testAntigravityA1(const std::filesystem::path& dir)
     CHECK(clip->mountYawDeg == -90.0 && clip->mountPitchDeg == 90.0 && clip->mountRollDeg == 0.0);
     CHECK(clip->proxyPath == prx);
     // Lens 0 is the proxy's left half, as on the ONE X2 (not the X5).
-    CHECK(clip->parts[0].proxyLenses.size() == 2 &&
-          clip->parts[0].proxyLenses[0].path == prx && clip->parts[0].proxyLenses[0].rect.x == 0.0 &&
+    CHECK(clip->parts[0].proxyLenses.size() == 2 && clip->parts[0].proxyLenses[0].path == prx &&
+          clip->parts[0].proxyLenses[0].rect.x == 0.0 &&
           clip->parts[0].proxyLenses[1].rect.x == 0.5);
     CHECK(camera::ClipFileOf(vid) == vid);
     CHECK(camera::ClipFileOf(prx, &err) == vid);
@@ -644,7 +648,7 @@ void testAntigravityA1(const std::filesystem::path& dir)
     if (track && track->orientation.size() == 2) {
         for (int k = 0; k < 2; ++k) {
             const double p = (k == 0 ? 0.0 : nose) + 9.7 * std::numbers::pi / 180.0;
-            const orbiscore::OrientationSample& u = track->orientation[k];
+            const orbiscore::OrientationSample &u = track->orientation[k];
             CHECK(u.timestamp == (k == 0 ? 1000000u : 1020000u));
             CHECK(std::fabs(u.up[0]) < 1e-6 && std::fabs(u.up[1] - std::cos(p)) < 1e-6 &&
                   std::fabs(u.up[2] - std::sin(p)) < 1e-6);
@@ -658,14 +662,14 @@ void testAntigravityA1(const std::filesystem::path& dir)
 // holds gives the clip its recording time to the second (field 7 has
 // minutes only) and leads it to its proxy; a proxy renamed alike is found by
 // the stem, and both ways only when its trailer is the same take's.
-void testA1Renamed(const std::filesystem::path& dir)
+void testA1Renamed(const std::filesystem::path &dir)
 {
     std::printf("  Antigravity A1, renamed: the names the files hold, the proxy by its take\n");
     const auto sub = dir / "a1_renamed";
     std::filesystem::create_directories(sub);
     // A clip and a proxy named `vid` / `prx` on disk, `stamp` in the names
     // they hold; `proxyFirstFrame` is the proxy's field 24.
-    const auto write = [&](const std::string& vid, const std::string& prx, const std::string& stamp,
+    const auto write = [&](const std::string &vid, const std::string &prx, const std::string &stamp,
                            uint64_t firstFrame, uint64_t proxyFirstFrame) {
         testmedia::VideoSpec spec;
         spec.width = spec.height = 64;
@@ -724,11 +728,10 @@ void testA1Renamed(const std::filesystem::path& dir)
 // its video starting that far into the original (record 128, TimeMap);
 // `cutOutMs` > 0: made of two stretches, that much cut out after frame 5.
 // `model`: the model field, another camera's in the X5's layout.
-std::vector<uint8_t> x5PartTrailer(const std::string& serial, uint64_t firstFrame, uint64_t index,
-                                   const std::string& identify, uint64_t imuFrom, uint64_t imuTo,
+std::vector<uint8_t> x5PartTrailer(const std::string &serial, uint64_t firstFrame, uint64_t index,
+                                   const std::string &identify, uint64_t imuFrom, uint64_t imuTo,
                                    double gyroX, double timeMapOffsetMs = 0.0,
-                                   double cutOutMs = 0.0,
-                                   const std::string& model = "Insta360 X5")
+                                   double cutOutMs = 0.0, const std::string &model = "Insta360 X5")
 {
     Bytes meta;
     meta.pbString(1, serial).pbString(2, model).pbString(3, "v1.5.6_build1");
@@ -764,7 +767,7 @@ std::vector<uint8_t> x5PartTrailer(const std::string& serial, uint64_t firstFram
 
 // Both lenses as streams of one file, `frames` frames whose grey tells the
 // part (`grey0`) and the frame.
-bool writeX5Part(const std::string& path, int frames, int grey0, int fps = kFps)
+bool writeX5Part(const std::string &path, int frames, int grey0, int fps = kFps)
 {
     testmedia::VideoSpec spec;
     spec.width = spec.height = 64;
@@ -788,9 +791,9 @@ bool writeX5Part(const std::string& path, int frames, int grey0, int fps = kFps)
 // `guard`: field 68, the camera's lens-guard setting (0 bare, 5 fitted); -1
 // leaves it out. `model`: the model field, another camera's in the X5's
 // layout; `window` false leaves field 27 out.
-std::vector<uint8_t> x5PhotoTrailer(const std::string& serial, uint64_t taken, uint64_t type,
-                                    const std::string& identify, int guard = 5,
-                                    const std::string& model = "Insta360 X5", bool window = true)
+std::vector<uint8_t> x5PhotoTrailer(const std::string &serial, uint64_t taken, uint64_t type,
+                                    const std::string &identify, int guard = 5,
+                                    const std::string &model = "Insta360 X5", bool window = true)
 {
     Bytes meta;
     meta.pbString(1, serial).pbString(2, model).pbString(3, "v1.11.10_build1");
@@ -831,18 +834,19 @@ std::vector<uint8_t> x5PhotoTrailer(const std::string& serial, uint64_t taken, u
 // A photo, both lenses side by side; its grey tells it apart. With a
 // megabyte of Exif-like data ahead of the picture, as the X5's: FFmpeg's
 // probe then sees only the photo's start, as on a real one.
-bool writeX5Photo(const std::string& path, int grey, const std::vector<uint8_t>& trailer)
+bool writeX5Photo(const std::string &path, int grey, const std::vector<uint8_t> &trailer)
 {
     return testmedia::writeJpeg(
-        path, 256, 128, [grey](int x, int y) { return uint8_t(grey + ((x * 7 + y * 13) % 16) - 8); },
-        trailer, 1100000);
+        path, 256, 128,
+        [grey](int x, int y) { return uint8_t(grey + ((x * 7 + y * 13) % 16) - 8); }, trailer,
+        1100000);
 }
 
 // Interval series of X5 photos (§3.6): a photo opens its series from there
 // on, a photo a frame at 30 a second, in the order they were taken; each
 // lens its half; any photo of it names the first; another series beside it
 // and a single photo are no part of it; the first gone, the earliest left.
-void testIntervalPhotos(const std::filesystem::path& dir)
+void testIntervalPhotos(const std::filesystem::path &dir)
 {
     std::printf("  X5 Interval photos: a series as one clip, a photo a frame\n");
     const auto sub = dir / "interval";
@@ -888,7 +892,7 @@ void testIntervalPhotos(const std::filesystem::path& dir)
     const int order[] = {0, 1, 3, 2, 4, 5};
     CHECK(clip->photoCount == 6 && clip->parts.size() == 6);
     for (size_t i = 0; i < clip->parts.size() && i < 6; ++i) {
-        const camera::Part& p = clip->parts[i];
+        const camera::Part &p = clip->parts[i];
         CHECK(p.path == photos[order[i]] && p.still);
         CHECK(p.startUs == std::llround(i * 1e6 / 30.0) &&
               p.startUs + p.durationUs == std::llround((i + 1) * 1e6 / 30.0));
@@ -936,7 +940,7 @@ void testIntervalPhotos(const std::filesystem::path& dir)
         CHECK(std::abs(d.lens(0).fps - 30.0) < 1e-9 && d.lens(0).durationUs == 200000);
         bool inOrder = true;
         int n = 0;
-        const auto mean = [](const orbiscore::Image& img) {
+        const auto mean = [](const orbiscore::Image &img) {
             double sum = 0;
             for (size_t i = 1; i < img.rgb.size(); i += 3)
                 sum += img.rgb[i];
@@ -955,11 +959,11 @@ void testIntervalPhotos(const std::filesystem::path& dir)
               track->axisMap == std::string("-z,-x,y"));
         if (track && track->frameTimes.size() == 6) {
             for (size_t i = 0; i < 6; ++i)
-                CHECK(std::abs(track->frameTimes[i].videoSec - std::llround(i * 1e6 / 30.0) * 1e-6) <
-                          1e-9 &&
+                CHECK(std::abs(track->frameTimes[i].videoSec -
+                               std::llround(i * 1e6 / 30.0) * 1e-6) < 1e-9 &&
                       std::abs(track->frameTimes[i].trackSec -
                                (takenUs[order[i]] - takenUs[0]) * 1e-6) < 1e-9);
-            const orbiscore::OrientationSample& o = track->orientation[0];
+            const orbiscore::OrientationSample &o = track->orientation[0];
             CHECK(o.up[0] == -0.99 && o.up[1] == 0.12 && o.up[2] == -0.06 && o.north[0] == 0.0 &&
                   o.north[1] == 0.0 && o.north[2] == 0.0);
         }
@@ -984,7 +988,8 @@ void testIntervalPhotos(const std::filesystem::path& dir)
     const auto other = camera::ReadClipMetadata(other2, &err);
     CHECK(other && other->photoCount == 1);
     CHECK(camera::ClipFileOf(other2, &err) == other1);
-    CHECK(!camera::ReadClipMetadata(single, &err) && err.find("single 360 photo") != std::string::npos);
+    CHECK(!camera::ReadClipMetadata(single, &err) &&
+          err.find("single 360 photo") != std::string::npos);
     // The first photo gone: the series from the earliest left, which knows.
     std::filesystem::remove(photos[0]);
     const auto rest = camera::ReadClipMetadata(photos[1], &err);
@@ -995,7 +1000,7 @@ void testIntervalPhotos(const std::filesystem::path& dir)
 // A camera without a row of its own (orbiscore::FindInsvModel's general
 // one), in the X5's layout: its clips open, untested, with none of the X5's
 // own corrections -- an Interval series without field 27 and a video.
-void testUntestedModel(const std::filesystem::path& dir)
+void testUntestedModel(const std::filesystem::path &dir)
 {
     std::printf("  an untested Insta360 model: general values, none of the X5's\n");
     const auto sub = dir / "untested";
@@ -1055,7 +1060,7 @@ void testUntestedModel(const std::filesystem::path& dir)
 // first frame 2 s + 3 ms of drift after part 1's), the IMU overlapping a
 // second at the join. Beside them a `_021` from another camera, which
 // isn't part of it.
-void testSplitRecording(const std::filesystem::path& dir)
+void testSplitRecording(const std::filesystem::path &dir)
 {
     std::printf("  X5 split recording: one clip of two files, IMU and frames across the join\n");
     const auto sub = dir / "split";
@@ -1108,11 +1113,12 @@ void testSplitRecording(const std::filesystem::path& dir)
     // first, the clip can't play from proxies.
     CHECK(clip->parts[0].proxyLenses.empty() && clip->proxySources().empty());
     CHECK(clip->parts[1].proxyLenses.size() == 2 && clip->parts[1].proxyLenses[0].path == lrv2 &&
-          clip->parts[1].proxyLenses[0].rect.x == 0.5 && clip->parts[1].proxyLenses[1].rect.x == 0.0);
+          clip->parts[1].proxyLenses[0].rect.x == 0.5 &&
+          clip->parts[1].proxyLenses[1].rect.x == 0.0);
     CHECK(clip->durationMs == 3200);
     // Where each part starts in the recording: a range handed over with a
     // later part (--in / --out) counts from there.
-    for (const auto& [file, startMs] : {std::pair{p1, int64_t(0)}, std::pair{p2, int64_t(2000)}}) {
+    for (const auto &[file, startMs] : {std::pair{p1, int64_t(0)}, std::pair{p2, int64_t(2000)}}) {
         stitch::ClipProbe probe;
         CHECK(stitch::ProbeClip(file, probe, err) && probe.file_start_ms == startMs);
     }
@@ -1173,7 +1179,7 @@ void testSplitRecording(const std::filesystem::path& dir)
     // The test video's limited-range grey as the decode's RGB.
     const auto rgb = [](int luma) { return int(std::lround((luma - 16) * 255.0 / 219.0)); };
     CHECK(std::abs(greyAtJoin - rgb(140)) <= 3); // part 2's first frame
-    const auto greyAt = [&](int64_t ms, int64_t& gotMs) {
+    const auto greyAt = [&](int64_t ms, int64_t &gotMs) {
         if (!demux.seekTo(ms, err) || !demux.readNextPair(a, b, &pts, err))
             return -1;
         gotMs = pts.ms;
@@ -1197,7 +1203,7 @@ void testSplitRecording(const std::filesystem::path& dir)
 // third alone: the clip starts there, and says which file the recording
 // starts in. A last part as long as the camera writes a file: it says
 // which file the recording may go on in.
-void testMissingParts(const std::filesystem::path& dir)
+void testMissingParts(const std::filesystem::path &dir)
 {
     std::printf("  X5 split recording with parts missing: a gap, the first, maybe a next\n");
     const auto sub = dir / "gap";
@@ -1266,12 +1272,12 @@ void testMissingParts(const std::filesystem::path& dir)
 // `_020-trim` is `_020` cut 0.2 s short. The originals take each other,
 // the copies each other, placed by where their video starts; a copy alone
 // names the copy it starts in.
-void testTrimmedCopies(const std::filesystem::path& dir)
+void testTrimmedCopies(const std::filesystem::path &dir)
 {
     std::printf("  X5 split recording and its -trim copies in one folder\n");
     const auto sub = dir / "trim";
     std::filesystem::create_directories(sub);
-    const auto at = [&](const char* name) { return (sub / name).string(); };
+    const auto at = [&](const char *name) { return (sub / name).string(); };
     const std::string p1 = at("VID_20250927_144221_00_019.insv");
     const std::string p2 = at("VID_20250927_144221_00_020.insv");
     const std::string t1 = at("VID_20250927_144221_00_019-trim.insv");
@@ -1327,8 +1333,7 @@ void testTrimmedCopies(const std::filesystem::path& dir)
                                  "/DCIM/Camera01/VID_20250927_150000_00_030.insv", kFirst1 - 500000,
                                  kFirst1 + 5000000, 0.1, 400.0, 3000.0));
     const auto cutMap = orbiscore::ReadInsvTimeMap(cuts);
-    CHECK(cutMap && cutMap->cuts == 2 && cutMap->offsetSpreadMs == 3000.0 &&
-          !cutMap->plainTrim());
+    CHECK(cutMap && cutMap->cuts == 2 && cutMap->offsetSpreadMs == 3000.0 && !cutMap->plainTrim());
     const auto cutClip = camera::ReadClipMetadata(cuts);
     CHECK(cutClip && cutClip->unevenTimeMap);
 
@@ -1343,7 +1348,7 @@ void testTrimmedCopies(const std::filesystem::path& dir)
 
 // The DJI reader on the Avata 360 sample clip (docs/formats/dji-360.md,
 // *Modes and sample clips*), with its .LRF and .SRT beside it.
-void testDjiAvata360(const std::filesystem::path& osv, const std::filesystem::path& dir)
+void testDjiAvata360(const std::filesystem::path &osv, const std::filesystem::path &dir)
 {
     std::string err;
     const auto clip = camera::ReadClipMetadata(osv.string(), &err);
@@ -1359,7 +1364,7 @@ void testDjiAvata360(const std::filesystem::path& osv, const std::filesystem::pa
     CHECK(clip->captureMode == "4K" && !clip->untestedModel && clip->untestedMode.empty());
     // The cover picture isn't a lens; the master lens is the first track.
     CHECK(clip->lenses[0].source.stream == 0 && clip->lenses[1].source.stream == 1);
-    for (const camera::Lens& l : clip->lenses) {
+    for (const camera::Lens &l : clip->lenses) {
         CHECK(l.model == orbiscore::LensModel::ThetaPoly && l.k5 != 0.0);
         CHECK(l.calibration.w == 7680 && l.calibration.focalRefW == 3840);
         CHECK(l.calibration.p[0] != 0.0 && l.calibration.p[1] != 0.0);
@@ -1368,7 +1373,7 @@ void testDjiAvata360(const std::filesystem::path& osv, const std::filesystem::pa
     CHECK(clip->lenses[0].pose.mount[8] > 0.999 && clip->lenses[1].pose.mount[8] < -0.999);
     // The body behind the drone in both lenses' pictures, up at the top
     // (image angle 270 deg), and nowhere near the bottom.
-    for (const camera::Lens& l : clip->lenses) {
+    for (const camera::Lens &l : clip->lenses) {
         CHECK(l.mask.clearDeg.size() == 180);
         constexpr double deg = std::numbers::pi / 180.0;
         CHECK(l.mask.clearRadAt(270 * deg) < 95 * deg && l.mask.clearRadAt(90 * deg) > 1e6);
@@ -1380,7 +1385,7 @@ void testDjiAvata360(const std::filesystem::path& osv, const std::filesystem::pa
     // that is.
     CHECK(clip->parts.size() == 1 && clip->parts[0].proxyLenses.size() == 2);
     for (size_t i = 0; i < clip->parts[0].proxyLenses.size(); ++i) {
-        const camera::LensSource& l = clip->parts[0].proxyLenses[i];
+        const camera::LensSource &l = clip->parts[0].proxyLenses[i];
         CHECK(l.path == clip->proxyPath && l.stream == 0 &&
               l.rect.x == (clip->lenses[i].source.stream == 0 ? 0.0 : 0.5) && l.rect.w == 0.5);
     }
@@ -1438,7 +1443,8 @@ void testDjiAvata360(const std::filesystem::path& osv, const std::filesystem::pa
         if (tele.imu && imu && tele.imu->orientation.size() == imu->orientation.size()) {
             bool same = true;
             for (size_t i = 0; i < imu->orientation.size(); ++i)
-                same = same && tele.imu->orientation[i].timestamp == imu->orientation[i].timestamp &&
+                same = same &&
+                       tele.imu->orientation[i].timestamp == imu->orientation[i].timestamp &&
                        std::equal(std::begin(tele.imu->orientation[i].up),
                                   std::end(tele.imu->orientation[i].up),
                                   std::begin(imu->orientation[i].up));
@@ -1475,7 +1481,9 @@ void testDjiAvata360(const std::filesystem::path& osv, const std::filesystem::pa
                 stoppedAt = f;
                 return f < 0.3;
             },
-            [&](const std::shared_ptr<const orbiscore::ImuTrack>& t) { handedOver = t != nullptr; });
+            [&](const std::shared_ptr<const orbiscore::ImuTrack> &t) {
+                handedOver = t != nullptr;
+            });
         CHECK(!stopped.imu && !stopped.gps && stopped.motion.empty() && !handedOver);
         CHECK(stoppedAt >= 0.3 && stoppedAt < 0.35);
     }
@@ -1519,7 +1527,7 @@ void testDjiAvata360(const std::filesystem::path& osv, const std::filesystem::pa
     // motion, rather than opening it as if it had less of both. Each under a
     // name of its own: a clip read is kept by its path.
     using ffmpegfaults::Call;
-    const auto fresh = [&](const char* sub) {
+    const auto fresh = [&](const char *sub) {
         const std::filesystem::path d = dir / sub;
         std::filesystem::create_directories(d);
         std::filesystem::create_symlink(std::filesystem::absolute(osv), d / osv.filename());
@@ -1557,10 +1565,7 @@ void testDjiAvata360(const std::filesystem::path& osv, const std::filesystem::pa
 
 // A GoPro strip size no row of the table has names the untested mode
 // (orbis-core's tests cover the table itself).
-void testGoproStripSizeMode()
-{
-    CHECK(camera::StripSizeMode(2944, 960) == "2944×960 px a strip");
-}
+void testGoproStripSizeMode() { CHECK(camera::StripSizeMode(2944, 960) == "2944×960 px a strip"); }
 
 // The GoPro MAX clip, where the sample folder has it: the camera's identity
 // and streams (docs/formats/gopro-max.md), the IMU lined up with the video
@@ -1570,11 +1575,11 @@ void testGoproStripSizeMode()
 // same NativeStitchSource as every clip, and serves equirect frames at the
 // asked-for size and time, forward and after seeks, with the faces joining
 // up -- on the GPU where there is one, else on the CPU, the two agreeing.
-void testGoproMaxSource(const std::filesystem::path& clip360)
+void testGoproMaxSource(const std::filesystem::path &clip360)
 {
     const std::string path = clip360.string();
     auto made = stitch::MakeStitchSource();
-    auto* cube = dynamic_cast<stitch::NativeStitchSource*>(made.get());
+    auto *cube = dynamic_cast<stitch::NativeStitchSource *>(made.get());
     CHECK(cube);
     if (!cube)
         return;
@@ -1586,9 +1591,9 @@ void testGoproMaxSource(const std::filesystem::path& clip360)
     if (!cube->GetLastError().empty())
         std::printf("  %s\n", cube->GetLastError().c_str());
     CHECK(cube->GetInfo().width == 4096 && cube->GetInfo().height == 1344);
-    std::printf("  GoPro MAX source: %s\n",
-                cube->AllGpu() ? "GPU decode + GPU stitch"
-                               : (cube->DecodesOnCpu() ? "CPU decode" : "?"));
+    std::printf("  GoPro MAX source: %s\n", cube->AllGpu()
+                                                ? "GPU decode + GPU stitch"
+                                                : (cube->DecodesOnCpu() ? "CPU decode" : "?"));
 
     // Opened at the start, as every source is.
     stitch::Frame f0 = cube->ReadFrame();
@@ -1649,8 +1654,8 @@ void testGoproMaxSource(const std::filesystem::path& clip360)
         orbiscore::FramePts pts;
         CHECK(meta && demux.open(meta->partSources(), derr) && demux.seekTo(5000, derr) &&
               demux.readNextPair(s0, s1, &pts, derr));
-        const double ratio = meta ? orbiscore::EacCubeStitcher::SeamRatio(s0, s1, meta->cubeLayout)
-                                  : std::nan("");
+        const double ratio =
+            meta ? orbiscore::EacCubeStitcher::SeamRatio(s0, s1, meta->cubeLayout) : std::nan("");
         std::printf("  GoPro MAX face seams @%lld ms: ratio %.2f\n", (long long)pts.ms, ratio);
         CHECK(std::isfinite(ratio) && ratio < 2.0);
     }
@@ -1664,7 +1669,7 @@ void testGoproMaxSource(const std::filesystem::path& clip360)
 // GS032266): one clip of three parts, each placed by the camera's clock, the
 // later chapters naming the first, one motion track across them, and the
 // picture read on across a chapter's end.
-void testGoproChapters(const std::filesystem::path& first)
+void testGoproChapters(const std::filesystem::path &first)
 {
     std::string err;
     const auto clip = camera::ReadClipMetadata(first.string(), &err);
@@ -1688,14 +1693,14 @@ void testGoproChapters(const std::filesystem::path& first)
 
     // Any chapter names the take's first file; a chapter's proxy its own
     // chapter (a clip claims only its own file's proxy).
-    const auto at = [&](const char* name) { return (first.parent_path() / name).string(); };
+    const auto at = [&](const char *name) { return (first.parent_path() / name).string(); };
     CHECK(camera::ClipFileOf(at("GS022266.360")) == first.string());
     CHECK(camera::ClipFileOf(at("GS032266.360")) == first.string());
     CHECK(camera::ClipFileOf(at("GS022266.LRV")) == at("GS022266.360"));
     // Where each chapter starts in the take: a range handed over with a
     // later chapter (--in / --out) counts from there. The first chapter's
     // proxy is the take's, from its start.
-    for (const auto& [name, part] : {std::pair{"GS012266.360", 0}, std::pair{"GS022266.360", 1},
+    for (const auto &[name, part] : {std::pair{"GS012266.360", 0}, std::pair{"GS022266.360", 1},
                                      std::pair{"GS032266.360", 2}, std::pair{"GS012266.LRV", 0}}) {
         stitch::ClipProbe probe;
         CHECK(stitch::ProbeClip(at(name), probe, err) && probe.clip_path == first.string() &&
@@ -1704,9 +1709,9 @@ void testGoproChapters(const std::filesystem::path& first)
     // Every chapter's .THM and the later chapters' .LRV belong to the clip
     // (the first chapter's .LRV is its proxy).
     CHECK(clip->proxyPath == at("GS012266.LRV"));
-    CHECK(clip->sideFiles == (std::vector<std::string>{at("GS012266.THM"), at("GS022266.THM"),
-                                                       at("GS022266.LRV"), at("GS032266.THM"),
-                                                       at("GS032266.LRV")}));
+    CHECK(clip->sideFiles ==
+          (std::vector<std::string>{at("GS012266.THM"), at("GS022266.THM"), at("GS022266.LRV"),
+                                    at("GS032266.THM"), at("GS032266.LRV")}));
 
     // One motion track over the whole take, strictly in order, its frames
     // at their clip time through every chapter.
@@ -1744,8 +1749,8 @@ void testGoproChapters(const std::filesystem::path& first)
 // two leaves a gap where the camera's clock puts the next; without the
 // first, the take starts at the earliest that's there and names the first;
 // a last chapter as long as the camera writes one names the next.
-void testGoproMissingChapters(const std::filesystem::path& first, const std::filesystem::path& other,
-                              const std::filesystem::path& dir)
+void testGoproMissingChapters(const std::filesystem::path &first,
+                              const std::filesystem::path &other, const std::filesystem::path &dir)
 {
     namespace fs = std::filesystem;
     const auto chapter = [&](int c) {
@@ -1786,9 +1791,10 @@ void testGoproMissingChapters(const std::filesystem::path& first, const std::fil
             for (size_t i = 1; i < imu->samples.size(); ++i)
                 ordered = ordered && imu->samples[i].timestamp > imu->samples[i - 1].timestamp;
             const double t0 = imu->samples.front().timestamp * 1e-6;
-            for (const auto& smp : imu->samples) {
+            for (const auto &smp : imu->samples) {
                 const double t = smp.timestamp * 1e-6 - t0;
-                gapEmpty = gapEmpty && !(t > kChapterUs * 1e-6 + 1.0 && t < 2 * kChapterUs * 1e-6 - 1.0);
+                gapEmpty =
+                    gapEmpty && !(t > kChapterUs * 1e-6 + 1.0 && t < 2 * kChapterUs * 1e-6 - 1.0);
             }
             CHECK(ordered && gapEmpty);
         }
@@ -1850,7 +1856,7 @@ void testGoproMissingChapters(const std::filesystem::path& first, const std::fil
 // reads on through it; with only the first two chapters beside each other,
 // the short second one still counts as full, so the clip may go on in the
 // third.
-void testGoproShortChapter(const std::filesystem::path& first, const std::filesystem::path& dir)
+void testGoproShortChapter(const std::filesystem::path &first, const std::filesystem::path &dir)
 {
     namespace fs = std::filesystem;
     const auto clip = camera::ReadClipMetadata(first.string());
@@ -1864,7 +1870,7 @@ void testGoproShortChapter(const std::filesystem::path& first, const std::filesy
 
     const fs::path sub = dir / "gopro_short_chapter";
     fs::create_directories(sub);
-    for (const char* name : {"GS012270.360", "GS022270.360"})
+    for (const char *name : {"GS012270.360", "GS022270.360"})
         fs::create_symlink(fs::absolute(first.parent_path() / name), sub / name);
     const auto two = camera::ReadClipMetadata((sub / "GS012270.360").string());
     CHECK(two && two->parts.size() == 2 && std::llabs(two->durationMs - 964080) <= 1);
@@ -1873,7 +1879,7 @@ void testGoproShortChapter(const std::filesystem::path& first, const std::filesy
                 clip ? clip->durationMs / 1000.0 : 0.0);
 }
 
-void testGoproMax(const std::filesystem::path& clip360, const std::filesystem::path& dir)
+void testGoproMax(const std::filesystem::path &clip360, const std::filesystem::path &dir)
 {
     std::string err;
     const auto clip = camera::ReadClipMetadata(clip360.string(), &err);
@@ -1943,9 +1949,9 @@ void testGoproMax(const std::filesystem::path& clip360, const std::filesystem::p
         double gyroMax = 0.0;
         std::vector<double> accelMag;
         accelMag.reserve(imu->samples.size());
-        for (const orbiscore::ImuSample& s : imu->samples) {
-            gyroMax = std::max(gyroMax, std::abs(s.gyro[0]) + std::abs(s.gyro[1]) +
-                                           std::abs(s.gyro[2]));
+        for (const orbiscore::ImuSample &s : imu->samples) {
+            gyroMax =
+                std::max(gyroMax, std::abs(s.gyro[0]) + std::abs(s.gyro[1]) + std::abs(s.gyro[2]));
             accelMag.push_back(std::sqrt(s.accel[0] * s.accel[0] + s.accel[1] * s.accel[1] +
                                          s.accel[2] * s.accel[2]));
         }
@@ -1963,19 +1969,19 @@ void testGoproMax(const std::filesystem::path& clip360, const std::filesystem::p
         if (imu->frameTimes.size() >= 2) {
             const size_t n = imu->frameTimes.size();
             double mx = 0.0, my = 0.0;
-            for (const orbiscore::FrameTime& f : imu->frameTimes) {
+            for (const orbiscore::FrameTime &f : imu->frameTimes) {
                 mx += f.videoSec / static_cast<double>(n);
                 my += f.trackSec / static_cast<double>(n);
             }
             double sxx = 0.0, sxy = 0.0;
-            for (const orbiscore::FrameTime& f : imu->frameTimes) {
+            for (const orbiscore::FrameTime &f : imu->frameTimes) {
                 sxx += (f.videoSec - mx) * (f.videoSec - mx);
                 sxy += (f.videoSec - mx) * (f.trackSec - my);
             }
             const double slope = sxy / sxx, intercept = my - slope * mx;
             CHECK(std::abs(slope - 1.0) < 1e-5);
             double maxRes = 0.0;
-            for (const orbiscore::FrameTime& f : imu->frameTimes)
+            for (const orbiscore::FrameTime &f : imu->frameTimes)
                 maxRes = std::max(maxRes, std::abs(f.trackSec - (slope * f.videoSec + intercept)));
             CHECK(maxRes < 1e-3);
             CHECK(std::abs(imu->offsetSec - imu->frameTimes.front().trackSec) < 1e-12);
@@ -2010,7 +2016,7 @@ void testGoproMax(const std::filesystem::path& clip360, const std::filesystem::p
     testGoproMaxSource(clip360);
 }
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
     const auto dir = std::filesystem::temp_directory_path() / "orbis_camera_test";
     std::filesystem::remove_all(dir);
@@ -2076,8 +2082,7 @@ int main(int argc, char** argv)
         if (!take.empty()) {
             testGoproChapters(take);
             testGoproMissingChapters(take, gopro, dir);
-        }
-        else
+        } else
             std::printf("  (GoPro MAX three-chapter take not here: skipped)\n");
         std::filesystem::path shortTake;
         std::error_code ec4;

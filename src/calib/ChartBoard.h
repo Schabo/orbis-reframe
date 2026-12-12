@@ -19,7 +19,7 @@ constexpr double kChartMarkerRatio = 0.75;
 
 // Corner `id`'s position on the board, in units of a square: x along the
 // rows of 12, y down the board, z = 0.
-inline void ChartCornerPosition(int id, double& x, double& y)
+inline void ChartCornerPosition(int id, double &x, double &y)
 {
     x = id % (kChartSquaresX - 1) + 1;
     y = id / (kChartSquaresX - 1) + 1;

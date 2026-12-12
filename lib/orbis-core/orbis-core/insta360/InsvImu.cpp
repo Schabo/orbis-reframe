@@ -23,8 +23,9 @@ namespace {
 // the A1's three sample clips by matching the attitude's frame-to-frame
 // rotation against the gyro: R(field 69)^T is the axis permutation, the tilt
 // 9.5-9.9 deg, 0.09-0.14 deg left per 20 ms step.
-std::vector<OrientationSample> OrientationFromAttitude(const std::vector<AttitudeSample>& attitude,
-                                                       const double mount[4], double tiltDeg) {
+std::vector<OrientationSample> OrientationFromAttitude(const std::vector<AttitudeSample> &attitude,
+                                                       const double mount[4], double tiltDeg)
+{
     double m[3][3];
     QuatToMatrix(mount, m);
     const double a = tiltDeg * std::numbers::pi / 180.0;
@@ -41,7 +42,7 @@ std::vector<OrientationSample> OrientationFromAttitude(const std::vector<Attitud
     };
     std::vector<OrientationSample> out;
     out.reserve(attitude.size());
-    for (const AttitudeSample& at : attitude) {
+    for (const AttitudeSample &at : attitude) {
         double wb[3][3];
         QuatToMatrix(at.q, wb);
         // A world direction in body axes is R^T applied to it: up (0, 0, -1)
@@ -54,7 +55,7 @@ std::vector<OrientationSample> OrientationFromAttitude(const std::vector<Attitud
         toImu(nb, o.north);
         out.push_back(o);
     }
-    std::sort(out.begin(), out.end(), [](const OrientationSample& x, const OrientationSample& y) {
+    std::sort(out.begin(), out.end(), [](const OrientationSample &x, const OrientationSample &y) {
         return x.timestamp < y.timestamp;
     });
     return out;
@@ -68,14 +69,15 @@ std::vector<OrientationSample> OrientationFromAttitude(const std::vector<Attitud
 // stray run minutes before the first frame on some clips) are dropped. The
 // quaternion turns world vectors into the camera's axes, so world up (z) and
 // north (x) in those axes are its third and first columns.
-void TimelapseQuatTrack(const InsvTelemetry& tele, double fps, ImuTrack& track) {
-    constexpr uint64_t kRunGapUs = 50000;   // entries closer than this are one frame's
-    constexpr uint64_t kMatchUs = 100000;   // centre entry to the frame's time, at most
+void TimelapseQuatTrack(const InsvTelemetry &tele, double fps, ImuTrack &track)
+{
+    constexpr uint64_t kRunGapUs = 50000; // entries closer than this are one frame's
+    constexpr uint64_t kMatchUs = 100000; // centre entry to the frame's time, at most
     std::vector<TimelapseQuat> q = tele.timelapse_quats;
-    std::sort(q.begin(), q.end(), [](const TimelapseQuat& a, const TimelapseQuat& b) {
+    std::sort(q.begin(), q.end(), [](const TimelapseQuat &a, const TimelapseQuat &b) {
         return a.timestamp < b.timestamp;
     });
-    const std::vector<uint64_t>& frames = tele.frame_timestamps;
+    const std::vector<uint64_t> &frames = tele.frame_timestamps;
     struct Run {
         size_t first, last; // entries [first, last]
         size_t frame;
@@ -102,17 +104,16 @@ void TimelapseQuatTrack(const InsvTelemetry& tele, double fps, ImuTrack& track) 
     }
     const size_t dropped = [&] {
         size_t kept = 0;
-        for (const Run& r : runs)
+        for (const Run &r : runs)
             kept += r.last - r.first + 1;
         return q.size() - kept;
     }();
     if (dropped > 0)
-        Warn("insv: %zu timelapse orientation entries match no frame; left out\n",
-             dropped);
+        Warn("insv: %zu timelapse orientation entries match no frame; left out\n", dropped);
     if (runs.size() < 2)
         return;
     const uint64_t t0 = q[runs.front().first].timestamp;
-    for (const Run& r : runs) {
+    for (const Run &r : runs) {
         for (size_t i = r.first; i <= r.last; ++i) {
             double m[3][3];
             QuatToMatrix(q[i].q, m);
@@ -132,7 +133,8 @@ void TimelapseQuatTrack(const InsvTelemetry& tele, double fps, ImuTrack& track) 
 
 } // namespace
 
-ImuTrack MakeInsvImuTrack(InsvTelemetry&& tele, double fps, const InsvModel& model) {
+ImuTrack MakeInsvImuTrack(InsvTelemetry &&tele, double fps, const InsvModel &model)
+{
     ImuTrack track;
     track.axisMap = model.imuAxes;
     if (!tele.attitude.empty()) {
@@ -145,14 +147,15 @@ ImuTrack MakeInsvImuTrack(InsvTelemetry&& tele, double fps, const InsvModel& mod
             tele.attitude, tele.has_imu_mount ? tele.imu_mount : model.imuMount,
             model.attitudeTiltDeg);
     }
-    const std::vector<ExposureSample>& exposure = tele.exposure;
+    const std::vector<ExposureSample> &exposure = tele.exposure;
     // The stabilizer sorts the track and puts t = 0 at its earliest sample.
     uint64_t imuT0 = 0;
     if (!tele.imu.empty())
         imuT0 = std::min_element(tele.imu.begin(), tele.imu.end(),
-                                 [](const ImuSample& a, const ImuSample& b) {
+                                 [](const ImuSample &a, const ImuSample &b) {
                                      return a.timestamp < b.timestamp;
-                                 })->timestamp;
+                                 })
+                    ->timestamp;
     // Video time to the camera's clock, by the mode (a timelapse, slow
     // motion; 1 otherwise).
     const double scale = CaptureScale(tele, fps);
@@ -200,7 +203,8 @@ ImuTrack MakeInsvImuTrack(InsvTelemetry&& tele, double fps, const InsvModel& mod
             for (size_t i = 0; i < n; ++i) {
                 const double x = static_cast<double>(i) / fps - xm;
                 const double y =
-                    static_cast<double>(exposure[k + i].timestamp - exposure[k].timestamp) * 1e-6 - ym;
+                    static_cast<double>(exposure[k + i].timestamp - exposure[k].timestamp) * 1e-6 -
+                    ym;
                 sxy += x * y;
                 sxx += x * x;
             }
@@ -228,7 +232,7 @@ ImuTrack MakeInsvImuTrack(InsvTelemetry&& tele, double fps, const InsvModel& mod
     if (model.midExposure) {
         std::vector<double> e;
         e.reserve(exposure.size());
-        for (const ExposureSample& x : exposure)
+        for (const ExposureSample &x : exposure)
             if (x.exposure_time > 0.0 && x.exposure_time <= frameSpan)
                 e.push_back(x.exposure_time);
         if (!e.empty()) {
@@ -243,14 +247,13 @@ ImuTrack MakeInsvImuTrack(InsvTelemetry&& tele, double fps, const InsvModel& mod
     };
     // The exposure of the entry nearest device time `ts` (a timelapse's frame).
     const auto exposureAt = [&](uint64_t ts) {
-        const auto it = std::lower_bound(
-            exposure.begin(), exposure.end(), ts,
-            [](const ExposureSample& e, uint64_t t) { return e.timestamp < t; });
-        const ExposureSample* best = nullptr;
+        const auto it =
+            std::lower_bound(exposure.begin(), exposure.end(), ts,
+                             [](const ExposureSample &e, uint64_t t) { return e.timestamp < t; });
+        const ExposureSample *best = nullptr;
         if (it != exposure.end())
             best = &*it;
-        if (it != exposure.begin() &&
-            (!best || ts - (it - 1)->timestamp < best->timestamp - ts))
+        if (it != exposure.begin() && (!best || ts - (it - 1)->timestamp < best->timestamp - ts))
             best = &*(it - 1);
         constexpr uint64_t kNearUs = 100000;
         if (!best || (best->timestamp > ts ? best->timestamp - ts : ts - best->timestamp) > kNearUs)
@@ -265,11 +268,11 @@ ImuTrack MakeInsvImuTrack(InsvTelemetry&& tele, double fps, const InsvModel& mod
             // A trimmed file's video t = 0 is time_map_offset_ms into the
             // recording on the (drifting) frame clock.
             track.hasOffset = true;
-            track.offsetSec = (static_cast<double>(tele.first_frame_timestamp) -
-                               static_cast<double>(imuT0)) * 1e-6 +
-                              tele.gyro_timestamp_ms * 1e-3 +
-                              tele.time_map_offset_ms * 1e-3 * scale * (1.0 + clockRate) +
-                              lagSec;
+            track.offsetSec =
+                (static_cast<double>(tele.first_frame_timestamp) - static_cast<double>(imuT0)) *
+                    1e-6 +
+                tele.gyro_timestamp_ms * 1e-3 +
+                tele.time_map_offset_ms * 1e-3 * scale * (1.0 + clockRate) + lagSec;
             // Each frame by its own exposure: the clock's straight line,
             // less half of it. A trimmed file's frame 0 is the recording's
             // time_map_offset_ms in.
@@ -322,7 +325,7 @@ ImuTrack MakeInsvImuTrack(InsvTelemetry&& tele, double fps, const InsvModel& mod
             track.axisMap = model.timelapseQuatAxes;
             TimelapseQuatTrack(tele, fps, track);
             if (!track.frameTimes.empty()) {
-                const FrameTime& f = track.frameTimes.front();
+                const FrameTime &f = track.frameTimes.front();
                 track.hasOffset = true;
                 track.offsetSec = f.trackSec - f.videoSec * scale;
             }
@@ -332,8 +335,8 @@ ImuTrack MakeInsvImuTrack(InsvTelemetry&& tele, double fps, const InsvModel& mod
     return track;
 }
 
-ImuTrack MakeInsvPhotoTrack(const std::vector<InsvPhotoGravity>& photos, double captureScale,
-                            const InsvModel& model)
+ImuTrack MakeInsvPhotoTrack(const std::vector<InsvPhotoGravity> &photos, double captureScale,
+                            const InsvModel &model)
 {
     ImuTrack track;
     if (!model.photoGravityAxes) {
@@ -347,16 +350,16 @@ ImuTrack MakeInsvPhotoTrack(const std::vector<InsvPhotoGravity>& photos, double 
     track.axisMap = model.photoGravityAxes;
     track.captureScale = captureScale;
     uint64_t t0 = photos.front().takenUs;
-    for (const InsvPhotoGravity& p : photos)
+    for (const InsvPhotoGravity &p : photos)
         t0 = std::min(t0, p.takenUs);
-    for (const InsvPhotoGravity& p : photos) {
+    for (const InsvPhotoGravity &p : photos) {
         OrientationSample o;
         o.timestamp = p.takenUs;
         std::copy(std::begin(p.up), std::end(p.up), o.up); // north stays 0: none
         track.orientation.push_back(o);
         track.frameTimes.push_back({p.videoSec, static_cast<double>(p.takenUs - t0) * 1e-6});
     }
-    const FrameTime& f = track.frameTimes.front();
+    const FrameTime &f = track.frameTimes.front();
     track.hasOffset = true;
     track.offsetSec = f.trackSec - f.videoSec * captureScale;
     return track;

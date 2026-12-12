@@ -13,7 +13,7 @@ namespace lenscal {
 
 namespace {
 
-QString FilePath(const std::string& serial, int lensGuard)
+QString FilePath(const std::string &serial, int lensGuard)
 {
     // The serial as it is, less anything a file name can't hold.
     QString s;
@@ -34,7 +34,7 @@ QString StoreDir()
            QStringLiteral("/calibrations");
 }
 
-std::optional<stitch::LensCalibration> Load(const std::string& serial, int lensGuard)
+std::optional<stitch::LensCalibration> Load(const std::string &serial, int lensGuard)
 {
     const QString path = FilePath(serial, lensGuard);
     QFile f(path);
@@ -47,7 +47,7 @@ std::optional<stitch::LensCalibration> Load(const std::string& serial, int lensG
     return c;
 }
 
-bool Save(const stitch::LensCalibration& c, QString* error)
+bool Save(const stitch::LensCalibration &c, QString *error)
 {
     const QString path = FilePath(c.serial, c.lensGuard);
     if (path.isEmpty()) {
@@ -71,9 +71,9 @@ bool Save(const stitch::LensCalibration& c, QString* error)
     return true;
 }
 
-std::optional<stitch::LensCalibration> ForClip(const std::string& serial, int lensGuard,
-                                               const orbiscore::LensCalibExt& lens0,
-                                               const orbiscore::LensCalibExt& lens1)
+std::optional<stitch::LensCalibration> ForClip(const std::string &serial, int lensGuard,
+                                               const orbiscore::LensCalibExt &lens0,
+                                               const orbiscore::LensCalibExt &lens1)
 {
     auto c = Load(serial, lensGuard);
     if (c && !c->matchesFile(lens0, lens1))

@@ -58,11 +58,11 @@ public:
     // `file` empty: held in memory only.
     SeamAnalysis(std::string id, std::string file);
     ~SeamAnalysis();
-    SeamAnalysis(const SeamAnalysis&) = delete;
-    SeamAnalysis& operator=(const SeamAnalysis&) = delete;
+    SeamAnalysis(const SeamAnalysis &) = delete;
+    SeamAnalysis &operator=(const SeamAnalysis &) = delete;
 
     // The state of the frame at ptsMs, if analysed.
-    bool stateAt(int64_t ptsMs, orbiscore::SeamState& out) const;
+    bool stateAt(int64_t ptsMs, orbiscore::SeamState &out) const;
     // Whether every frame in [inMs, outMs] is analysed; the analysed share of
     // it (0..1).
     bool covers(int64_t inMs, int64_t outMs) const;
@@ -72,36 +72,36 @@ public:
 
     // A pass's results: a frame's state, and a stretch every frame of which
     // it has put.
-    void put(int64_t ptsMs, const orbiscore::SeamState& s);
+    void put(int64_t ptsMs, const orbiscore::SeamState &s);
     void markDone(int64_t inMs, int64_t outMs);
     // Writes what is buffered to the file.
     void flush();
 
-    const std::string& id() const { return m_id; }
+    const std::string &id() const { return m_id; }
 
 private:
     bool load();
     bool create(); // the file, new, with its header
-    void appendRecord(uint8_t type, const void* data, size_t size); // under m_mx
+    void appendRecord(uint8_t type, const void *data, size_t size); // under m_mx
     // Held in memory: no cache folder, or the file can't be written.
     bool inMemory() const { return m_file.empty() || m_failed; }
 
     std::string m_id, m_file;
     mutable std::mutex m_mx;
-    std::FILE* m_fp = nullptr; // the cache file, read and appended; made on the first write
-    bool m_failed = false;     // it can't be written
-    std::map<int64_t, long> m_index;                       // pts -> record offset in m_fp
-    std::map<int64_t, std::vector<uint16_t>> m_memory;     // pts -> state, without a file
-    std::vector<std::pair<int64_t, int64_t>> m_done;       // analysed stretches, merged
+    std::FILE *m_fp = nullptr;       // the cache file, read and appended; made on the first write
+    bool m_failed = false;           // it can't be written
+    std::map<int64_t, long> m_index; // pts -> record offset in m_fp
+    std::map<int64_t, std::vector<uint16_t>> m_memory; // pts -> state, without a file
+    std::vector<std::pair<int64_t, int64_t>> m_done;   // analysed stretches, merged
 };
 
 // Where analyses are kept: a folder (made when needed), or "" for memory
 // only. Analyses already handed out keep where they are.
-void SetSeamAnalysisDir(const std::string& dir);
+void SetSeamAnalysisDir(const std::string &dir);
 
 // The analysis for `key`: the one already open, else the one in the cache
 // folder, else a new empty one.
-std::shared_ptr<SeamAnalysis> SeamAnalysisFor(const SeamAnalysisKey& key);
+std::shared_ptr<SeamAnalysis> SeamAnalysisFor(const SeamAnalysisKey &key);
 
 struct SeamAnalysisResult {
     bool ok = false;
@@ -118,9 +118,9 @@ struct SeamAnalysisResult {
 // covered share of [inMs, outMs] now and then.
 // `gpuOnly`: not at all without the all-GPU decode and stitch (the CPU
 // measure is too slow to run over whole clips in the background).
-SeamAnalysisResult AnalyseClipSeam(const SeamAnalysisKey& key, int64_t inMs, int64_t outMs,
-                                   const std::atomic<bool>* cancel = nullptr,
-                                   const std::function<void(double)>& progress = {},
+SeamAnalysisResult AnalyseClipSeam(const SeamAnalysisKey &key, int64_t inMs, int64_t outMs,
+                                   const std::atomic<bool> *cancel = nullptr,
+                                   const std::function<void(double)> &progress = {},
                                    bool gpuOnly = false);
 
 } // namespace stitch

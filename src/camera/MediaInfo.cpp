@@ -16,19 +16,22 @@ extern "C" {
 namespace camera {
 namespace {
 
-std::string profileName(const AVCodecParameters* p) {
-    const char* name = avcodec_profile_name(p->codec_id, p->profile);
+std::string profileName(const AVCodecParameters *p)
+{
+    const char *name = avcodec_profile_name(p->codec_id, p->profile);
     return name ? name : "";
 }
 
-std::string tag(AVDictionary* dict, const char* key) {
-    const AVDictionaryEntry* e = av_dict_get(dict, key, nullptr, 0);
+std::string tag(AVDictionary *dict, const char *key)
+{
+    const AVDictionaryEntry *e = av_dict_get(dict, key, nullptr, 0);
     return e && e->value ? e->value : "";
 }
 
 } // namespace
 
-bool ProbeMediaInfo(const std::string& path, MediaInfo& out, std::string& err) {
+bool ProbeMediaInfo(const std::string &path, MediaInfo &out, std::string &err)
+{
     out = MediaInfo{};
     out.path = path;
     std::error_code ec;
@@ -38,7 +41,7 @@ bool ProbeMediaInfo(const std::string& path, MediaInfo& out, std::string& err) {
         return false;
     }
 
-    AVFormatContext* fmt = nullptr;
+    AVFormatContext *fmt = nullptr;
     if (avformat_open_input(&fmt, path.c_str(), nullptr, nullptr) < 0) {
         err = "not a readable media file";
         return false;
@@ -54,8 +57,8 @@ bool ProbeMediaInfo(const std::string& path, MediaInfo& out, std::string& err) {
     out.creationTime = tag(fmt->metadata, "creation_time");
 
     for (unsigned i = 0; i < fmt->nb_streams; ++i) {
-        const AVStream* st = fmt->streams[i];
-        const AVCodecParameters* p = st->codecpar;
+        const AVStream *st = fmt->streams[i];
+        const AVCodecParameters *p = st->codecpar;
         // A cover picture stored as a video stream (DJI's .OSV) isn't video.
         if (p->codec_type == AVMEDIA_TYPE_VIDEO &&
             !(st->disposition & (AV_DISPOSITION_ATTACHED_PIC | AV_DISPOSITION_TIMED_THUMBNAILS))) {
@@ -68,7 +71,7 @@ bool ProbeMediaInfo(const std::string& path, MediaInfo& out, std::string& err) {
             v.fps = r.den ? av_q2d(r) : 0.0;
             v.bitRate = p->bit_rate;
             const auto pf = static_cast<AVPixelFormat>(p->format);
-            if (const AVPixFmtDescriptor* d = av_pix_fmt_desc_get(pf)) {
+            if (const AVPixFmtDescriptor *d = av_pix_fmt_desc_get(pf)) {
                 v.pixelFormat = d->name;
                 v.bitDepth = d->comp[0].depth;
                 if (!(d->flags & AV_PIX_FMT_FLAG_RGB) && d->nb_components >= 3)
@@ -80,7 +83,7 @@ bool ProbeMediaInfo(const std::string& path, MediaInfo& out, std::string& err) {
                           pf == AV_PIX_FMT_YUVJ422P || pf == AV_PIX_FMT_YUVJ444P;
             if (p->color_space != AVCOL_SPC_UNSPECIFIED)
                 v.colorSpace = av_color_space_name(p->color_space);
-            if (const char* trc = av_color_transfer_name(p->color_trc);
+            if (const char *trc = av_color_transfer_name(p->color_trc);
                 trc && p->color_trc != AVCOL_TRC_UNSPECIFIED)
                 v.transfer = trc;
             if (out.video.empty())
@@ -128,16 +131,15 @@ bool ProbeMediaInfo(const std::string& path, MediaInfo& out, std::string& err) {
         out.gpsTrackSec = clip->gpsTrackSec;
         out.highlightMarks = static_cast<int64_t>(clip->highlightMs.size());
         out.proxyPath = clip->proxyPath;
-        for (const Lens& l : clip->lenses)
-            if (l.source.path != path &&
-                std::find(out.lensFiles.begin(), out.lensFiles.end(), l.source.path) ==
-                    out.lensFiles.end())
+        for (const Lens &l : clip->lenses)
+            if (l.source.path != path && std::find(out.lensFiles.begin(), out.lensFiles.end(),
+                                                   l.source.path) == out.lensFiles.end())
                 out.lensFiles.push_back(l.source.path);
         out.captureMode = clip->captureMode;
         if (clip->projection == Projection::EquiAngularCube)
             out.cubeFace = clip->cubeLayout.centre;
         if (clip->parts.size() > 1) // in ms end to start, as stitch::ProbeClip
-            for (const Part& p : clip->parts)
+            for (const Part &p : clip->parts)
                 out.parts.push_back({p.path, p.startUs / 1000,
                                      (p.startUs + p.durationUs) / 1000 - p.startUs / 1000});
         out.clipDurationMs = clip->durationMs;
@@ -148,7 +150,7 @@ bool ProbeMediaInfo(const std::string& path, MediaInfo& out, std::string& err) {
         // A photo is a still: the series' length and rate are the clip's.
         if (clip->photoCount > 0) {
             out.durationMs = clip->durationMs;
-            for (MediaVideoStream& v : out.video)
+            for (MediaVideoStream &v : out.video)
                 v.fps = clip->fps;
         }
     }

@@ -33,7 +33,7 @@ namespace exportpipe {
 
 namespace {
 
-std::string avErr(const std::string& what, int errnum)
+std::string avErr(const std::string &what, int errnum)
 {
     char buf[AV_ERROR_MAX_STRING_SIZE] = {0};
     av_strerror(errnum, buf, sizeof(buf));
@@ -41,21 +41,21 @@ std::string avErr(const std::string& what, int errnum)
 }
 
 struct Encoder {
-    AVFormatContext* fmt = nullptr;
-    AVCodecContext* ctx = nullptr;
-    AVStream* stream = nullptr;
+    AVFormatContext *fmt = nullptr;
+    AVCodecContext *ctx = nullptr;
+    AVStream *stream = nullptr;
     // The frame each picture is put into before it's encoded: NV12, or P010
     // when the encoder opened at 10 bits (tenBit).
-    SwsContext* toYuv = nullptr; // RGBA -> frame's format (addEquirectFrame)
-    AVFrame* frame = nullptr;
+    SwsContext *toYuv = nullptr; // RGBA -> frame's format (addEquirectFrame)
+    AVFrame *frame = nullptr;
     bool tenBit = false;
-    AVPacket* pkt = nullptr;
+    AVPacket *pkt = nullptr;
     // Hardware-surface encoders (Vulkan video, VAAPI): `frame` is uploaded into
     // `hw` before it's sent to the encoder. All nullptr when the encoder
     // takes CPU frames as they are (NVENC).
-    AVBufferRef* hwDevice = nullptr;
-    AVBufferRef* hwFrames = nullptr;
-    AVFrame* hw = nullptr;
+    AVBufferRef *hwDevice = nullptr;
+    AVBufferRef *hwFrames = nullptr;
+    AVFrame *hw = nullptr;
     // The hardware video encoder failed: it didn't open although the probe
     // found it usable, or it failed on a frame (FlattenWriter::encoderFailed).
     bool encoderFailed = false;
@@ -66,12 +66,12 @@ struct Encoder {
     // finish or to remove.
     bool fileOpened = false;
     // Optional AAC audio stream (FlattenConfig::audio_sample_rate > 0).
-    AVCodecContext* actx = nullptr;
-    AVStream* astream = nullptr;
-    AVFrame* aframe = nullptr;
+    AVCodecContext *actx = nullptr;
+    AVStream *astream = nullptr;
+    AVFrame *aframe = nullptr;
 };
 
-void closeEncoder(Encoder& e)
+void closeEncoder(Encoder &e)
 {
     if (e.aframe)
         av_frame_free(&e.aframe);
@@ -107,7 +107,7 @@ void closeEncoder(Encoder& e)
 // hint is for.
 bool nvencLibraryPresent()
 {
-    void* h = dlopen("libnvidia-encode.so.1", RTLD_LAZY | RTLD_LOCAL);
+    void *h = dlopen("libnvidia-encode.so.1", RTLD_LAZY | RTLD_LOCAL);
     if (h)
         dlclose(h);
     return h != nullptr;
@@ -119,19 +119,19 @@ bool nvencLibraryPresent()
 // ("nvenc" / "vaapi" / "vulkan") restricts the choice to one backend; any
 // other value is reported once and ignored.
 struct Backends {
-    const char* names[2][3] = {};  // [h265][i]
+    const char *names[2][3] = {}; // [h265][i]
     int count = 0;
-    const char* only = nullptr;    // ORBIS_ENCODER as accepted, else nullptr
+    const char *only = nullptr; // ORBIS_ENCODER as accepted, else nullptr
 };
 
-const Backends& backends()
+const Backends &backends()
 {
     static const Backends b = [] {
-        static const char* const all[2][3] = {{"h264_nvenc", "h264_vaapi", "h264_vulkan"},
+        static const char *const all[2][3] = {{"h264_nvenc", "h264_vaapi", "h264_vulkan"},
                                               {"hevc_nvenc", "hevc_vaapi", "hevc_vulkan"}};
-        static const char* const kinds[3] = {"nvenc", "vaapi", "vulkan"};
+        static const char *const kinds[3] = {"nvenc", "vaapi", "vulkan"};
         Backends out;
-        const char* env = std::getenv("ORBIS_ENCODER");
+        const char *env = std::getenv("ORBIS_ENCODER");
         for (int k = 0; k < 3; ++k)
             if (env && !std::strcmp(env, kinds[k]))
                 out.only = kinds[k];
@@ -150,7 +150,7 @@ const Backends& backends()
     return b;
 }
 
-AVHWDeviceType deviceFor(const char* encName)
+AVHWDeviceType deviceFor(const char *encName)
 {
     if (std::strstr(encName, "_vulkan"))
         return AV_HWDEVICE_TYPE_VULKAN;
@@ -162,10 +162,10 @@ AVHWDeviceType deviceFor(const char* encName)
 // The Vulkan device's vendor: NVIDIA cards should keep steering at NVENC --
 // FFmpeg's Vulkan encoders are slower and lower quality there, and silently
 // picking them would hide the "install libnvidia-encode1" hint.
-bool vulkanDeviceIsNvidia(AVBufferRef* device)
+bool vulkanDeviceIsNvidia(AVBufferRef *device)
 {
-    auto* dctx = reinterpret_cast<AVHWDeviceContext*>(device->data);
-    auto* vk = reinterpret_cast<AVVulkanDeviceContext*>(dctx->hwctx);
+    auto *dctx = reinterpret_cast<AVHWDeviceContext *>(device->data);
+    auto *vk = reinterpret_cast<AVVulkanDeviceContext *>(dctx->hwctx);
     if (!vk->get_proc_addr)
         return false;
     auto getProps = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(
@@ -188,16 +188,16 @@ bool vulkanDeviceIsNvidia(AVBufferRef* device)
 // `deviceOut` (caller unrefs) for the export to run on; on failure `why`
 // says what was missing. `vaapiNode`: the DRM node a VAAPI device opens,
 // nullptr for libva's default.
-bool encoderUsableOn(const char* encName, const char* vaapiNode, AVBufferRef** deviceOut,
-                     std::string& why)
+bool encoderUsableOn(const char *encName, const char *vaapiNode, AVBufferRef **deviceOut,
+                     std::string &why)
 {
-    const AVCodec* enc = avcodec_find_encoder_by_name(encName);
+    const AVCodec *enc = avcodec_find_encoder_by_name(encName);
     if (!enc) {
         why = "not in this FFmpeg build";
         return false;
     }
     const AVHWDeviceType dev = deviceFor(encName);
-    AVBufferRef* hw = nullptr;
+    AVBufferRef *hw = nullptr;
     if (dev == AV_HWDEVICE_TYPE_NONE) {
         if (!nvencLibraryPresent()) {
             why = "libnvidia-encode.so.1 not found";
@@ -226,8 +226,8 @@ bool encoderUsableOn(const char* encName, const char* vaapiNode, AVBufferRef** d
     // Throwaway open at export-like settings. NVENC takes NV12 as it is; the
     // hardware-surface encoders need a frames context at open (Vulkan video
     // outright, VAAPI to bind the surfaces).
-    AVCodecContext* ctx = avcodec_alloc_context3(enc);
-    AVBufferRef* frames = nullptr;
+    AVCodecContext *ctx = avcodec_alloc_context3(enc);
+    AVBufferRef *frames = nullptr;
     int ret = AVERROR(ENOMEM);
     if (ctx) {
         ctx->width = 1920;
@@ -242,7 +242,7 @@ bool encoderUsableOn(const char* encName, const char* vaapiNode, AVBufferRef** d
             ctx->hw_device_ctx = av_buffer_ref(hw);
             frames = av_hwframe_ctx_alloc(hw);
             if (frames) {
-                auto* fc = reinterpret_cast<AVHWFramesContext*>(frames->data);
+                auto *fc = reinterpret_cast<AVHWFramesContext *>(frames->data);
                 fc->format = ctx->pix_fmt;
                 fc->sw_format = AV_PIX_FMT_NV12;
                 fc->width = ctx->width;
@@ -274,11 +274,11 @@ bool encoderUsableOn(const char* encName, const char* vaapiNode, AVBufferRef** d
 // The encoder takes its frames from system memory, so when the app's GPU
 // can't encode (the decode-only nvidia-vaapi-driver) another GPU's encoder
 // still does: libva's default after it.
-bool encoderUsable(const char* encName, AVBufferRef** deviceOut, std::string& why)
+bool encoderUsable(const char *encName, AVBufferRef **deviceOut, std::string &why)
 {
     if (deviceFor(encName) != AV_HWDEVICE_TYPE_VAAPI)
         return encoderUsableOn(encName, nullptr, deviceOut, why);
-    const core::GpuInfo* gpu = core::gpuChoice().best();
+    const core::GpuInfo *gpu = core::gpuChoice().best();
     if (!gpu || !gpu->hasRenderNode)
         return encoderUsableOn(encName, nullptr, deviceOut, why);
     const std::string node = "/dev/dri/renderD" + std::to_string(gpu->renderMinor);
@@ -301,21 +301,21 @@ bool encoderUsable(const char* encName, AVBufferRef** deviceOut, std::string& wh
 // only probed if its real open fails (openEncoder). The device lives as
 // long as the process.
 struct Probe {
-    const char* picked = nullptr;
-    AVBufferRef* device = nullptr;  // the picked hardware-surface encoder's
-    std::string report;             // "hevc_nvenc: …; hevc_vaapi: …"
+    const char *picked = nullptr;
+    AVBufferRef *device = nullptr; // the picked hardware-surface encoder's
+    std::string report;            // "hevc_nvenc: …; hevc_vaapi: …"
 };
 
-const Probe& probe(bool h265)
+const Probe &probe(bool h265)
 {
     static Probe probes[2];
     static std::once_flag once;
     std::call_once(once, [] {
-        const Backends& b = backends();
+        const Backends &b = backends();
         for (int codec = 0; codec < 2; ++codec) {
-            Probe& pr = probes[codec];
+            Probe &pr = probes[codec];
             for (int i = 0; i < b.count && !pr.picked; ++i) {
-                const char* name = b.names[codec][i];
+                const char *name = b.names[codec][i];
                 std::string why;
                 if (encoderUsable(name, &pr.device, why))
                     pr.picked = name;
@@ -337,19 +337,13 @@ void probeHwEncodersInBackground()
     std::thread([] { probe(false); }).detach();
 }
 
-bool hwEncoderAvailable()
-{
-    return probe(false).picked || probe(true).picked;
-}
+bool hwEncoderAvailable() { return probe(false).picked || probe(true).picked; }
 
-const char* hwEncoderName(bool h265)
-{
-    return probe(h265).picked;
-}
+const char *hwEncoderName(bool h265) { return probe(h265).picked; }
 
 std::string hwEncoderReport(bool h265)
 {
-    const Probe& pr = probe(h265);
+    const Probe &pr = probe(h265);
     std::string r = pr.report;
     if (backends().only)
         r += (r.empty() ? "" : "; ") + std::string("ORBIS_ENCODER=") + backends().only;
@@ -365,11 +359,11 @@ namespace {
 // 8-bit only, so this open is the first that tries it). False leaves `err`
 // saying why; openEncoder() cleans the codec-side bits out of `e` so the next
 // name can be tried.
-bool tryEncoder(const char* encName, const FlattenConfig& p, bool tenBit, Encoder& e,
-                std::string& err)
+bool tryEncoder(const char *encName, const FlattenConfig &p, bool tenBit, Encoder &e,
+                std::string &err)
 {
     const AVPixelFormat swFormat = tenBit ? AV_PIX_FMT_P010LE : AV_PIX_FMT_NV12;
-    const AVCodec* enc = avcodec_find_encoder_by_name(encName);
+    const AVCodec *enc = avcodec_find_encoder_by_name(encName);
     const AVHWDeviceType deviceType = deviceFor(encName);
     e.ctx = avcodec_alloc_context3(enc);
     if (!e.ctx) {
@@ -387,8 +381,8 @@ bool tryEncoder(const char* encName, const FlattenConfig& p, bool tenBit, Encode
         // *_vulkan / *_vaapi take hardware surfaces only; the NV12 / P010
         // frames are uploaded into `e.hw` before each send (drainEncoder).
         // sw_pix_fmt tells the encoder what those surfaces carry.
-        e.ctx->pix_fmt = deviceType == AV_HWDEVICE_TYPE_VULKAN ? AV_PIX_FMT_VULKAN
-                                                             : AV_PIX_FMT_VAAPI;
+        e.ctx->pix_fmt =
+            deviceType == AV_HWDEVICE_TYPE_VULKAN ? AV_PIX_FMT_VULKAN : AV_PIX_FMT_VAAPI;
         e.ctx->sw_pix_fmt = swFormat;
         e.ctx->hw_device_ctx = av_buffer_ref(e.hwDevice);
         if (!e.ctx->hw_device_ctx) {
@@ -400,7 +394,7 @@ bool tryEncoder(const char* encName, const FlattenConfig& p, bool tenBit, Encode
             err = "cannot allocate hardware frames context";
             return false;
         }
-        auto* fc = reinterpret_cast<AVHWFramesContext*>(e.hwFrames->data);
+        auto *fc = reinterpret_cast<AVHWFramesContext *>(e.hwFrames->data);
         fc->format = e.ctx->pix_fmt;
         fc->sw_format = swFormat;
         fc->width = p.out_w;
@@ -465,7 +459,7 @@ bool tryEncoder(const char* encName, const FlattenConfig& p, bool tenBit, Encode
 }
 
 // `tenBitWhy`: why a requested Main 10 fell back to 8 bits (else untouched).
-bool openEncoder(const FlattenConfig& p, Encoder& e, std::string& tenBitWhy, std::string& err)
+bool openEncoder(const FlattenConfig &p, Encoder &e, std::string &tenBitWhy, std::string &err)
 {
     avformat_alloc_output_context2(&e.fmt, nullptr, nullptr, p.out_path.c_str());
     if (!e.fmt) {
@@ -477,19 +471,19 @@ bool openEncoder(const FlattenConfig& p, Encoder& e, std::string& tenBitWhy, std
     // the real open fails (a size the 1080p probe didn't catch), probed here.
     // A 10-bit export tries every backend at Main 10 first, then the same
     // again at 8 bits, so it never fails for want of Main 10 alone.
-    const Probe& pr = probe(p.h265);
-    const Backends& b = backends();
-    const char* encName = nullptr;
+    const Probe &pr = probe(p.h265);
+    const Backends &b = backends();
+    const char *encName = nullptr;
     std::string why;
     const bool wantTenBit = p.ten_bit && p.h265;
     for (int pass = wantTenBit ? 0 : 1; pass < 2 && !encName; ++pass) {
         const bool tenBit = pass == 0;
         why = pr.report;
         for (int i = 0; i < b.count && pr.picked && !encName; ++i) {
-            const char* name = b.names[p.h265][i];
+            const char *name = b.names[p.h265][i];
             const bool isPick = name == pr.picked;
             if (!isPick && why.find(std::string(name) + ":") != std::string::npos)
-                continue;  // the probe already found it unusable
+                continue; // the probe already found it unusable
             err.clear();
             if (isPick) {
                 if (pr.device)
@@ -541,7 +535,7 @@ bool openEncoder(const FlattenConfig& p, Encoder& e, std::string& tenBitWhy, std
     e.stream->time_base = e.ctx->time_base;
 
     if (p.audio_sample_rate > 0) {
-        const AVCodec* aenc = avcodec_find_encoder(AV_CODEC_ID_AAC);
+        const AVCodec *aenc = avcodec_find_encoder(AV_CODEC_ID_AAC);
         if (!aenc) {
             err = "no AAC encoder in this FFmpeg build";
             return false;
@@ -628,14 +622,14 @@ bool openEncoder(const FlattenConfig& p, Encoder& e, std::string& tenBitWhy, std
         return false;
     }
     // swscale's RGB->YUV default is BT.601; make it BT.709 limited range.
-    const int* bt709 = sws_getCoefficients(SWS_CS_ITU709);
+    const int *bt709 = sws_getCoefficients(SWS_CS_ITU709);
     sws_setColorspaceDetails(e.toYuv, bt709, 1, bt709, 0, 0, 1 << 16, 1 << 16);
     return true;
 }
 
 // Send `frame` (nullptr => flush) to `ctx` and mux every packet it yields
 // into `stream`. Shared by the video and the audio stream.
-bool drainTo(Encoder& e, AVCodecContext* ctx, AVStream* stream, AVFrame* frame, std::string& err)
+bool drainTo(Encoder &e, AVCodecContext *ctx, AVStream *stream, AVFrame *frame, std::string &err)
 {
     int ret = avcodec_send_frame(ctx, frame);
     if (ret < 0) {
@@ -673,7 +667,7 @@ bool drainTo(Encoder& e, AVCodecContext* ctx, AVStream* stream, AVFrame* frame, 
 
 // Send `frame` (nullptr => flush) to the video encoder. When it wants
 // hardware surfaces the NV12 / P010 frame is uploaded into `e.hw` first.
-bool drainEncoder(Encoder& e, AVFrame* frame, std::string& err)
+bool drainEncoder(Encoder &e, AVFrame *frame, std::string &err)
 {
     e.encoderFailed = true; // until it's done
     if (frame && e.hw) {
@@ -707,7 +701,7 @@ struct FlattenWriter::Impl {
     FlattenConfig cfg;
     Encoder enc;
     bool opened = false;
-    int64_t written = 0; // shared across every input -> continuous output PTS
+    int64_t written = 0;           // shared across every input -> continuous output PTS
     std::vector<uint8_t> flatRgba; // reused across inputs (output-sized)
     // Audio: interleaved PCM not yet a whole AAC frame, and the running
     // sample count (fed, and encoded -> the next audio frame's PTS).
@@ -731,7 +725,7 @@ struct FlattenWriter::Impl {
 
     // The frame about to be filled, made writable (the encoder can still
     // hold a reference to its last buffer).
-    bool writableFrame(AVFrame* f, std::string& err)
+    bool writableFrame(AVFrame *f, std::string &err)
     {
         const int ret = av_frame_make_writable(f);
         if (ret < 0) {
@@ -743,11 +737,11 @@ struct FlattenWriter::Impl {
 
     // Run the hook on the frame about to be encoded, then encode it at the
     // next shared PTS.
-    bool encodeCurrent(std::string& err)
+    bool encodeCurrent(std::string &err)
     {
-        AVFrame* f = enc.frame;
-        if (hook && !hook(written, f->data[0], f->linesize[0], f->data[1], f->linesize[1],
-                          enc.tenBit, err))
+        AVFrame *f = enc.frame;
+        if (hook &&
+            !hook(written, f->data[0], f->linesize[0], f->data[1], f->linesize[1], enc.tenBit, err))
             return false;
         f->pts = written;
         // One tick of the encoder's 1/fps time base. The encoder passes it
@@ -762,7 +756,7 @@ struct FlattenWriter::Impl {
     }
 
     // Shared checks of the add*Frame calls.
-    bool checkAdd(const char* what, int w, int h, std::string& err) const
+    bool checkAdd(const char *what, int w, int h, std::string &err) const
     {
         if (!opened) {
             err = std::string("FlattenWriter::") + what + " before open()";
@@ -776,28 +770,32 @@ struct FlattenWriter::Impl {
     }
 
     // Encode `frames` frames from the front of audioPending (<= one AAC frame).
-    bool encodeAudioFrame(int frames, std::string& err);
+    bool encodeAudioFrame(int frames, std::string &err);
 };
 
-bool FlattenWriter::Impl::encodeAudioFrame(int frames, std::string& err)
+bool FlattenWriter::Impl::encodeAudioFrame(int frames, std::string &err)
 {
-    AVFrame* f = enc.aframe;
+    AVFrame *f = enc.aframe;
     if (!writableFrame(f, err))
         return false;
     const int ch = cfg.audio_channels;
     f->nb_samples = frames;
     for (int c = 0; c < ch; ++c) {
-        float* plane = reinterpret_cast<float*>(f->data[c]);
+        float *plane = reinterpret_cast<float *>(f->data[c]);
         for (int i = 0; i < frames; ++i)
             plane[i] = audioPending[static_cast<size_t>(i) * ch + c];
     }
     f->pts = audioEncoded;
     audioEncoded += frames;
-    audioPending.erase(audioPending.begin(), audioPending.begin() + static_cast<ptrdiff_t>(frames) * ch);
+    audioPending.erase(audioPending.begin(),
+                       audioPending.begin() + static_cast<ptrdiff_t>(frames) * ch);
     return drainTo(enc, enc.actx, enc.astream, f, err);
 }
 
-FlattenWriter::FlattenWriter() : d(std::make_unique<Impl>()) {}
+FlattenWriter::FlattenWriter()
+    : d(std::make_unique<Impl>())
+{
+}
 
 FlattenWriter::~FlattenWriter()
 {
@@ -805,7 +803,7 @@ FlattenWriter::~FlattenWriter()
         d->close();
 }
 
-bool FlattenWriter::open(const FlattenConfig& cfg, std::string& err)
+bool FlattenWriter::open(const FlattenConfig &cfg, std::string &err)
 {
     d->cfg = cfg;
     d->tenBitWhy.clear();
@@ -819,18 +817,18 @@ bool FlattenWriter::open(const FlattenConfig& cfg, std::string& err)
     return true;
 }
 
-bool FlattenWriter::encodeFrame(const uint8_t* eqRgba, int eqW, int eqH, const ReframeView& view,
-                                std::string& err)
+bool FlattenWriter::encodeFrame(const uint8_t *eqRgba, int eqW, int eqH, const ReframeView &view,
+                                std::string &err)
 {
     RenderRectilinear(eqRgba, eqW, eqH, d->flatRgba.data(), d->cfg.out_w, d->cfg.out_h, view);
     return encodeRgba(err);
 }
 
-bool FlattenWriter::encodeRgba(std::string& err)
+bool FlattenWriter::encodeRgba(std::string &err)
 {
     if (!d->writableFrame(d->enc.frame, err))
         return false;
-    const uint8_t* src[1] = {d->flatRgba.data()};
+    const uint8_t *src[1] = {d->flatRgba.data()};
     int srcStride[1] = {d->cfg.out_w * 4};
     const int ret = sws_scale(d->enc.toYuv, src, srcStride, 0, d->cfg.out_h, d->enc.frame->data,
                               d->enc.frame->linesize);
@@ -841,9 +839,9 @@ bool FlattenWriter::encodeRgba(std::string& err)
     return d->encodeCurrent(err);
 }
 
-bool FlattenWriter::addEquirectFrame(const uint8_t* eqRgba, int eqW, int eqH, const view::Pose* pose,
-                                     const float stab[9], const color::Grade* colorGrade,
-                                     std::string& err)
+bool FlattenWriter::addEquirectFrame(const uint8_t *eqRgba, int eqW, int eqH,
+                                     const view::Pose *pose, const float stab[9],
+                                     const color::Grade *colorGrade, std::string &err)
 {
     if (!d->opened) {
         err = "FlattenWriter::addEquirectFrame before open()";
@@ -862,10 +860,10 @@ bool FlattenWriter::addEquirectFrame(const uint8_t* eqRgba, int eqW, int eqH, co
     return encodeFrame(eqRgba, eqW, eqH, view, err);
 }
 
-bool FlattenWriter::addEquirectPanes(const uint8_t* eqRgba, int eqW, int eqH,
-                                     const std::vector<PaneView>& panes, uint32_t fillRgba,
-                                     const float stab[9], const color::Grade* colorGrade,
-                                     std::string& err)
+bool FlattenWriter::addEquirectPanes(const uint8_t *eqRgba, int eqW, int eqH,
+                                     const std::vector<PaneView> &panes, uint32_t fillRgba,
+                                     const float stab[9], const color::Grade *colorGrade,
+                                     std::string &err)
 {
     if (!d->opened) {
         err = "FlattenWriter::addEquirectPanes before open()";
@@ -881,27 +879,27 @@ bool FlattenWriter::addEquirectPanes(const uint8_t* eqRgba, int eqW, int eqH,
     return encodeRgba(err);
 }
 
-bool FlattenWriter::addNv12Frame(const uint8_t* nv12, int w, int h, std::string& err)
+bool FlattenWriter::addNv12Frame(const uint8_t *nv12, int w, int h, std::string &err)
 {
     if (!d->checkAdd("addNv12Frame", w, h, err))
         return false;
 
-    AVFrame* f = d->enc.frame;
+    AVFrame *f = d->enc.frame;
     if (!d->writableFrame(f, err))
         return false;
-    const uint8_t* srcY = nv12;
-    const uint8_t* srcUV = nv12 + static_cast<size_t>(w) * h;
+    const uint8_t *srcY = nv12;
+    const uint8_t *srcUV = nv12 + static_cast<size_t>(w) * h;
     // Rows of w bytes: h luma, h/2 interleaved chroma. Into a 10-bit file
     // each byte is widened exactly (code x4): the content stays 8-bit.
-    const auto copyPlane = [&](uint8_t* dst, int stride, const uint8_t* src, int rows) {
+    const auto copyPlane = [&](uint8_t *dst, int stride, const uint8_t *src, int rows) {
         for (int y = 0; y < rows; ++y) {
-            const uint8_t* s = src + static_cast<size_t>(y) * w;
-            uint8_t* row = dst + static_cast<ptrdiff_t>(y) * stride;
+            const uint8_t *s = src + static_cast<size_t>(y) * w;
+            uint8_t *row = dst + static_cast<ptrdiff_t>(y) * stride;
             if (!d->enc.tenBit) {
                 std::memcpy(row, s, w);
                 continue;
             }
-            auto* r16 = reinterpret_cast<uint16_t*>(row);
+            auto *r16 = reinterpret_cast<uint16_t *>(row);
             for (int x = 0; x < w; ++x)
                 r16[x] = static_cast<uint16_t>(s[x] << 8);
         }
@@ -911,7 +909,7 @@ bool FlattenWriter::addNv12Frame(const uint8_t* nv12, int w, int h, std::string&
     return d->encodeCurrent(err);
 }
 
-bool FlattenWriter::addP010Frame(const uint8_t* p010, int w, int h, std::string& err)
+bool FlattenWriter::addP010Frame(const uint8_t *p010, int w, int h, std::string &err)
 {
     if (!d->checkAdd("addP010Frame", w, h, err))
         return false;
@@ -919,11 +917,11 @@ bool FlattenWriter::addP010Frame(const uint8_t* p010, int w, int h, std::string&
         err = "addP010Frame into an 8-bit encoder (FlattenWriter::tenBit() is false)";
         return false;
     }
-    AVFrame* f = d->enc.frame;
+    AVFrame *f = d->enc.frame;
     if (!d->writableFrame(f, err))
         return false;
     const size_t rowBytes = static_cast<size_t>(w) * 2;
-    const uint8_t* srcUV = p010 + rowBytes * h;
+    const uint8_t *srcUV = p010 + rowBytes * h;
     for (int y = 0; y < h; ++y)
         std::memcpy(f->data[0] + static_cast<ptrdiff_t>(y) * f->linesize[0], p010 + rowBytes * y,
                     rowBytes);
@@ -935,11 +933,11 @@ bool FlattenWriter::addP010Frame(const uint8_t* p010, int w, int h, std::string&
 
 bool FlattenWriter::tenBit() const { return d->enc.tenBit; }
 
-const std::string& FlattenWriter::tenBitFallback() const { return d->tenBitWhy; }
+const std::string &FlattenWriter::tenBitFallback() const { return d->tenBitWhy; }
 
 bool FlattenWriter::encoderFailed() const { return d->enc.encoderFailed; }
 
-bool FlattenWriter::addAudio(const float* interleaved, int64_t frames, std::string& err)
+bool FlattenWriter::addAudio(const float *interleaved, int64_t frames, std::string &err)
 {
     if (!d->opened || !d->enc.actx) {
         err = "FlattenWriter::addAudio without an open audio stream";
@@ -962,7 +960,7 @@ int64_t FlattenWriter::audioFramesWritten() const { return d->audioFed; }
 
 void FlattenWriter::setFrameHook(FrameHook hook) { d->hook = std::move(hook); }
 
-int64_t FlattenWriter::finish(std::string& err)
+int64_t FlattenWriter::finish(std::string &err)
 {
     if (!d->opened) {
         err = "FlattenWriter::finish before open()";

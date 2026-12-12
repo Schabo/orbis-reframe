@@ -39,9 +39,11 @@ qint64 tickIntervalMs(qint64 totalMs, int usableW)
         return 1000;
     const int wantTicks = std::clamp(usableW / 90, 3, 10);
     const double raw = double(totalMs) / wantTicks;
+    // clang-format off: laid out by hand
     static const qint64 steps[] = {100,    200,    500,    1000,   2000,   5000,
                                    10000,  15000,  30000,  60000,  120000, 300000,
                                    600000, 900000, 1800000, 3600000};
+    // clang-format on
     for (qint64 s : steps)
         if (double(s) >= raw)
             return s;
@@ -119,7 +121,8 @@ void TimelineWidget::drawWaveform(QPainter &p, const QRect &rc, const Peaks &pea
         const double s0 = trimInMs + std::max(0.0, l0) * speed; // source ms
         const double s1 = trimInMs + std::min<double>(spanMs, l1) * speed;
         qint64 i0 = static_cast<qint64>(std::floor(s0 * kPeaksPerSec / 1000.0));
-        const qint64 i1 = std::max(i0 + 1, static_cast<qint64>(std::ceil(s1 * kPeaksPerSec / 1000.0)));
+        const qint64 i1 =
+            std::max(i0 + 1, static_cast<qint64>(std::ceil(s1 * kPeaksPerSec / 1000.0)));
         float peak = 0.0f;
         for (i0 = std::max<qint64>(i0, 0); i0 < std::min(i1, n); ++i0)
             peak = std::max(peak, (*peaks)[size_t(i0)]);
@@ -159,8 +162,8 @@ void TimelineWidget::paintEvent(QPaintEvent *)
     if (m_extentMs > 0) {
         const qint64 span = visibleSpanMs();
         const qint64 step = tickIntervalMs(span, usableW);
-        for (qint64 t = m_viewStartMs / step * step; t <= std::min(m_extentMs, m_viewStartMs + span);
-             t += step) {
+        for (qint64 t = m_viewStartMs / step * step;
+             t <= std::min(m_extentMs, m_viewStartMs + span); t += step) {
             const int x = xForTimelineMs(t);
             p.drawLine(x, kRulerH - 4, x, kRulerH);
             const QString label = formatTime(t, step < 1000);
@@ -227,8 +230,7 @@ void TimelineWidget::paintEvent(QPaintEvent *)
         // then that one alone is highlighted. A selection of several
         // highlights every clip in it, the active one with a thicker border.
         const bool active = r.clip.id == m_activeClipId && m_selectedAudioId <= 0;
-        const bool selected =
-            m_selectedMainIds.contains(r.clip.id) || (active && !clipsSelected);
+        const bool selected = m_selectedMainIds.contains(r.clip.id) || (active && !clipsSelected);
 
         // Provisional geometry while an edge of this row is being dragged. In
         // a gapless timeline the clip's left edge stays anchored; both trims
@@ -247,8 +249,8 @@ void TimelineWidget::paintEvent(QPaintEvent *)
         // A part of its recording that isn't there, inside the border.
         if (!r.clip.missing && m_drag != Drag::TrimIn && m_drag != Drag::TrimOut)
             for (const Clip::Gap &g : r.clip.gaps) {
-                const int x0 = std::max(rc.left() + 1,
-                                        xForTimelineMs(r.startMs + r.clip.localMs(g.fromMs)));
+                const int x0 =
+                    std::max(rc.left() + 1, xForTimelineMs(r.startMs + r.clip.localMs(g.fromMs)));
                 const int x1 =
                     std::min(rc.right(), xForTimelineMs(r.startMs + r.clip.localMs(g.toMs)));
                 if (x1 > x0)
@@ -348,8 +350,8 @@ void TimelineWidget::paintEvent(QPaintEvent *)
     p.setRenderHint(QPainter::Antialiasing, false);
 
     // Audio clips.
-    const bool audioDrag = m_drag == Drag::AudioMove || m_drag == Drag::AudioTrimIn ||
-                           m_drag == Drag::AudioTrimOut;
+    const bool audioDrag =
+        m_drag == Drag::AudioMove || m_drag == Drag::AudioTrimIn || m_drag == Drag::AudioTrimOut;
     const QIcon linkIcon = theme::icon(QStringLiteral("link"));
     auto drawAudio = [&](int trackIndex, int clipIndex, const TrackClipView &c, bool ghost) {
         const QRect rc = trackClipRect(trackIndex, c);
@@ -360,8 +362,7 @@ void TimelineWidget::paintEvent(QPaintEvent *)
         if (ghost)
             fill.setAlpha(170);
         p.setBrush(fill);
-        p.setPen(QPen(sel ? tc.accent : tc.menuBar,
-                      sel ? 2 : 1));
+        p.setPen(QPen(sel ? tc.accent : tc.menuBar, sel ? 2 : 1));
         p.drawRect(rc.adjusted(0, 0, -1, -1));
         drawWaveform(p, rc.adjusted(0, 1, 0, -1), c.peaks, c.startMs, c.trimInMs, c.speed,
                      c.muted ? 0.0 : c.gain, c.fadeInMs, c.fadeOutMs, c.spanMs(),
@@ -370,9 +371,11 @@ void TimelineWidget::paintEvent(QPaintEvent *)
         p.setRenderHint(QPainter::Antialiasing, true);
         p.setPen(QPen(withAlpha(tc.waveform, 150), 1));
         if (c.fadeInMs > 0)
-            p.drawLine(rc.left(), rc.bottom(), xForTimelineMs(c.startMs + c.fadeInMs), rc.top() + 1);
+            p.drawLine(rc.left(), rc.bottom(), xForTimelineMs(c.startMs + c.fadeInMs),
+                       rc.top() + 1);
         if (c.fadeOutMs > 0)
-            p.drawLine(xForTimelineMs(c.endMs() - c.fadeOutMs), rc.top() + 1, rc.right(), rc.bottom());
+            p.drawLine(xForTimelineMs(c.endMs() - c.fadeOutMs), rc.top() + 1, rc.right(),
+                       rc.bottom());
         p.setRenderHint(QPainter::Antialiasing, false);
         // An overlay clip's key lane, as a video clip's.
         const bool overlay = m_tracks[trackIndex].video;
@@ -435,9 +438,8 @@ void TimelineWidget::paintEvent(QPaintEvent *)
 
     // Reorder insertion caret.
     if (m_drag == Drag::Reorder && m_dragMoved && m_reorderTarget >= 0 && !m_rows.isEmpty()) {
-        const int x = m_reorderTarget < m_rows.size()
-                          ? m_rows[m_reorderTarget].rect.left()
-                          : m_rows.last().rect.right();
+        const int x = m_reorderTarget < m_rows.size() ? m_rows[m_reorderTarget].rect.left()
+                                                      : m_rows.last().rect.right();
         p.setPen(QPen(tc.accent, 2));
         p.drawLine(x, mainTop(), x, mainTop() + kMainH);
     }
@@ -468,8 +470,8 @@ void TimelineWidget::paintEvent(QPaintEvent *)
 
     // The rectangle being drawn.
     if (m_drag == Drag::RubberBand && m_dragMoved) {
-        const QRect band = rubberBandRect().intersected(
-            QRect(cLeft, kRulerH, usableW, rowsBottom - kRulerH));
+        const QRect band =
+            rubberBandRect().intersected(QRect(cLeft, kRulerH, usableW, rowsBottom - kRulerH));
         if (!band.isEmpty()) {
             QColor fill = tc.accent;
             fill.setAlpha(35);
@@ -544,8 +546,7 @@ void TimelineWidget::paintEvent(QPaintEvent *)
         const int top = trackTop(i);
         const bool dragged = m_drag == Drag::TrackMove && m_dragMoved && i == m_dragTrackIndex;
         const int rowH = trackH(i);
-        p.fillRect(QRect(0, top, kHeaderW, rowH),
-                   dragged ? tc.accentSoft : headerBg);
+        p.fillRect(QRect(0, top, kHeaderW, rowH), dragged ? tc.accentSoft : headerBg);
         const QRect mb = muteBox(top, rowH);
         // A video's own sound is indented under it: the main track's mics,
         // an overlay track's audio track.
@@ -565,18 +566,18 @@ void TimelineWidget::paintEvent(QPaintEvent *)
             nameRight = lb.left() - 2;
         }
         p.setPen(tc.text);
-        p.drawText(QRect(indent, top, nameRight - indent, rowH),
-                   Qt::AlignVCenter | Qt::AlignLeft,
+        p.drawText(QRect(indent, top, nameRight - indent, rowH), Qt::AlignVCenter | Qt::AlignLeft,
                    fm.elidedText(t.name, Qt::ElideRight, nameRight - indent));
         drawMuteBox(mb, t.muted, t.video ? QStringLiteral("H") : QStringLiteral("M"));
     }
     // Where a dragged track header would land.
-    if (m_drag == Drag::TrackMove && m_dragMoved && m_trackGap >= 0 &&
-        m_dragTrackIndex >= 0 && m_dragTrackIndex < m_tracks.size()) {
+    if (m_drag == Drag::TrackMove && m_dragMoved && m_trackGap >= 0 && m_dragTrackIndex >= 0 &&
+        m_dragTrackIndex < m_tracks.size()) {
         int first = 0, end = 0;
         groupSpan(m_dragTrackIndex, &first, &end);
-        const int y = m_trackGap >= end ? trackTop(end - 1) + trackH(end - 1) + kRowGap / 2 // the group's end
-                                        : trackTop(m_trackGap) - kRowGap / 2 - 1;
+        const int y = m_trackGap >= end
+                          ? trackTop(end - 1) + trackH(end - 1) + kRowGap / 2 // the group's end
+                          : trackTop(m_trackGap) - kRowGap / 2 - 1;
         p.setPen(QPen(tc.accent, 2));
         p.drawLine(0, y, width(), y);
     }

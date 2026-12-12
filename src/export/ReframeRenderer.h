@@ -22,7 +22,7 @@ namespace exportpipe {
 
 struct ReframeView {
     view::Pose pose;
-    float aspect = 1.0f;  // output width / height
+    float aspect = 1.0f; // output width / height
     // Gyro de-rotation (row-major 3x3) in the sphere frame, applied to the
     // world ray after the pose -- same as equirect.frag's pc.stab.
     float stab[9] = {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f};
@@ -42,9 +42,8 @@ struct ReframeView {
 // room for outW*outH*4 bytes. The equirect seam wraps horizontally (U repeat);
 // the poles clamp vertically (V clamp-to-edge) -- matching the sampler in
 // src/render/EquirectViewportWindow.cpp.
-void RenderRectilinear(const uint8_t* eqRgba, int eqW, int eqH,
-                       uint8_t* outRgba, int outW, int outH,
-                       const ReframeView& view);
+void RenderRectilinear(const uint8_t *eqRgba, int eqW, int eqH, uint8_t *outRgba, int outW,
+                       int outH, const ReframeView &view);
 
 // Split screen: one pane of the picture, its rectangle in the output frame
 // and its pose.
@@ -57,18 +56,18 @@ struct PaneView {
 // of the outW x outH frame, with its own pose and its rectangle's aspect
 // (view's pose and aspect are ignored; its stab and grade go for all), the
 // rest of the frame `fillRgba` (R in the low byte).
-void RenderRectilinearPanes(const uint8_t* eqRgba, int eqW, int eqH, uint8_t* outRgba, int outW,
-                            int outH, const std::vector<PaneView>& panes, uint32_t fillRgba,
-                            const ReframeView& view);
+void RenderRectilinearPanes(const uint8_t *eqRgba, int eqW, int eqH, uint8_t *outRgba, int outW,
+                            int outH, const std::vector<PaneView> &panes, uint32_t fillRgba,
+                            const ReframeView &view);
 
 // Apply a colour grade (as ReframeView::colorGrade) to `pixels` interleaved
 // 8-bit RGBA pixels in place -- the same formula RenderRectilinear grades
 // with. A neutral grade is a no-op. Without its effects: they need to know
 // where the picture is.
-void GradeRgba(uint8_t* rgba, size_t pixels, const color::Grade& grade);
+void GradeRgba(uint8_t *rgba, size_t pixels, const color::Grade &grade);
 // The same, effects too, for a w x h picture that covers `rect` (x, y,
 // width, height) of a frameW x frameH output frame: a flat clip's picture.
-void GradeRgba(uint8_t* rgba, int w, int h, const color::Grade& grade, const float rect[4],
+void GradeRgba(uint8_t *rgba, int w, int h, const color::Grade &grade, const float rect[4],
                int frameW, int frameH);
 
 } // namespace exportpipe

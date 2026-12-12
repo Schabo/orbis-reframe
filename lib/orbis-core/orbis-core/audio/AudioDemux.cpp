@@ -33,9 +33,9 @@ void AudioDemux::close()
     m_flushSent = false;
 }
 
-int AudioDemux::countAudioStreams(const std::string& path)
+int AudioDemux::countAudioStreams(const std::string &path)
 {
-    AVFormatContext* fmt = nullptr;
+    AVFormatContext *fmt = nullptr;
     if (avformat_open_input(&fmt, path.c_str(), nullptr, nullptr) < 0)
         return 0;
     int n = 0;
@@ -47,8 +47,8 @@ int AudioDemux::countAudioStreams(const std::string& path)
     return n;
 }
 
-bool AudioDemux::open(const std::string& path, int outSampleRate, int outChannels,
-                          std::string& err, int track)
+bool AudioDemux::open(const std::string &path, int outSampleRate, int outChannels, std::string &err,
+                      int track)
 {
     close();
     m_outRate = outSampleRate;
@@ -73,7 +73,7 @@ bool AudioDemux::open(const std::string& path, int outSampleRate, int outChannel
     int flagged = -1;
     int ordinal = 0;
     for (unsigned i = 0; i < m_fmt->nb_streams; ++i) {
-        AVStream* st = m_fmt->streams[i];
+        AVStream *st = m_fmt->streams[i];
         if (st->codecpar->codec_type != AVMEDIA_TYPE_AUDIO)
             continue;
         if (fallback < 0)
@@ -99,7 +99,7 @@ bool AudioDemux::open(const std::string& path, int outSampleRate, int outChannel
         if (static_cast<int>(i) != m_streamIndex)
             m_fmt->streams[i]->discard = AVDISCARD_ALL;
 
-    AVStream* st = m_fmt->streams[m_streamIndex];
+    AVStream *st = m_fmt->streams[m_streamIndex];
     if (st->duration != AV_NOPTS_VALUE)
         m_durationMs = static_cast<int64_t>(st->duration * av_q2d(st->time_base) * 1000.0);
     else if (m_fmt->duration != AV_NOPTS_VALUE)
@@ -120,14 +120,14 @@ bool AudioDemux::open(const std::string& path, int outSampleRate, int outChannel
     return true;
 }
 
-bool AudioDemux::openDecoder(std::string& err)
+bool AudioDemux::openDecoder(std::string &err)
 {
     if (m_swr)
         swr_free(&m_swr);
     if (m_dec)
         avcodec_free_context(&m_dec);
-    const AVStream* st = m_fmt->streams[m_streamIndex];
-    const AVCodec* codec = avcodec_find_decoder(st->codecpar->codec_id);
+    const AVStream *st = m_fmt->streams[m_streamIndex];
+    const AVCodec *codec = avcodec_find_decoder(st->codecpar->codec_id);
     if (!codec) {
         err = "no decoder for audio stream " + std::to_string(m_streamIndex);
         return false;
@@ -161,7 +161,7 @@ bool AudioDemux::openDecoder(std::string& err)
     return true;
 }
 
-bool AudioDemux::seekTo(int64_t timestampMs, std::string& err)
+bool AudioDemux::seekTo(int64_t timestampMs, std::string &err)
 {
     if (!m_dec) {
         err = "seekTo before open";
@@ -173,7 +173,7 @@ bool AudioDemux::seekTo(int64_t timestampMs, std::string& err)
     // wrong, so a few frames are decoded and discarded (readNext) first.
     constexpr int64_t kSeekPrerollMs = 100;
     const int64_t prerollMs = std::max<int64_t>(timestampMs - kSeekPrerollMs, 0);
-    const AVStream* st = m_fmt->streams[m_streamIndex];
+    const AVStream *st = m_fmt->streams[m_streamIndex];
     const int64_t ts = av_rescale_q(prerollMs, AVRational{1, 1000}, st->time_base);
     if (av_seek_frame(m_fmt, m_streamIndex, ts, AVSEEK_FLAG_BACKWARD) < 0) {
         err = "av_seek_frame failed at " + std::to_string(timestampMs) + " ms";
@@ -195,8 +195,7 @@ bool AudioDemux::seekTo(int64_t timestampMs, std::string& err)
     return true;
 }
 
-bool AudioDemux::readNext(std::vector<float>& out, int64_t* ptsMs, std::string& err,
-                              double* ptsSec)
+bool AudioDemux::readNext(std::vector<float> &out, int64_t *ptsMs, std::string &err, double *ptsSec)
 {
     if (!m_dec) {
         err = "readNext before open";
@@ -234,8 +233,8 @@ bool AudioDemux::readNext(std::vector<float>& out, int64_t* ptsMs, std::string& 
 
         const AVRational tb = m_fmt->streams[m_streamIndex]->time_base;
         const int64_t pts = (m_frame->best_effort_timestamp != AV_NOPTS_VALUE)
-                                 ? m_frame->best_effort_timestamp
-                                 : m_frame->pts;
+                                ? m_frame->best_effort_timestamp
+                                : m_frame->pts;
         const double sec = (pts == AV_NOPTS_VALUE) ? 0.0 : pts * av_q2d(tb);
         const int inRate = m_frame->sample_rate > 0 ? m_frame->sample_rate : m_dec->sample_rate;
         const double endSec = sec + (inRate > 0 ? double(m_frame->nb_samples) / inRate : 0.0);
@@ -247,7 +246,7 @@ bool AudioDemux::readNext(std::vector<float>& out, int64_t* ptsMs, std::string& 
 
         const int cap = std::max(swr_get_out_samples(m_swr, m_frame->nb_samples), 0);
         out.assign(static_cast<size_t>(cap) * m_outChannels, 0.0f);
-        uint8_t* outPtr = reinterpret_cast<uint8_t*>(out.data());
+        uint8_t *outPtr = reinterpret_cast<uint8_t *>(out.data());
         const int produced =
             swr_convert(m_swr, &outPtr, cap, m_frame->extended_data, m_frame->nb_samples);
         av_frame_unref(m_frame);

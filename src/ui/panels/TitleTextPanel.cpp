@@ -64,7 +64,8 @@ QFont previewFont(const QString &family, const QFont &base)
 
 } // namespace
 
-TitleTextPanel::TitleTextPanel(QWidget *parent) : SettingsPanel(tr("Text"), parent)
+TitleTextPanel::TitleTextPanel(QWidget *parent)
+    : SettingsPanel(tr("Text"), parent)
 {
     m_text = new QPlainTextEdit(this);
     m_text->setObjectName(QStringLiteral("titleText"));
@@ -261,9 +262,9 @@ void TitleTextPanel::setTitle(const title::Style &s, const QString &clockNote)
 {
     m_updating = true;
     m_style = s;
-    for (QWidget *w : {static_cast<QWidget *>(m_text), static_cast<QWidget *>(m_insert),
-                       static_cast<QWidget *>(m_font), m_styleRow,
-                       static_cast<QWidget *>(m_color), m_alignRow})
+    for (QWidget *w :
+         {static_cast<QWidget *>(m_text), static_cast<QWidget *>(m_insert),
+          static_cast<QWidget *>(m_font), m_styleRow, static_cast<QWidget *>(m_color), m_alignRow})
         w->setEnabled(true);
     m_clockNote->setText(clockNote);
     m_clockNote->setVisible(!clockNote.isEmpty());
@@ -292,9 +293,9 @@ void TitleTextPanel::setNoTitle(const QString &hint)
     m_updating = true;
     m_text->clear();
     panelfields::clearColor(m_color);
-    for (QWidget *w : {static_cast<QWidget *>(m_text), static_cast<QWidget *>(m_insert),
-                       static_cast<QWidget *>(m_font), m_styleRow,
-                       static_cast<QWidget *>(m_color), m_alignRow})
+    for (QWidget *w :
+         {static_cast<QWidget *>(m_text), static_cast<QWidget *>(m_insert),
+          static_cast<QWidget *>(m_font), m_styleRow, static_cast<QWidget *>(m_color), m_alignRow})
         w->setEnabled(false);
     m_clockNote->clear();
     m_clockNote->setVisible(false);

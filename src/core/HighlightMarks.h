@@ -28,12 +28,12 @@ QList<Mark> shown(const QList<qint64> &own, const QList<qint64> &hidden,
 // One of the user's at `ms`, clamped to [0, durationMs]. Refused within
 // `frameMs` of a shown mark; a hidden camera mark there is shown again
 // instead.
-bool add(QList<qint64> &own, QList<qint64> &hidden, qint64 ms, qint64 durationMs,
-         qint64 frameMs, const QList<qint64> &camera);
+bool add(QList<qint64> &own, QList<qint64> &hidden, qint64 ms, qint64 durationMs, qint64 frameMs,
+         const QList<qint64> &camera);
 // The shown mark nearest `ms`, within kRemoveSnapMs and [fromMs, toMs]: the
 // user's is deleted, a camera one hidden.
-bool removeNear(QList<qint64> &own, QList<qint64> &hidden, qint64 ms, qint64 fromMs,
-                qint64 toMs, const QList<qint64> &camera);
+bool removeNear(QList<qint64> &own, QList<qint64> &hidden, qint64 ms, qint64 fromMs, qint64 toMs,
+                const QList<qint64> &camera);
 // Hide or show the camera's mark at `ms`.
 bool setHidden(QList<qint64> &hidden, qint64 ms, bool hide);
 // `a` with `b`'s marks added, sorted, each once.

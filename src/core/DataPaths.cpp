@@ -16,7 +16,7 @@ std::string installedDataDir()
     return (exe.parent_path().parent_path() / "share" / "orbis-reframe").string();
 }
 
-std::string modelDir(const std::string& name)
+std::string modelDir(const std::string &name)
 {
     std::error_code ec;
     const std::string data = installedDataDir();
@@ -31,7 +31,7 @@ std::string modelDir(const std::string& name)
     return installed.string();
 }
 
-bool modelFileUsable(const std::string& path)
+bool modelFileUsable(const std::string &path)
 {
     std::error_code ec;
     if (!fs::is_regular_file(path, ec))

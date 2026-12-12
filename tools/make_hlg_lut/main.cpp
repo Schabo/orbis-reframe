@@ -56,15 +56,14 @@ double hlgToScene(double v)
 }
 
 // Steps 1-3: an HLG signal to BT.709 display light, 1 = the HDR reference white.
-Rgb hdrDisplay709(const Rgb& hlg)
+Rgb hdrDisplay709(const Rgb &hlg)
 {
     const Rgb e = {hlgToScene(hlg[0]), hlgToScene(hlg[1]), hlgToScene(hlg[2])};
     const double ys = 0.2627 * e[0] + 0.6780 * e[1] + 0.0593 * e[2];
     const double k = ys > 0.0 ? kPeakNits * std::pow(ys, kSystemGamma - 1.0) / kRefWhiteNits : 0.0;
     const Rgb d = {k * e[0], k * e[1], k * e[2]};
-    static constexpr double m[3][3] = {{1.6605, -0.5876, -0.0728},
-                                       {-0.1246, 1.1329, -0.0083},
-                                       {-0.0182, -0.1006, 1.1187}};
+    static constexpr double m[3][3] = {
+        {1.6605, -0.5876, -0.0728}, {-0.1246, 1.1329, -0.0083}, {-0.0182, -0.1006, 1.1187}};
     Rgb out;
     for (int i = 0; i < 3; ++i)
         out[i] = std::max(0.0, m[i][0] * d[0] + m[i][1] * d[1] + m[i][2] * d[2]);
@@ -103,21 +102,21 @@ Curve fitCurve(double maxChannel)
     return c;
 }
 
-Rgb toRec709(const Rgb& hlg, const Curve& c)
+Rgb toRec709(const Rgb &hlg, const Curve &c)
 {
     Rgb d = hdrDisplay709(hlg);
     const double m = std::max({d[0], d[1], d[2]});
     if (m > 0.0) {
         const double g = rollOff(c.scale * m, c.top) / m;
-        for (double& v : d)
+        for (double &v : d)
             v *= g;
     }
-    for (double& v : d)
+    for (double &v : d)
         v = std::pow(std::clamp(v, 0.0, 1.0), 1.0 / 2.4);
     return d;
 }
 
-std::string cube(int n, Curve& curve)
+std::string cube(int n, Curve &curve)
 {
     double maxChannel = 0.0;
     for (int b = 0; b < n; ++b)
@@ -146,9 +145,12 @@ std::string cube(int n, Curve& curve)
     return s.str();
 }
 
-void report(const Curve& c)
+void report(const Curve &c)
 {
-    struct Point { const char* name; double hlg; };
+    struct Point {
+        const char *name;
+        double hlg;
+    };
     for (const Point p : {Point{"black", 0.0}, Point{"18 % grey card (HLG 38 %)", 0.38},
                           Point{"reference white (HLG 75 %)", 0.75}, Point{"HLG 90 %", 0.9},
                           Point{"HLG peak", 1.0}})
@@ -164,11 +166,11 @@ int usage()
 
 } // namespace
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
     int n = 33;
     bool check = false;
-    const char* path = nullptr;
+    const char *path = nullptr;
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--size") && i + 1 < argc)
             n = std::atoi(argv[++i]);

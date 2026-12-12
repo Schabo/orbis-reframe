@@ -57,6 +57,6 @@ struct ClipProbe {
 };
 
 // Probes the clip `clip_path` is, or is part of.
-bool ProbeClip(const std::string& clip_path, ClipProbe& out, std::string& err);
+bool ProbeClip(const std::string &clip_path, ClipProbe &out, std::string &err);
 
 } // namespace stitch

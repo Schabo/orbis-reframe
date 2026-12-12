@@ -40,8 +40,8 @@ QStringList backupAudioFiles(const QStringList &files)
     QStringList backups;
     for (const QString &file : files) {
         const QFileInfo info(file);
-        const QString candidate = info.absoluteDir().filePath(
-            info.completeBaseName() + QStringLiteral("_backup.wav"));
+        const QString candidate =
+            info.absoluteDir().filePath(info.completeBaseName() + QStringLiteral("_backup.wav"));
         if (QFileInfo::exists(candidate) && media::isBackupAudio(candidate))
             addOnce(backups, candidate);
     }

@@ -10,23 +10,25 @@
 #include <string>
 #include <utility>
 
-#include <FlatVideoReader.h> // exportpipe::FlatVideoReader::probe
-#include <orbis-core/audio/AudioDemux.h>  // orbiscore::AudioDemux
+#include <FlatVideoReader.h>             // exportpipe::FlatVideoReader::probe
+#include <orbis-core/audio/AudioDemux.h> // orbiscore::AudioDemux
 
 #include "../core/MediaPool.h"
 #include "../core/Project.h"
 #include "../core/Timeline.h"
 
-TrackFiles::TrackFiles(Project *project, std::function<void(int)> addOverlaySound,
-                       QWidget *window)
-    : m_project(project), m_addOverlaySound(std::move(addOverlaySound)), m_window(window)
+TrackFiles::TrackFiles(Project *project, std::function<void(int)> addOverlaySound, QWidget *window)
+    : m_project(project)
+    , m_addOverlaySound(std::move(addOverlaySound))
+    , m_window(window)
 {
 }
 
 std::optional<int> TrackFiles::pickAudio(int trackId, qint64 atMs)
 {
     if (m_project->timeline()->count() == 0)
-        return std::nullopt; // the main track sets the timeline's length: nothing to lay audio under
+        return std::nullopt; // the main track sets the timeline's length: nothing to lay audio
+                             // under
     const QStringList paths = QFileDialog::getOpenFileNames(
         m_window, tr("Add audio files"),
         m_lastAudioDir.isEmpty() ? QDir::homePath() : m_lastAudioDir,
@@ -52,7 +54,8 @@ std::optional<int> TrackFiles::addAudio(const QStringList &paths, int trackId, q
         std::string err;
         if (!probe.open(path.toStdString(), 48000, 2, err) || probe.durationMs() <= 0) {
             failed << QFileInfo(path).fileName() +
-                          (err.empty() ? QString() : QStringLiteral(": ") + QString::fromStdString(err));
+                          (err.empty() ? QString()
+                                       : QStringLiteral(": ") + QString::fromStdString(err));
             continue;
         }
         ok.append({path, probe.durationMs()});
@@ -87,7 +90,8 @@ std::optional<int> TrackFiles::addAudio(const QStringList &paths, int trackId, q
 std::optional<int> TrackFiles::pickVideo(int trackId, qint64 atMs)
 {
     if (m_project->timeline()->count() == 0)
-        return std::nullopt; // the main track sets the timeline's length: nothing to lay an overlay over
+        return std::nullopt; // the main track sets the timeline's length: nothing to lay an overlay
+                             // over
     const QStringList paths = QFileDialog::getOpenFileNames(
         m_window, tr("Add picture in picture"),
         m_lastVideoDir.isEmpty() ? QDir::homePath() : m_lastVideoDir,
@@ -116,7 +120,8 @@ std::optional<int> TrackFiles::addVideo(const QStringList &paths, int trackId, q
         std::string err;
         if (!exportpipe::FlatVideoReader::probe(path.toStdString(), p.info, err)) {
             failed << QFileInfo(path).fileName() +
-                          (err.empty() ? QString() : QStringLiteral(": ") + QString::fromStdString(err));
+                          (err.empty() ? QString()
+                                       : QStringLiteral(": ") + QString::fromStdString(err));
             continue;
         }
         ok.append(p);
@@ -133,7 +138,8 @@ std::optional<int> TrackFiles::addVideo(const QStringList &paths, int trackId, q
     // one. Several files go one after another.
     const Track *given = trackId > 0 ? timeline->trackById(trackId) : nullptr;
     if (!given || given->kind != Track::Kind::Video) {
-        trackId = timeline->freeTrackFor(atMs, atMs + total, true, [](const Track &) { return true; });
+        trackId =
+            timeline->freeTrackFor(atMs, atMs + total, true, [](const Track &) { return true; });
         if (!trackId)
             trackId = timeline->addTrack(Track::Kind::Video);
     }

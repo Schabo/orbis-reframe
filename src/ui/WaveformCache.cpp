@@ -56,7 +56,8 @@ void save(const QString &file, const orbiscore::AudioPeaks &p)
 
 } // namespace
 
-WaveformCache::WaveformCache(QObject *parent) : QObject(parent)
+WaveformCache::WaveformCache(QObject *parent)
+    : QObject(parent)
 {
     m_pool.setMaxThreadCount(2); // I/O-bound (an .insv's audio is spread through GBs of video)
 }

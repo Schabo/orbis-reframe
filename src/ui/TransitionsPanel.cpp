@@ -63,7 +63,8 @@ QIcon dipTile(const QSize &size, qreal dpr)
 
 } // namespace
 
-TransitionList::TransitionList(QWidget *parent) : DoubleClickToAddList(parent)
+TransitionList::TransitionList(QWidget *parent)
+    : DoubleClickToAddList(parent)
 {
     setObjectName(QStringLiteral("transitionList"));
     setViewMode(QListView::IconMode);
@@ -92,7 +93,8 @@ QMimeData *TransitionList::mimeData(const QList<QListWidgetItem *> &items) const
     return mime;
 }
 
-TransitionsPanel::TransitionsPanel(QWidget *parent) : QWidget(parent)
+TransitionsPanel::TransitionsPanel(QWidget *parent)
+    : QWidget(parent)
 {
     setObjectName(QStringLiteral("transitionsPanel"));
     setAttribute(Qt::WA_StyledBackground);
@@ -111,7 +113,8 @@ TransitionsPanel::TransitionsPanel(QWidget *parent) : QWidget(parent)
                              "next. Drag it onto a cut, or double-click to put it at the cut "
                              "nearest the playhead."));
     auto *dip = new QListWidgetItem(dipTile(tile, devicePixelRatioF()), tr("Dip to black"), m_list);
-    dip->setData(kTypeRole, QString::fromLatin1(Transition::typeName(Transition::Type::DipToBlack)));
+    dip->setData(kTypeRole,
+                 QString::fromLatin1(Transition::typeName(Transition::Type::DipToBlack)));
     dip->setToolTip(tr("The clip before the cut fades out to black, the one after fades in from "
                        "it, and their own sound with them. Drag it onto a cut, or double-click "
                        "to put it at the cut nearest the playhead."));

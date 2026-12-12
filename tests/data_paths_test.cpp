@@ -16,7 +16,7 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
+#define CHECK(cond)                                                                                \
     do {                                                                                           \
         if (!(cond)) {                                                                             \
             std::printf("FAIL  %s:%d  %s\n", __FILE__, __LINE__, #cond);                           \
@@ -26,7 +26,7 @@ int g_failures = 0;
 
 namespace fs = std::filesystem;
 
-void testModelFileUsable(const fs::path& dir)
+void testModelFileUsable(const fs::path &dir)
 {
     using core::paths::modelFileUsable;
 

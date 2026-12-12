@@ -64,8 +64,7 @@ void save(const core::GpuInfo *gpu)
 const core::GpuInfo *nextStartGpu(const core::GpuPreference *preference)
 {
     const core::GpuChoice &now = core::gpuChoice();
-    const core::GpuChoice next =
-        core::chooseGpu(now.gpus, preference, core::gpuOverrideVariable());
+    const core::GpuChoice next = core::chooseGpu(now.gpus, preference, core::gpuOverrideVariable());
     const int i = next.bestIndex();
     return i < 0 ? nullptr : &now.gpus[i];
 }

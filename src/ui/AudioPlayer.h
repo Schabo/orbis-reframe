@@ -147,8 +147,8 @@ private:
     qint64 m_seekTargetMs = 0;
     uint64_t m_seekGen = 0;
     std::deque<Chunk> m_queue;
-    Chunk m_current;             // the chunk pullFrames() is part-way through
-    size_t m_currentOffset = 0;  // frames (not floats) already consumed from m_current
+    Chunk m_current;            // the chunk pullFrames() is part-way through
+    size_t m_currentOffset = 0; // frames (not floats) already consumed from m_current
     // A pending drift splice (notePlaybackPosition -> pullFrames): frames to
     // skip (> 0) or pad with silence (< 0), applied once m_fadeOutFrames has
     // run out, followed by m_fadeInFrames of fade-in.
@@ -163,9 +163,9 @@ private:
     // Advances through an underrun (silence) too, so it stays a true clock.
     qint64 m_seekBaseTimelineMs = 0;
     double m_srcFramesPlayed = 0.0;
-    double m_outFramesPulled = 0.0; // output frames pulled since the output opened (cumulative)
-    qint64 m_lastVideoMs = 0;       // last notePlaybackPosition() -- where a hold parks
-    int64_t m_padFrames = 0;        // silence to output before reading on (a jump back)
+    double m_outFramesPulled = 0.0;    // output frames pulled since the output opened (cumulative)
+    qint64 m_lastVideoMs = 0;          // last notePlaybackPosition() -- where a hold parks
+    int64_t m_padFrames = 0;           // silence to output before reading on (a jump back)
     double m_jumpGuardOutFrames = 0.0; // ignore drift until the output has played this far
     std::thread m_decoder;
 

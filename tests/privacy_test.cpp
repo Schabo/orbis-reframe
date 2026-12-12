@@ -14,12 +14,12 @@ namespace {
 
 int g_failures = 0;
 
-#define CHECK(cond)                                                                                 \
-    do {                                                                                            \
-        if (!(cond)) {                                                                              \
+#define CHECK(cond)                                                                                \
+    do {                                                                                           \
+        if (!(cond)) {                                                                             \
             std::fprintf(stderr, "%s:%d: CHECK(%s) failed\n", __FILE__, __LINE__, #cond);          \
-            ++g_failures;                                                                           \
-        }                                                                                           \
+            ++g_failures;                                                                          \
+        }                                                                                          \
     } while (0)
 
 // A scan of [fromMs, toMs] at 30 fps; every frame has one region whose first
@@ -50,8 +50,8 @@ void testLookup()
     const privacy::PlateScan s = makeScan(1000, 2000, 1.0f);
     CHECK(s.frameAt(1000) && s.frameAt(1000)->tMs == 1000);
     CHECK(s.frameAt(1040) && s.frameAt(1040)->tMs == 1033); // nearest
-    CHECK(!s.frameAt(900));                                  // before the scan
-    CHECK(!s.frameAt(2100));                                 // after it
+    CHECK(!s.frameAt(900));                                 // before the scan
+    CHECK(!s.frameAt(2100));                                // after it
     std::vector<orbiscore::BlurQuad> q;
     s.quadsAt(1500, q);
     CHECK(q.size() == 1);
@@ -101,7 +101,8 @@ void testTiming()
     CHECK(privacy::timingStale(StitchTiming::Corrected, false));
     CHECK(privacy::timingStale(StitchTiming::Uncorrected, true));
     CHECK(!privacy::timingStale(StitchTiming::Uncorrected, false));
-    CHECK(!privacy::timingStale(StitchTiming::NoGyro, true) && !privacy::timingStale(StitchTiming::NoGyro, false));
+    CHECK(!privacy::timingStale(StitchTiming::NoGyro, true) &&
+          !privacy::timingStale(StitchTiming::NoGyro, false));
 
     privacy::PlateScan s = makeScan(1000, 2000, 1.0f); // Corrected by default
     privacy::PlateScan off = makeScan(2000, 3000, 2.0f);
@@ -119,7 +120,8 @@ void testTiming()
     mid.spans[0].timing = StitchTiming::NoGyro;
     s.merge(mid);
     CHECK(s.spans.size() == 3 && s.spans[0].timing == StitchTiming::Corrected &&
-          s.spans[1].timing == StitchTiming::NoGyro && s.spans[2].timing == StitchTiming::Uncorrected);
+          s.spans[1].timing == StitchTiming::NoGyro &&
+          s.spans[2].timing == StitchTiming::Uncorrected);
     CHECK(!s.staleOver(1600, 2400, true) && !s.staleOver(1600, 2400, false));
 }
 
@@ -155,9 +157,11 @@ privacy::PlateScan rigScan(int n, int rigId, int rigFrom, int rigTo, int carId, 
         privacy::ScanFrame f;
         f.tMs = std::llround(i * 1000.0 / 30.0);
         if (i >= rigFrom && i <= rigTo)
-            f.regions.push_back({quadAround(3.0 + 0.002 * (i % 3), -0.7), privacy::RegionKind::Tracked, rigId});
+            f.regions.push_back(
+                {quadAround(3.0 + 0.002 * (i % 3), -0.7), privacy::RegionKind::Tracked, rigId});
         if (i >= carFrom)
-            f.regions.push_back({quadAround(-0.5 + 0.01 * i, -0.1), privacy::RegionKind::Detected, carId});
+            f.regions.push_back(
+                {quadAround(-0.5 + 0.01 * i, -0.1), privacy::RegionKind::Detected, carId});
         s.frames.push_back(f);
     }
     s.spans.push_back({s.frames.front().tMs, s.frames.back().tMs});
@@ -226,11 +230,11 @@ void testRemoval()
     // A merge renumbers the newer scan's tracks past ours.
     privacy::PlateScan m = rigScan(90, 7, 10, 60, 8, 20);
     privacy::PlateScan later = rigScan(30, 0, 0, 29, 1, 40);
-    for (privacy::ScanFrame& f : later.frames)
+    for (privacy::ScanFrame &f : later.frames)
         f.tMs += 10000;
     later.spans = {{later.frames.front().tMs, later.frames.back().tMs}};
     m.merge(later);
-    const privacy::ScanFrame* lf = m.frameAt(10000 + 500);
+    const privacy::ScanFrame *lf = m.frameAt(10000 + 500);
     CHECK(lf && lf->regions.size() == 1 && lf->regions[0].track == 9);
 }
 
@@ -246,9 +250,10 @@ void testAdded()
         a.frames.push_back(f);
     }
     CHECK(privacy::addedFrameAt(a, 500, 30.0) && privacy::addedFrameAt(a, 500, 30.0)->tMs == 500);
-    CHECK(privacy::addedFrameAt(a, 510, 30.0) && privacy::addedFrameAt(a, 510, 30.0)->tMs == 500); // nearest
-    CHECK(!privacy::addedFrameAt(a, 300, 30.0)); // before it
-    CHECK(!privacy::addedFrameAt(a, 700, 30.0)); // after it
+    CHECK(privacy::addedFrameAt(a, 510, 30.0) &&
+          privacy::addedFrameAt(a, 510, 30.0)->tMs == 500); // nearest
+    CHECK(!privacy::addedFrameAt(a, 300, 30.0));            // before it
+    CHECK(!privacy::addedFrameAt(a, 700, 30.0));            // after it
     std::vector<orbiscore::BlurQuad> out;
     privacy::addedQuadsAt({a, a}, 400, 30.0, out);
     CHECK(out.size() == 2);
@@ -274,10 +279,12 @@ void testFile()
     CHECK(privacy::savePlateScan(s, path, err));
     privacy::PlateScan r;
     CHECK(privacy::loadPlateScan(path, r, err));
-    CHECK(r.spans.size() == 2 && r.spans[1].fromMs == s.spans[1].fromMs && r.spans[1].toMs == s.spans[1].toMs);
+    CHECK(r.spans.size() == 2 && r.spans[1].fromMs == s.spans[1].fromMs &&
+          r.spans[1].toMs == s.spans[1].toMs);
     CHECK(r.frames.size() == s.frames.size());
     CHECK(r.plates == 2 && r.model == "test.param" && r.fps == 30.0);
-    CHECK(r.frames[5].regions.size() == 1 && r.frames[5].regions[0].kind == privacy::RegionKind::Tracked);
+    CHECK(r.frames[5].regions.size() == 1 &&
+          r.frames[5].regions[0].kind == privacy::RegionKind::Tracked);
     CHECK(r.frames.back().regions[0].track == s.frames.back().regions[0].track &&
           r.frames.back().regions[0].track == 1); // the merged scan's, renumbered
     CHECK(r.frames[5].regions[0].quad.corner[0][0] == s.frames[5].regions[0].quad.corner[0][0]);
@@ -288,7 +295,7 @@ void testFile()
     // A v2 cache (no timing per span; scanned with the correction) still
     // reads: one span, no frames.
     {
-        FILE* v2 = std::fopen(path.c_str(), "wb");
+        FILE *v2 = std::fopen(path.c_str(), "wb");
         const char magic[8] = {'O', 'R', 'P', 'L', 'A', 'T', 'E', 'S'};
         const uint32_t version = 2, nSpans = 1, modelLen = 0;
         const double fps = 30.0;
@@ -313,7 +320,7 @@ void testFile()
 
     CHECK(!privacy::loadPlateScan("does-not-exist.scan", r, err));
     // A file that isn't a scan.
-    FILE* f = std::fopen(path.c_str(), "wb");
+    FILE *f = std::fopen(path.c_str(), "wb");
     std::fputs("not a scan", f);
     std::fclose(f);
     CHECK(!privacy::loadPlateScan(path, r, err));

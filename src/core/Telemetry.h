@@ -49,7 +49,7 @@ private:
         double timeMs = 0.0;
         std::array<double, kChannels> value{};
         std::array<double, kChannels> slope{}; // per ms
-        bool segmentEnd = false; // the next point is past a gap
+        bool segmentEnd = false;               // the next point is past a gap
         bool hasHeading = true;
     };
 

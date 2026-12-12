@@ -20,10 +20,7 @@ void setError(std::string *error, const std::string &text)
         *error = text;
 }
 
-bool isSpace(char c)
-{
-    return c == ' ' || c == '\t' || c == '\r';
-}
+bool isSpace(char c) { return c == ' ' || c == '\t' || c == '\r'; }
 
 // Up to `n` floats from `s`; how many were read, and whether anything but
 // space followed them. from_chars, not strtof: strtof follows the host's
@@ -69,10 +66,14 @@ void Lut3D::apply(const float in[3], float out[3]) const
         return rgb[((size_t(b) * n + g) * n + r) * 3 + c];
     };
     for (int c = 0; c < 3; ++c) {
-        const float c00 = at(i0[0], i0[1], i0[2], c) * (1 - f[0]) + at(i1[0], i0[1], i0[2], c) * f[0];
-        const float c10 = at(i0[0], i1[1], i0[2], c) * (1 - f[0]) + at(i1[0], i1[1], i0[2], c) * f[0];
-        const float c01 = at(i0[0], i0[1], i1[2], c) * (1 - f[0]) + at(i1[0], i0[1], i1[2], c) * f[0];
-        const float c11 = at(i0[0], i1[1], i1[2], c) * (1 - f[0]) + at(i1[0], i1[1], i1[2], c) * f[0];
+        const float c00 =
+            at(i0[0], i0[1], i0[2], c) * (1 - f[0]) + at(i1[0], i0[1], i0[2], c) * f[0];
+        const float c10 =
+            at(i0[0], i1[1], i0[2], c) * (1 - f[0]) + at(i1[0], i1[1], i0[2], c) * f[0];
+        const float c01 =
+            at(i0[0], i0[1], i1[2], c) * (1 - f[0]) + at(i1[0], i0[1], i1[2], c) * f[0];
+        const float c11 =
+            at(i0[0], i1[1], i1[2], c) * (1 - f[0]) + at(i1[0], i1[1], i1[2], c) * f[0];
         const float c0 = c00 * (1 - f[1]) + c10 * f[1];
         const float c1 = c01 * (1 - f[1]) + c11 * f[1];
         out[c] = c0 * (1 - f[2]) + c1 * f[2];
@@ -127,7 +128,8 @@ std::shared_ptr<const Lut3D> parseCube(const std::string &text, std::string *err
         if (key == "TITLE") {
             std::string t = s;
             const size_t a = t.find('"'), b = t.rfind('"');
-            lut->title = a != std::string::npos && b > a ? t.substr(a + 1, b - a - 1) : std::string();
+            lut->title =
+                a != std::string::npos && b > a ? t.substr(a + 1, b - a - 1) : std::string();
         } else if (key == "LUT_3D_SIZE") {
             float v = 0;
             if (readFloats(s, &v, 1, &trailing) != 1 || trailing || v != std::floor(v) ||

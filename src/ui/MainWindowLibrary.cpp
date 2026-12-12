@@ -82,8 +82,7 @@ void MainWindow::openClip(const QString &clipPath, const openrange::Asked &range
     m_clipFacts->set(path, probe);
     // The range counts from the named file's first frame, which may be a
     // later part of the recording opened.
-    const openrange::Placed placed =
-        openrange::place(range, probe.file_start_ms, item.durationMs);
+    const openrange::Placed placed = openrange::place(range, probe.file_start_ms, item.durationMs);
     std::optional<std::pair<qint64, qint64>> trim;
     if (range.any() && !placed.whole)
         trim = std::make_pair(placed.inMs, placed.outMs);
@@ -96,12 +95,12 @@ void MainWindow::openClip(const QString &clipPath, const openrange::Asked &range
     syncTimeline(); // opens paused on the first frame
     // Queued: a clip from the command line opens before the window shows,
     // and the notice belongs over it.
-    QTimer::singleShot(0, this,
-                       [this, untested = untestedcamera::Untested{
-                                  QString::fromStdString(probe.untested_model),
-                                  QString::fromStdString(probe.untested_mode)}] {
-                           untestedcamera::tell(this, {untested});
-                       });
+    QTimer::singleShot(
+        0, this,
+        [this, untested = untestedcamera::Untested{QString::fromStdString(probe.untested_model),
+                                                   QString::fromStdString(probe.untested_mode)}] {
+            untestedcamera::tell(this, {untested});
+        });
     QString moved;
     if (range.any() && placed.reversed)
         moved = tr("The out point given isn't after the in point, so the whole clip is open.");
@@ -111,7 +110,8 @@ void MainWindow::openClip(const QString &clipPath, const openrange::Asked &range
         moved = tr("The in and out points given are outside the clip, so it runs from its first "
                    "frame to its last.");
     else if (placed.inMoved)
-        moved = tr("The in point given is before the clip's start, so it starts at its first frame.");
+        moved =
+            tr("The in point given is before the clip's start, so it starts at its first frame.");
     else if (placed.outMoved)
         moved = tr("The out point given is past the clip's end, so it runs to its last frame.");
     if (!moved.isEmpty())
@@ -196,14 +196,12 @@ void MainWindow::openProject(const QString &projectPath)
     // All of them, labelled with their place on the timeline (hidden and
     // muted tracks too: unhiding one later doesn't warn again). The model
     // stays on screen; playback shows a missing clip black.
-    if (const QStringList missing =
-            renderjobs::missingSourceLines(*m_timeline, renderjobs::MissingFor::Timeline,
-                                            m_project->mediaPool());
+    if (const QStringList missing = renderjobs::missingSourceLines(
+            *m_timeline, renderjobs::MissingFor::Timeline, m_project->mediaPool());
         !missing.isEmpty())
         renderjobs::showMissingMedia(
-            this, tr("Missing media"),
-            tr("Source files are not where the project expects them:"), missing,
-            renderjobs::missingMediaAdvice(*m_timeline, renderjobs::MissingFor::Timeline));
+            this, tr("Missing media"), tr("Source files are not where the project expects them:"),
+            missing, renderjobs::missingMediaAdvice(*m_timeline, renderjobs::MissingFor::Timeline));
     syncTimeline(); // opens paused on the first frame
 }
 
@@ -316,11 +314,10 @@ void MainWindow::updateCacheDirs(const QString &projectFile)
     if (m_thumbnailCache)
         m_thumbnailCache->setDirectory(dir);
     // The seam analyses: in the project's cache/seam/, else the user cache's.
-    const QString base = dir.isEmpty()
-                             ? QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
-                             : dir;
-    stitch::SetSeamAnalysisDir(base.isEmpty() ? std::string()
-                                              : QDir(base).filePath(QStringLiteral("seam")).toStdString());
+    const QString base =
+        dir.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::CacheLocation) : dir;
+    stitch::SetSeamAnalysisDir(
+        base.isEmpty() ? std::string() : QDir(base).filePath(QStringLiteral("seam")).toStdString());
 }
 
 QString MainWindow::askSaveFileName(const QString &caption, const QString &path,
@@ -363,8 +360,7 @@ void MainWindow::updateWindowTitle()
     QString name = m_project && !m_project->filePath().isEmpty()
                        ? QFileInfo(m_project->filePath()).fileName()
                        : tr("untitled");
-    const QString star =
-        (m_project && m_project->modified()) ? QStringLiteral(" *") : QString();
+    const QString star = (m_project && m_project->modified()) ? QStringLiteral(" *") : QString();
     setWindowTitle(QStringLiteral("orbis-reframe — %1%2").arg(name, star));
 }
 
@@ -383,15 +379,14 @@ void MainWindow::warnClipRefused(const QString &title, const QString &why, const
 void MainWindow::chooseClipReportFiles()
 {
     const QStringList paths = QFileDialog::getOpenFileNames(
-        this, tr("Clip report: choose the recording's files"), QString(),
-        tr("All files (*)"));
+        this, tr("Clip report: choose the recording's files"), QString(), tr("All files (*)"));
     if (!paths.isEmpty())
         showClipReport(paths);
 }
 
 void MainWindow::showClipReport(const QStringList &paths)
 {
-    showClipReportDialog(this, paths,
-                         aboutDiagnostics(m_viewport,
-                                          QString::fromStdString(m_audioPlayer->outputDescription())));
+    showClipReportDialog(
+        this, paths,
+        aboutDiagnostics(m_viewport, QString::fromStdString(m_audioPlayer->outputDescription())));
 }

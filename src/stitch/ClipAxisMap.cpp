@@ -12,10 +12,10 @@
 
 namespace stitch {
 
-ClipAxisMapResult MeasureClipAxisMap(const std::string& clipPath, int64_t trimInMs,
-                                     int64_t trimOutMs, const std::atomic<bool>* cancel,
+ClipAxisMapResult MeasureClipAxisMap(const std::string &clipPath, int64_t trimInMs,
+                                     int64_t trimOutMs, const std::atomic<bool> *cancel,
                                      PreviewStitchConfig::LensGuard lensGuard,
-                                     const LensCalibration* calibration)
+                                     const LensCalibration *calibration)
 {
     ClipAxisMapResult out;
     const auto fail = [&out](MeasureFailure why, std::string message) {
@@ -60,7 +60,7 @@ ClipAxisMapResult MeasureClipAxisMap(const std::string& clipPath, int64_t trimIn
     }
     orbiscore::ImageTurnTracker tracker;
     std::vector<uint8_t> gray;
-    for (const auto& [from, to] : windows) {
+    for (const auto &[from, to] : windows) {
         if (!src.SeekTo(from))
             return fail(MeasureFailure::Unreadable, src.GetLastError());
         tracker.beginWindow();
@@ -71,13 +71,14 @@ ClipAxisMapResult MeasureClipAxisMap(const std::string& clipPath, int64_t trimIn
             if (f.rgba.empty() || f.timestamp_ms > to)
                 break;
             gray.resize(static_cast<size_t>(f.width) * f.height);
-            const uint8_t* p = f.rgba.data();
+            const uint8_t *p = f.rgba.data();
             for (size_t i = 0; i < gray.size(); ++i, p += 4)
                 gray[i] = static_cast<uint8_t>((p[0] * 77 + p[1] * 150 + p[2] * 29) >> 8);
             tracker.addFrame(gray.data(), f.width, f.height, f.timestamp_us * 1e-6);
         }
     }
-    static_cast<orbiscore::AxisMapFitResult&>(out) = orbiscore::FitImuAxisMap(*imu, tracker.turns());
+    static_cast<orbiscore::AxisMapFitResult &>(out) =
+        orbiscore::FitImuAxisMap(*imu, tracker.turns());
     if (!out.ok && out.failure == MeasureFailure::None)
         out.failure = MeasureFailure::TooLittleDetail;
     return out;

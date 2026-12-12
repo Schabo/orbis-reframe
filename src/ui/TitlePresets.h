@@ -12,11 +12,11 @@
 namespace titlepresets {
 
 struct Preset {
-    QString id;      // the tile's drag data; stays the same across versions
-    QString name;    // the tile's label
-    QString toolTip; // what it is for
-    title::Style style; // its text is the placeholder; font: the system's
-    inset::Look look;   // width = the text size (title::drawnLook)
+    QString id;           // the tile's drag data; stays the same across versions
+    QString name;         // the tile's label
+    QString toolTip;      // what it is for
+    title::Style style;   // its text is the placeholder; font: the system's
+    inset::Look look;     // width = the text size (title::drawnLook)
     inset::Motion motion; // how it comes on and goes off
 };
 

@@ -15,7 +15,7 @@ namespace orbiscore {
 // each) -- into RGB24, scaled down to fit `maxSide` (never up). The frame's
 // own matrix and range; a full-range (JPEG) format as such. False with `err`
 // set when nothing decodes.
-bool DecodeStillPicture(const std::vector<uint8_t>& bitstream, const char* codec, int maxSide,
-                        Image& out, std::string& err);
+bool DecodeStillPicture(const std::vector<uint8_t> &bitstream, const char *codec, int maxSide,
+                        Image &out, std::string &err);
 
 } // namespace orbiscore

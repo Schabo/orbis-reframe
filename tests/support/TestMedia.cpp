@@ -78,7 +78,8 @@ bool writeVideo(const std::string &path, const VideoSpec &spec)
             AVPacketSideData *sd = av_packet_side_data_new(&st->codecpar->coded_side_data,
                                                            &st->codecpar->nb_coded_side_data,
                                                            AV_PKT_DATA_DISPLAYMATRIX, 9 * 4, 0);
-            av_display_rotation_set(reinterpret_cast<int32_t *>(sd->data), spec.rotationCw); // clockwise
+            av_display_rotation_set(reinterpret_cast<int32_t *>(sd->data),
+                                    spec.rotationCw); // clockwise
         }
         streams.push_back(st);
     }
@@ -236,13 +237,15 @@ bool writeJpeg(const std::string &path, int width, int height,
     std::vector<uint8_t> metadata;
     for (size_t left = metadataBytes; left > 0;) {
         const size_t n = std::min<size_t>(left, 65533);
-        metadata.insert(metadata.end(), {0xff, 0xe9, uint8_t((n + 2) >> 8), uint8_t((n + 2) & 0xff)});
+        metadata.insert(metadata.end(),
+                        {0xff, 0xe9, uint8_t((n + 2) >> 8), uint8_t((n + 2) & 0xff)});
         metadata.insert(metadata.end(), n, 0);
         left -= n;
     }
     out.insert(out.begin() + 2, metadata.begin(), metadata.end());
     std::ofstream file(path, std::ios::binary);
-    file.write(reinterpret_cast<const char *>(out.data()), static_cast<std::streamsize>(out.size()));
+    file.write(reinterpret_cast<const char *>(out.data()),
+               static_cast<std::streamsize>(out.size()));
     file.write(reinterpret_cast<const char *>(trailer.data()),
                static_cast<std::streamsize>(trailer.size()));
     return static_cast<bool>(file);

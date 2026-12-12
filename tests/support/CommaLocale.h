@@ -14,9 +14,9 @@ class CommaLocale {
 public:
     CommaLocale()
     {
-        if (const char* cur = std::setlocale(LC_NUMERIC, nullptr))
+        if (const char *cur = std::setlocale(LC_NUMERIC, nullptr))
             previous_ = cur;
-        for (const char* name : {"pt_BR.UTF-8", "de_DE.UTF-8", "sv_SE.UTF-8", "fr_FR.UTF-8"}) {
+        for (const char *name : {"pt_BR.UTF-8", "de_DE.UTF-8", "sv_SE.UTF-8", "fr_FR.UTF-8"}) {
             if (std::setlocale(LC_NUMERIC, name) &&
                 std::strcmp(std::localeconv()->decimal_point, ",") == 0) {
                 name_ = name;
@@ -26,11 +26,11 @@ public:
         std::setlocale(LC_NUMERIC, previous_.c_str());
     }
     ~CommaLocale() { std::setlocale(LC_NUMERIC, previous_.c_str()); }
-    CommaLocale(const CommaLocale&) = delete;
-    CommaLocale& operator=(const CommaLocale&) = delete;
+    CommaLocale(const CommaLocale &) = delete;
+    CommaLocale &operator=(const CommaLocale &) = delete;
 
     // Empty when the system has none of the locales installed.
-    const std::string& name() const { return name_; }
+    const std::string &name() const { return name_; }
 
 private:
     std::string previous_ = "C";

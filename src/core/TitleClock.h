@@ -98,8 +98,8 @@ public:
     // isn't there, or an invalid time, is a clip nothing says the time of.
     // `gps` likewise each file's telemetry; none (or null) is a clip
     // without GPS; `motion` each file's lean and G-forces.
-    Clock(SourceTimeMap map, const QHash<QString, QDateTime> &recorded,
-          const Telemetries &gps = {}, const Motions &motion = {});
+    Clock(SourceTimeMap map, const QHash<QString, QDateTime> &recorded, const Telemetries &gps = {},
+          const Motions &motion = {});
 
     bool isEmpty() const { return m_map.isEmpty(); }
     // The wall-clock time at `timelineMs` in whole seconds (the camera
@@ -131,8 +131,8 @@ private:
     qint64 baseMs(int i) const;
 
     SourceTimeMap m_map;
-    std::vector<QDateTime> m_recorded; // per span
-    std::vector<std::shared_ptr<const Telemetry>> m_gps; // per span, null: none
+    std::vector<QDateTime> m_recorded;                            // per span
+    std::vector<std::shared_ptr<const Telemetry>> m_gps;          // per span, null: none
     std::vector<std::shared_ptr<const MotionTelemetry>> m_motion; // likewise
 };
 

@@ -14,7 +14,8 @@
 using panelfields::numberBox;
 using panelfields::sliderRow;
 
-GaugePanel::GaugePanel(QWidget *parent) : SettingsPanel(tr("Gauge"), parent)
+GaugePanel::GaugePanel(QWidget *parent)
+    : SettingsPanel(tr("Gauge"), parent)
 {
     m_kind = new QComboBox(this);
     m_kind->setObjectName(QStringLiteral("gaugeKind"));
@@ -52,8 +53,8 @@ GaugePanel::GaugePanel(QWidget *parent) : SettingsPanel(tr("Gauge"), parent)
                           "travels is up, from a little behind to some time ahead. Whole trip: "
                           "every clip's route, north up, the part ridden so far coloured."));
     form()->addRow(tr("View"), m_view);
-    m_ahead = numberBox(this, gauge::Style::kMinAheadS, gauge::Style::kMaxAheadS, 0, 15.0,
-                        tr(" s"));
+    m_ahead =
+        numberBox(this, gauge::Style::kMinAheadS, gauge::Style::kMaxAheadS, 0, 15.0, tr(" s"));
     m_ahead->setObjectName(QStringLiteral("gaugeAhead"));
     m_ahead->setToolTip(tr("How far ahead the road shows, in seconds of the video: the "
                            "distance you cover in that time. The map zooms with it."));
@@ -193,9 +194,9 @@ void GaugePanel::showRows()
         form()->setRowVisible(w, reads);
     form()->setRowVisible(m_max, reads || symmetric);
     form()->setRowVisible(m_view, kind == gauge::Kind::Route);
-    form()->setRowVisible(m_ahead, kind == gauge::Kind::Route &&
-                                       m_view->currentIndex() ==
-                                           static_cast<int>(gauge::RouteView::Ahead));
+    form()->setRowVisible(m_ahead,
+                          kind == gauge::Kind::Route &&
+                              m_view->currentIndex() == static_cast<int>(gauge::RouteView::Ahead));
     if (auto *label = qobject_cast<QLabel *>(form()->labelForField(m_max)))
         label->setText(kind == gauge::Kind::Lean     ? tr("Scale (\u00b1\u00b0)")
                        : kind == gauge::Kind::GForce ? tr("Scale (g)")

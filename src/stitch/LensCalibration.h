@@ -26,17 +26,17 @@ struct LensCalibration {
     // calibration string), whatever the capture mode.
     std::array<orbiscore::LensCalibExt, 2> fileLenses;
 
-    std::string serial;    // the camera's
-    int lensGuard = 0;     // stitch::PreviewStitchConfig::LensGuard as int
-    std::string created;   // ISO 8601, UTC: what the user sees it by
-    double squareMm = 0;   // the chart's square, as measured
+    std::string serial;  // the camera's
+    int lensGuard = 0;   // stitch::PreviewStitchConfig::LensGuard as int
+    std::string created; // ISO 8601, UTC: what the user sees it by
+    double squareMm = 0; // the chart's square, as measured
     // The fit's figures, for the result page and the clip's Stitching panel.
     double rmsPx[2] = {0, 0};
-    double transferDeg = 0; // lens 0 -> lens 1 agreement on the chart, median
+    double transferDeg = 0;         // lens 0 -> lens 1 agreement on the chart, median
     double coverageDeg[2] = {0, 0}; // furthest off-axis angle with corners
 
     // The model's parameters equal (what the stitch uses).
-    static bool sameModel(const orbiscore::LensCalibExt& a, const orbiscore::LensCalibExt& b)
+    static bool sameModel(const orbiscore::LensCalibExt &a, const orbiscore::LensCalibExt &b)
     {
         if (a.xi != b.xi || a.fx != b.fx || a.fy != b.fy || a.cx != b.cx || a.cy != b.cy ||
             a.yaw != b.yaw || a.pitch != b.pitch || a.roll != b.roll || a.tx != b.tx ||
@@ -52,8 +52,8 @@ struct LensCalibration {
     // models (orbiscore::InsvModel::radialModelsExchanged) holds the file's
     // as they were read then, the other way round: it is the same camera's,
     // so it matches too.
-    bool matchesFile(const orbiscore::LensCalibExt& lens0,
-                     const orbiscore::LensCalibExt& lens1) const
+    bool matchesFile(const orbiscore::LensCalibExt &lens0,
+                     const orbiscore::LensCalibExt &lens1) const
     {
         if (sameModel(fileLenses[0], lens0) && sameModel(fileLenses[1], lens1))
             return true;
@@ -62,29 +62,28 @@ struct LensCalibration {
         return sameModel(fileLenses[0], a) && sameModel(fileLenses[1], b);
     }
 
-    bool operator==(const LensCalibration& o) const
+    bool operator==(const LensCalibration &o) const
     {
         return sameModel(lenses[0], o.lenses[0]) && sameModel(lenses[1], o.lenses[1]) &&
                sameModel(fileLenses[0], o.fileLenses[0]) &&
                sameModel(fileLenses[1], o.fileLenses[1]) && serial == o.serial &&
                lensGuard == o.lensGuard && created == o.created && squareMm == o.squareMm &&
-               rmsPx[0] == o.rmsPx[0] && rmsPx[1] == o.rmsPx[1] &&
-               transferDeg == o.transferDeg && coverageDeg[0] == o.coverageDeg[0] &&
-               coverageDeg[1] == o.coverageDeg[1];
+               rmsPx[0] == o.rmsPx[0] && rmsPx[1] == o.rmsPx[1] && transferDeg == o.transferDeg &&
+               coverageDeg[0] == o.coverageDeg[0] && coverageDeg[1] == o.coverageDeg[1];
     }
-    bool operator!=(const LensCalibration& o) const { return !(*this == o); }
+    bool operator!=(const LensCalibration &o) const { return !(*this == o); }
 };
 
 // `file` (a clip's two lenses as its file has them) with `cal`'s model in
 // place: the lens parameters and rotations; frame size, focal window and
 // lens offsets stay the clip's.
-inline void ApplyLensCalibration(const LensCalibration& cal, orbiscore::LensCalibExt& lens0,
-                                 orbiscore::LensCalibExt& lens1)
+inline void ApplyLensCalibration(const LensCalibration &cal, orbiscore::LensCalibExt &lens0,
+                                 orbiscore::LensCalibExt &lens1)
 {
-    orbiscore::LensCalibExt* out[2] = {&lens0, &lens1};
+    orbiscore::LensCalibExt *out[2] = {&lens0, &lens1};
     for (int i = 0; i < 2; ++i) {
-        const orbiscore::LensCalibExt& c = cal.lenses[i];
-        orbiscore::LensCalibExt& e = *out[i];
+        const orbiscore::LensCalibExt &c = cal.lenses[i];
+        orbiscore::LensCalibExt &e = *out[i];
         e.xi = c.xi;
         e.fx = c.fx;
         e.fy = c.fy;

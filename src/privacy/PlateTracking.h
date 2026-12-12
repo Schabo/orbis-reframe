@@ -24,10 +24,10 @@ constexpr double kRadToDeg = 180.0 / kPi;
 // lon 0 = -z (forward), +lon to the right (+x), +lat up (+y).
 cv::Vec3d dirOf(double lon, double lat);
 
-void lonLatOf(const cv::Vec3d& d, double& lon, double& lat);
+void lonLatOf(const cv::Vec3d &d, double &lon, double &lat);
 
 // Local horizon basis at a direction: right along +lon, up toward +lat.
-void basisAt(double lon, double lat, cv::Vec3d& fwd, cv::Vec3d& right, cv::Vec3d& up);
+void basisAt(double lon, double lat, cv::Vec3d &fwd, cv::Vec3d &right, cv::Vec3d &up);
 
 // A pinhole view in the levelled frame.
 struct View {
@@ -53,7 +53,7 @@ struct View {
     {
         return cv::normalize(fwd * f + right * (px - cx) - up * (py - cy));
     }
-    bool project(const cv::Vec3d& d, cv::Point2f& p) const
+    bool project(const cv::Vec3d &d, cv::Point2f &p) const
     {
         const double z = d.dot(fwd);
         if (z <= 1e-3)
@@ -72,46 +72,46 @@ struct SphereBox {
     bool cut = false; // touches its tile's edge: maybe only part of the plate
 };
 
-double angleBetween(const SphereBox& a, const SphereBox& b);
+double angleBetween(const SphereBox &a, const SphereBox &b);
 
 using Quad = std::array<cv::Vec3d, 4>; // corner directions TL, TR, BR, BL
 
 // The box as a gnomonic rectangle around its centre, grown by dilW x dilH.
-Quad quadFromBox(const SphereBox& b, double dilW = 1.0, double dilH = 1.0);
+Quad quadFromBox(const SphereBox &b, double dilW = 1.0, double dilH = 1.0);
 
-cv::Vec3d centroidDir(const Quad& q);
+cv::Vec3d centroidDir(const Quad &q);
 
 // Grown about its centre by s, in the tangent plane there.
-Quad growQuad(const Quad& q, double s);
+Quad growQuad(const Quad &q, double s);
 
-double angleOf(const cv::Vec3d& a, const cv::Vec3d& b);
+double angleOf(const cv::Vec3d &a, const cv::Vec3d &b);
 
 // The longer diagonal, radians.
-double quadSize(const Quad& q);
+double quadSize(const Quad &q);
 
-SphereBox lerpBox(const SphereBox& a, const SphereBox& b, double t);
+SphereBox lerpBox(const SphereBox &a, const SphereBox &b, double t);
 
 // --- quad tracker -----------------------------------------------------------------
 constexpr int kQuadPx = 384; // tracking view, square
 
 // Plate ~1/3 of the view across: enough context for the pyramid, enough
 // zoom that a ~1 deg plate isn't a handful of pixels.
-View viewForQuad(const Quad& q);
+View viewForQuad(const Quad &q);
 
 // Quad corners in the view's image (OpenCV pixel-centre coordinates).
-bool projectQuad(const View& v, const Quad& q, std::vector<cv::Point2f>& px);
+bool projectQuad(const View &v, const Quad &q, std::vector<cv::Point2f> &px);
 
-bool insideImage(const std::vector<cv::Point2f>& px, int w, int h);
+bool insideImage(const std::vector<cv::Point2f> &px, int w, int h);
 
-cv::Mat rectify(const cv::Mat& gray, const std::vector<cv::Point2f>& quadPx, cv::Size sz);
+cv::Mat rectify(const cv::Mat &gray, const std::vector<cv::Point2f> &quadPx, cv::Size sz);
 
 // What view `a` saw, as view `b` would see it: both share the centre of
 // projection, so it's an exact homography (fixed by b's four corners).
-bool warpView(const cv::Mat& img, const View& a, const View& b, cv::Mat& out);
+bool warpView(const cv::Mat &img, const View &a, const View &b, cv::Mat &out);
 
 // Normalised cross-correlation of the inner 80 % (the detector's box carries
 // some background at its edges, which changes as the vehicle moves).
-double nccInner(const cv::Mat& a, const cv::Mat& b);
+double nccInner(const cv::Mat &a, const cv::Mat &b);
 
 struct QuadTracker {
     int track = -1;
@@ -131,23 +131,23 @@ struct QuadTracker {
 
 // Anchor on quad `q` (its height / width `hOverW`), in view `v` of the frame
 // (`gray`). False when the quad doesn't sit inside the view.
-bool anchorQuad(QuadTracker& t, const Quad& q, double hOverW, const View& v, const cv::Mat& gray);
+bool anchorQuad(QuadTracker &t, const Quad &q, double hOverW, const View &v, const cv::Mat &gray);
 
 // ... on a detection.
-bool anchorQuad(QuadTracker& t, const SphereBox& b, const View& v, const cv::Mat& gray);
+bool anchorQuad(QuadTracker &t, const SphereBox &b, const View &v, const cv::Mat &gray);
 
 // A quad's centre and mean angular width / height, as a box.
-SphereBox boxOfQuad(const Quad& q);
+SphereBox boxOfQuad(const Quad &q);
 
 // The quad turned by the rotation that takes direction a to b.
 // `q` turned by the rotation taking `a` to `b`, its angle scaled by `scale`
 // and then capped at `maxAngle` (radians).
-Quad rotateQuad(const Quad& q, const cv::Vec3d& a, const cv::Vec3d& b, double scale = 1.0,
+Quad rotateQuad(const Quad &q, const cv::Vec3d &a, const cv::Vec3d &b, double scale = 1.0,
                 double maxAngle = kPi);
 
 // One frame forward, provisionally: the last frame (warped into this frame's
 // view `v`) against this one (`cur`, through `v`). Sets stepOk / stepQ /
 // stepNcc.
-void stepQuad(QuadTracker& t, const View& v, const cv::Mat& cur);
+void stepQuad(QuadTracker &t, const View &v, const cv::Mat &cur);
 
 } // namespace privacy::plates

@@ -25,8 +25,9 @@ void EquirectViewportRenderer::sharpenUnavailable(const char *why)
     if (m_sharpenSaid)
         return;
     m_sharpenSaid = true;
-    std::fprintf(stderr, "[viewport] %s; clips are shown without their sharpen (the export "
-                         "has it)\n",
+    std::fprintf(stderr,
+                 "[viewport] %s; clips are shown without their sharpen (the export "
+                 "has it)\n",
                  why);
 }
 
@@ -201,8 +202,9 @@ bool EquirectViewportRenderer::ensureCanvas(uint32_t w, uint32_t h)
         m_canvas.h = h;
     }
     if (!ok) {
-        std::fprintf(stderr, "[viewport] no graphics memory for a %ux%u sharpen canvas (%s); "
-                             "the clip is shown without its sharpen\n",
+        std::fprintf(stderr,
+                     "[viewport] no graphics memory for a %ux%u sharpen canvas (%s); "
+                     "the clip is shown without its sharpen\n",
                      w, h, err.empty() ? "the canvas image" : err.c_str());
         m_canvas.failedW = w;
         m_canvas.failedH = h;
@@ -244,8 +246,8 @@ VkPipeline EquirectViewportRenderer::canvasPipeline(bool lens, bool shaped)
         const render::shaders::Spirv frag =
             lens ? (shaped ? sh::fisheyeViewFragShapeFx() : sh::fisheyeViewFragFx())
                  : (shaped ? sh::equirectFragShapeFx() : sh::equirectFragFx());
-        m_canvasPipelines[v] = makePipeline(frag, lens ? m_lensPipelineLayout : m_pipelineLayout,
-                                            false, m_canvasPass);
+        m_canvasPipelines[v] =
+            makePipeline(frag, lens ? m_lensPipelineLayout : m_pipelineLayout, false, m_canvasPass);
         m_canvasPipelineFailed[v] = m_canvasPipelines[v] == VK_NULL_HANDLE;
         if (m_canvasPipelineFailed[v])
             sharpenUnavailable("a view's canvas build failed");
@@ -257,8 +259,8 @@ VkPipeline EquirectViewportRenderer::insetCanvasPipeline()
 {
     if (!m_insetCanvasPipeline && !m_insetCanvasPipelineFailed && m_canvasPass &&
         m_insetPipelineLayout) {
-        m_insetCanvasPipeline = makePipeline(render::shaders::insetFragFx(),
-                                             m_insetPipelineLayout, false, m_canvasPass);
+        m_insetCanvasPipeline = makePipeline(render::shaders::insetFragFx(), m_insetPipelineLayout,
+                                             false, m_canvasPass);
         m_insetCanvasPipelineFailed = m_insetCanvasPipeline == VK_NULL_HANDLE;
         if (m_insetCanvasPipelineFailed)
             sharpenUnavailable("the inset's canvas build failed");
@@ -294,18 +296,17 @@ void EquirectViewportRenderer::recordSharpened(VkCommandBuffer cmd, InsetSlot &r
     out.size = VK_WHOLE_SIZE;
     VkImageMemoryBarrier toDst{};
     toDst.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    toDst.oldLayout = result.undefined ? VK_IMAGE_LAYOUT_UNDEFINED
-                                       : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    toDst.oldLayout =
+        result.undefined ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     toDst.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     toDst.srcQueueFamilyIndex = toDst.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     toDst.image = result.img;
     toDst.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     toDst.srcAccessMask = result.undefined ? 0 : VK_ACCESS_SHADER_READ_BIT;
     toDst.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-    vkCmdPipelineBarrier(cmd,
-                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT |
-                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-                         VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 1, &out, 1, &toDst);
+    vkCmdPipelineBarrier(
+        cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+        VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 1, &out, 1, &toDst);
     vkCmdCopyBufferToImage(cmd, m_sharpen.out(), result.img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                            1, &region);
     VkImageMemoryBarrier toRead = toDst;
@@ -313,8 +314,7 @@ void EquirectViewportRenderer::recordSharpened(VkCommandBuffer cmd, InsetSlot &r
     toRead.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     toRead.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
     toRead.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                         VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0, nullptr, 1,
-                         &toRead);
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                         0, 0, nullptr, 0, nullptr, 1, &toRead);
     result.undefined = false;
 }

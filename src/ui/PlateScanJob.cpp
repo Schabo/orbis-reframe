@@ -22,8 +22,9 @@ namespace {
 // ReframeExportController::captureTimingFor does for playback / export with
 // the stabilization on). *timing: the stitch it set up. False with `err`
 // empty: `stop` came while it waited for the clip's IMU track.
-bool openStitch(const Request& req, const std::atomic<bool>& stop, stitch::NativeStitchSource& src,
-                std::shared_ptr<orbiscore::GyroStabilizer>& level, privacy::StitchTiming* timing, std::string& err)
+bool openStitch(const Request &req, const std::atomic<bool> &stop, stitch::NativeStitchSource &src,
+                std::shared_ptr<orbiscore::GyroStabilizer> &level, privacy::StitchTiming *timing,
+                std::string &err)
 {
     level = std::make_shared<orbiscore::GyroStabilizer>();
     std::shared_ptr<const orbiscore::ImuTrack> imu;
@@ -54,13 +55,15 @@ bool openStitch(const Request& req, const std::atomic<bool>& stop, stitch::Nativ
     }
     src.SetSeamCorrection(req.seamCorrection);
     src.SetLensColour(req.lensColour);
-    *timing = !level->ready()       ? privacy::StitchTiming::NoGyro
+    *timing = !level->ready()     ? privacy::StitchTiming::NoGyro
               : req.captureTiming ? privacy::StitchTiming::Corrected
                                   : privacy::StitchTiming::Uncorrected;
     if (*timing == privacy::StitchTiming::Corrected) {
         stitch::CaptureTiming t;
         t.readoutSec[0] = t.readoutSec[1] = level->readoutSec();
-        t.rotationAt = [level](double tSec, double dtSec, float r[3]) { level->bodyRotation(tSec, dtSec, r); };
+        t.rotationAt = [level](double tSec, double dtSec, float r[3]) {
+            level->bodyRotation(tSec, dtSec, r);
+        };
         src.SetCaptureTiming(std::move(t));
     }
     return true;
@@ -68,7 +71,7 @@ bool openStitch(const Request& req, const std::atomic<bool>& stop, stitch::Nativ
 
 } // namespace
 
-Result run(const Request& req, const std::atomic<bool>& stop, const ProgressFn& progress)
+Result run(const Request &req, const std::atomic<bool> &stop, const ProgressFn &progress)
 {
     const core::GpuJobScope gpuJob;
     using Clock = std::chrono::steady_clock;
@@ -91,15 +94,16 @@ Result run(const Request& req, const std::atomic<bool>& stop, const ProgressFn& 
     const auto t0 = Clock::now();
     int n = 0;
     std::string err;
-    const bool ok = scanner.run(frames, &stop,
-                                [&](int64_t tMs) {
-                                    ++n;
-                                    const double sec = std::chrono::duration<double>(Clock::now() - t0).count();
-                                    res.fpsAchieved = sec > 0.0 ? n / sec : 0.0;
-                                    if (progress && n % 5 == 0)
-                                        progress(tMs, res.fpsAchieved);
-                                },
-                                err);
+    const bool ok = scanner.run(
+        frames, &stop,
+        [&](int64_t tMs) {
+            ++n;
+            const double sec = std::chrono::duration<double>(Clock::now() - t0).count();
+            res.fpsAchieved = sec > 0.0 ? n / sec : 0.0;
+            if (progress && n % 5 == 0)
+                progress(tMs, res.fpsAchieved);
+        },
+        err);
     res.stopped = stop.load();
     if (!ok && n == 0)
         res.error = err;
@@ -107,7 +111,7 @@ Result run(const Request& req, const std::atomic<bool>& stop, const ProgressFn& 
         res.interrupted = err;
     if (res.error.empty()) {
         res.scan = scanner.finish(fps);
-        for (privacy::PlateScan::Span& sp : res.scan.spans)
+        for (privacy::PlateScan::Span &sp : res.scan.spans)
             sp.timing = timing;
     }
     return res;
@@ -117,8 +121,8 @@ Result run(const Request& req, const std::atomic<bool>& stop, const ProgressFn& 
 
 namespace platescan {
 
-FollowResult follow(const Request& req, const orbiscore::BlurQuad& seed, int64_t backToMs,
-                    const std::atomic<bool>& stop, const FollowProgressFn& progress)
+FollowResult follow(const Request &req, const orbiscore::BlurQuad &seed, int64_t backToMs,
+                    const std::atomic<bool> &stop, const FollowProgressFn &progress)
 {
     const core::GpuJobScope gpuJob;
     FollowResult res;
@@ -141,7 +145,8 @@ FollowResult follow(const Request& req, const orbiscore::BlurQuad& seed, int64_t
     };
     {
         privacy::StitchFrameSource frames(src, req.fromMs, req.toMs, fps, level);
-        if (!scanner.follow(frames, seed, privacy::FollowParams{}, &stop, step(false), res.follow, res.error))
+        if (!scanner.follow(frames, seed, privacy::FollowParams{}, &stop, step(false), res.follow,
+                            res.error))
             return res;
     }
     res.error.clear();
@@ -167,12 +172,12 @@ FollowResult follow(const Request& req, const orbiscore::BlurQuad& seed, int64_t
     return res;
 }
 
-privacy::BlurAddition toBlurAddition(const FollowResult& r)
+privacy::BlurAddition toBlurAddition(const FollowResult &r)
 {
     privacy::BlurAddition add;
     add.timing = r.timing;
-    for (const privacy::ScanFrame& f : r.follow.frames)
-        for (const privacy::BlurRegion& reg : f.regions) {
+    for (const privacy::ScanFrame &f : r.follow.frames)
+        for (const privacy::BlurRegion &reg : f.regions) {
             privacy::BlurAddition::Frame af;
             af.tMs = f.tMs;
             std::memcpy(af.corner, reg.quad.corner, sizeof(af.corner));

@@ -1,7 +1,7 @@
 #include "ClipBackend.h"
 
-#include <orbis-core/audio/AudioDemux.h>     // orbiscore::AudioDemux::countAudioStreams
-#include <NativeStitchSource.h> // stitch::MakeStitchSource
+#include <orbis-core/audio/AudioDemux.h> // orbiscore::AudioDemux::countAudioStreams
+#include <NativeStitchSource.h>          // stitch::MakeStitchSource
 
 ClipBackend ClipBackend::real()
 {

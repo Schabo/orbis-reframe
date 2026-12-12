@@ -33,8 +33,8 @@
 
 #include "FlatVideoReader.h" // exportpipe::FlatVideoReader::probe (--inset)
 #include "InsetCompositor.h" // exportpipe::InsetCompositor (--inset)
-#include "PaneLayout.h"     // pane::rects (--split)
-#include "ReframeFlatten.h" // exportpipe::FlattenWriter
+#include "PaneLayout.h"      // pane::rects (--split)
+#include "ReframeFlatten.h"  // exportpipe::FlattenWriter
 #include "ReframeRenderer.h" // exportpipe::PaneView (--split on the CPU path)
 #include "ReframeTrack.h"
 
@@ -42,7 +42,7 @@ namespace {
 
 constexpr double kDegToRad = std::numbers::pi / 180.0;
 
-[[noreturn]] void die(const std::string& what)
+[[noreturn]] void die(const std::string &what)
 {
     std::fprintf(stderr, "error: %s\n", what.c_str());
     std::exit(1);
@@ -62,10 +62,12 @@ struct Args {
     int64_t bitrateKbps = 40000;
     int stitchW = 0; // equirect intermediate width (0 => auto)
     int stitchH = 0;
-    stitch::PreviewStitchConfig::LensGuard lensGuard = stitch::PreviewStitchConfig::LensGuard::Premium;
-    stitch::PreviewStitchConfig::Method method = stitch::PreviewStitchConfig::Method::New; // as a new clip's
-    bool seamColourBlend = true; // with the new stitcher
-    bool seamFlow = true;        // likewise
+    stitch::PreviewStitchConfig::LensGuard lensGuard =
+        stitch::PreviewStitchConfig::LensGuard::Premium;
+    stitch::PreviewStitchConfig::Method method =
+        stitch::PreviewStitchConfig::Method::New; // as a new clip's
+    bool seamColourBlend = true;                  // with the new stitcher
+    bool seamFlow = true;                         // likewise
     double staticYawDeg = 0.0;
     double staticPitchDeg = 0.0;
     double staticRollDeg = 0.0;
@@ -80,12 +82,12 @@ struct Args {
     float contrast = 0.0f;
     float saturation = 0.0f;
     float temperature = 0.0f;
-    std::string lutPath;       // a .cube 3D LUT, applied before the four above
+    std::string lutPath;        // a .cube 3D LUT, applied before the four above
     float lutStrength = 100.0f; // percent
     std::optional<fx::Vignette> vignette;
     std::optional<fx::Grain> grain;
     std::optional<fx::Sharpen> sharpen;
-    std::string look;           // a built-in look's id or a .cube file
+    std::string look;            // a built-in look's id or a .cube file
     float lookStrength = 100.0f; // percent
     // One flat-video overlay, composited like the app's export does.
     std::string insetPath;
@@ -98,7 +100,7 @@ struct Args {
     std::string paneKeys[pane::kMaxPanes]; // [0] unused
 };
 
-bool parseWxH(const std::string& s, int& w, int& h)
+bool parseWxH(const std::string &s, int &w, int &h)
 {
     const auto x = s.find('x');
     if (x == std::string::npos)
@@ -165,7 +167,7 @@ const char kUsage[] =
     "  --pane-keys N FILE     keyframes of pane N (2-4), as --keys; a pane without\n"
     "                        them looks the way Fill panes sets it, from pane 1's view\n";
 
-Args parseArgs(int argc, char** argv)
+Args parseArgs(int argc, char **argv)
 {
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
@@ -181,7 +183,7 @@ Args parseArgs(int argc, char** argv)
     a.output = argv[2];
     for (int i = 3; i < argc; ++i) {
         const std::string k = argv[i];
-        auto next = [&](const char* name) -> std::string {
+        auto next = [&](const char *name) -> std::string {
             if (i + 1 >= argc)
                 die(std::string("missing value for ") + name);
             return argv[++i];
@@ -248,15 +250,14 @@ Args parseArgs(int argc, char** argv)
             a.staticFovDeg = std::atof(next("--fov").c_str());
         else if (k == "--distortion") {
             const std::string d = next("--distortion");
-            a.distortion = d == "auto" ? view::kAutoDistortion
-                                       : std::clamp(std::atof(d.c_str()), 0.0,
-                                                    double(view::kMaxDistortion));
-        }
-        else if (k == "--natural")
+            a.distortion =
+                d == "auto" ? view::kAutoDistortion
+                            : std::clamp(std::atof(d.c_str()), 0.0, double(view::kMaxDistortion));
+        } else if (k == "--natural")
             a.natural = std::clamp(std::atof(next("--natural").c_str()), 0.0, 1.0);
         else if (k == "--fisheye")
-            a.fisheye = std::clamp(std::atof(next("--fisheye").c_str()), 0.0,
-                                   double(view::kMaxFisheye));
+            a.fisheye =
+                std::clamp(std::atof(next("--fisheye").c_str()), 0.0, double(view::kMaxFisheye));
         else if (k == "--exposure")
             a.exposureEv = static_cast<float>(std::atof(next("--exposure").c_str()));
         else if (k == "--contrast")
@@ -289,13 +290,12 @@ Args parseArgs(int argc, char** argv)
             a.sharpen = s;
         } else if (k == "--grain") {
             fx::Grain g;
-            if (std::sscanf(next("--grain").c_str(), "%f,%f,%f", &g.amount, &g.size,
-                            &g.colour) != 3)
+            if (std::sscanf(next("--grain").c_str(), "%f,%f,%f", &g.amount, &g.size, &g.colour) !=
+                3)
                 die("bad --grain (want AMOUNT,SIZE,COLOUR)");
             g.clamp();
             a.grain = g;
-        }
-        else if (k == "--inset") {
+        } else if (k == "--inset") {
             a.insetPath = next("--inset");
             const auto colon = a.insetPath.rfind(':');
             if (colon != std::string::npos && colon + 1 < a.insetPath.size() &&
@@ -328,14 +328,14 @@ Args parseArgs(int argc, char** argv)
         } else if (k == "--gap")
             a.split.gap = static_cast<float>(std::atof(next("--gap").c_str()) / 100.0);
         else if (k == "--gap-color")
-            a.split.gapRgb = static_cast<uint32_t>(std::strtoul(next("--gap-color").c_str(), nullptr, 16));
+            a.split.gapRgb =
+                static_cast<uint32_t>(std::strtoul(next("--gap-color").c_str(), nullptr, 16));
         else if (k == "--pane-keys") {
             const int n = std::atoi(next("--pane-keys").c_str());
             if (n < 2 || n > pane::kMaxPanes)
                 die("bad --pane-keys pane (want 2-4)");
             a.paneKeys[n - 1] = next("--pane-keys");
-        }
-        else
+        } else
             die("unknown option: " + k);
     }
     if (a.tenBit && !a.h265)
@@ -347,7 +347,7 @@ Args parseArgs(int argc, char** argv)
     return a;
 }
 
-ReframeTrack loadKeys(const std::string& path, qint64 frameDurMs)
+ReframeTrack loadKeys(const std::string &path, qint64 frameDurMs)
 {
     ReframeTrack track;
     std::ifstream in(path);
@@ -389,11 +389,11 @@ ReframeTrack loadKeys(const std::string& path, qint64 frameDurMs)
 
 } // namespace
 
-int main(int argc, char** argv)
+int main(int argc, char **argv)
 {
     const Args a = parseArgs(argc, argv);
     // The output file is replaced as the export starts: never one it reads.
-    for (const std::string& in : {a.input, a.insetPath}) {
+    for (const std::string &in : {a.input, a.insetPath}) {
         std::error_code ec;
         if (!in.empty() && std::filesystem::equivalent(a.output, in, ec))
             die("the output " + a.output + " is the input " + in);
@@ -446,8 +446,8 @@ int main(int argc, char** argv)
         const view::Lens lens = view::lens(poses[0], double(a.outW) / double(a.outH));
         std::printf("view:   distortion %.2f%s, natural %.2f, fisheye %.2f, %.2f deg up and "
                     "down\n",
-                    lens.distortion, a.distortion < 0.0 ? " (auto)" : "", lens.panini,
-                    lens.fisheye, lens.fovY / kDegToRad);
+                    lens.distortion, a.distortion < 0.0 ? " (auto)" : "", lens.panini, lens.fisheye,
+                    lens.fovY / kDegToRad);
     }
     const int poseCount = static_cast<int>(poses.size());
 
@@ -467,8 +467,8 @@ int main(int argc, char** argv)
         } else { // Fill panes: turned from pane 1's first view, 90 degrees across
             view::Pose v = poses[0];
             v.yaw += pane::fillYawOffset(a.split.layout, static_cast<int>(n));
-            v.fov = std::clamp(pane::fovFor(std::numbers::pi / 2, rects[n].aspect()),
-                               view::kMinFov, view::maxFov(v));
+            v.fov = std::clamp(pane::fovFor(std::numbers::pi / 2, rects[n].aspect()), view::kMinFov,
+                               view::maxFov(v));
             pp = {v};
             std::printf("pane %zu: fixed yaw=%.1f fov=%.1f deg\n", n + 1, v.yaw / kDegToRad,
                         v.fov / kDegToRad);
@@ -503,8 +503,8 @@ int main(int argc, char** argv)
             std::printf("sharpen: amount=%.0f%% radius=%.0f%% threshold=%.1f%%\n",
                         a.sharpen->amount, a.sharpen->radius, a.sharpen->threshold);
         if (a.vignette)
-            std::printf("vignette: amount=%.0f%% size=%.0f%% softness=%.0f%%\n",
-                        a.vignette->amount, a.vignette->size, a.vignette->softness);
+            std::printf("vignette: amount=%.0f%% size=%.0f%% softness=%.0f%%\n", a.vignette->amount,
+                        a.vignette->size, a.vignette->softness);
         if (a.grain)
             std::printf("grain: amount=%.0f%% size=%.0f%% colour=%.0f%%\n", a.grain->amount,
                         a.grain->size, a.grain->colour);
@@ -523,11 +523,12 @@ int main(int argc, char** argv)
         std::printf("look:   %s (%d^3, %.0f%%)\n", a.look.c_str(), look->size,
                     grade.lookMix * 100.0f);
     }
-    const color::Grade* colorGrade = &grade;
+    const color::Grade *colorGrade = &grade;
     if (a.exposureEv != 0.0f || a.contrast != 0.0f || a.saturation != 0.0f ||
         a.temperature != 0.0f) {
-        std::printf("colour: exposure=%.2fEV contrast=%.0f%% saturation=%.0f%% temperature=%.0f%%\n",
-                    a.exposureEv, a.contrast, a.saturation, a.temperature);
+        std::printf(
+            "colour: exposure=%.2fEV contrast=%.0f%% saturation=%.0f%% temperature=%.0f%%\n",
+            a.exposureEv, a.contrast, a.saturation, a.temperature);
     }
 
     // --- open the native stitch source, seek to the in-point ---
@@ -577,13 +578,13 @@ int main(int argc, char** argv)
         j.lookAt = [look = a.insetLook](int64_t) { return look; };
         insets = std::make_shared<exportpipe::InsetCompositor>(
             std::vector<exportpipe::InsetClipJob>{j}, a.outW, a.outH, fps);
-        writer.setFrameHook([insets, fps](int64_t k, uint8_t* y, int ys, uint8_t* uv, int uvs,
-                                          bool p010, std::string& e) {
+        writer.setFrameHook([insets, fps](int64_t k, uint8_t *y, int ys, uint8_t *uv, int uvs,
+                                          bool p010, std::string &e) {
             return insets->composite(exportpipe::TimelineTime::ofFrame(k, fps), y, ys, uv, uvs, e,
                                      p010);
         });
-        std::printf("inset:  %s (%dx%d, %lld ms) from %lld ms\n", a.insetPath.c_str(),
-                    info.width, info.height, static_cast<long long>(info.durationMs),
+        std::printf("inset:  %s (%dx%d, %lld ms) from %lld ms\n", a.insetPath.c_str(), info.width,
+                    info.height, static_cast<long long>(info.durationMs),
                     static_cast<long long>(a.insetStartMs));
     }
 
@@ -592,9 +593,8 @@ int main(int argc, char** argv)
     // straight to the encoder -- no CPU equirect->rectilinear pass, no
     // RGBA->YUV swscale. Needs outW % 4 == 0 and outH % 2 == 0 (the shader's
     // packing).
-    const bool gpuFlat =
-        src->GpuReframeAvailable() && (a.outW % 4) == 0 && (a.outH % 2) == 0;
-    const char* encName = exportpipe::hwEncoderName(a.h265);
+    const bool gpuFlat = src->GpuReframeAvailable() && (a.outW % 4) == 0 && (a.outH % 2) == 0;
+    const char *encName = exportpipe::hwEncoderName(a.h265);
     std::printf("reproject: %s, encoder: %s, %s\n",
                 gpuFlat ? "GPU (straight to the encoder)" : "CPU (multithreaded scanlines)",
                 encName ? encName : "none", writer.tenBit() ? "10-bit (Main 10)" : "8-bit");
@@ -612,13 +612,12 @@ int main(int argc, char** argv)
         std::vector<stitch::NativeStitchSource::ViewPane> panes;
         for (const pane::Rect &r : rects)
             panes.push_back({r.x, r.y, r.w, r.h});
-        src->SetViewPanes(panes,
-                          [&](int64_t, int n, view::Pose &pose) { pose = panePose(n); },
-                          fillRgba);
+        src->SetViewPanes(
+            panes, [&](int64_t, int n, view::Pose &pose) { pose = panePose(n); }, fillRgba);
     }
     while (written < frameCount) {
         grade.effects.setFrame(uint32_t(written)); // the film grain's frame
-        const view::Pose* pose =
+        const view::Pose *pose =
             poseCount > 0 ? &poses[static_cast<size_t>(std::min<int64_t>(written, poseCount - 1))]
                           : nullptr;
 
@@ -662,11 +661,11 @@ int main(int argc, char** argv)
                     v.pose = *pose;
                 views.push_back(v);
             }
-            if (!(views.empty() ? writer.addEquirectFrame(eq.rgba.data(), eq.width, eq.height, pose,
-                                                          nullptr, colorGrade, err)
-                                : writer.addEquirectPanes(eq.rgba.data(), eq.width, eq.height,
-                                                          views, fillRgba, nullptr, colorGrade,
-                                                          err)))
+            if (!(views.empty()
+                      ? writer.addEquirectFrame(eq.rgba.data(), eq.width, eq.height, pose, nullptr,
+                                                colorGrade, err)
+                      : writer.addEquirectPanes(eq.rgba.data(), eq.width, eq.height, views,
+                                                fillRgba, nullptr, colorGrade, err)))
                 die(err);
         }
         ++written;

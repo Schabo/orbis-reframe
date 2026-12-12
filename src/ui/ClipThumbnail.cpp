@@ -1,7 +1,7 @@
 #include "ClipThumbnail.h"
 
-#include <ClipMetadata.h> // camera::ReadClipThumbnail
-#include <orbis-core/Ycbcr.h>        // orbiscore::YcbcrToRgbRows
+#include <ClipMetadata.h>     // camera::ReadClipThumbnail
+#include <orbis-core/Ycbcr.h> // orbiscore::YcbcrToRgbRows
 
 #include <algorithm>
 #include <cmath>

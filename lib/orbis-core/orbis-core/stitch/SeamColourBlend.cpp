@@ -39,11 +39,11 @@ double SeamColourFade(double eRad)
                                  (kSeamColourEndDeg - kSeamColourFullDeg)));
 }
 
-void MeasureSeamColourBins(const SeamCutStats& stats, double bandRad, const SeamColourTuning& T,
-                           SeamColourBins& out)
+void MeasureSeamColourBins(const SeamCutStats &stats, double bandRad, const SeamColourTuning &T,
+                           SeamColourBins &out)
 {
-    float* v = &out.value[0][0];
-    float* w = &out.weight[0][0];
+    float *v = &out.value[0][0];
+    float *w = &out.weight[0][0];
     std::vector<float> spread(B * 3);
     // No lens colour or residual to measure against: the whole ratio, the
     // rows weighted towards the seam circle (elevation 0, where the new
@@ -66,7 +66,7 @@ void MeasureSeamColourBins(const SeamCutStats& stats, double bandRad, const Seam
     }
 }
 
-void SeamVeilFade(const float* veil, double bandRad, SeamBlend& blend)
+void SeamVeilFade(const float *veil, double bandRad, SeamBlend &blend)
 {
     for (int b = 0; b < kSeamDepthBins; ++b) {
         blend.cut[b] = 0.0f;
@@ -74,7 +74,7 @@ void SeamVeilFade(const float* veil, double bandRad, SeamBlend& blend)
     }
 }
 
-bool SolveSeamColour(const double* wv, const double* w, const SeamColourTuning& T, float* table)
+bool SolveSeamColour(const double *wv, const double *w, const SeamColourTuning &T, float *table)
 {
     bool any = false;
     const double sigma = std::max(T.smoothDeg * kDeg / (2.0 * kPi / B), 0.5);
@@ -121,8 +121,8 @@ bool SolveSeamColour(const double* wv, const double* w, const SeamColourTuning& 
     return any;
 }
 
-bool MeasureSeamColour(const SeamCutStats& stats, double bandRad, const SeamColourTuning& T,
-                       float* table)
+bool MeasureSeamColour(const SeamCutStats &stats, double bandRad, const SeamColourTuning &T,
+                       float *table)
 {
     SeamColourBins bins;
     MeasureSeamColourBins(stats, bandRad, T, bins);
@@ -134,12 +134,12 @@ bool MeasureSeamColour(const SeamCutStats& stats, double bandRad, const SeamColo
     return SolveSeamColour(wv.data(), w.data(), T, table);
 }
 
-void SeamColourWindow::add(int64_t ptsMs, const SeamCutStats& stats, double bandRad)
+void SeamColourWindow::add(int64_t ptsMs, const SeamCutStats &stats, double bandRad)
 {
     if (!m_frames.empty() && ptsMs <= m_frames.back().pts)
         m_frames.clear();
     m_frames.push_back({ptsMs, {}, {}});
-    Frame& f = m_frames.back();
+    Frame &f = m_frames.back();
     LensVeilPerBin(stats, f.veil);
     if (std::all_of(std::begin(f.veil), std::end(f.veil), [](float v) { return v == 0.0f; })) {
         MeasureSeamColourBins(stats, bandRad, m_tuning, f.bins);
@@ -150,12 +150,12 @@ void SeamColourWindow::add(int64_t ptsMs, const SeamCutStats& stats, double band
     MeasureSeamColourBins(*clean, bandRad, m_tuning, f.bins);
 }
 
-bool SeamColourWindow::solve(int64_t ptsMs, float* table, float* veil) const
+bool SeamColourWindow::solve(int64_t ptsMs, float *table, float *veil) const
 {
     if (veil) {
         std::fill(veil, veil + B * 3, 0.0f);
         int n = 0;
-        for (const Frame& f : m_frames) {
+        for (const Frame &f : m_frames) {
             const int64_t dt = ptsMs - f.pts;
             if (dt < 0 || dt > kSeamVeilWindowMs)
                 continue;
@@ -168,7 +168,7 @@ bool SeamColourWindow::solve(int64_t ptsMs, float* table, float* veil) const
                 veil[i] /= static_cast<float>(n);
     }
     std::vector<double> wv(B * 3, 0.0), w(B * 3, 0.0);
-    for (const Frame& f : m_frames) {
+    for (const Frame &f : m_frames) {
         const double dt = static_cast<double>(ptsMs - f.pts);
         if (dt < 0 || dt > kSeamColourWindowMs)
             continue;

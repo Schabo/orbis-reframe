@@ -35,13 +35,13 @@ using cfloat = std::complex<float>;
 
 // DeepFilterNet 3's config.ini.
 constexpr int kRate = 48000;
-constexpr int kN = 960;  // STFT size (20 ms)
-constexpr int kH = 480;  // hop (10 ms): one model frame
+constexpr int kN = 960; // STFT size (20 ms)
+constexpr int kH = 480; // hop (10 ms): one model frame
 constexpr int kBins = kN / 2 + 1;
 constexpr int kErb = 32; // ERB bands
 constexpr int kDf = 96;  // deep-filtered bins (to 4.8 kHz)
 constexpr int kOrder = 5;
-constexpr int kAhead = 2; // the model's lookahead (conv and DF alike)
+constexpr int kAhead = 2;       // the model's lookahead (conv and DF alike)
 constexpr float kAlpha = 0.99f; // feature normalisation, tau 1 s (libDF's rounding)
 
 // Chunking (see the header).
@@ -92,26 +92,25 @@ std::string modelDir()
     std::lock_guard<std::mutex> lock(g_dirMutex);
     if (!g_modelDir.empty())
         return g_modelDir;
-    if (const char* e = std::getenv("ORBIS_DFN_MODEL_DIR"))
+    if (const char *e = std::getenv("ORBIS_DFN_MODEL_DIR"))
         return e;
     return {};
 }
 
-constexpr const char* kFiles[3] = {"enc.onnx", "erb_dec.onnx", "df_dec.onnx"};
+constexpr const char *kFiles[3] = {"enc.onnx", "erb_dec.onnx", "df_dec.onnx"};
 
 // The ports runModel uses, in the order it passes the values. A graph must
 // take exactly these inputs (one it isn't given fails the run) and have
 // these outputs among its own (others, like df_dec's "235", are fine).
-constexpr const char* kEncIn[] = {"feat_erb", "feat_spec"};
-constexpr const char* kEncOut[] = {"e0", "e1", "e2", "e3", "emb", "c0", "lsnr"};
-constexpr const char* kErbIn[] = {"emb", "e3", "e2", "e1", "e0"};
-constexpr const char* kErbOut[] = {"m"};
-constexpr const char* kDfIn[] = {"emb", "c0"};
-constexpr const char* kDfOut[] = {"coefs"};
+constexpr const char *kEncIn[] = {"feat_erb", "feat_spec"};
+constexpr const char *kEncOut[] = {"e0", "e1", "e2", "e3", "emb", "c0", "lsnr"};
+constexpr const char *kErbIn[] = {"emb", "e3", "e2", "e1", "e0"};
+constexpr const char *kErbOut[] = {"m"};
+constexpr const char *kDfIn[] = {"emb", "c0"};
+constexpr const char *kDfOut[] = {"coefs"};
 
 // Runs `f` with stderr pointed at /dev/null.
-template <typename F>
-void quietly(F&& f)
+template <typename F> void quietly(F &&f)
 {
     std::fflush(stderr);
     const int saved = dup(2);
@@ -148,10 +147,10 @@ std::string loadRuntime()
 #endif
         "libonnxruntime.so.1." + std::to_string(ORT_API_VERSION), "libonnxruntime.so.1",
         "libonnxruntime.so"};
-    void* lib = nullptr;
+    void *lib = nullptr;
     std::string err;
     quietly([&] {
-        for (const std::string& n : names)
+        for (const std::string &n : names)
             if ((lib = dlopen(n.c_str(), RTLD_NOW | RTLD_LOCAL)))
                 break;
         if (!lib)
@@ -159,9 +158,9 @@ std::string loadRuntime()
     });
     if (!lib)
         return "can't load ONNX Runtime: " + err;
-    using GetApiBase = const OrtApiBase* (*)();
+    using GetApiBase = const OrtApiBase *(*)();
     const auto base = reinterpret_cast<GetApiBase>(dlsym(lib, "OrtGetApiBase"));
-    const OrtApi* api = base ? base()->GetApi(ORT_API_VERSION) : nullptr;
+    const OrtApi *api = base ? base()->GetApi(ORT_API_VERSION) : nullptr;
     if (!api)
         return "ONNX Runtime too old (need API version " + std::to_string(ORT_API_VERSION) + ")";
     Ort::InitApi(api);
@@ -171,8 +170,8 @@ std::string loadRuntime()
 // Empty if `s`, loaded from `file`, has the ports runModel uses; else which
 // one doesn't fit. Loading isn't enough: DeepFilterNet's three graphs all
 // load, from any of the three file names.
-std::string portsError(Ort::Session& s, const std::filesystem::path& file,
-                       std::span<const char* const> in, std::span<const char* const> out)
+std::string portsError(Ort::Session &s, const std::filesystem::path &file,
+                       std::span<const char *const> in, std::span<const char *const> out)
 {
     Ort::AllocatorWithDefaultOptions alloc;
     std::vector<std::string> ins, outs;
@@ -180,17 +179,17 @@ std::string portsError(Ort::Session& s, const std::filesystem::path& file,
         ins.emplace_back(s.GetInputNameAllocated(i, alloc).get());
     for (size_t i = 0; i < s.GetOutputCount(); ++i)
         outs.emplace_back(s.GetOutputNameAllocated(i, alloc).get());
-    const auto has = [](const auto& names, const std::string& n) {
+    const auto has = [](const auto &names, const std::string &n) {
         return std::find(names.begin(), names.end(), n) != names.end();
     };
     const std::string notIt = file.string() + " isn't the model expected there: ";
-    for (const char* n : in)
+    for (const char *n : in)
         if (!has(ins, n))
             return notIt + "it has no input \"" + n + "\"";
-    for (const std::string& n : ins)
+    for (const std::string &n : ins)
         if (!has(in, n))
             return notIt + "it takes an input \"" + n + "\" it isn't given";
-    for (const char* n : out)
+    for (const char *n : out)
         if (!has(outs, n))
             return notIt + "it has no output \"" + n + "\"";
     return {};
@@ -202,7 +201,7 @@ struct Model {
     std::string error; // empty when loaded
 };
 
-const Model& model()
+const Model &model()
 {
     static const std::unique_ptr<Model> m = [] {
         auto md = std::make_unique<Model>();
@@ -213,7 +212,8 @@ const Model& model()
         }
         if (const std::string e = loadRuntime(); !e.empty()) {
             md->error = e;
-            std::fprintf(stderr, "VoiceIsolator: %s -- voice modes pass audio through\n", e.c_str());
+            std::fprintf(stderr, "VoiceIsolator: %s -- voice modes pass audio through\n",
+                         e.c_str());
             return md;
         }
         try {
@@ -240,7 +240,7 @@ const Model& model()
                 md->erb.reset();
                 md->df.reset();
             }
-        } catch (const std::exception& e) {
+        } catch (const std::exception &e) {
             md->enc.reset();
             md->erb.reset();
             md->df.reset();
@@ -269,9 +269,9 @@ struct VoiceIsolator::Impl {
     // Analysed STFT frames from `frameBase` on. Frame t covers input
     // [(t-1)H, (t+1)H) (libDF's framing: before the first input, silence).
     struct Frame {
-        std::vector<cfloat> spec;         // channels x kBins
-        std::array<float, kErb> erbFeat;  // normalised ERB-band dB
-        std::array<cfloat, kDf> dfFeat;   // unit-normalised low bins
+        std::vector<cfloat> spec;        // channels x kBins
+        std::array<float, kErb> erbFeat; // normalised ERB-band dB
+        std::array<cfloat, kDf> dfFeat;  // unit-normalised low bins
     };
     std::deque<Frame> frames;
     int64_t frameBase = 0;
@@ -291,8 +291,8 @@ struct VoiceIsolator::Impl {
 
     // Model I/O scratch.
     std::vector<float> featErb, featSpec;
-    std::vector<cfloat> y;             // one frame, channels x kBins
-    std::vector<float> frameOut;       // one synthesised frame, channels x kN
+    std::vector<cfloat> y;       // one frame, channels x kBins
+    std::vector<float> frameOut; // one synthesised frame, channels x kN
 
     Impl(int rate, int ch)
         : channels(std::max(1, ch))
@@ -324,12 +324,12 @@ struct VoiceIsolator::Impl {
         nextChunk = 0;
         pending.clear();
         havePending = false;
-        for (auto& m : synthMem)
+        for (auto &m : synthMem)
             std::fill(m.begin(), m.end(), 0.0f);
         out.clear();
     }
 
-    const Frame& frameAt(int64_t t) const { return frames[static_cast<size_t>(t - frameBase)]; }
+    const Frame &frameAt(int64_t t) const { return frames[static_cast<size_t>(t - frameBase)]; }
 
     void analyse()
     {
@@ -342,7 +342,8 @@ struct VoiceIsolator::Impl {
                 tx.real[i] = in.at(c, (t - 1) * kH + i) * win[i];
             tx.forward();
             for (int k = 0; k < kBins; ++k)
-                fr.spec[static_cast<size_t>(c) * kBins + k] = cfloat(tx.cplx[k].re, tx.cplx[k].im) * wnorm;
+                fr.spec[static_cast<size_t>(c) * kBins + k] =
+                    cfloat(tx.cplx[k].re, tx.cplx[k].im) * wnorm;
         }
         // Features from the channels' average (the X5's are dual mono).
         std::array<cfloat, kBins> avg;
@@ -372,16 +373,16 @@ struct VoiceIsolator::Impl {
     // Runs the model over frames [t0, t1): ERB gains `m` (T x kErb) and DF
     // coefficients `coefs` (T x kDf x kOrder x re/im). False without a model
     // (or on an error: that chunk passes through).
-    bool runModel(int64_t t0, int64_t t1, std::vector<float>& m, std::vector<float>& coefs)
+    bool runModel(int64_t t0, int64_t t1, std::vector<float> &m, std::vector<float> &coefs)
     {
-        const Model& md = model();
+        const Model &md = model();
         if (!md.error.empty() || !rateOk)
             return false;
         const int64_t T = t1 - t0;
         featErb.resize(static_cast<size_t>(T) * kErb);
         featSpec.resize(static_cast<size_t>(2 * T) * kDf);
         for (int64_t t = 0; t < T; ++t) {
-            const Frame& fr = frameAt(t0 + t);
+            const Frame &fr = frameAt(t0 + t);
             std::copy(fr.erbFeat.begin(), fr.erbFeat.end(), featErb.begin() + t * kErb);
             for (int f = 0; f < kDf; ++f) {
                 featSpec[static_cast<size_t>(t * kDf + f)] = fr.dfFeat[f].real();
@@ -392,30 +393,36 @@ struct VoiceIsolator::Impl {
             const auto mem = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
             const std::array<int64_t, 4> erbShape{1, 1, T, kErb}, specShape{1, 2, T, kDf};
             std::array<Ort::Value, 2> encIn{
-                Ort::Value::CreateTensor<float>(mem, featErb.data(), featErb.size(), erbShape.data(), 4),
-                Ort::Value::CreateTensor<float>(mem, featSpec.data(), featSpec.size(), specShape.data(), 4)};
+                Ort::Value::CreateTensor<float>(mem, featErb.data(), featErb.size(),
+                                                erbShape.data(), 4),
+                Ort::Value::CreateTensor<float>(mem, featSpec.data(), featSpec.size(),
+                                                specShape.data(), 4)};
             auto enc = md.enc->Run(Ort::RunOptions{nullptr}, kEncIn, encIn.data(), 2, kEncOut, 7);
             // The decoders take the encoder's outputs; views onto them, since
             // emb goes to both.
-            auto view = [&](Ort::Value& v) {
+            auto view = [&](Ort::Value &v) {
                 auto info = v.GetTensorTypeAndShapeInfo();
                 const auto shape = info.GetShape();
                 return Ort::Value::CreateTensor<float>(mem, v.GetTensorMutableData<float>(),
-                                                       info.GetElementCount(), shape.data(), shape.size());
+                                                       info.GetElementCount(), shape.data(),
+                                                       shape.size());
             };
-            std::array<Ort::Value, 5> erbIn{view(enc[4]), view(enc[3]), view(enc[2]), view(enc[1]), view(enc[0])};
+            std::array<Ort::Value, 5> erbIn{view(enc[4]), view(enc[3]), view(enc[2]), view(enc[1]),
+                                            view(enc[0])};
             auto mOut = md.erb->Run(Ort::RunOptions{nullptr}, kErbIn, erbIn.data(), 5, kErbOut, 1);
             std::array<Ort::Value, 2> dfIn{view(enc[4]), view(enc[5])};
             auto cOut = md.df->Run(Ort::RunOptions{nullptr}, kDfIn, dfIn.data(), 2, kDfOut, 1);
 
-            const float* mp = mOut[0].GetTensorData<float>();
-            const float* cp = cOut[0].GetTensorData<float>();
+            const float *mp = mOut[0].GetTensorData<float>();
+            const float *cp = cOut[0].GetTensorData<float>();
             m.assign(mp, mp + T * kErb);
             coefs.assign(cp, cp + T * kDf * kOrder * 2);
             return true;
-        } catch (const std::exception& e) {
+        } catch (const std::exception &e) {
             static std::once_flag once;
-            std::call_once(once, [&] { std::fprintf(stderr, "VoiceIsolator: model run failed: %s\n", e.what()); });
+            std::call_once(once, [&] {
+                std::fprintf(stderr, "VoiceIsolator: model run failed: %s\n", e.what());
+            });
             return false;
         }
     }
@@ -433,31 +440,32 @@ struct VoiceIsolator::Impl {
         std::vector<std::vector<cfloat>> tail(kFade);
         const size_t nb = static_cast<size_t>(channels) * kBins;
         for (int64_t j = a; j < a + kBlock + kFade; ++j) {
-            const Frame& fr = frameAt(j);
+            const Frame &fr = frameAt(j);
             if (!enhanced) {
                 std::copy(fr.spec.begin(), fr.spec.end(), y.begin());
             } else {
                 const int64_t k = j + kAhead - t0; // the model runs kAhead frames ahead
-                const float* g = m.data() + k * kErb;
+                const float *g = m.data() + k * kErb;
                 for (int c = 0; c < channels; ++c) {
-                    const cfloat* s = fr.spec.data() + static_cast<size_t>(c) * kBins;
-                    cfloat* o = y.data() + static_cast<size_t>(c) * kBins;
+                    const cfloat *s = fr.spec.data() + static_cast<size_t>(c) * kBins;
+                    cfloat *o = y.data() + static_cast<size_t>(c) * kBins;
                     int bin = 0;
                     for (int b = 0; b < kErb; ++b)
                         for (int e = 0; e < erb[b]; ++e, ++bin)
                             o[bin] = s[bin] * g[b];
                     // Deep filter: 5 taps over frames j-2 .. j+2 (the
                     // unmasked spectrum), replacing the gains below 4.8 kHz.
-                    const float* cf = coefs.data() + k * kDf * kOrder * 2;
+                    const float *cf = coefs.data() + k * kDf * kOrder * 2;
                     for (int f = 0; f < kDf; ++f)
                         o[f] = 0.0f;
                     for (int tap = 0; tap < kOrder; ++tap) {
                         const int64_t src = j - kAhead + tap;
                         if (src < frameBase || src < 0)
                             continue;
-                        const cfloat* ss = frameAt(src).spec.data() + static_cast<size_t>(c) * kBins;
+                        const cfloat *ss =
+                            frameAt(src).spec.data() + static_cast<size_t>(c) * kBins;
                         for (int f = 0; f < kDf; ++f) {
-                            const float* w = cf + (f * kOrder + tap) * 2;
+                            const float *w = cf + (f * kOrder + tap) * 2;
                             o[f] += ss[f] * cfloat(w[0], w[1]);
                         }
                     }
@@ -467,7 +475,7 @@ struct VoiceIsolator::Impl {
             }
             if (havePending && j < a + kFade) {
                 const float w = (static_cast<float>(j - a) + 0.5f) / kFade;
-                const auto& p = pending[static_cast<size_t>(j - a)];
+                const auto &p = pending[static_cast<size_t>(j - a)];
                 for (size_t i = 0; i < nb; ++i)
                     y[i] = w * y[i] + (1.0f - w) * p[i];
             }
@@ -485,16 +493,16 @@ struct VoiceIsolator::Impl {
     void synthesise(int64_t j)
     {
         for (int c = 0; c < channels; ++c) {
-            const cfloat* s = y.data() + static_cast<size_t>(c) * kBins;
+            const cfloat *s = y.data() + static_cast<size_t>(c) * kBins;
             for (int k = 0; k < kBins; ++k) {
                 tx.cplx[k].re = s[k].real();
                 tx.cplx[k].im = s[k].imag();
             }
             tx.inverse(); // scaled 1/N: libDF's inverse isn't
-            float* fo = frameOut.data() + static_cast<size_t>(c) * kN;
+            float *fo = frameOut.data() + static_cast<size_t>(c) * kN;
             for (int i = 0; i < kN; ++i)
                 fo[i] = tx.real[i] * kN * win[i];
-            auto& mem = synthMem[c];
+            auto &mem = synthMem[c];
             for (int i = 0; i < kH; ++i) {
                 const float v = fo[i] + mem[i];
                 mem[i] = fo[kH + i];
@@ -527,15 +535,15 @@ struct VoiceIsolator::Impl {
 VoiceIsolator::VoiceIsolator(int sampleRate, int channels, Kind kind)
     : m_impl(std::make_unique<Impl>(sampleRate, channels))
     , m_kind(kind)
-    , m_strength(NoiseReduction::defaultStrength(kind == Kind::VoiceOnly ? NoiseMode::Voice
-                                                                         : NoiseMode::VoiceAmbience))
+    , m_strength(NoiseReduction::defaultStrength(
+          kind == Kind::VoiceOnly ? NoiseMode::Voice : NoiseMode::VoiceAmbience))
 {
     setStrength(m_strength);
 }
 
 VoiceIsolator::~VoiceIsolator() = default;
 
-bool VoiceIsolator::available(std::string* why)
+bool VoiceIsolator::available(std::string *why)
 {
     const std::filesystem::path dir = modelDir();
     if (dir.empty()) {
@@ -543,7 +551,7 @@ bool VoiceIsolator::available(std::string* why)
             *why = "no model directory set";
         return false;
     }
-    for (const char* f : kFiles) {
+    for (const char *f : kFiles) {
         std::error_code ec;
         if (!std::filesystem::is_regular_file(dir / f, ec)) {
             if (why)
@@ -554,15 +562,15 @@ bool VoiceIsolator::available(std::string* why)
     return true;
 }
 
-bool VoiceIsolator::ready(std::string* why)
+bool VoiceIsolator::ready(std::string *why)
 {
-    const Model& m = model();
+    const Model &m = model();
     if (why)
         *why = m.error;
     return m.error.empty();
 }
 
-void VoiceIsolator::setModelDirectory(const std::string& dir)
+void VoiceIsolator::setModelDirectory(const std::string &dir)
 {
     std::lock_guard<std::mutex> lock(g_dirMutex);
     g_modelDir = dir;
@@ -579,17 +587,11 @@ float VoiceIsolator::attenuationDb() const
     return (m_kind == Kind::VoiceOnly ? 60.0f : 24.0f) * m_strength;
 }
 
-void VoiceIsolator::reset()
-{
-    m_impl->reset();
-}
+void VoiceIsolator::reset() { m_impl->reset(); }
 
-int VoiceIsolator::latency() const
-{
-    return kLatency;
-}
+int VoiceIsolator::latency() const { return kLatency; }
 
-void VoiceIsolator::process(const float* in, float* out, int frames)
+void VoiceIsolator::process(const float *in, float *out, int frames)
 {
     if (!m_impl->tx.ok()) { // no FFT (never seen): silence
         std::fill(out, out + static_cast<size_t>(frames) * m_impl->channels, 0.0f);

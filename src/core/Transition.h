@@ -23,7 +23,10 @@
 // either clip: reordering them or removing one drops it; splitting or
 // duplicating the clip before it keeps it at the same cut.
 struct Transition {
-    enum class Type { Crossfade, DipToBlack };
+    enum class Type {
+        Crossfade,
+        DipToBlack
+    };
 
     static constexpr qint64 kDefaultMs = 1000;
     static constexpr qint64 kMinMs = 100;

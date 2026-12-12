@@ -29,19 +29,19 @@ public:
     // `src`: opened, configured like playback, and seeked to `fromMs`. Frames
     // in [fromMs, toMs] (source time). `level`: Horizon lock for the clip;
     // null or not ready = no levelling.
-    StitchFrameSource(stitch::NativeStitchSource& src, int64_t fromMs, int64_t toMs, double fps,
+    StitchFrameSource(stitch::NativeStitchSource &src, int64_t fromMs, int64_t toMs, double fps,
                       std::shared_ptr<const orbiscore::GyroStabilizer> level);
 
-    bool next(int64_t& tMs, float level[9], std::string& err) override;
-    bool render(int canvasW, int canvasH, const std::vector<ScanView>& views, std::vector<uint8_t>& rgba,
-                std::string& err) override;
+    bool next(int64_t &tMs, float level[9], std::string &err) override;
+    bool render(int canvasW, int canvasH, const std::vector<ScanView> &views,
+                std::vector<uint8_t> &rgba, std::string &err) override;
     void release() override;
 
     // Whether views come from the GPU (the fused path) or the CPU fallback.
     bool gpu() const { return m_gpu; }
 
 private:
-    stitch::NativeStitchSource& m_src;
+    stitch::NativeStitchSource &m_src;
     int64_t m_fromMs, m_toMs;
     double m_halfFrameMs;
     std::shared_ptr<const orbiscore::GyroStabilizer> m_level;
@@ -65,13 +65,14 @@ class ReverseStitchFrameSource : public FrameSource {
 public:
     // `src`: opened and configured like playback (its position doesn't
     // matter). chunkFrames <= 0: as many as ~1 GB of GPU memory holds, 8-60.
-    ReverseStitchFrameSource(stitch::NativeStitchSource& src, int64_t fromMs, int64_t startMs, double fps,
-                             std::shared_ptr<const orbiscore::GyroStabilizer> level, int chunkFrames = 0);
+    ReverseStitchFrameSource(stitch::NativeStitchSource &src, int64_t fromMs, int64_t startMs,
+                             double fps, std::shared_ptr<const orbiscore::GyroStabilizer> level,
+                             int chunkFrames = 0);
     ~ReverseStitchFrameSource() override;
 
-    bool next(int64_t& tMs, float level[9], std::string& err) override;
-    bool render(int canvasW, int canvasH, const std::vector<ScanView>& views, std::vector<uint8_t>& rgba,
-                std::string& err) override;
+    bool next(int64_t &tMs, float level[9], std::string &err) override;
+    bool render(int canvasW, int canvasH, const std::vector<ScanView> &views,
+                std::vector<uint8_t> &rgba, std::string &err) override;
     void release() override;
 
 private:
@@ -79,10 +80,10 @@ private:
         int handle = 0;
         orbiscore::FramePts pts;
     };
-    bool loadChunk(std::string& err); // the stretch before m_boundary
+    bool loadChunk(std::string &err); // the stretch before m_boundary
     void releaseAll();
 
-    stitch::NativeStitchSource& m_src;
+    stitch::NativeStitchSource &m_src;
     int64_t m_fromMs;
     double m_frameMs;
     double m_boundary; // frames still to come are before this (ms)

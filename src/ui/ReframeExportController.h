@@ -5,14 +5,14 @@
 #include <QObject>
 #include <QString>
 
-#include <orbis-core/audio/AudioMixer.h>     // orbiscore::MixClip (Request::mix)
-#include <InsetCompositor.h> // exportpipe::InsetClipJob (Request::insets)
-#include <orbis-core/metadata/Imu.h>       // orbiscore::ImuTrack (ClipJob::stabTrack)
-#include <orbis-core/stab/GyroStabilizer.h> // orbiscore::GyroStabilizer (ClipJob::stab)
-#include <IStitchSource.h>  // stitch::CaptureTiming
+#include <orbis-core/audio/AudioMixer.h>      // orbiscore::MixClip (Request::mix)
+#include <InsetCompositor.h>                  // exportpipe::InsetClipJob (Request::insets)
+#include <orbis-core/metadata/Imu.h>          // orbiscore::ImuTrack (ClipJob::stabTrack)
+#include <orbis-core/stab/GyroStabilizer.h>   // orbiscore::GyroStabilizer (ClipJob::stab)
+#include <IStitchSource.h>                    // stitch::CaptureTiming
 #include <orbis-core/stitch/LensColour.h>     // orbiscore::LensColour (ClipJob::lensColour)
 #include <orbis-core/stitch/SeamCorrection.h> // orbiscore::SeamCorrection (ClipJob::seamCorrection)
-#include <PaneLayout.h>     // pane::Split (ClipJob::split)
+#include <PaneLayout.h>                       // pane::Split (ClipJob::split)
 
 #include <ReframeRenderer.h> // exportpipe::PaneView
 
@@ -121,7 +121,8 @@ public:
         color::Grade colorGrade;
         // The clip's stitch settings (SourceStitch::lensGuard / stitchMethod /
         // lensCalibration) -- same geometry as the preview.
-        stitch::PreviewStitchConfig::LensGuard lensGuard = stitch::PreviewStitchConfig::LensGuard::Premium;
+        stitch::PreviewStitchConfig::LensGuard lensGuard =
+            stitch::PreviewStitchConfig::LensGuard::Premium;
         stitch::PreviewStitchConfig::Method stitchMethod = stitch::PreviewStitchConfig::Method::New;
         bool seamColourBlend = true;
         bool seamFlow = true;

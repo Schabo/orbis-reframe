@@ -10,10 +10,10 @@ namespace orbiscore {
 
 namespace {
 
-constexpr int kFft = 8192;          // filter STFT: 5.9 Hz bins at 48 kHz
-constexpr int kHop = kFft / 4;      // StftStream: sqrt-Hann in and out, 75 % overlap
+constexpr int kFft = 8192;     // filter STFT: 5.9 Hz bins at 48 kHz
+constexpr int kHop = kFft / 4; // StftStream: sqrt-Hann in and out, 75 % overlap
 constexpr int kBins = kFft / 2 + 1;
-constexpr int kTrackFft = 16384;    // engine tracking: 2.9 Hz bins
+constexpr int kTrackFft = 16384; // engine tracking: 2.9 Hz bins
 constexpr int kTrackBins = kTrackFft / 2 + 1;
 // A frame needs the tracker window around its centre: input from
 // start + kFft/2 - kTrackFft/2 up to start + kFft/2 + kTrackFft/2.
@@ -67,7 +67,8 @@ struct WindReducer::Impl {
         power.assign(kBins, 0.0f);
         gain.assign(kBins, 1.0f);
         trackP.assign(kTrackBins, 0.0f);
-        const int trackUsed = std::min(kTrackBins, static_cast<int>((kTrackMaxHz + 100.0f) / trackBinHz) + 2);
+        const int trackUsed =
+            std::min(kTrackBins, static_cast<int>((kTrackMaxHz + 100.0f) / trackBinHz) + 2);
         logP.assign(trackUsed, 0.0f);
         env.assign(trackUsed, 0.0f);
     }
@@ -157,15 +158,15 @@ struct WindReducer::Impl {
 
     // The gains for the frame at `start`, whose spectra are in
     // stft.spectra().
-    const float* frameGains(int64_t start, float strength)
+    const float *frameGains(int64_t start, float strength)
     {
-        const auto& spec = stft.spectra();
+        const auto &spec = stft.spectra();
         std::fill(power.begin(), power.end(), 0.0f);
         for (int c = 0; c < channels; ++c) {
             for (int k = 0; k < kBins; ++k)
                 power[k] += spec[c][k].re * spec[c][k].re + spec[c][k].im * spec[c][k].im;
         }
-        for (float& p : power)
+        for (float &p : power)
             p /= static_cast<float>(channels);
 
         // Engine tracking on the channel average, centred on this frame.
@@ -175,7 +176,8 @@ struct WindReducer::Impl {
         trackTx.forward();
         const int used = static_cast<int>(logP.size());
         for (int k = 0; k < used; ++k)
-            trackP[k] = trackTx.cplx[k].re * trackTx.cplx[k].re + trackTx.cplx[k].im * trackTx.cplx[k].im;
+            trackP[k] =
+                trackTx.cplx[k].re * trackTx.cplx[k].re + trackTx.cplx[k].im * trackTx.cplx[k].im;
         const auto [f0, conf] = trackF0();
         // Full protection from a moderately confident f0 up: scaling it by the
         // confidence itself leaks the cut into the harmonics.
@@ -214,10 +216,10 @@ struct WindReducer::Impl {
         return gainSm.data();
     }
 
-    void push(const float* pcm, int frames)
+    void push(const float *pcm, int frames)
     {
         for (int i = 0; i < frames; ++i) {
-            const float* x = pcm + static_cast<size_t>(i) * channels;
+            const float *x = pcm + static_cast<size_t>(i) * channels;
             float m = 0.0f;
             for (int c = 0; c < channels; ++c)
                 m += x[c];
@@ -241,22 +243,13 @@ WindReducer::WindReducer(int sampleRate, int channels)
 
 WindReducer::~WindReducer() = default;
 
-void WindReducer::setStrength(float strength)
-{
-    m_strength = std::clamp(strength, 0.0f, 1.0f);
-}
+void WindReducer::setStrength(float strength) { m_strength = std::clamp(strength, 0.0f, 1.0f); }
 
-void WindReducer::reset()
-{
-    m_impl->reset();
-}
+void WindReducer::reset() { m_impl->reset(); }
 
-int WindReducer::latency() const
-{
-    return kLatency;
-}
+int WindReducer::latency() const { return kLatency; }
 
-void WindReducer::process(const float* in, float* out, int frames)
+void WindReducer::process(const float *in, float *out, int frames)
 {
     if (!m_impl->stft.ok() || !m_impl->trackTx.ok()) { // no FFT (never seen): silence
         std::fill(out, out + static_cast<size_t>(frames) * m_impl->channels, 0.0f);

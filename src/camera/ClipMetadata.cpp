@@ -19,11 +19,12 @@ namespace camera {
 namespace {
 
 // Asked in turn; the first that knows the file reads it.
-const std::vector<const CameraReader*>& readers() {
+const std::vector<const CameraReader *> &readers()
+{
     static const Insta360Reader insta360;
     static const DjiReader dji;
     static const GoproReader gopro;
-    static const std::vector<const CameraReader*> all = {&insta360, &dji, &gopro};
+    static const std::vector<const CameraReader *> all = {&insta360, &dji, &gopro};
     return all;
 }
 
@@ -38,7 +39,7 @@ struct Cached {
     std::filesystem::file_time_type mtime;
     std::uintmax_t size = 0;
     std::shared_ptr<const ClipMetadata> clip;
-    const CameraReader* reader = nullptr;
+    const CameraReader *reader = nullptr;
     // The clip's other files (a lens in a file of its own, a later part of a
     // split recording): a change to one is a change to the clip.
     std::vector<Stamp> others;
@@ -49,7 +50,8 @@ std::mutex g_mx;
 std::map<std::string, Cached> g_cache;
 
 // The file as it is now; false if it can't be looked at.
-bool stat(const std::string& path, std::filesystem::file_time_type& mtime, std::uintmax_t& size) {
+bool stat(const std::string &path, std::filesystem::file_time_type &mtime, std::uintmax_t &size)
+{
     std::error_code ec;
     mtime = std::filesystem::last_write_time(path, ec);
     if (ec)
@@ -61,7 +63,8 @@ bool stat(const std::string& path, std::filesystem::file_time_type& mtime, std::
 // The cached entry for `path`, read if it's missing or the file changed.
 // Reads run outside the lock; two threads may read the same new file once
 // each.
-Cached lookup(const std::string& path, std::string* err, ReadFailure* why) {
+Cached lookup(const std::string &path, std::string *err, ReadFailure *why)
+{
     if (why)
         *why = ReadFailure::Unreadable;
     std::filesystem::file_time_type mtime;
@@ -75,13 +78,14 @@ Cached lookup(const std::string& path, std::string* err, ReadFailure* why) {
         std::lock_guard<std::mutex> lk(g_mx);
         if (auto it = g_cache.find(path);
             it != g_cache.end() && it->second.mtime == mtime && it->second.size == size &&
-            std::all_of(it->second.others.begin(), it->second.others.end(), [](const Stamp& o) {
-                std::filesystem::file_time_type m;
-                std::uintmax_t n = 0;
-                return stat(o.path, m, n) && m == o.mtime && n == o.size;
-            }) &&
+            std::all_of(it->second.others.begin(), it->second.others.end(),
+                        [](const Stamp &o) {
+                            std::filesystem::file_time_type m;
+                            std::uintmax_t n = 0;
+                            return stat(o.path, m, n) && m == o.mtime && n == o.size;
+                        }) &&
             [&] {
-                const auto& d = it->second.folder;
+                const auto &d = it->second.folder;
                 std::error_code ec;
                 return !d || std::filesystem::last_write_time(d->path, ec) == d->mtime;
             }())
@@ -105,12 +109,12 @@ Cached lookup(const std::string& path, std::string* err, ReadFailure* why) {
         if (!ec)
             c.folder = std::move(d);
     }
-    for (const Part& part : c.clip->parts)
-        for (const LensSource& l : part.lenses) {
+    for (const Part &part : c.clip->parts)
+        for (const LensSource &l : part.lenses) {
             Stamp o{l.path, {}, 0};
             if (o.path != path &&
                 std::none_of(c.others.begin(), c.others.end(),
-                             [&](const Stamp& x) { return x.path == o.path; }) &&
+                             [&](const Stamp &x) { return x.path == o.path; }) &&
                 stat(o.path, o.mtime, o.size))
                 c.others.push_back(std::move(o));
         }
@@ -121,16 +125,15 @@ Cached lookup(const std::string& path, std::string* err, ReadFailure* why) {
 
 } // namespace
 
-const std::vector<const CameraReader*>& CameraReaders() {
-    return readers();
-}
+const std::vector<const CameraReader *> &CameraReaders() { return readers(); }
 
-ClipRead ReadClipFresh(const std::string& path) {
+ClipRead ReadClipFresh(const std::string &path)
+{
     ClipRead r;
     std::string e;
     orbiscore::LensDemuxer demux;
     if (!demux.open(
-            path, [](const auto*, const auto*, auto*, std::string&) { return true; }, e)) {
+            path, [](const auto *, const auto *, auto *, std::string &) { return true; }, e)) {
         r.error = "demux open failed: " + e;
         return r;
     }
@@ -140,12 +143,12 @@ ClipRead ReadClipFresh(const std::string& path) {
 
     auto clip = std::make_shared<ClipMetadata>();
     clip->path = path;
-    const orbiscore::InsvStreamInfo& s0 = r.streams.front(); // open() fails without a video stream
+    const orbiscore::InsvStreamInfo &s0 = r.streams.front(); // open() fails without a video stream
     clip->lensWidth = s0.width;
     clip->lensHeight = s0.height;
     clip->fps = s0.fps;
     clip->durationMs = s0.durationMs;
-    for (const CameraReader* reader : readers()) {
+    for (const CameraReader *reader : readers()) {
         switch (reader->read(r.streams, *clip, e)) {
         case CameraReader::Result::NotMine:
             continue;
@@ -157,7 +160,7 @@ ClipRead ReadClipFresh(const std::string& path) {
             // A reader that knows no parts: the clip is one.
             if (clip->parts.empty()) {
                 Part one{path, {}, 0, s0.durationUs, {}};
-                for (const Lens& l : clip->lenses)
+                for (const Lens &l : clip->lenses)
                     one.lenses.push_back(l.source);
                 clip->parts.push_back(std::move(one));
             }
@@ -171,13 +174,15 @@ ClipRead ReadClipFresh(const std::string& path) {
     return r;
 }
 
-std::shared_ptr<const ClipMetadata> ReadClipMetadata(const std::string& path, std::string* err,
-                                                     ReadFailure* why) {
+std::shared_ptr<const ClipMetadata> ReadClipMetadata(const std::string &path, std::string *err,
+                                                     ReadFailure *why)
+{
     return lookup(path, err, why).clip;
 }
 
-std::string ClipFileOf(const std::string& path, std::string* err) {
-    for (const CameraReader* r : readers()) {
+std::string ClipFileOf(const std::string &path, std::string *err)
+{
+    for (const CameraReader *r : readers()) {
         const std::optional<std::string> clipFile = r->clipFileFor(path);
         if (!clipFile)
             continue;
@@ -195,13 +200,13 @@ std::string ClipFileOf(const std::string& path, std::string* err) {
                 *err = "part of the clip " + name + ", which can't be read (" + e + ")";
             return {};
         }
-        const auto same = [&](const std::string& other) {
+        const auto same = [&](const std::string &other) {
             std::error_code ec2;
             return !other.empty() && std::filesystem::equivalent(other, path, ec2);
         };
         bool claimed = same(clip->proxyPath);
-        for (const Part& part : clip->parts)
-            for (const LensSource& l : part.lenses)
+        for (const Part &part : clip->parts)
+            for (const LensSource &l : part.lenses)
                 claimed = claimed || same(l.path);
         if (!claimed) {
             if (err)
@@ -213,7 +218,8 @@ std::string ClipFileOf(const std::string& path, std::string* err) {
     return path;
 }
 
-std::vector<orbiscore::AudioPart> ClipAudioParts(const std::string& path) {
+std::vector<orbiscore::AudioPart> ClipAudioParts(const std::string &path)
+{
     // Asked for every sound on the timeline whenever it changes, music files
     // too, which lookup() would open each time: remember which aren't clips.
     static std::mutex mx;
@@ -236,21 +242,23 @@ std::vector<orbiscore::AudioPart> ClipAudioParts(const std::string& path) {
     if (c.clip->parts.size() < 2)
         return {{path, 0}};
     std::vector<orbiscore::AudioPart> parts;
-    for (const Part& p : c.clip->parts)
+    for (const Part &p : c.clip->parts)
         parts.push_back({p.path, p.startUs});
     return parts;
 }
 
-std::optional<orbiscore::ImuTrack> ReadClipImu(const std::string& path,
-                                               const ReadProgress& progress) {
+std::optional<orbiscore::ImuTrack> ReadClipImu(const std::string &path,
+                                               const ReadProgress &progress)
+{
     const Cached c = lookup(path, nullptr, nullptr);
     if (!c.clip || !c.clip->hasMotion)
         return std::nullopt;
     return c.reader->readImu(*c.clip, progress);
 }
 
-ClipTelemetry ReadClipTelemetry(const std::string& path, const ReadProgress& progress,
-                                const ImuRead& imuRead) {
+ClipTelemetry ReadClipTelemetry(const std::string &path, const ReadProgress &progress,
+                                const ImuRead &imuRead)
+{
     ClipTelemetry out;
     const Cached c = lookup(path, nullptr, nullptr);
     if (!c.clip) {
@@ -264,8 +272,7 @@ ClipTelemetry ReadClipTelemetry(const std::string& path, const ReadProgress& pro
         return !stopped;
     };
     out.gps = c.reader->readTelemetry(
-        *c.clip, progress ? follow : ReadProgress(),
-        [&](std::optional<orbiscore::ImuTrack>&& imu) {
+        *c.clip, progress ? follow : ReadProgress(), [&](std::optional<orbiscore::ImuTrack> &&imu) {
             if (stopped) {
                 if (imuRead)
                     imuRead(nullptr);
@@ -294,8 +301,8 @@ ClipTelemetry ReadClipTelemetry(const std::string& path, const ReadProgress& pro
     // The match is by the accelerometer, which a per-frame orientation doesn't have.
     if (!out.gps || !out.gps->clockStamped || !c.clip->hasMotion || c.clip->orientationPerFrame)
         return out;
-    const auto fit = orbiscore::AlignGpsByAcceleration(*out.gps, out.motion.forwardG,
-                                                       out.motion.stepSec);
+    const auto fit =
+        orbiscore::AlignGpsByAcceleration(*out.gps, out.motion.forwardG, out.motion.stepSec);
     if (!fit) {
         orbiscore::Warn("[camera] GPS in %s: its speed doesn't match the IMU clearly; timed "
                         "by the camera's clock alone\n",
@@ -305,14 +312,15 @@ ClipTelemetry ReadClipTelemetry(const std::string& path, const ReadProgress& pro
     orbiscore::Warn("[camera] GPS in %s lined up with the IMU: it ran %.2f s behind the video "
                     "at the start, %.2f s at the end\n",
                     path.c_str(), fit->shifts.front().second, fit->shifts.back().second);
-    for (orbiscore::GpsFix& f : out.gps->fixes)
+    for (orbiscore::GpsFix &f : out.gps->fixes)
         f.timeMs = fit->videoMs(f.timeMs);
     return out;
 }
 
-std::optional<orbiscore::GpsTrack> CameraReader::readTelemetry(const ClipMetadata& clip,
-                                                               const ReadProgress& progress,
-                                                               const ImuReady& imuReady) const {
+std::optional<orbiscore::GpsTrack> CameraReader::readTelemetry(const ClipMetadata &clip,
+                                                               const ReadProgress &progress,
+                                                               const ImuReady &imuReady) const
+{
     std::optional<orbiscore::ImuTrack> imu;
     if (clip.hasMotion)
         imu = readImu(clip, progress);
@@ -321,8 +329,9 @@ std::optional<orbiscore::GpsTrack> CameraReader::readTelemetry(const ClipMetadat
     return readGps(clip);
 }
 
-std::optional<Thumbnail> ReadClipThumbnail(const std::string& path) {
-    for (const CameraReader* r : readers())
+std::optional<Thumbnail> ReadClipThumbnail(const std::string &path)
+{
+    for (const CameraReader *r : readers())
         if (auto t = r->readThumbnail(path))
             return t;
     return std::nullopt;
