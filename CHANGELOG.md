@@ -1,3 +1,48 @@
+## v0.13.0 (2026-12-12)
+
+### Feat
+
+- **ui**: open a clip from the command line trimmed to --in and --out
+- **insv**: the Insta360 ONE R's 5.7K takes, measured on two cameras
+- **insv**: the X4's lens guards, measured, and read from the file
+- **insv**: the X4 opens experimentally, with its own row
+
+### Fix
+
+- **audio**: the voice model is ready only when its graphs fit
+- **ui**: a tinted icon cut short by a full disk is written again
+- **privacy**: an empty plate model counts as missing
+- **track**: an empty tracking model counts as missing
+- **core**: a reused lens reader cuts a new file to its own lens rects
+- **export**: Cancel ends a crossfade layer's wait for its motion data
+- **stab**: a file replaced before its motion data is read keeps its read
+- **export**: warn about voice modes only for clips the part plays
+- **insv**: the ONE R's LOG clips ask for their LUT
+- **stitch**: the seam's blend band ends where the video frame does
+- **insv**: the ONE R's lens correction is the mean of its two cameras'
+- **ui**: Calibrate lenses no longer says it takes every Insta360
+- **insv**: the tools time a ONE R's telemetry by its file's tick
+- **core**: OpenCV 5 builds again, its moved modules' headers in one place
+- **core**: the clip report's format is 2, since guard_fitted went
+- **playback**: stitching the frame again no longer undoes a seek
+- **timeline**: a clip put on the timeline is selected
+- **timeline**: files put on the timeline take the keys there
+
+### Refactor
+
+- **ui**: one check for whether a path to open is a project
+- **insv**: the clip keeps the telemetry tick it was read with
+- **core**: DJI's lens and GPS conversion in orbis-core
+- **core**: the DJI table and attitude track in orbis-core
+- **core**: the GoPro table and motion track in orbis-core
+- **insv**: the model rows name their fields
+
+### Perf
+
+- **core**: a DJI clip's motion and GPS come from one pass over the file
+- **core**: working out a clip's motion can be stopped
+- **stab**: the sync measurement and the plate scan take the cached IMU track
+
 ## v0.12.0 (2026-12-07)
 
 ### Feat
