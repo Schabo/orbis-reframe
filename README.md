@@ -264,6 +264,8 @@ no closed-source dependencies.
   line) describes a recording for a problem report: its files, metadata,
   what the app made of it and its telemetry, with optional measurements and
   pictures.
+- Open a clip from the command line trimmed to an in and out point
+  (`--in` / `--out`, in seconds), so another app can hand its trim over.
 
 Planned: [more 360° cameras](#supported-cameras) as sample clips come in, a
 second 360° clip as an inset, more effects, HDR
