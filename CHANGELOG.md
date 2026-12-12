@@ -1,3 +1,9 @@
+## v0.13.1 (2026-12-12)
+
+### Fix
+
+- **build**: the AppImage bundles dbus 1.16.6
+
 ## v0.13.0 (2026-12-12)
 
 ### Feat
