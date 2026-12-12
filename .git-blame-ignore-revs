@@ -1,0 +1,6 @@
+# Commits that only change layout, skipped by git blame: GitHub reads this
+# file by itself; locally, once per clone:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# chore: format the C++ with clang-format
+0863f3230837873cf0060336899c25a593f025d0
