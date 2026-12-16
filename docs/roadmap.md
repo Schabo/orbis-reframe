@@ -139,7 +139,17 @@ each is in its document in [`formats/`](formats/README.md).
   untested. Built for the MAX's 5.6K (formats/gopro-max.md, measured on a
   contributor's four takes), and a take in chapters opens as one clip, the
   chapters placed by the camera clock their telemetry carries
-  (formats/gopro-max.md, *Chapters*).
+  (formats/gopro-max.md, *Chapters*). The MAX2 opens untested from an
+  owner's one 5.6K 29.97 clip: it has no `GoPro ` maker note, so the
+  reader takes its model and serial from the global settings'
+  `MINF` / `CASN`; its `PMOD` states a fourth number (the first three are
+  the layout); and its gyro and accelerometer state `ORIN` "ZXY" instead
+  of `MTRX`, which the reader applies as GoPro's documentation reads it
+  (measured against the clip's own `CORI`). It has a row of its own, whose
+  body → sphere map (`-x,z,y`) is web360's MAX2 measurement, not the MAX's
+  (formats/gopro-max.md, §4). Its picture's lag, its chapter length and
+  its `.THM` / `.LRV` aren't measured: the row takes the MAX's 10 ms lag
+  and is provisional, so the clip opens marked untested.
   Next, each with the measurement that says it worked:
   - The seam's parallax: the lenses are ~23 mm apart sideways and ~36 mm
     along the axis, so near objects disagree across the lens boundary; the
@@ -147,8 +157,9 @@ each is in its document in [`formats/`](formats/README.md).
     metric at the lens boundary and the face edges, reported apart (only the
     lens boundary is parallax-limited); the cross-fade's number to beat is
     the one FFmpeg's stitch leaves on the same frame.
-  - The 3K mode and the MAX2: a row each, from clips (stream size, `PMOD`,
-    the IMU axes and lag measured from the picture as for the 5.6K).
+  - The MAX2's lag (from the picture, as the MAX's was), a second mode
+    and a take in chapters; and the 3K mode's row (stream size, `PMOD`,
+    the lag).
   - Horizon: `CORI` is the camera's own orientation a frame, a candidate
     to compare Horizon lock against.
   - GPS (`GPS5`): the MAX records it with GPS switched on; the clips at

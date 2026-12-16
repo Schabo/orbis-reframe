@@ -28,9 +28,9 @@ project can mix footage filmed with and without guards. A file keeps its
 settings while none of its clips are on the timeline, and a clip of it you
 add later takes them.
 
-A GoPro MAX stitches its clips itself, in the camera. For one of its clips
-the section is greyed out, **Calibrate lenses** too, with a line saying
-there's nothing to set.
+A GoPro MAX or MAX2 stitches its clips itself, in the camera. For one of
+its clips the section is greyed out, **Calibrate lenses** too, with a line
+saying there's nothing to set.
 
 ## Lens guards
 

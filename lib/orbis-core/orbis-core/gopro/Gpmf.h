@@ -57,9 +57,14 @@ struct GpmfStream {
     // quantities (the GPS row: position, speeds, clock) scales each by its
     // own, and `scal` above is only the first.
     std::vector<double> scales;
+    // ORIN: the stored components' order and signs (GoPro's GPMF
+    // documentation): "ZXY" stores Z, X, Y in that order, and a lowercase
+    // letter is negative. Empty when the file doesn't say.
+    std::string inputAxes;
     bool hasMtrx = false;
     // MTRX: this stream's sensor axes in the camera body, row-major. A real
-    // matrix rather than a guess, and per stream.
+    // matrix rather than a guess, and per stream; where it isn't there, the
+    // stream's ORIN is.
     double mtrx[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
     // The rows themselves, as stored: `count` elements of `type`, big endian,
     // three components each for the motion streams. They live under the

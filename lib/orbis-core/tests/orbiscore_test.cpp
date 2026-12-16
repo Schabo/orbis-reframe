@@ -4504,13 +4504,17 @@ Bytes gMtrx()
 // over by its size. The gyroscope's STRM states its size in 4-byte
 // structures, the others in bytes. A later sample of the same track: its
 // streams' STMP `laterUs` on, and `before` samples' rows before it in TSMP.
-Bytes gSensorSample(int64_t laterUs = 0, uint32_t before = 0)
+// `orin` (the MAX2's) replaces each stream's MTRX with its ORIN.
+Bytes gSensorSample(int64_t laterUs = 0, uint32_t before = 0, const char *orin = nullptr)
 {
     Bytes accBody;
     accBody.raw(gScalar("STMP", 'J', be64b(uint64_t(170287 + laterUs))).b);
     accBody.raw(gScalar("TSMP", 'L', be32b(209 * (before + 1))).b);
     accBody.raw(gScalar("STNM", 'c', gText("Accelerometer")).b);
-    accBody.raw(gScalar("MTRX", 'f', gMtrx()).b);
+    if (orin)
+        accBody.raw(gScalar("ORIN", 'c', gText(orin)).b);
+    else
+        accBody.raw(gScalar("MTRX", 'f', gMtrx()).b);
     accBody.raw(gScalar("SIUN", 'c', gText("m/s2")).b);
     accBody.raw(gScalar("SCAL", 's', be16b(417)).b);
     accBody.raw(gScalar("ACCL", 's', gRows(209, 3648), 209).b);
@@ -4527,14 +4531,17 @@ Bytes gSensorSample(int64_t laterUs = 0, uint32_t before = 0)
     gyroBody.raw(gScalar("STMP", 'J', be64b(uint64_t(171973 + laterUs))).b);
     gyroBody.raw(gScalar("TSMP", 'L', be32b(833 * (before + 1))).b);
     gyroBody.raw(gScalar("STNM", 'c', gText("Gyroscope")).b);
-    gyroBody.raw(gScalar("MTRX", 'f', gMtrx()).b);
+    if (orin)
+        gyroBody.raw(gScalar("ORIN", 'c', gText(orin)).b);
+    else
+        gyroBody.raw(gScalar("MTRX", 'f', gMtrx()).b);
     gyroBody.raw(gScalar("SIUN", 'c', gText("rad/s")).b);
     gyroBody.raw(gScalar("SCAL", 's', be16b(939)).b);
     gyroBody.raw(gScalar("GYRO", 's', gRows(833, 53), 833).b);
 
     Bytes devcBody;
     devcBody.raw(gScalar("DVID", 'L', be32b(1)).b);
-    devcBody.raw(gScalar("DVNM", 'c', gText("GoPro Max")).b);
+    devcBody.raw(gScalar("DVNM", 'c', gText(orin ? "MAX2" : "GoPro Max")).b);
     devcBody.raw(gNest("STRM", accBody).b);
     devcBody.raw(gNest("STRM", oddBody).b);
     devcBody.raw(gNest("STRM", gyroBody, 4).b);
@@ -4625,13 +4632,24 @@ void testGoproGpmf()
     const Bytes junk = gText("AAAA");
     CHECK(orbiscore::ParseGpmfSensorTrack(junk.b.data(), junk.b.size()).empty());
     CHECK(orbiscore::ParseGpmfSensorSample(nullptr, 0).empty());
+
+    // The MAX2's streams state ORIN instead of MTRX.
+    const Bytes orin = gSensorSample(0, 0, "ZXY");
+    const auto max2 = orbiscore::ParseGpmfSensorSample(orin.b.data(), orin.b.size());
+    CHECK(max2.size() == 3);
+    if (max2.size() == 3) {
+        CHECK(max2[0].inputAxes == "ZXY" && !max2[0].hasMtrx);
+        CHECK(max2[2].inputAxes == "ZXY" && !max2[2].hasMtrx);
+    }
+    CHECK(sample[0].inputAxes.empty() && sample[2].inputAxes.empty());
 }
 
-// The GoPro table and the file's own layout: the MAX's 5.6K is a row (any
-// case in the model's name); another model or size isn't, and gets the
-// MAX's IMU axes and lag with no layout, mode name or chapter length -- the
-// reader then opens the clip as an untested mode or model. PMOD gives the
-// layout a strip can hold, and nothing for one it can't.
+// The GoPro table and the file's own layout: the MAX's and the MAX2's 5.6K
+// are rows (any case in the model's name); another model or size isn't, and
+// gets the MAX's general IMU axes and lag (a MAX2's other mode keeps the
+// MAX2's), with no layout, mode name or chapter length -- the reader then
+// opens the clip as an untested mode or model. PMOD gives the layout a strip
+// can hold, and nothing for one it can't.
 void testGoproModes()
 {
     bool known = false;
@@ -4639,19 +4657,28 @@ void testGoproModes()
     CHECK(known && std::string(max.name) == "5.6K" && std::string(max.imuAxes) == "-y,x,z");
     CHECK((max.layout == orbiscore::EacLayout{1344, 1376, 64}) && max.pictureLagSec == 0.010);
     CHECK(max.layout.fits(4096));
-    const orbiscore::GoproMode &max2 = orbiscore::FindGoproMode("GoPro Max2", 4096, 1344, &known);
-    CHECK(!known && std::string(max2.name).empty() && max2.layout.centre == 0);
-    CHECK(std::string(max2.imuAxes) == "-y,x,z" && max2.pictureLagSec == 0.010);
-    CHECK(max.chapterSec == 482.56 && max2.chapterSec == 0.0);
+    const orbiscore::GoproMode &max2 = orbiscore::FindGoproMode("MAX2", 4096, 1344, &known);
+    // The MAX2's own row: its axes (measured on MAX2 footage, §4), the
+    // file's PMOD layout, and a lag still the MAX's, so it stays untested.
+    CHECK(known && std::string(max2.name) == "5.6K" && std::string(max2.imuAxes) == "-x,z,y");
+    CHECK((max2.layout == orbiscore::EacLayout{1344, 1376, 64}) && max2.pictureLagSec == 0.010);
+    CHECK(max2.chapterSec == 0.0 && max2.provisional);
+    CHECK(max.chapterSec == 482.56 && !max.provisional);
     for (const orbiscore::GoproMode &row : orbiscore::GoproModes())
-        CHECK(&row != &max2 && row.imuAxes && row.name);
+        CHECK(row.imuAxes && row.name);
     orbiscore::FindGoproMode("GoPro Max", 2944, 960, &known);
     CHECK(!known);
-    CHECK(orbiscore::GoproModelMeasured("GoPro MAX") &&
-          !orbiscore::GoproModelMeasured("GoPro Max2"));
+    // A MAX2 mode without a row keeps the MAX2's axes, not the MAX's.
+    const orbiscore::GoproMode &max2Other = orbiscore::FindGoproMode("MAX2", 2944, 960, &known);
+    CHECK(!known && std::string(max2Other.name).empty() && max2Other.layout.centre == 0);
+    CHECK(std::string(max2Other.imuAxes) == "-x,z,y" && max2Other.provisional);
+    CHECK(orbiscore::GoproModelMeasured("GoPro MAX") && orbiscore::GoproModelMeasured("MAX2"));
 
     const auto stated = orbiscore::LayoutFromPmod({32, 1408, 1376}, 4096, 1344);
     CHECK(stated && (*stated == orbiscore::EacLayout{1344, 1376, 64}));
+    // The MAX2 states a fourth number, not understood, after the three.
+    const auto max2Pmod = orbiscore::LayoutFromPmod({32, 1408, 1376, 32}, 4096, 1344);
+    CHECK(max2Pmod && (*max2Pmod == orbiscore::EacLayout{1344, 1376, 64}));
     CHECK(!orbiscore::LayoutFromPmod({32, 1408, 1376}, 2944, 960)); // a 192 px wide centre face
     CHECK(!orbiscore::LayoutFromPmod({32, 1408}, 4096, 1344));
     CHECK(!orbiscore::LayoutFromPmod({0, 1408, 1376}, 4096, 1344));
@@ -4702,6 +4729,29 @@ void testGoproImuTrack()
               std::abs(track->frameTimes[1].trackSec - (1.04 + 0.010)) < 1e-12);
         CHECK(track->offsetSec == track->frameTimes[0].trackSec);
     }
+
+    // A stream without MTRX states ORIN instead (the MAX2's "ZXY"): the
+    // stored (x, y, z) become body (y, z, x).
+    const Bytes o = gSensorSample(0, 0, "ZXY");
+    const Bytes o2 = gSensorSample(1040000, 1, "ZXY");
+    const std::vector<orbiscore::GpmfSample> orinSamples = {
+        orbiscore::ParseGpmfSensorSample(o.b.data(), o.b.size()),
+        orbiscore::ParseGpmfSensorSample(o2.b.data(), o2.b.size())};
+    const auto orinTrack = orbiscore::MakeGoproImuTrack(orinSamples, ptsUs, max, err);
+    CHECK(orinTrack && !orinTrack->samples.empty());
+    if (orinTrack && !orinTrack->samples.empty()) {
+        const orbiscore::ImuSample &o0 = orinTrack->samples[0];
+        CHECK(std::abs(o0.gyro[0] - 54.0 / 939) < 1e-12 &&
+              std::abs(o0.gyro[1] - 55.0 / 939) < 1e-12 &&
+              std::abs(o0.gyro[2] - 53.0 / 939) < 1e-12);
+        CHECK(std::abs(o0.accel[0] - 3649.0 / 417 / kG) < 1e-12 &&
+              std::abs(o0.accel[1] - 3650.0 / 417 / kG) < 1e-12 &&
+              std::abs(o0.accel[2] - 3648.0 / 417 / kG) < 1e-12);
+    }
+    // The MAX2's row turns that body onto the sphere by its own map.
+    const auto orinMax2 = orbiscore::MakeGoproImuTrack(
+        orinSamples, ptsUs, orbiscore::FindGoproMode("MAX2", 4096, 1344), err);
+    CHECK(orinMax2 && orinMax2->axisMap == "-x,z,y");
 
     // No gyroscope in the samples: nothing, and why.
     std::vector<orbiscore::GpmfSample> accelOnly = samples;

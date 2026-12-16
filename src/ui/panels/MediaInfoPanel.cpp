@@ -275,13 +275,15 @@ void MediaInfoPanel::setInfo(const camera::MediaInfo &m, bool previewed,
             addValue(tr("Sphere"), QStringLiteral("%1×%2").arg(2 * side).arg(side),
                      tr("The whole 360° picture once the two are stitched together, as a flat "
                         "world-map image."));
-        } else if (m.cubeFace > 0 && (!mode.isEmpty() || !m.untestedMode.empty())) {
+        } else if (m.cubeFace > 0) {
             // Stitched by the camera: two strips of three cube faces, and the
-            // sphere four faces around (as NativeStitchSource makes it).
+            // sphere four faces around (as NativeStitchSource makes it). A
+            // camera with no mode name in the table (the MAX2, untested) still
+            // has the strips and the sphere; the Model row says it's untested.
             if (!mode.isEmpty())
                 addValue(tr("Mode"), tr("%1 360°").arg(mode),
                          tr("Read from the size of the camera's cube strips."));
-            else
+            else if (!m.untestedMode.empty())
                 addValue(tr("Mode"),
                          tr("%1\n⚠ Untested").arg(QString::fromStdString(m.untestedMode)),
                          untestedModeTip);
@@ -404,9 +406,9 @@ void MediaInfoPanel::setInfo(const camera::MediaInfo &m, bool previewed,
         if (m.untestedModel)
             addValue(tr("Model"), tr("%1\n⚠ Untested").arg(QString::fromStdString(m.cameraModel)),
                      tr("orbis-reframe hasn't been tested with this camera yet. Its clips open "
-                        "with general values for the camera's family, so the stitch seam, the "
-                        "horizon and stabilization may not look right. Short sample clips from "
-                        "it help add it (the manual's Getting started says how)."));
+                        "with the values measured for it so far, so the stitch seam, the horizon "
+                        "and stabilization may not look right. Short sample clips from it help "
+                        "add it (the manual's Getting started says how)."));
         else
             addValue(tr("Model"), QString::fromStdString(m.cameraModel));
         addValue(tr("Serial"), QString::fromStdString(m.serialNumber));

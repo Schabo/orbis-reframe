@@ -69,9 +69,9 @@ QString noticeText(const QList<Untested> &untested)
     if (untested.size() == 1 && !modes)
         return text(QT_TR_NOOP("The %1 isn't supported yet: orbis-reframe hasn't been tested "
                                "with this camera."),
-                    QT_TR_NOOP("Its clips open, but with general values instead of ones "
-                               "measured on this camera, so they may not show correctly: the "
-                               "stitch seam, the horizon and stabilization can be off."),
+                    QT_TR_NOOP("Its clips open with the values measured for it so far, which "
+                               "may not show correctly: the stitch seam, the horizon and "
+                               "stabilization can be off."),
                     QT_TR_NOOP("Short sample clips from it help add it: %1."));
     if (untested.size() == 1)
         return text(QT_TR_NOOP("The %1 isn't supported yet: orbis-reframe hasn't been tested "
@@ -83,9 +83,9 @@ QString noticeText(const QList<Untested> &untested)
     if (!modes)
         return text(QT_TR_NOOP("The %1 aren't supported yet: orbis-reframe hasn't been tested "
                                "with these cameras."),
-                    QT_TR_NOOP("Their clips open, but with general values instead of ones "
-                               "measured on these cameras, so they may not show correctly: the "
-                               "stitch seam, the horizon and stabilization can be off."),
+                    QT_TR_NOOP("Their clips open with the values measured for them so far, "
+                               "which may not show correctly: the stitch seam, the horizon and "
+                               "stabilization can be off."),
                     QT_TR_NOOP("Short sample clips from them help add them: %1."));
     return text(QT_TR_NOOP("The %1 aren't supported yet: orbis-reframe hasn't been tested with "
                            "these cameras or modes."),

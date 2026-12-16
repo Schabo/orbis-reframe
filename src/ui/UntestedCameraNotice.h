@@ -10,12 +10,13 @@ class QWidget;
 
 // The notice for clips from a camera orbis-reframe opens but hasn't been
 // tested with (camera::ClipMetadata::untestedModel), or from a camera it
-// has measured filmed in a mode it hasn't (untestedMode): they open on
-// general values, or on the values of the camera's other modes, so a seam
-// or horizon that's off is the missing measurements, not the app at its
-// best -- and sample clips fix it. Shown when such a clip is added, once
-// per camera or mode while the app runs, with "Don't show this again" (per
-// camera or mode, stored in ~/.config/orbis-reframe/orbis-reframe.conf).
+// has measured filmed in a mode it hasn't (untestedMode): they open on the
+// values measured for them so far, or on the values of the camera's other
+// modes, so a seam or horizon that's off is the missing measurements, not
+// the app at its best -- and sample clips fix it. Shown when such a clip is
+// added, once per camera or mode while the app runs, with "Don't show this
+// again" (per camera or mode, stored in
+// ~/.config/orbis-reframe/orbis-reframe.conf).
 
 namespace untestedcamera {
 

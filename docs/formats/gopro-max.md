@@ -1,11 +1,15 @@
 # GoPro MAX / MAX2 — `.360`
 
-**Measured on a contributor's MAX clips (2026-11); the app opens them,
-experimentally** (`camera::GoproReader`, orbis-core's `gopro/`,
-`orbiscore::EacCubeStitcher`, the stitch shader's `cubeSample`). Markers as
-in [`README.md`](README.md): ✅ is read by that code and checked on our clips
-(*Modes and sample clips*), all from one MAX on firmware `H19.03.02.02.00`;
-nothing about the MAX2 has met a real file yet. Every fact says where it came from; *Sources* lists them.
+**Measured on a contributor's MAX clips (2026-11) and an owner's MAX2
+clip (2026-12); the app opens them, experimentally** (`camera::GoproReader`,
+orbis-core's `gopro/`, `orbiscore::EacCubeStitcher`, the stitch shader's
+`cubeSample`). Markers as in [`README.md`](README.md): ✅ is read by that code
+and checked on our clips (*Modes and sample clips*), all from one MAX on
+firmware `H19.03.02.02.00`, and the MAX2 clip `GS010038.360` on firmware
+`H24.02.01.30.00`; our MAX2 clip's picture -- its lag, and its cube against
+a stitcher's -- hasn't been measured here. Where its body-to-sphere axes
+were needed before that, web360's MAX2 measurement is cited (*Sources*).
+Every fact says where it came from; *Sources* lists them.
 
 The short version: **the camera stitches.** A `.360` isn't two fisheye
 pictures like the other cameras here: the MAX turns each lens's picture into
@@ -36,6 +40,19 @@ across the one lens boundary, and the IMU work.
 
   The two video streams **aren't adjacent**: "the first two video streams"
   is right, "streams 0 and 1" isn't.
+- ✅ **The MAX2** (`GS010038.360`, fw `H24.02.01.30.00`, 2026-12) is the
+  same shape with six streams and no `fdsc`: video, AAC, `tmcd`, `gpmd`,
+  video, PCM float; its two video streams are **4096×1344** HEVC, 14649
+  frames at 30000/1001 (488.788 s). The container is `ftyp` `mp41` with
+  `mdat` first and `moov` last. A **`GPRO` block** of 2268 bytes opens
+  `mdat`: the firmware (16 bytes), the lens serial (`LEN1234567891011` on
+  this file), 16 bytes of `CINF`, the camera serial, then the model name
+  `MAX2`, the block's fields doubled. There is **no `GoPro ` string**
+  anywhere in the file: the reader takes the model, serial and firmware
+  from the global settings' `MINF`, `CASN` and `FMWR` (§6).
+- ⚠️ A MAX2's `.THM` preview and `.LRV` proxy haven't been seen: the clip
+  above came alone. The reader looks for them as it does for a MAX's and
+  lists them when they are there.
 - ✅ The two video streams have the same frame count on every file (ffprobe);
   the reader pairs them frame by frame. ❓ Nothing in the container promises
   it.
@@ -119,12 +136,18 @@ layout, max2sphere's (square 1376 px side faces, a 32 px band), put face
 edges through the scene; it is not used.
 
 - ✅ **The file states the layout**: the global settings' `PMOD` is
-  `[32, 1408, 1376]` on all six files (§6). ⚠️ Read as half the overlap
+  `[32, 1408, 1376]` on all six MAX files (§6). ⚠️ Read as half the overlap
   (32) and a side region (1376), the centre being what the side regions
   leave of the strip: that is the measured layout, and it's how the reader
   takes the layout from the file. ❓ `1408` is the centre face plus the
   overlap, a side region plus half of it, and the `.LRV`'s width alike; one
   mode can't tell which. The reader doesn't use it.
+- ✅ **The MAX2 states four numbers**: `PMOD = [32, 1408, 1376, 32]` on
+  `GS010038.360` (§6). The first three give the same 5.6K layout as the
+  MAX's; `LayoutFromPmod` reads them and ignores the fourth, whose meaning
+  isn't known. ⚠️ The MAX2's cube hasn't been checked against a stitcher's
+  picture: the layout is the file's statement and the same relations, not
+  a fit against FFmpeg's as the MAX's was.
 - ✅ **The seam.** The cross-fade over the overlap keeps the far field's
   detail across the boundary as FFmpeg's does: on the seven frames above,
   the mean luminance gradient within 4 px of the boundary over that 3–10°
@@ -170,6 +193,18 @@ edges through the scene; it is not used.
   applies `MTRX`. ❓ GoPro's documentation doesn't list `MTRX`, `ORIN` or
   `ORIO`; their reading here is that applying `MTRX` makes the gyro agree
   with the picture (§4).
+- ✅ **The MAX2 has `ORIN` and no `MTRX`**: "ZXY" on the gyroscope and the
+  accelerometer, and the reader applies it as GoPro's documentation reads
+  it (📖 `ORIN` is the stored components' order, a lowercase letter
+  negative). With body = (the stored 2nd, 3rd and 1st components), the
+  gyro's turn between samples matches the turn between consecutive `CORI`
+  quaternions over the clip: correlations 0.997, 0.993 and 0.992 per axis,
+  against under 0.25 for every other axis pairing; the accelerometer needs
+  the same order. The gyro runs at a median 803.95 Hz (805 rows a sample),
+  the accelerometer at 200 Hz. `CORI` is ordered (w, x, z, y), the MAX's
+  order. `GRAV` is in a third order: stored (x, z, y) matches the
+  acceleration direction (median cosine 0.972, 90th percentile 1.000), not
+  the gyro's.
 - 📖 `CORI` is the camera's orientation since the start, `IORI` the image's
   relative to the camera body, both quaternions a frame; `GRAV` gravity;
   `DISP` a 1-D depth map of what both lenses see (GoPro's documentation,
@@ -198,6 +233,10 @@ edges through the scene; it is not used.
   | GS022266 (482 s) | 1.000000 | +171.4 ms | max 0.63, rms 0.36 ms | max 2.58, rms 1.44 ms |
   | GS062269 (chapter 6) | 1.000000 | +2412.97 s | max 0.62, rms 0.36 ms | max 2.46, rms 1.44 ms |
 
+  ✅ The MAX2's (`GS010038.360`, 489 samples over 488.787 s): slope
+  1.000000, video 0 at +60.2 ms, gyro residual max 0.65 ms (rms under
+  0.01 ms), the samples 1.001 s apart and the last 299 ms.
+
   The reader therefore gives `ImuTrack` one `frameTimes` pair a sample (the
   packet's time, that sample's gyro `STMP`), exact by construction, and
   `captureScale` 1. `camera_test` checks slope and residuals on
@@ -206,8 +245,8 @@ edges through the scene; it is not used.
 ## 4. Gyro axes and picture lag
 
 - ✅ **Axes**: body → the stitch's world is `-y,x,z`
-  (`orbiscore::ImuTrack::axisMap`; sphere x right, y forward, z up ← body
-  −y, −z, x). Not in the file. *Measured*: FFmpeg's equirect of frames k
+  (`orbiscore::ImuTrack::axisMap`; sphere +X right, +Y up, −Z forward ←
+  body −y, x, z). Not in the file. *Measured*: FFmpeg's equirect of frames k
   and k + 1 (oriented as ours, §2); frame k turned by the gyro's turn over
   the frame under each of the 24 proper signed permutations; each scored by
   how much of the photometric change to frame k + 1 it explains. One map
@@ -227,6 +266,20 @@ edges through the scene; it is not used.
 - Both are in the GoPro table's row for the MAX's 5.6K
   (`orbiscore::GoproMode`).
   A model or mode without a row opens with them, marked untested.
+- ✅ **The MAX2's axes** are a row of their own (`GoproMode`, "MAX2" 5.6K):
+  `ORIN` "ZXY" turns the stored (Z, X, Y) into the camera body's (X, Y, Z),
+  and the body → sphere map is **`-x,z,y`**. That map is measured on MAX2
+  footage by web360 (its ADR 0023: after `ORIN`, the gyro and accelerometer
+  go onto its orientation frame, x right, y down, z forward, by (x, y, z) →
+  (−x, −z, −y); in our +X right, +Y up, −Z forward sphere that is
+  −x, z, y). This clip's gyro agrees with its `CORI` under the same `ORIN`
+  (0.997 / 0.993 / 0.992 per axis), and the accelerometer is level in the
+  flight frames under that map. ⚠️ The map's yaw and up aren't measured
+  from our clip's own picture.
+- ❓ **The MAX2's lag is not measured.** The row takes the MAX's +10 ms and
+  is `provisional`, so the clip opens marked untested. `SROT` is 12.88 ms
+  on the MAX2 (20.74 on the MAX); half the sensor readout would be 6.4 ms
+  if the MAX's 10 ms is its half.
 
 ## 5. Chapters
 
@@ -253,6 +306,11 @@ edges through the scene; it is not used.
   no gap. ❓ Why that chapter is short. ⚠️ Seen on one camera in one mode;
   the table's 5.6K row holds the full length (`GoproMode::chapterSec`) and
   counts a chapter within 2 s of it as full.
+- ❓ **The MAX2's chapter length isn't known.** Its one clip is 488.788 s
+  in 489 telemetry samples (1.001 s each), and nothing beside it says
+  whether that is a whole chapter or one that ended early. The reader
+  still pairs chapters by name and places them by `STMP`; it only leaves
+  out `mayContinueIn`, since the table has no MAX2 length.
 - The reader opens a take from its earliest chapter beside it as one clip
   of parts (`findChapters`): the later chapters by name, each checked to be
   the same camera (serial) with the same streams, and placed by that
@@ -284,11 +342,18 @@ edges through the scene; it is not used.
 ## 6. Global settings
 
 The global settings are one GPMF block in `moov/udta/GPMF` ✅ (our parse;
-the reader reads `PMOD` from it). On all six files and the four of
-`GS0n2270`, the same but for nothing that matters here (`GS0n2270`'s
-differs from `GS012266`'s in one key only, `PVUL`: `"R"` there, `"F"` on
-`GS012266`; ❓ not in GoPro's documentation):
+the reader reads `PMOD`, `MINF`, `CASN`, `PRJT` and `FMWR` from it). The
+MAX's are the same on all six files and the four of `GS0n2270`, but for
+nothing that matters here (`GS0n2270`'s differs from `GS012266`'s in one key
+only, `PVUL`: `"R"` there, `"F"` on `GS012266`; ❓ not in GoPro's
+documentation). The MAX2's differ where its bullet says:
 
+- ✅ **The MAX2's** (`GS010038.360`) name the camera `MINF = "MAX2"` and
+  carry `CASN`, `FMWR = "H24.02.01.30.00"`, `PRJT = "EACO"`,
+  `PMOD = [32, 1408, 1376, 32]`, `VRES = [4096, 1344]`,
+  `VFPS = [30000, 1001]`, `SROT = 12.88`, `CALW` / `CALH` 4216² and the
+  `EACO` / `FSFB` calibration blocks as the MAX's. `A360 = "Y"`.
+  ❓ The fourth `PMOD` value.
 - ✅ `PMOD = [32, 1408, 1376]` (§2). ❓ Not in GoPro's documentation.
 - ✅ `PRJT = "EACO"` in the `.360`, `"FSFB"` in the `.LRV`: the cube and
   the two fisheyes. 📖 GoPro's documentation: "Lens Projection", "GPRO" or
@@ -308,15 +373,24 @@ differs from `GS012266`'s in one key only, `PVUL`: `"R"` there, `"F"` on
 
 ## 7. Stabilization in the camera
 
-✅ **The camera doesn't stabilize the 360 picture on our clips.** `EISE` is
-`N` on every file (§6), and `IORI` — the image's orientation relative to
-the camera body — is the identity on every frame (0.000° at most), while
-`CORI`, the camera's own, turns by up to 180°. The picture moves with the
-camera, and the gyro explains its motion (§4). 📖 GoPro sells the MAX with
-"Max HyperSmooth" and Horizon Leveling (its product pages): for its
-single-lens HERO mode and the reframed export, as far as these files show.
-❓ A clip filmed with HyperSmooth on in a 360 mode, if the camera offers it,
-would say whether `EISE` / `IORI` change.
+✅ **The camera doesn't stabilize the 360 picture on our MAX clips.**
+`EISE` is `N` on every file (§6), and `IORI` — the image's orientation
+relative to the camera body — is the identity on every frame (0.000° at
+most), while `CORI`, the camera's own, turns by up to 180°. The picture
+moves with the camera, and the gyro explains its motion (§4). 📖 GoPro
+sells the MAX with "Max HyperSmooth" and Horizon Leveling (its product
+pages): for its single-lens HERO mode and the reframed export, as far as
+these files show. ❓ A clip filmed with HyperSmooth on in a 360 mode, if
+the camera offers it, would say whether `EISE` / `IORI` change.
+
+✅ **The MAX2's `IORI` is not the identity.** On `GS010038.360` it turns
+by up to 20.0° about the camera's forward axis (median 2.2°, 90th
+percentile 7.8°) at a median 4.3°/s, while `EISE` is `N`. The stored cube
+is still the camera's unturned picture: web360 composed `IORI` either way
+round and measured no change in how level or still the stabilized picture
+is, so this reader doesn't apply it. What it stands for on the MAX2 -- the
+camera's own horizon leveling for a flat output, or metadata -- isn't
+settled.
 
 ## Modes and sample clips
 
@@ -328,34 +402,36 @@ layout, the IMU axes, the lag) checked on it.
 | Mode | Our clips | Status |
 |---|---|---|
 | 360 5.6K, 25 fps | `GS012267` (65 s), `GS012268` (58 s), `GS012266` (three chapters, 1317.7 s, opened as one clip), `GS062269` (chapter 6 alone); fw `H19.03.02.02.00`, GPS off. `GS012270` (four chapters, 1524.4 s, its second a packet short; GPS on, no fix) | enough |
-| 360 5.6K, 30 fps | — | wanted: the same layout and lag? |
+| 360 5.6K, 30 fps | — | wanted: the same layout and lag? (the MAX2's 5.6K 29.97 is below, not a MAX) |
 | 360 3K, 60 fps | — | **wanted**: its stream size, `PMOD`, the lag |
-| MAX2, any | — | **wanted**: model name, stream size, `PMOD`, axes |
+| MAX2, 5.6K 29.97 | `GS010038.360` (488.8 s, fw `H24.02.01.30.00`, 2026-12), one clip | enough to open: the model, stream size, `PMOD`, `ORIN` axes and timing measured on the clip, the body → sphere map from web360's MAX2 measurement; **wanted**: the picture's lag, a second mode, a take in chapters, a `.THM` / `.LRV` |
 
 ## Open questions
 
 - ❓ `PMOD[1]` (§2), and whether `PMOD` changes with the mode (a 3K clip
-  would say).
-- ❓ `fdsc`, the per-frame record track: not decoded.
+  would say); the MAX2's fourth `PMOD` value.
+- ❓ `fdsc`, the per-frame record track: not decoded (the MAX2 has none).
 - ❓ `SROT`'s use, `ZFOV`, `RATE`, `PVUL`, and what `CORI`'s convention is.
 - ❓ Why the camera ended `GS022270` a telemetry packet early (§5).
 - ❓ A take with a GPS fix on the MAX: whether `GPS5` keeps its rate and
   what `GPSF` and `GPSP` read then (§1). The MAX2's `GPS9` is read (§1);
   a MAX take with a fix is still wanted for `GPS5`.
-- ❓ The MAX2: nothing here has met one of its files.
+- ❓ The MAX2: the picture's lag behind the frame times; its chapter length;
+  a `.THM` and `.LRV`; a second mode; what its non-identity `IORI` stands
+  for; `MNOR` and `OCNF`, not read.
 - ❓ Whether the two video streams are guaranteed frame-locked.
 
 ## Before it's supported
 
-How far the MAX is from the checks in [*When a camera is supported*](README.md#when-a-camera-is-supported):
-it stays experimental until all five hold.
+How far the MAX and MAX2 are from the checks in [*When a camera is supported*](README.md#when-a-camera-is-supported):
+they stay experimental until all five hold.
 
 | Check | Where it stands |
 |---|---|
-| Run by the maintainer | ✅ |
-| Stitch measured | ✅ not ours to measure: the camera stitches the picture itself (§2) |
-| Motion axes | **open**: `-y,x,z` is measured from the picture on two clips, well ahead of the other maps (§4); a clip turned deliberately about each axis wanted to confirm it |
-| Modes | ✅ 5.6K at 25; 5.6K 30 and 3K 60 have no clip yet (*Modes and sample clips*) |
+| Run by the maintainer | ✅ MAX; **open** for the MAX2: its clip is an owner's, not run here |
+| Stitch measured | ✅ not ours to measure: the camera stitches the picture itself (the MAX's layout was fitted against FFmpeg's, §2; the MAX2's is its `PMOD`'s, not yet against a stitcher) |
+| Motion axes | **open**: `-y,x,z` is measured from the picture on two MAX clips, well ahead of the other maps (§4); the MAX2's `-x,z,y` is measured on MAX2 footage by web360, and its `ORIN` against this clip's `CORI`, but not from our clip's picture; a clip turned deliberately about each axis is wanted |
+| Modes | ✅ MAX 5.6K at 25; **open**: the MAX2's 5.6K 29.97 opens on its own row but marked untested while its lag isn't measured; MAX 5.6K 30 and 3K 60 have no clip |
 | Lens guards | ✅ not ours to handle: the picture comes stitched from the camera |
 
 ## Sources
@@ -365,6 +441,19 @@ it stays experimental until all five hold.
   global settings parsed as GPMF; the layout fitted against FFmpeg's
   stitch, the axes and lag against the picture's own turn, as §2 and §4
   describe.
+- Our MAX2 clip `GS010038.360`: the boxes, streams and frame counts by
+  their bytes (no decoder was at hand); the telemetry and global settings
+  parsed as GPMF by a probe; the `ORIN` axes and the clock fit against its
+  own `CORI` and packet times, as §3 and §4 describe. The picture itself
+  (its cube, its lag) hasn't been measured; three frames were decoded to
+  look at, with PyAV.
+- web360, *GoPro 360 (`.360`)* and *ADR 0023: A GoPro is steered by its
+  gyro, levelled by its own gravity* (MIT), measured on MAX2 footage: the
+  MAX2's body → sphere map after `ORIN` (`-x,z,y` in our sphere's frame),
+  the `CORI` / `GRAV` frames, the 10 ms lag, and that composing `IORI`
+  changes nothing (the stored picture is the unturned cube):
+  <https://bvdmitri.github.io/web360/FORMAT-gopro>,
+  <https://bvdmitri.github.io/web360/adr/0023-a-gopro-is-steered-by-its-gyro>.
 - GoPro, GPMF documentation (the framing, `TSMP`, `SCAL`, `SIUN`, `STNM`,
   `CORI`, `IORI`, `GRAV`, `DISP`, `EISE`, `EISA`, `PRJT`, `SROT`, `GPS5`,
   `GPSF`, `GPSP`, `GPSU`):

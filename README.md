@@ -50,7 +50,8 @@ test clips, but some of the checks a supported camera passes are still open.
 | Antigravity A1 (drone) | **Supported** | 8K, 5.2K, 4K 100 | Leveled by the drone's own flight controller; GPS for titles and gauges. Photos don't open yet. |
 | DJI Avata 360 (drone) | Experimental | 8K, 6K, 4K 100 | `.OSV` clips, D-Log M through DJI's LUT, stabilized from the drone's own attitude record; GPS for titles and gauges. Chart lens calibration doesn't work on its clips. |
 | GoPro MAX | Experimental | 5.6K | `.360` clips, stitched by the camera; chapters open as one clip. GPS and photos not read yet. |
-| Insta360 X3, DJI Osmo 360, GoPro MAX2 | Planned | | Needs sample clips to build on. |
+| GoPro MAX2 | Experimental | 5.6K | `.360` clips, stitched by the camera; the model and cube layout from the file, its own IMU axes (`ORIN`, then a body → sphere map measured on MAX2 footage), GPS for titles and gauges, marked untested while the picture's lag is unmeasured. |
+| Insta360 X3, DJI Osmo 360 | Planned | | Needs sample clips to build on. |
 
 What to know about each camera's files is in the user manual's
 [Supported cameras](docs/manual/cameras.md). Have another 360 camera?

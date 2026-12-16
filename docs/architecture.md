@@ -165,7 +165,7 @@ a change on real clips without the GUI ([`tools/README.md`](../tools/README.md))
    For speed, the viewport and the GPU export usually go straight from the
    fisheyes to the view (`fisheye_view.frag`, `fisheye_view_nv12.comp`)
    instead of building an equirect first. The same view shader has the
-   in-camera cubemap's branch (`blendLenses`'s `cubeActive`, the GoPro MAX's
+   in-camera cubemap's branch (`blendLenses`'s `cubeActive`, the GoPro MAX/MAX2's
    strips), so a clip the camera stitched itself is drawn straight from its
    two cube strips as well. On the all-GPU path both need the decoded pair as
    lens frames: the stitcher copies them into its exportable ring
@@ -359,7 +359,8 @@ Today the code reads `.insv` files: the Insta360 X5 and the Antigravity A1
 (a 360° drone that writes Insta360's format), and experimentally the X6,
 the X4, the X4 Air, the ONE X2 and the ONE R; the X5's Interval photos (`.insp`), a series as one clip, a photo
 a part (`orbiscore::ClipPart::stillUs`); and experimentally the DJI Avata
-360's `.OSV`. Everything known about a format is in its document in
+360's `.OSV` and GoPro's `.360`, the MAX and the MAX2 (untested).
+Everything known about a format is in its document in
 [`formats/`](formats/README.md).
 
 The app reads clips only through one description, `camera::ClipMetadata`

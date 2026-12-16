@@ -19,7 +19,9 @@ namespace orbiscore {
 
 // Each field's default is its "not known" value (null, 0, empty). The IMU
 // axes and the picture's lag are stated in every row: each is measured per
-// model and mode, never taken from another row.
+// model and mode, never taken from another row. A row whose lag isn't
+// measured yet sets `provisional` and takes the MAX's, so a clip opens
+// marked untested even though its row is found.
 struct GoproMode {
     const char *model = nullptr; // as the file names it, "GoPro Max"
     int width = 0, height = 0;   // each cube stream's size
@@ -36,15 +38,19 @@ struct GoproMode {
     // How long the camera writes a chapter before it goes on in the next,
     // seconds; 0 when not measured.
     double chapterSec = 0;
+    // A row with a field still taken from another mode (its lag), so the
+    // clip opens marked untested.
+    bool provisional = false;
 };
 
 // Every row measured on a mode of its own.
 std::span<const GoproMode> GoproModes();
 
 // The row for `model` (the file's name for it, any case) at `width` x
-// `height`. A mode without its own row gets a general one: the MAX's IMU
-// axes and lag, and no name, layout or chapter length. `*known` (if given)
-// is set false then, so the caller can say the mode is untested.
+// `height`. A mode without its own row gets a general one: the model's IMU
+// axes and lag where the table has them (the MAX's, or the MAX2's), and no
+// name, layout or chapter length. `*known` (if given) is set false then, so
+// the caller can say the mode is untested.
 const GoproMode &FindGoproMode(std::string_view model, int width, int height,
                                bool *known = nullptr);
 

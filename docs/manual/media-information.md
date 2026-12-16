@@ -35,7 +35,8 @@ full path, or what a value means.
 
 Only for a recording the camera split over several files (the X5 starts a
 new file every 29 min 59 s, the GoPro MAX a new chapter every 8 min 2.56 s
-at 5.6K; see [The timeline](timeline.md#adding-clips)), which is one clip.
+at 5.6K, the MAX2's chapter length not measured yet; see [The
+timeline](timeline.md#adding-clips)), which is one clip.
 
 | Row | What it shows |
 |---|---|
@@ -58,10 +59,10 @@ Only for a series of Interval photos (see
 
 | Row | What it shows |
 |---|---|
-| **Mode** | The recording mode: **8K**, **5.7K** or **4K** 360° on the X5 and the X4, **8K**, **6K** or **4K** on the X6 and the X4 Air, **5.7K** on the ONE X2 and the ONE R, **8K**, **5.2K** or **4K** on the Antigravity A1, **8K**, **6K** or **4K** on the DJI Avata 360, **5.6K** on the GoPro MAX. Read from the size of the lens pictures (on the MAX, of its cube strips). The X5's and the X4's 5.7K+ records pictures the same size as 5.7K, so it shows as 5.7K. **Interval photos** for a series of photos. A picture size orbis-reframe hasn't measured on that camera shows as its size, such as *3200 px a lens* (on the GoPro MAX, a strip's size), with *⚠ Untested* under it: the clip opens with the values measured in the camera's other modes, which may not hold (see [Getting started](getting-started.md)). |
+| **Mode** | The recording mode: **8K**, **5.7K** or **4K** 360° on the X5 and the X4, **8K**, **6K** or **4K** on the X6 and the X4 Air, **5.7K** on the ONE X2 and the ONE R, **8K**, **5.2K** or **4K** on the Antigravity A1, **8K**, **6K** or **4K** on the DJI Avata 360, **5.6K** on the GoPro MAX and MAX2. Read from the size of the lens pictures (on the MAX and MAX2, of their cube strips). The X5's and the X4's 5.7K+ records pictures the same size as 5.7K, so it shows as 5.7K. **Interval photos** for a series of photos. A picture size orbis-reframe hasn't measured on that camera shows as its size, such as *3200 px a lens* (on the GoPro MAX and MAX2, a strip's size), with *⚠ Untested* under it: the clip opens with the values measured in the camera's other modes, which may not hold (see [Getting started](getting-started.md)). |
 | **Lenses** | The size of each of the two fisheye pictures, in pixels. In a photo they're side by side. |
-| **Cube strips** | Instead of **Lenses**, for a clip the camera stitched itself (the GoPro MAX's): the size of each of its two video streams, each a strip of three faces of a cube. |
-| **Sphere** | The size of the whole 360° picture once the two are stitched together, as a flat world-map image. For a clip in cube strips, four faces around: 5376×2688 for a GoPro MAX at 5.6K. |
+| **Cube strips** | Instead of **Lenses**, for a clip the camera stitched itself (the GoPro MAX's and MAX2's): the size of each of its two video streams, each a strip of three faces of a cube. |
+| **Sphere** | The size of the whole 360° picture once the two are stitched together, as a flat world-map image. For a clip in cube strips, four faces around: 5376×2688 for a GoPro MAX or MAX2 at 5.6K. |
 | **Frame rate** | Frames per second, such as 29.97, 59.94 or 119.88. A series of photos plays a photo a frame at 30. |
 | **Slow motion** | On a clip filmed in slow motion (the Antigravity A1's 4K Slow Motion): the rate the camera filmed at, such as *Filmed at 100 fps*. The file stores the frames at the frame rate above, so the clip plays that much slower than it happened; hover over the row for how much. |
 | **Timelapse** | On a timelapse: how often the camera took a frame, such as *A frame every 2.0 s*; hover over the row for how long the recording took. On a series of photos, the usual time between two, such as *A photo every 10.4 s*. |
@@ -84,7 +85,7 @@ the data rate.
 
 | Row | What it shows |
 |---|---|
-| **Model** | The camera that recorded the file, such as *Insta360 X5*. *⚠ Untested* under it: a camera orbis-reframe opens but hasn't been tested with, such as an Insta360 X3 or a DJI 360 camera other than the Avata 360. Its clips open with general values for the camera's family, so the stitch seam, the horizon and stabilization may not look right (see [Supported cameras](cameras.md#other-cameras)). |
+| **Model** | The camera that recorded the file, such as *Insta360 X5*. *⚠ Untested* under it: a camera orbis-reframe opens but hasn't been tested with, such as an Insta360 X3 or a DJI 360 camera other than the Avata 360. Its clips open with the values measured for it so far, or general values for the camera's family where it has none measured, so the stitch seam, the horizon and stabilization may not look right (see [Supported cameras](cameras.md#other-cameras)). |
 | **Serial** | The camera's serial number. Blur it out if you share a screenshot of this section. |
 | **Firmware** | The camera's software version at the time of recording. |
 | **Motion data** | How often the camera recorded its movement, which [stabilization](stabilization.md) works from: about 1000 times a second on the X5. *Orientation per frame* on an X5 timelapse, which records which way the camera pointed at each frame instead. *Level per photo* on a series of Interval photos, which records which way was up when each was taken, but not which way the camera turned. About 4000 on the DJI Avata 360, which records which way its camera pointed, not its gyroscope's readings. *Not recorded* means stabilization can't work for this clip. |

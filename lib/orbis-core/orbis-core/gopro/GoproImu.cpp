@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 
@@ -84,7 +85,30 @@ struct MotionStream {
 };
 
 // A stream's rows as body-axis doubles: raw / SCAL, then MTRX (measured:
-// MTRX rotates sensor axes to camera body axes, applied as MTRX @ v).
+// MTRX rotates sensor axes to camera body axes, applied as MTRX @ v). A
+// stream without MTRX states the same thing as ORIN, the stored order and
+// signs ("ZXY": body x, y, z come from stored components 1, 2, 0;
+// lowercase is negative) -- the MAX2's. ORIN is applied only when MTRX
+// isn't there: MTRX is the matrix that was measured on the MAX, and the
+// two say the same thing in different shapes.
+bool orinToBody(const std::string &orin, double m[9])
+{
+    if (orin.size() != 3)
+        return false;
+    std::fill(m, m + 9, 0.0);
+    bool seen[3] = {};
+    for (size_t i = 0; i < 3; ++i) {
+        const unsigned char c = static_cast<unsigned char>(orin[i]);
+        const char up = static_cast<char>(std::toupper(c));
+        const int axis = up == 'X' ? 0 : up == 'Y' ? 1 : up == 'Z' ? 2 : -1;
+        if (axis < 0 || seen[axis])
+            return false;
+        seen[axis] = true;
+        m[axis * 3 + static_cast<int>(i)] = std::islower(c) ? -1.0 : 1.0;
+    }
+    return true;
+}
+
 std::vector<std::array<double, 3>> bodyRows(const GpmfStream &st)
 {
     std::vector<std::array<double, 3>> out;
@@ -92,13 +116,20 @@ std::vector<std::array<double, 3>> bodyRows(const GpmfStream &st)
     const size_t rows = raw.size() / 3;
     out.reserve(rows);
     const double scal = st.scal != 0.0 ? st.scal : 1.0;
+    double m[9];
+    bool mapped = false;
+    if (st.hasMtrx) {
+        std::copy(st.mtrx, st.mtrx + 9, m);
+        mapped = true;
+    } else {
+        mapped = orinToBody(st.inputAxes, m);
+    }
     for (size_t r = 0; r < rows; ++r) {
         double v[3] = {raw[r * 3] / scal, raw[r * 3 + 1] / scal, raw[r * 3 + 2] / scal};
         double b[3];
-        if (st.hasMtrx) {
+        if (mapped) {
             for (int k = 0; k < 3; ++k)
-                b[k] =
-                    st.mtrx[k * 3] * v[0] + st.mtrx[k * 3 + 1] * v[1] + st.mtrx[k * 3 + 2] * v[2];
+                b[k] = m[k * 3] * v[0] + m[k * 3 + 1] * v[1] + m[k * 3 + 2] * v[2];
         } else {
             b[0] = v[0];
             b[1] = v[1];

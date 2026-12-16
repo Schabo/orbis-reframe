@@ -1435,6 +1435,16 @@ void testMediaInfoCubemap(SettingsSidebar &bar)
     panel->setInfo(m);
     CHECK(shows("4096×1344 px a strip\n⚠ Untested") && shows("2 × 4096×1344, three faces each"));
     CHECK(!shows("2 × 4096×1344 fisheye"));
+    // A camera the table has no row for at all: no mode name, and still the
+    // strips and the sphere (the MAX2 has a row now, so this is the general
+    // case).
+    m.untestedMode.clear();
+    m.cameraModel = "CubeCam";
+    m.untestedModel = true;
+    panel->setInfo(m);
+    CHECK(shows("CubeCam\n⚠ Untested") && shows("2 × 4096×1344, three faces each") &&
+          shows("5376×2688"));
+    CHECK(!shows("2 × 4096×1344 fisheye"));
     panel->setNoClip();
 }
 

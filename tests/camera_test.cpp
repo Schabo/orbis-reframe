@@ -2050,6 +2050,60 @@ void testGoproMax(const std::filesystem::path &clip360, const std::filesystem::p
     testGoproMaxSource(clip360);
 }
 
+// The GoPro MAX2, where the sample folder has the owner's clip
+// (docs/formats/gopro-max.md): the model and serial only the global settings
+// carry, the file's four-number PMOD, ORIN axes instead of MTRX, and the
+// picture's lag not measured -- the camera opens untested.
+void testGoproMax2(const std::filesystem::path &clip360)
+{
+    std::string err;
+    const auto clip = camera::ReadClipMetadata(clip360.string(), &err);
+    CHECK(clip);
+    if (!clip) {
+        std::printf("  %s\n", err.c_str());
+        return;
+    }
+    CHECK(clip->maker == "GoPro" && clip->model == "MAX2");
+    CHECK(clip->firmware == "H24.02.01.30.00" && !clip->serial.empty());
+    CHECK(clip->projection == camera::Projection::EquiAngularCube);
+    CHECK(clip->lensWidth == 4096 && clip->lensHeight == 1344 &&
+          std::abs(clip->fps - 30000.0 / 1001.0) < 0.05);
+    CHECK(clip->untestedModel && clip->captureMode == "5.6K" && clip->untestedMode.empty());
+    CHECK((clip->cubeLayout == orbiscore::EacLayout{1344, 1376, 64}));
+    CHECK(clip->lenses.size() == 2 && !clip->calibrated);
+    if (clip->lenses.size() == 2)
+        CHECK(clip->lenses[0].source.stream == 0 && clip->lenses[1].source.stream == 1);
+    CHECK(clip->parts.size() == 1 && std::abs(clip->durationMs - 488788) < 2);
+    // The gyro's measured median (docs/formats/gopro-max.md, §3.1).
+    CHECK(clip->hasMotion && std::abs(clip->imuRateHz - 803.95) < 2.0);
+
+    const auto imu = camera::ReadClipImu(clip360.string());
+    CHECK(imu);
+    if (imu) {
+        // ORIN applied to the stored axes, then the MAX2's measured map.
+        CHECK(imu->axisMap == "-x,z,y");
+        CHECK(imu->hasOffset && imu->captureScale == 1.0);
+        CHECK(imu->samples.size() > 390000 && imu->samples.size() < 395000);
+        CHECK(imu->frameTimes.size() == 489);
+        if (!imu->frameTimes.empty()) {
+            CHECK(imu->frameTimes.front().videoSec == 0.0);
+            CHECK(std::abs(imu->frameTimes.front().trackSec - 0.010) < 1e-9);
+        }
+    }
+    // No "GoPro " maker note: the clip names itself, and it has no .LRV or
+    // .THM beside the owner's file. Its GPS9 track has fixes though
+    // (docs/formats/gopro-max.md, §1).
+    CHECK(camera::ClipFileOf(clip360.string()) == clip360.string());
+    CHECK(clip->gpsRecords > 4800 && clip->gpsFixes > 4400 &&
+          std::abs(clip->gpsRateHz - 9.92) < 0.1);
+    const auto telemetry = camera::ReadClipTelemetry(clip360.string());
+    CHECK(telemetry.gps && telemetry.gps->fixes.size() == static_cast<size_t>(clip->gpsFixes));
+
+    stitch::ClipProbe probe;
+    CHECK(stitch::ProbeClip(clip360.string(), probe, err) && probe.camera_stitched &&
+          probe.untested_model == "MAX2");
+}
+
 int main(int argc, char **argv)
 {
     const auto dir = std::filesystem::temp_directory_path() / "orbis_camera_test";
@@ -2130,6 +2184,20 @@ int main(int argc, char **argv)
             testGoproShortChapter(shortTake, dir);
         else
             std::printf("  (GoPro MAX take with a short chapter not here: skipped)\n");
+        // The MAX2 (docs/formats/gopro-max.md, *Modes and sample clips*).
+        std::filesystem::path max2;
+        std::error_code ec5;
+        const std::filesystem::path m2root = std::filesystem::path(argv[1]) / "gopro-max2";
+        for (std::filesystem::recursive_directory_iterator it(m2root, ec5), end; !ec5 && it != end;
+             it.increment(ec5))
+            if (it->path().filename() == "GS010038.360") {
+                max2 = it->path();
+                break;
+            }
+        if (!max2.empty())
+            testGoproMax2(max2);
+        else
+            std::printf("  (GoPro MAX2 sample clip not here: skipped)\n");
     }
     if (!g_failures)
         std::filesystem::remove_all(dir);

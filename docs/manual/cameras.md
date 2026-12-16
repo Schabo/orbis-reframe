@@ -23,10 +23,10 @@ still open; each camera's section below links to the list.
 | [Insta360 ONE R](#insta360-one-r) | Experimental | 5.7K |
 | [Antigravity A1](#antigravity-a1) (drone) | Supported | 8K, 5.2K, 4K 100 |
 | [DJI Avata 360](#dji-avata-360) (drone) | Experimental | 8K, 6K, 4K 100 |
-| [GoPro MAX](#gopro-max) | Experimental | 5.6K |
+| [GoPro MAX / MAX2](#gopro-max--max2) | Experimental | 5.6K |
 
-Other cameras, such as the Insta360 X3, the DJI Osmo 360 and the GoPro
-MAX2, aren't supported yet: see [Other cameras](#other-cameras).
+Other cameras, such as the Insta360 X3 and the DJI Osmo 360, aren't
+supported yet: see [Other cameras](#other-cameras).
 
 ## Insta360 X6
 
@@ -156,11 +156,11 @@ yet.
 What's left before it's supported:
 [its format notes](../formats/dji-360.md#before-the-avata-360-is-supported).
 
-## GoPro MAX
+## GoPro MAX / MAX2
 
 Experimental: a `.360` clip filmed at 5.6K opens, plays and exports. The
 camera stitched it already, so the Stitching panel's settings don't apply.
-Its clips are [stabilized](stabilization.md#on-the-gopro-max) from the
+Its clips are [stabilized](stabilization.md#on-the-gopro-max--max2) from the
 camera's gyro and accelerometer. A take the camera split into several
 files (`GS01…`, `GS02…`) opens as one clip, from any of them; keep them
 together in one folder. If a file of the take is missing, a missing file
@@ -168,9 +168,18 @@ between two others leaves a gap where it was (black and silent), and
 without the first file the clip starts at the first one that's there;
 [Media information](media-information.md) shows the gap, or names the
 first file when it's missing. The camera's preview file (`.LRV`) isn't
-used for playback. Its GPS isn't read yet. Other GoPro 360 cameras and
-modes, such as the MAX2, open like the untested cameras below: with the
-MAX's 5.6K values, and a notice saying so.
+used for playback. Its GPS (`GPS5`) isn't read yet.
+
+A **MAX2** clip opens too: the file names its model and serial in its own
+metadata (there's no `GoPro …` maker note), its cube layout comes from the
+file, and its gyro and accelerometer carry the order of their axes, which
+the app applies; its own row turns them onto the sphere (measured on MAX2
+footage by web360, not in the MAX's frame). It's marked untested, because
+the picture's lag behind the frame times hasn't been measured yet: it uses
+the MAX's, so very fast movement may stabilize very slightly less well.
+The rest is read the MAX's way: chaptered takes, the preview and proxy
+files when they're beside the clip, and its GPS, which titles and gauges
+use for speed, altitude and heading.
 What's left before it's supported:
 [its format notes](../formats/gopro-max.md#before-its-supported).
 

@@ -208,7 +208,9 @@ struct Collector {
             if (w)
                 for (size_t i = 0; i < e.count && (i + 1) * w <= e.payload.size(); ++i)
                     cur.scales.push_back(element(e.payload, e.type, i));
-        } else if (t == "MTRX" && e.payload.size() >= 36) {
+        } else if (t == "ORIN")
+            cur.inputAxes = text(e.payload);
+        else if (t == "MTRX" && e.payload.size() >= 36) {
             cur.hasMtrx = true;
             for (int i = 0; i < 9; ++i)
                 cur.mtrx[i] = element(e.payload, e.type, size_t(i));

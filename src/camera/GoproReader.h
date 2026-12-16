@@ -2,14 +2,15 @@
 
 #include "CameraReader.h"
 
-// GoPro's 360 cameras (the MAX; docs/formats/gopro-max.md): a QuickTime-ish
-// file with the sphere already dewarped by the camera and written as an
-// equi-angular cubemap -- two HEVC streams of three cube faces each, the
-// second stream not adjacent to the first -- plus the IMU as GPMF samples in
-// a `gpmd` data track (orbis-core/gopro/Gpmf.h) and a .THM JPEG preview and
-// .LRV proxy beside it. The cube->sphere assembly is the stitch's job, not
-// the reader's; what differs per model and mode is orbis-core's table
-// (orbiscore::GoproMode), and only the MAX's 5.6K is measured so far.
+// GoPro's 360 cameras (the MAX and MAX2; docs/formats/gopro-max.md): a
+// QuickTime-ish file with the sphere already dewarped by the camera and
+// written as an equi-angular cubemap -- two HEVC streams of three cube faces
+// each, the second stream not adjacent to the first -- plus the IMU as GPMF
+// samples in a `gpmd` data track (orbis-core/gopro/Gpmf.h) and a .THM JPEG
+// preview and .LRV proxy beside it. The cube->sphere assembly is the stitch's
+// job, not the reader's; what differs per model and mode is orbis-core's
+// table (orbiscore::GoproMode): the MAX's 5.6K is measured, the MAX2's has
+// its own row, provisional for the picture's lag.
 
 namespace camera {
 

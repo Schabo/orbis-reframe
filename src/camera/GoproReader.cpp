@@ -1,9 +1,10 @@
-// The GoPro MAX as docs/formats/gopro-max.md measured it: the sphere already
-// dewarped by the camera and stored as an equi-angular cubemap -- two HEVC
-// streams of three cube faces each (the second not adjacent to the first),
-// the IMU as GPMF in a `gpmd` data track, and a .THM JPEG preview and .LRV
-// proxy beside the clip. The reader fills ClipMetadata and the IMU track;
-// the cube->sphere assembly is the stitch's job (Projection::EquiAngularCube).
+// The GoPro MAX and MAX2 as docs/formats/gopro-max.md measured them: the
+// sphere already dewarped by the camera and stored as an equi-angular cubemap
+// -- two HEVC streams of three cube faces each (the second not adjacent to
+// the first), the IMU as GPMF in a `gpmd` data track, and a .THM JPEG preview
+// and .LRV proxy beside the clip. The reader fills ClipMetadata and the IMU
+// track; the cube->sphere assembly is the stitch's job
+// (Projection::EquiAngularCube).
 
 #include "GoproReader.h"
 
@@ -31,6 +32,7 @@ extern "C" {
 #include <filesystem>
 #include <fstream>
 #include <numbers>
+#include <string_view>
 #include <system_error>
 
 namespace camera {
@@ -75,7 +77,8 @@ Bytes readHead(const std::string &path, size_t n)
 // Where the maker note starts: `GoPro ` followed by the model's own name.
 // The hdlr boxes carry "GoPro AVC" / "GoPro AMB" / "GoPro TCD" strings too,
 // and in a fast-start file those could come first; the maker note is the
-// only one that names the camera ("GoPro Max", "GoPro Hero13 Black").
+// only one that names the camera ("GoPro Max", "GoPro Hero13 Black"). The
+// MAX2 has no "GoPro " string: it names itself in the global settings (MINF).
 size_t findMaker(const Bytes &head)
 {
     static const char kMark[] = "GoPro ";
@@ -128,6 +131,14 @@ std::string modelAfter(const Bytes &head, size_t pos)
     while (end < head.size() && head[end] != 0)
         ++end;
     return std::string(reinterpret_cast<const char *>(head.data() + pos), end - pos);
+}
+
+// Whether `model` names a GoPro 360 camera: the MAX's maker note says "GoPro
+// Max", the MAX2's global settings say "MAX2".
+bool isMaxModel(std::string_view model)
+{
+    const std::string m = lower(std::string(model));
+    return m.rfind("gopro max", 0) == 0 || m.rfind("max", 0) == 0;
 }
 
 // An open file and its GPMF sensor track: the data track whose samples are
@@ -293,12 +304,19 @@ fs::path chapterPath(const fs::path &like, int chapter, const std::string &take)
     return like.parent_path() / (name + like.extension().string());
 }
 
-// The serial in the maker note of `path`, "" when it has none.
+// Defined below, beside the other global-settings readers.
+Bytes readSettingsGpmf(const std::string &path);
+std::string settingsText(const Bytes &gpmf, const char *tag);
+
+// The serial in the maker note of `path`, else in the global settings
+// (CASN): the MAX2 has only the latter.
 std::string serialOf(const std::string &path)
 {
     const Bytes head = readHead(path, 65536);
-    const size_t mark = findMaker(head);
-    return mark == std::string::npos ? std::string() : printableBefore(head, mark);
+    if (const size_t mark = findMaker(head); mark != std::string::npos)
+        return printableBefore(head, mark);
+    const Bytes settings = readSettingsGpmf(path);
+    return settings.empty() ? std::string() : settingsText(settings, "CASN");
 }
 
 // The chapters after `out`'s own file, as `out.parts` after it: the later
@@ -509,6 +527,24 @@ std::vector<int64_t> settingsInts(const Bytes &gpmf, const char *tag)
     return out;
 }
 
+// A tag's text (GPMF type c), up to its NUL; "" when the settings don't
+// have it or it holds something else.
+std::string settingsText(const Bytes &gpmf, const char *tag)
+{
+    std::string out;
+    orbiscore::WalkGpmf(gpmf.data(), gpmf.size(), [&](const orbiscore::GpmfEvent &e) {
+        if (e.isStruct || e.tag != std::string_view(tag, 4))
+            return true;
+        out = std::string(e.payload);
+        if (const size_t z = out.find('\0'); z != std::string::npos)
+            out.resize(z);
+        while (!out.empty() && out.back() == ' ')
+            out.pop_back();
+        return false;
+    });
+    return out;
+}
+
 // The sensor track's packets parsed, each with its video time, as
 // orbiscore's GoPro motion functions take them.
 void parseSamples(const std::vector<std::pair<int64_t, Bytes>> &packets,
@@ -528,17 +564,24 @@ CameraReader::Result GoproReader::read(const std::vector<orbiscore::InsvStreamIn
                                        ClipMetadata &out, std::string &err) const
 {
     const Bytes head = readHead(out.path, 65536);
-    const size_t mark = findMaker(head);
-    if (mark == std::string::npos)
-        return Result::NotMine;
     // A 360 clip is exactly the two cube streams; a Hero's single-stream
-    // MP4 carries the same maker note and isn't ours.
+    // MP4 isn't ours.
     if (streams.size() != 2)
+        return Result::NotMine;
+    const size_t mark = findMaker(head);
+    const Bytes settings = readSettingsGpmf(out.path);
+    // The MAX2 carries no "GoPro " maker note: its global settings name it
+    // (MINF) and state the cube's projection (PRJT EACO). A MAX's maker note
+    // names it.
+    const std::string model =
+        mark != std::string::npos ? modelAfter(head, mark) : settingsText(settings, "MINF");
+    if (model.empty() || !(isMaxModel(model) || settingsText(settings, "PRJT") == "EACO"))
         return Result::NotMine;
 
     out.maker = "GoPro";
-    out.model = modelAfter(head, mark);
-    out.serial = printableBefore(head, mark);
+    out.model = model;
+    out.serial =
+        mark != std::string::npos ? printableBefore(head, mark) : settingsText(settings, "CASN");
     out.projection = Projection::EquiAngularCube;
     bool known = false;
     const orbiscore::GoproMode &mode =
@@ -548,12 +591,19 @@ CameraReader::Result GoproReader::read(const std::vector<orbiscore::InsvStreamIn
         // A measured model at a strip size none of its rows has.
         out.untestedMode = StripSizeMode(out.lensWidth, out.lensHeight);
         orbiscore::Warn("[camera] %s: no %s mode at %s in the table; its IMU axes and "
-                        "timing taken as the MAX's 5.6K, untested\n",
+                        "timing taken from the model's general values, untested\n",
                         out.path.c_str(), out.model.c_str(), out.untestedMode.c_str());
     } else if (!known) {
         out.untestedModel = true;
         orbiscore::Warn("[camera] %s: no table entry for the %s; its IMU axes and timing "
                         "taken as the MAX's 5.6K, untested\n",
+                        out.path.c_str(), out.model.c_str());
+    } else if (mode.provisional) {
+        // The row's axes and layout are measured; its picture lag is still
+        // taken from the MAX's.
+        out.untestedModel = true;
+        orbiscore::Warn("[camera] %s: the %s's picture lag is taken as the MAX's 5.6K; "
+                        "untested\n",
                         out.path.c_str(), out.model.c_str());
     }
 
@@ -561,8 +611,8 @@ CameraReader::Result GoproReader::read(const std::vector<orbiscore::InsvStreamIn
     // settings), else the table's, else the relations the 5.6K layout keeps
     // (centre = the stream's height, side = what's left halved, overlap =
     // twice the side's excess over the centre).
-    if (const auto stated = orbiscore::LayoutFromPmod(
-            settingsInts(readSettingsGpmf(out.path), "PMOD"), out.lensWidth, out.lensHeight)) {
+    if (const auto stated = orbiscore::LayoutFromPmod(settingsInts(settings, "PMOD"), out.lensWidth,
+                                                      out.lensHeight)) {
         out.cubeLayout = *stated;
         if (known && !(mode.layout == *stated))
             orbiscore::Warn("[camera] %s: the file's cube layout (PMOD) differs from the "
@@ -588,6 +638,8 @@ CameraReader::Result GoproReader::read(const std::vector<orbiscore::InsvStreamIn
         return Result::Failed;
     }
     out.firmware = file.formatTag("firmware");
+    if (out.firmware.empty())
+        out.firmware = settingsText(settings, "FMWR");
     // "2025-04-14T15:46:51.000000Z" -> "2025-04-14T15:46:51".
     if (const std::string created = file.formatTag("creation_time"); created.size() >= 19)
         out.recordedLocal = created.substr(0, 19);
@@ -921,6 +973,7 @@ nlohmann::ordered_json GoproReader::report(const ClipMetadata *,
     for (const std::string &f : files) {
         ojson fj = {{"file", report::FileName(f)}};
         const Bytes head = readHead(f, 65536);
+        const auto udta = orbiscore::ReadMp4UserBox(f, "GPMF", 1 << 16);
         if (const size_t mark = findMaker(head); mark != std::string::npos) {
             fj["model"] = modelAfter(head, mark);
             const std::string sn = printableBefore(head, mark);
@@ -928,9 +981,16 @@ nlohmann::ordered_json GoproReader::report(const ClipMetadata *,
                 serials.push_back(sn);
                 fj["serial"] = report::SerialJson(sn);
             }
+        } else if (udta) {
+            // The MAX2 has no maker note: it names itself, and carries its
+            // serial, in the device's settings.
+            if (const std::string model = settingsText(*udta, "MINF"); !model.empty())
+                fj["model"] = model;
+            if (const std::string sn = settingsText(*udta, "CASN"); !sn.empty())
+                fj["serial"] = report::SerialJson(sn);
         }
         // The device's settings, in the header's udta GPMF box.
-        if (const auto udta = orbiscore::ReadMp4UserBox(f, "GPMF", 1 << 16))
+        if (udta)
             fj["udta_gpmf"] = gpmfJson(*udta, serials);
         GpmdFile mp4;
         Bytes first;
