@@ -1317,8 +1317,11 @@ bool VulkanFisheyeStitcher::bringUp(bool nv12Mode, std::string &err)
                      "[VulkanFisheyeStitcher] reframe reproject pass unavailable (%s); "
                      "export will reproject on the CPU\n",
                      rferr.c_str());
-    // Likewise the fused fisheye -> view pass (NV12 inputs only).
-    if (nv12Mode) {
+    // The fused fisheye / cube -> view pass: NV12 decoder images on an
+    // adopted device, the RGB uploads on this stitcher's own one (the shader
+    // samples either; the device's sampler is the layout's). A build without
+    // it keeps the equirect path.
+    {
         std::string vwerr;
         if (!buildViewPipeline(vwerr))
             std::fprintf(stderr, "[VulkanFisheyeStitcher] fused view pass unavailable (%s)\n",

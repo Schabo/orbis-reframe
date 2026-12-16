@@ -280,6 +280,24 @@ public:
                        std::vector<uint8_t> &out, VulkanLensOutcome *r0, VulkanLensOutcome *r1,
                        std::string &err);
 
+    // The same fused render on this stitcher's own device, from two RGB24
+    // lenses (`params.fisheyeW` x `fisheyeH` each) the CPU or VA-API decoded:
+    // one resample straight to the view, no equirect in between -- what the
+    // export takes for a camera-stitched cube (`params.eacCube`) when the
+    // all-GPU path is absent. `fmt` Nv12 or P010 for the export's encoder,
+    // Rgba for a still. Requires viewReady().
+    bool renderViewHost(const uint8_t *rgb0, const uint8_t *rgb1,
+                        const orbiscore::StitchGpuParams &params, int outW, int outH,
+                        const view::Pose *pose, const float stab[9], const color::Grade *colorGrade,
+                        ViewFormat fmt, std::vector<uint8_t> &out, std::string &err);
+    // The same for a split screen: every view into one canvasW x canvasH
+    // buffer, filled with `fillRgba` where no view goes (renderViewsVk's).
+    bool renderViewsHost(const uint8_t *rgb0, const uint8_t *rgb1,
+                         const orbiscore::StitchGpuParams &params, int canvasW, int canvasH,
+                         const std::vector<ViewRect> &views, const float stab[9],
+                         const color::Grade *colorGrade, ViewFormat fmt, uint32_t fillRgba,
+                         std::vector<uint8_t> &out, std::string &err);
+
     // Whether fillLensFrameVk() is usable -- exportable memory on this
     // device.
     bool lensExportReady() const;
@@ -327,8 +345,11 @@ private:
                               const uint32_t *fill, std::vector<uint8_t> &outNv12,
                               VulkanLensOutcome *r0, VulkanLensOutcome *r1, std::string &err);
     // renderViewVk / renderViewsVk: `views` into one buffer (canvas 0 x 0 =
-    // the single view, NV12 or RGBA as `fmt`); `clear` fills it first.
-    bool renderViewsImpl(const VulkanLensInput &f0, const VulkanLensInput &f1,
+    // the single view, NV12 or RGBA as `fmt`); `clear` fills it first. `v0` /
+    // `v1` are the lens views (NV12 decoder images, or this device's RGB
+    // uploads); `f` is the decoder pair to wait on and hand back, or null for
+    // the host path (whose images are already shader-readable).
+    bool renderViewsImpl(VkImageView v0, VkImageView v1, const VulkanLensInput *f[2],
                          const orbiscore::StitchGpuParams &params, int canvasW, int canvasH,
                          const std::vector<ViewRect> &views, const float stab[9],
                          const color::Grade *colorGrade, ViewFormat fmt, const uint32_t *clear,

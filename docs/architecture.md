@@ -164,7 +164,24 @@ a change on real clips without the GUI ([`tools/README.md`](../tools/README.md))
    per-frame rotation) looks into the sphere and produces the flat picture.
    For speed, the viewport and the GPU export usually go straight from the
    fisheyes to the view (`fisheye_view.frag`, `fisheye_view_nv12.comp`)
-   instead of building an equirect first.
+   instead of building an equirect first. The same view shader has the
+   in-camera cubemap's branch (`blendLenses`'s `cubeActive`, the GoPro MAX's
+   strips), so a clip the camera stitched itself is drawn straight from its
+   two cube strips as well. On the all-GPU path both need the decoded pair as
+   lens frames: the stitcher copies them into its exportable ring
+   (`render::LensFrame`), from the Vulkan decoder's images
+   (`fillLensFrameVk`). Without Vulkan video decode, playback and export take
+   the same fused pass from the RGB pair the demux decoded, for an 8-bit
+   camera-stitched cube only (`fillLensFrameHost` for the viewport's lens
+   frames, `renderViewHost`/`renderViewsHost` for export): the cube has no
+   seam layer to measure, while fisheye clips keep the equirect path there
+   because their seam correction, colour blend and flow are measured from the
+   lenses, the host lens ring has no blur-cell pass (a cube with privacy blur
+   plays from the equirect too), and a 10-bit picture stays on the equirect
+   path because the host demux gives RGB24. The export takes the fused pass
+   on the split path (the RGB pair uploaded, one view, NV12 / P010 straight
+   to the encoder, privacy blur cells in the same submission), so its picture
+   is as sharp as the preview's and needs no CPU reproject.
 4. **Grade and effects**: the clip's LUT and the Colour panel's adjustments
    (`color::Grade`), applied to the flat picture, then the clip's video
    effects (`fx::ClipEffects`, `src/core/ClipEffects.h`) in the same pass.

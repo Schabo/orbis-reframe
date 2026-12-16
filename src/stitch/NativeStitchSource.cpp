@@ -1447,10 +1447,23 @@ bool NativeStitchSource::SensorRowOf(const double eqDir[3], int &lens, double &r
 
 bool NativeStitchSource::GpuReframeAvailable() const
 {
-    return vdec_ && gpu_ && (gpu_->reframeReady() || gpu_->viewReady());
+    if (!gpu_)
+        return false;
+    // The fused view covers both kinds of input: the decoder's NV12 images on
+    // the all-GPU path, the RGB pair this device uploads otherwise. ORBIS_FLAT
+    // _VIA_EQUIRECT still asks for the equirect + reproject path (the
+    // comparisons), which only the all-GPU path has.
+    const bool fused =
+        (GpuViewAvailable() || GpuViewHostAvailable()) && !std::getenv("ORBIS_FLAT_VIA_EQUIRECT");
+    return fused || (vdec_ && gpu_->reframeReady());
 }
 
 bool NativeStitchSource::GpuViewAvailable() const { return vdec_ && gpu_ && gpu_->viewReady(); }
+
+bool NativeStitchSource::GpuViewHostAvailable() const
+{
+    return !vdec_ && gpu_ && gpu_->viewReady() && cube_ && !hostDecodeTenBit();
+}
 
 bool NativeStitchSource::hostDecodeTenBit() const { return demux_ && demux_->lens(0).bitDepth > 8; }
 
@@ -1486,8 +1499,9 @@ FlatFrame NativeStitchSource::ReadFlatFrame(int outW, int outH, const FramePoseF
     }
     // The fused pass unless it's missing or ORBIS_FLAT_VIA_EQUIRECT asks for
     // the stitch to an equirect and a reproject from it (for comparisons).
+    const bool canFused = GpuViewAvailable() || GpuViewHostAvailable();
     const bool fused =
-        GpuViewAvailable() && (!gpu_->reframeReady() || !std::getenv("ORBIS_FLAT_VIA_EQUIRECT"));
+        canFused && (!gpu_->reframeReady() || !std::getenv("ORBIS_FLAT_VIA_EQUIRECT"));
     FlatFrame frame;
     orbiscore::FramePts pts;
     frame.p010 = fused && flat_ten_bit_;
@@ -1538,6 +1552,68 @@ bool NativeStitchSource::readView(int outW, int outH, const FramePoseFn &perFram
                                   std::vector<uint8_t> &out, orbiscore::FramePts &pts)
 {
     ReleaseHeldPair(); // a held frame goes before the decoder moves on
+    const render::VulkanFisheyeStitcher::ViewFormat fmt =
+        path == FlatPath::FusedRgba   ? render::VulkanFisheyeStitcher::ViewFormat::Rgba
+        : path == FlatPath::FusedP010 ? render::VulkanFisheyeStitcher::ViewFormat::P010
+                                      : render::VulkanFisheyeStitcher::ViewFormat::Nv12;
+    if (!vdec_) {
+        // VA-API (or CPU) decode: the demux's RGB pair, the same fused view
+        // pass on this stitcher's own device -- one resample straight to the
+        // view, no equirect in between.
+        if (path == FlatPath::ViaEquirect || !cube_) {
+            last_error_ = "the fused host view needs a camera-stitched cube";
+            return false;
+        }
+        orbiscore::Image a, b;
+        pts = {};
+        std::string err;
+        const auto t0 = std::chrono::steady_clock::now();
+        const bool got = readPairCpu(a, b, &pts, err);
+        last_timing_ = ReadTiming{};
+        last_timing_.decodeMs =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+                .count();
+        if (!got) {
+            last_error_ = err; // empty at EOS
+            return false;
+        }
+        resume_from_us_ = last_clip_us_ + 1; // a resume carries on after it
+        view::Pose pose;                     // forward view, the reproject's default
+        float stab[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+        if (perFrame)
+            perFrame(pts, pose, stab);
+        orbiscore::StitchGpuParams params = paramsAt(pts);
+        std::string blurErr;
+        if (!blurQuadsAt(pts, params, blurErr)) {
+            refuseFrame(std::move(blurErr));
+            return false;
+        }
+        std::vector<render::VulkanFisheyeStitcher::ViewRect> views(panes_.size());
+        for (size_t i = 0; i < panes_.size(); ++i) {
+            render::VulkanFisheyeStitcher::ViewRect &v = views[i];
+            if (i == 0)
+                v.pose = pose;
+            else if (pane_pose_)
+                pane_pose_(pts.ms, static_cast<int>(i), v.pose);
+            v.x = panes_[i].x;
+            v.y = panes_[i].y;
+            v.w = panes_[i].w;
+            v.h = panes_[i].h;
+        }
+        std::string gerr;
+        const bool ok =
+            views.empty()
+                ? gpu_->renderViewHost(a.rgb.data(), b.rgb.data(), params, outW, outH, &pose, stab,
+                                       colorGrade, fmt, out, gerr)
+                : gpu_->renderViewsHost(a.rgb.data(), b.rgb.data(), params, outW, outH, views, stab,
+                                        colorGrade, fmt, pane_fill_, out, gerr);
+        if (!ok) {
+            last_error_ = std::string("GPU renderViewHost failed: ") + gerr;
+            return false;
+        }
+        copyGpuTiming();
+        return true;
+    }
     AVFrame *f0 = nullptr;
     AVFrame *f1 = nullptr;
     pts = {};
@@ -1566,10 +1642,6 @@ bool NativeStitchSource::readView(int outW, int outH, const FramePoseFn &perFram
     render::VulkanLensOutcome oc0 = asIs(in0), oc1 = asIs(in1);
     std::string blurErr;
     const bool blurred = blurQuadsAt(pts, params, blurErr);
-    const render::VulkanFisheyeStitcher::ViewFormat fmt =
-        path == FlatPath::FusedRgba   ? render::VulkanFisheyeStitcher::ViewFormat::Rgba
-        : path == FlatPath::FusedP010 ? render::VulkanFisheyeStitcher::ViewFormat::P010
-                                      : render::VulkanFisheyeStitcher::ViewFormat::Nv12;
     // Split screen: every pane's view of this frame into the one frame.
     std::vector<render::VulkanFisheyeStitcher::ViewRect> views(panes_.size());
     for (size_t i = 0; i < panes_.size(); ++i) {

@@ -109,14 +109,25 @@ public:
     bool HasProxy() const override { return has_proxy_; }
     bool DecodesOnCpu() const override { return demux_ != nullptr && !vaapi_decode_; }
 
-    // True when ReadFlatFrame() can run: the all-GPU path is active and either
-    // the fused view pipeline or the reproject pipeline built. Otherwise
-    // callers must reproject the equirect from ReadFrame() on the CPU.
+    // True when ReadFlatFrame() can run: the GPU stitch is up with either the
+    // fused view pipeline or the reproject pipeline built -- from the decoder's
+    // images on the all-GPU path, or from this device's RGB uploads for an
+    // 8-bit camera-stitched cube on the split path. Otherwise callers must
+    // stitch/reproject the equirect from ReadFrame() on the CPU.
     bool GpuReframeAvailable() const;
 
-    // True when the fused fisheye -> view pass is available (ReadViewFrame,
-    // and what ReadFlatFrame uses unless ORBIS_FLAT_VIA_EQUIRECT is set).
+    // True when the fused fisheye -> view pass is available from the decoder's
+    // images (ReadViewFrame, and what ReadFlatFrame uses unless
+    // ORBIS_FLAT_VIA_EQUIRECT is set).
     bool GpuViewAvailable() const;
+
+    // The same fused pass from RGB pictures the demux decoded (VA-API or CPU)
+    // for a camera-stitched cube: no decoder images, no Vulkan video decode
+    // needed. What ReadFlatFrame uses on a machine without the all-GPU path.
+    // Fisheye clips keep the equirect path there because their seam layers
+    // (depth seam, colour blend, flow) are measured from the lenses, not the
+    // RGB picture; 10-bit clips keep it because the host demux gives RGB24.
+    bool GpuViewHostAvailable() const;
 
     // Reads the next lens pair and renders it on the GPU to an outW x outH
     // rectilinear NV12 frame against `pose` -- straight from the fisheyes

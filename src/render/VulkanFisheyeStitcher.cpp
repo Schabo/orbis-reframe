@@ -934,8 +934,15 @@ bool VulkanFisheyeStitcher::renderViewVk(const VulkanLensInput &f0, const Vulkan
         v.pose = *pose;
     v.w = outW;
     v.h = outH;
-    return renderViewsImpl(f0, f1, params, 0, 0, {v}, stab, colorGrade, fmt, nullptr, out, r0, r1,
-                           err);
+    const VulkanLensInput *f[2] = {&f0, &f1};
+    const VkImageView v0 = d->nv12ViewFor(f0.image, f0.format);
+    const VkImageView v1 = d->nv12ViewFor(f1.image, f1.format);
+    if (!v0 || !v1) {
+        err = "vkCreateImageView (ycbcr) failed";
+        return false;
+    }
+    return renderViewsImpl(v0, v1, f, params, 0, 0, {v}, stab, colorGrade, fmt, nullptr, out, r0,
+                           r1, err);
 }
 
 bool VulkanFisheyeStitcher::renderViewsVk(const VulkanLensInput &f0, const VulkanLensInput &f1,
@@ -959,11 +966,122 @@ bool VulkanFisheyeStitcher::renderViewsVk(const VulkanLensInput &f0, const Vulka
 {
     if (!viewsFit(canvasW, canvasH, views, fmt, err))
         return false;
-    return renderViewsImpl(f0, f1, params, canvasW, canvasH, views, stab, colorGrade, fmt,
+    const VulkanLensInput *f[2] = {&f0, &f1};
+    const VkImageView v0 = d->nv12ViewFor(f0.image, f0.format);
+    const VkImageView v1 = d->nv12ViewFor(f1.image, f1.format);
+    if (!v0 || !v1) {
+        err = "vkCreateImageView (ycbcr) failed";
+        return false;
+    }
+    return renderViewsImpl(v0, v1, f, params, canvasW, canvasH, views, stab, colorGrade, fmt,
                            &fillRgba, out, r0, r1, err);
 }
 
-bool VulkanFisheyeStitcher::renderViewsImpl(const VulkanLensInput &f0, const VulkanLensInput &f1,
+bool VulkanFisheyeStitcher::renderViewHost(const uint8_t *rgb0, const uint8_t *rgb1,
+                                           const orbiscore::StitchGpuParams &params, int outW,
+                                           int outH, const view::Pose *pose, const float stab[9],
+                                           const color::Grade *colorGrade, ViewFormat fmt,
+                                           std::vector<uint8_t> &out, std::string &err)
+{
+    ViewRect v;
+    if (pose)
+        v.pose = *pose;
+    v.w = outW;
+    v.h = outH;
+    return renderViewsHost(rgb0, rgb1, params, 0, 0, {v}, stab, colorGrade, fmt, 0, out, err);
+}
+
+bool VulkanFisheyeStitcher::renderViewsHost(const uint8_t *rgb0, const uint8_t *rgb1,
+                                            const orbiscore::StitchGpuParams &params, int canvasW,
+                                            int canvasH, const std::vector<ViewRect> &views,
+                                            const float stab[9], const color::Grade *colorGrade,
+                                            ViewFormat fmt, uint32_t fillRgba,
+                                            std::vector<uint8_t> &out, std::string &err)
+{
+    if (!m_ready || d->nv12 || !m_viewReady) {
+        err = "renderViewHost needs this device's fused view pipeline";
+        return false;
+    }
+    if (!params.eacCube) {
+        err = "the host fused view needs a camera-stitched cube";
+        return false;
+    }
+    if (!d->settle(err))
+        return false;
+    const int fwv = params.fisheyeW;
+    const int fhv = params.fisheyeH;
+    if (fwv <= 0 || fhv <= 0) {
+        err = "bad dimensions";
+        return false;
+    }
+    // The RGB pair up, as stitch() does (the view shader samples RGBA, the
+    // device's plain sampler: fisheye_view_nv12.comp's texture().rgb * 255).
+    if (!d->ensureResources(fwv, fhv, std::max(d->ew, 16), std::max(d->eh, 8), err))
+        return false;
+    const size_t oneRgba = static_cast<size_t>(fwv) * fhv * 4;
+    expandRgbToRgba(rgb0, static_cast<uint8_t *>(d->stagingMap), fwv, fhv);
+    expandRgbToRgba(rgb1, static_cast<uint8_t *>(d->stagingMap) + oneRgba, fwv, fhv);
+
+    ShaderParams sp{};
+    packParams(params, 0, 0, sp); // no equirect: dims.zw unused
+    if (!d->writeParams(sp, params, err))
+        return false;
+
+    vkResetCommandBuffer(d->cmd, 0);
+    VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    vkBeginCommandBuffer(d->cmd, &bi);
+    VkImageMemoryBarrier toDst[2]{};
+    for (int i = 0; i < 2; ++i) {
+        toDst[i] = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+        toDst[i].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        toDst[i].newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+        toDst[i].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        toDst[i].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        toDst[i].image = d->fisheye[i];
+        toDst[i].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        toDst[i].dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    }
+    vkCmdPipelineBarrier(d->cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         0, 0, nullptr, 0, nullptr, 2, toDst);
+    for (int i = 0; i < 2; ++i) {
+        VkBufferImageCopy region{};
+        region.bufferOffset = i == 0 ? 0 : oneRgba;
+        region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        region.imageExtent = {static_cast<uint32_t>(fwv), static_cast<uint32_t>(fhv), 1};
+        vkCmdCopyBufferToImage(d->cmd, d->staging, d->fisheye[i],
+                               VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    }
+    VkImageMemoryBarrier toRead[2]{};
+    for (int i = 0; i < 2; ++i) {
+        toRead[i] = toDst[i];
+        toRead[i].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+        toRead[i].newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        toRead[i].srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        toRead[i].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    }
+    vkCmdPipelineBarrier(d->cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 0, nullptr, 2,
+                         toRead);
+    vkEndCommandBuffer(d->cmd);
+    VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    si.commandBufferCount = 1;
+    si.pCommandBuffers = &d->cmd;
+    if (d->submit(si) != VK_SUCCESS) {
+        err = "vkQueueSubmit (lens upload) failed";
+        return false;
+    }
+    if (!d->waitSubmitted(err))
+        return false;
+
+    const VulkanLensInput *none[2] = {nullptr, nullptr};
+    const uint32_t *fill = canvasW > 0 ? &fillRgba : nullptr;
+    return renderViewsImpl(d->fisheyeView[0], d->fisheyeView[1], none, params, canvasW, canvasH,
+                           views, stab, colorGrade, fmt, fill, out, nullptr, nullptr, err);
+}
+
+bool VulkanFisheyeStitcher::renderViewsImpl(VkImageView v0, VkImageView v1,
+                                            const VulkanLensInput *f[2],
                                             const orbiscore::StitchGpuParams &params, int canvasW,
                                             int canvasH, const std::vector<ViewRect> &views,
                                             const float stab[9], const color::Grade *colorGrade,
@@ -971,8 +1089,8 @@ bool VulkanFisheyeStitcher::renderViewsImpl(const VulkanLensInput &f0, const Vul
                                             std::vector<uint8_t> &out, VulkanLensOutcome *r0,
                                             VulkanLensOutcome *r1, std::string &err)
 {
-    if (!m_ready || !d->nv12 || !m_viewReady) {
-        err = "renderViewVk requires initAdopt() and the fused view pipeline";
+    if (!m_ready || !m_viewReady) {
+        err = "renderView requires the fused view pipeline";
         return false;
     }
     if (!d->settle(err))
@@ -997,13 +1115,6 @@ bool VulkanFisheyeStitcher::renderViewsImpl(const VulkanLensInput &f0, const Vul
     if (!d->ensureUbo(err) || !d->ensureFlat(outBytes, err))
         return false;
 
-    const VkImageView v0 = d->nv12ViewFor(f0.image, f0.format);
-    const VkImageView v1 = d->nv12ViewFor(f1.image, f1.format);
-    if (!v0 || !v1) {
-        err = "vkCreateImageView (ycbcr) failed";
-        return false;
-    }
-
     // The LUTs are uploaded (their own submissions) before this frame is
     // recorded; both sets stay valid for it (beginFrame).
     const color::Lut3D *lut = colorGrade && colorGrade->hasLut() ? colorGrade->lut.get() : nullptr;
@@ -1022,8 +1133,12 @@ bool VulkanFisheyeStitcher::renderViewsImpl(const VulkanLensInput &f0, const Vul
     const bool effects = colorGrade && colorGrade->hasEffects() && d->effects.ready();
     const bool sharpens = useSharpen(d->sharpen, colorGrade, effects, outW, outH, d->flatBuf);
     {
-        VkDescriptorImageInfo img0{VK_NULL_HANDLE, v0, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
-        VkDescriptorImageInfo img1{VK_NULL_HANDLE, v1, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        // A sampler in the layout (the ycbcr-immutable one, nv12) ignores the
+        // descriptor's; this device's own layout takes a plain one, and a null
+        // sampler there hangs the GPU when the binding is sampled.
+        const VkSampler ds = d->nv12 ? VK_NULL_HANDLE : d->sampler;
+        VkDescriptorImageInfo img0{ds, v0, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        VkDescriptorImageInfo img1{ds, v1, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
         VkDescriptorBufferInfo flatInfo{sharpens ? d->sharpen.canvas() : d->flatBuf, 0,
                                         VK_WHOLE_SIZE};
         VkWriteDescriptorSet w[3]{};
@@ -1058,9 +1173,9 @@ bool VulkanFisheyeStitcher::renderViewsImpl(const VulkanLensInput &f0, const Vul
     d->recordSeamFade(d->cmd, params);
     d->tsReset();
 
-    const VulkanLensInput *in[2] = {&f0, &f1};
+    const VulkanLensInput *in[2] = {f[0], f[1]};
     VkImageMemoryBarrier toRead[2]{};
-    for (int i = 0; i < 2; ++i) {
+    for (int i = 0; i < 2 && in[i]; ++i) {
         toRead[i] = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
         toRead[i].oldLayout = in[i]->layout;
         toRead[i].newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
@@ -1071,9 +1186,10 @@ bool VulkanFisheyeStitcher::renderViewsImpl(const VulkanLensInput &f0, const Vul
         toRead[i].image = in[i]->image;
         toRead[i].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     }
-    vkCmdPipelineBarrier(d->cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 0, nullptr,
-                         lensImages(f0, f1), toRead);
+    if (in[0])
+        vkCmdPipelineBarrier(d->cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 0, nullptr,
+                             in[1] ? 2 : 1, toRead);
 
     d->tsWrite(VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, 0);
     d->recordBlurCells(d->cmd, params);
@@ -1160,9 +1276,22 @@ bool VulkanFisheyeStitcher::renderViewsImpl(const VulkanLensInput &f0, const Vul
     vkEndCommandBuffer(d->cmd);
 
     std::chrono::steady_clock::time_point tSubmit;
-    if (!d->submitAfterLenses(d->cmd, f0, f1, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                              VK_ACCESS_2_SHADER_READ_BIT, r0, r1, err, &tSubmit))
-        return false;
+    if (in[0]) {
+        if (!d->submitAfterLenses(d->cmd, *f[0], *f[1], VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                  VK_ACCESS_2_SHADER_READ_BIT, r0, r1, err, &tSubmit))
+            return false;
+    } else {
+        tSubmit = std::chrono::steady_clock::now();
+        VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+        si.commandBufferCount = 1;
+        si.pCommandBuffers = &d->cmd;
+        if (d->submit(si) != VK_SUCCESS) {
+            err = "vkQueueSubmit failed";
+            return false;
+        }
+        if (!d->waitSubmitted(err))
+            return false;
+    }
     const auto tDone = std::chrono::steady_clock::now();
     d->tsRead(false);
 
