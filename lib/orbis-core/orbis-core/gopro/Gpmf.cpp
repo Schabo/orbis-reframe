@@ -36,6 +36,31 @@ uint64_t be64(const uint8_t *p) { return (uint64_t(be32(p)) << 32) | be32(p + 4)
 
 size_t pad4(size_t n) { return (n + 3) & ~size_t(3); }
 
+// Bytes per element of a GPMF type (0 for a type with no fixed width).
+size_t elementWidth(char type)
+{
+    switch (type) {
+    case 'b':
+    case 'B':
+        return 1;
+    case 's':
+    case 'S':
+        return 2;
+    case 'l':
+    case 'L':
+    case 'f':
+    case 'q':
+        return 4;
+    case 'j':
+    case 'J':
+    case 'd':
+    case 'Q':
+        return 8;
+    default:
+        return 0;
+    }
+}
+
 // One element of a payload, as a double: GPMF's numbers are big endian. The
 // types are GoPro's: b B s S l L j J the integers, q and Q fixed point
 // (Q15.16, Q31.32), f d the floats.
@@ -176,9 +201,14 @@ struct Collector {
             cur.stmpUs = int64_t(element(e.payload, e.type, 0));
         else if (t == "TSMP" && e.count)
             cur.tsmp = uint64_t(element(e.payload, e.type, 0));
-        else if (t == "SCAL" && e.count)
+        else if (t == "SCAL" && e.count) {
             cur.scal = element(e.payload, e.type, 0);
-        else if (t == "MTRX" && e.payload.size() >= 36) {
+            cur.scales.clear();
+            const size_t w = elementWidth(e.type);
+            if (w)
+                for (size_t i = 0; i < e.count && (i + 1) * w <= e.payload.size(); ++i)
+                    cur.scales.push_back(element(e.payload, e.type, i));
+        } else if (t == "MTRX" && e.payload.size() >= 36) {
             cur.hasMtrx = true;
             for (int i = 0; i < 9; ++i)
                 cur.mtrx[i] = element(e.payload, e.type, size_t(i));

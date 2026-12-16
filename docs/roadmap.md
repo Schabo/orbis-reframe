@@ -154,7 +154,8 @@ each is in its document in [`formats/`](formats/README.md).
   - GPS (`GPS5`): the MAX records it with GPS switched on; the clips at
     hand were filmed with it off. Needs a clip filmed with GPS on, and is
     measured as the other cameras' GPS is: lined up with the IMU's
-    acceleration, shown in titles and gauges.
+    acceleration, shown in titles and gauges. The MAX2's `GPS9` is read
+    (timed by its packets in video time) and shown the same way.
 - **Insta360 Luna**: a flat camera, so the flat-video path; needs the
   10-bit / log handling there, through LUTs.
 - Not planned: the ONE X / ONE RS.

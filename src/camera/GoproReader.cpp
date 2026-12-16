@@ -11,6 +11,7 @@
 #include "ReportUtil.h"
 
 #include <orbis-core/Log.h>
+#include <orbis-core/gopro/GoproGps.h>
 #include <orbis-core/gopro/GoproImu.h>
 #include <orbis-core/gopro/GoproModels.h>
 #include <orbis-core/gopro/Gpmf.h>
@@ -641,6 +642,37 @@ CameraReader::Result GoproReader::read(const std::vector<orbiscore::InsvStreamIn
             out.hasMotion = true;
             out.imuRateHz = rate;
         }
+        // The GPS facts, over every chapter of the take: rows and fixes, and
+        // how long the track runs (gaps between chapters left out), which
+        // gates the telemetry read and fills the Media information panel.
+        int64_t gpsIntervals = 0;
+        const auto countGps = [&](const std::vector<orbiscore::GpmfSample> &ss,
+                                  const std::vector<int64_t> &pp) {
+            out.gpsRecords += orbiscore::GoproGpsRecords(ss);
+            std::string gerr;
+            if (const auto t = orbiscore::MakeGoproGpsTrack(ss, pp, gerr)) {
+                out.gpsFixes += static_cast<int64_t>(t->fixes.size());
+                if (t->fixes.size() >= 2) {
+                    out.gpsTrackSec +=
+                        double(t->fixes.back().timeMs - t->fixes.front().timeMs) / 1000.0;
+                    gpsIntervals += static_cast<int64_t>(t->fixes.size()) - 1;
+                }
+            }
+        };
+        countGps(samples, ptsUs);
+        for (size_t k = 1; k < out.parts.size(); ++k) {
+            GpmdFile pf;
+            std::vector<std::pair<int64_t, Bytes>> pp;
+            std::string perr;
+            if (!pf.open(out.parts[k].path) || !pf.samples(pp, perr))
+                continue;
+            std::vector<orbiscore::GpmfSample> ss;
+            std::vector<int64_t> pu;
+            parseSamples(pp, ss, pu);
+            countGps(ss, pu);
+        }
+        if (out.gpsTrackSec > 0.0 && gpsIntervals > 0)
+            out.gpsRateHz = double(gpsIntervals) / out.gpsTrackSec;
     }
     return Result::Read;
 }
@@ -674,6 +706,29 @@ static std::optional<orbiscore::ImuTrack> imuOfFile(const std::string &path,
     auto track = orbiscore::MakeGoproImuTrack(samples, ptsUs, mode, err);
     if (!track)
         logUnread(path, "motion", err);
+    return track;
+}
+
+// One file's GPS track, in that file's own video time.
+static std::optional<orbiscore::GpsTrack> gpsOfFile(const std::string &path)
+{
+    GpmdFile file;
+    std::string err;
+    if (!file.open(path)) {
+        logUnread(path, "GPS", "the file can't be opened again to read its telemetry");
+        return std::nullopt;
+    }
+    std::vector<std::pair<int64_t, Bytes>> packets;
+    if (!file.samples(packets, err) || packets.empty()) {
+        logUnread(path, "GPS", err.empty() ? "its sensor track has no samples" : err);
+        return std::nullopt;
+    }
+    std::vector<orbiscore::GpmfSample> samples;
+    std::vector<int64_t> ptsUs;
+    parseSamples(packets, samples, ptsUs);
+    auto track = orbiscore::MakeGoproGpsTrack(samples, ptsUs, err);
+    if (!track)
+        logUnread(path, "GPS", err);
     return track;
 }
 
@@ -719,12 +774,37 @@ std::optional<orbiscore::ImuTrack> GoproReader::readImu(const ClipMetadata &clip
 
 std::optional<orbiscore::GpsTrack> GoproReader::readGps(const ClipMetadata &clip) const
 {
-    // Not read yet. The MAX records GPS (GPS5) with GPS switched on; the
-    // clips this reader was measured on were filmed with it off and carry
-    // none, so there is nothing yet to check a reader against
-    // (docs/formats/gopro-max.md, *Files and streams*).
-    (void)clip;
-    return std::nullopt;
+    // The MAX2's GPS9 rows, every chapter of the take on its own clock offset
+    // (as readImu places them): timed by their packets in video time, so the
+    // track needs no lining-up against the motion. The MAX's GPS5 is a
+    // different row and isn't read yet (docs/formats/gopro-max.md, *Files
+    // and streams*).
+    std::vector<std::pair<std::string, int64_t>> files;
+    if (clip.parts.empty())
+        files.push_back({clip.path, 0});
+    else
+        for (const Part &p : clip.parts)
+            files.push_back({p.path, p.startUs});
+    orbiscore::GpsTrack out;
+    for (const auto &[path, startUs] : files) {
+        auto track = gpsOfFile(path);
+        if (!track) {
+            if (files.size() > 1)
+                orbiscore::Warn("[camera] no GPS data in %s of %s\n", path.c_str(),
+                                clip.path.c_str());
+            continue;
+        }
+        const int64_t offsetMs = static_cast<int64_t>(std::llround(double(startUs) / 1000.0));
+        for (orbiscore::GpsFix &f : track->fixes) {
+            f.timeMs += offsetMs;
+            if (!out.fixes.empty() && f.timeMs <= out.fixes.back().timeMs)
+                continue;
+            out.fixes.push_back(f);
+        }
+    }
+    if (out.fixes.empty())
+        return std::nullopt;
+    return out;
 }
 
 std::optional<Thumbnail> GoproReader::readThumbnail(const std::string &path) const

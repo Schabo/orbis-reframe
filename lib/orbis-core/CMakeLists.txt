@@ -58,6 +58,8 @@ add_library(orbiscore_metadata STATIC
     orbis-core/gopro/Gpmf.cpp
     orbis-core/gopro/GoproImu.h
     orbis-core/gopro/GoproImu.cpp
+    orbis-core/gopro/GoproGps.h
+    orbis-core/gopro/GoproGps.cpp
     orbis-core/gopro/GoproModels.h
     orbis-core/gopro/GoproModels.cpp
     # Lining the trailer's IMU up with the video, and what differs per model.

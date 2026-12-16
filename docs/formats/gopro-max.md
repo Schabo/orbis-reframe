@@ -57,7 +57,20 @@ across the one lens boundary, and the IMU work.
   own clock, which the reader shows as the recording time) says 2016-05-13
   20:59:01: the camera's clock wasn't set. The other takes have no GPS
   stream, so GPS was off for them. Neither state shows in the global
-  settings (§6). The reader doesn't use GPS.
+  settings (§6). The reader doesn't use the MAX's GPS.
+- ✅ **The MAX2 writes `GPS9`**, GoPro's newer nine-value row, instead of
+  `GPS5` (our parse of `GS010038.360`: 4885 rows, 4452 fixes at 9.92 Hz);
+  the reader reads it. Measured on `GS010051.360` (249.5 s, a fix
+  throughout): 2494 rows at 10 Hz (`fix` 3 in every row, DOP 1.2-3.3),
+  speeds to ~80 km/h agreeing with the positions a second apart to
+  ~0.3 m/s. Each row is latitude, longitude, altitude, the 2D and 3D
+  speeds, days, seconds of the day, DOP and fix, scaled by its own `SCAL`
+  (1e7, 1e7, 1000, 1000, 100, 1, 1000, 100, 1): days counts from
+  2000-01-01 and seconds is milliseconds of the UTC day (the first row's,
+  44279.000 s, is the container's `creation_time` second). Fixes are timed
+  in video time from their packet's time by their stamps' distance from
+  the packet's first row, as the IMU's rows in the same packet are; the
+  heading the row doesn't carry comes from the movement between fixes.
 
 ## 2. Geometry
 
@@ -326,8 +339,9 @@ layout, the IMU axes, the lag) checked on it.
 - ❓ `fdsc`, the per-frame record track: not decoded.
 - ❓ `SROT`'s use, `ZFOV`, `RATE`, `PVUL`, and what `CORI`'s convention is.
 - ❓ Why the camera ended `GS022270` a telemetry packet early (§5).
-- ❓ A take with a GPS fix: whether `GPS5` keeps its rate and what `GPSF`
-  and `GPSP` read then (§1).
+- ❓ A take with a GPS fix on the MAX: whether `GPS5` keeps its rate and
+  what `GPSF` and `GPSP` read then (§1). The MAX2's `GPS9` is read (§1);
+  a MAX take with a fix is still wanted for `GPS5`.
 - ❓ The MAX2: nothing here has met one of its files.
 - ❓ Whether the two video streams are guaranteed frame-locked.
 

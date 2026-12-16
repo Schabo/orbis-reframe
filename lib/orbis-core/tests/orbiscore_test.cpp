@@ -13,6 +13,7 @@
 #include <orbis-core/dji/DjiLens.h>
 #include <orbis-core/dji/DjiMeta.h>
 #include <orbis-core/dji/DjiModels.h>
+#include <orbis-core/gopro/GoproGps.h>
 #include <orbis-core/gopro/GoproImu.h>
 #include <orbis-core/gopro/GoproModels.h>
 #include <orbis-core/gopro/Gpmf.h>
@@ -4540,6 +4541,41 @@ Bytes gSensorSample(int64_t laterUs = 0, uint32_t before = 0)
     return gNest("DEVC", devcBody);
 }
 
+// One sample of the MAX2's GPS stream: `rows` GPS9 records (its 32-byte row:
+// latitude, longitude, altitude, the 2D and 3D speeds, days, seconds, DOP
+// and fix, each row one greater in the fields that matter), SCALed per
+// field as the file states them. `noFix` writes fix 0 in every row.
+Bytes gGps9Sample(int32_t secs0, int rows, bool noFix = false)
+{
+    Bytes scal;
+    for (uint32_t v : {10000000u, 10000000u, 1000u, 1000u, 100u, 1u, 1000u, 100u, 1u})
+        scal.raw(be32b(v).b);
+    Bytes gps;
+    for (int r = 0; r < rows; ++r) {
+        gps.raw(be32b(uint32_t(454273737 + 100 * r)).b);
+        gps.raw(be32b(uint32_t(69892255 + 100 * r)).b);
+        gps.raw(be32b(uint32_t(2529278 + 22 * r)).b);
+        gps.raw(be32b(uint32_t(284 + 100 * r)).b);
+        gps.raw(be32b(uint32_t(12 + r)).b);
+        gps.raw(be32b(9845).b);
+        gps.raw(be32b(uint32_t(secs0 + 100 * r)).b);
+        gps.raw(be16b(135).b);
+        gps.raw(be16b(noFix ? 0 : 3).b);
+    }
+    Bytes body;
+    body.raw(gScalar("STMP", 'J', be64b(207554)).b);
+    body.raw(gScalar("TSMP", 'L', be32b(uint32_t(rows))).b);
+    body.raw(
+        gScalar("STNM", 'c', gText("GPS (Lat., Long., Alt., 2D, 3D, days, secs, DOP, fix)")).b);
+    body.raw(gScalar("SIUN", 'c', gText("degdegmm/sm/s")).b);
+    body.raw(gScalar("SCAL", 'l', scal, 9).b);
+    body.raw(gScalar("GPSA", 'F', gText("MSLV")).b);
+    body.raw(gScalar("GPS9", '?', gps, uint16_t(rows)).b);
+    Bytes devcBody;
+    devcBody.raw(gNest("STRM", body).b);
+    return gNest("DEVC", devcBody);
+}
+
 } // namespace
 
 void testGoproGpmf()
@@ -4672,6 +4708,56 @@ void testGoproImuTrack()
     for (orbiscore::GpmfSample &s : accelOnly)
         std::erase_if(s, [](const orbiscore::GpmfStream &st) { return st.dataTag == "GYRO"; });
     CHECK(!orbiscore::MakeGoproImuTrack(accelOnly, ptsUs, max, err) && !err.empty());
+}
+
+// The MAX2's GPS9 stream: each row's nine values scaled by their own SCAL,
+// the fix filtering the rows without one, and the fixes timed in video time
+// from their packet's time by their clock stamps' distance from its first.
+void testGoproGps()
+{
+    const Bytes a = gGps9Sample(44279000, 3);
+    const Bytes b = gGps9Sample(44280000, 2);
+    const std::vector<orbiscore::GpmfSample> samples = {
+        orbiscore::ParseGpmfSensorSample(a.b.data(), a.b.size()),
+        orbiscore::ParseGpmfSensorSample(b.b.data(), b.b.size())};
+    const std::vector<int64_t> ptsUs = {0, 1000000};
+    CHECK(orbiscore::GoproGpsRecords(samples) == 5);
+    CHECK(samples.size() == 2 && samples[0].size() == 1 && samples[0][0].scales.size() == 9 &&
+          samples[0][0].scales[0] == 1e7 && samples[0][0].scales[6] == 1000.0);
+
+    std::string err;
+    const auto track = orbiscore::MakeGoproGpsTrack(samples, ptsUs, err);
+    CHECK(track && err.empty());
+    if (!track)
+        return;
+    CHECK(track->fixes.size() == 5);
+    if (track->fixes.size() != 5)
+        return;
+    const int64_t wantMs[5] = {0, 100, 200, 1000, 1100};
+    for (size_t i = 0; i < 5; ++i)
+        CHECK(track->fixes[i].timeMs == wantMs[i]);
+    const orbiscore::GpsFix &f0 = track->fixes[0];
+    CHECK(std::abs(f0.latitude - 45.4273737) < 1e-9 && std::abs(f0.longitude - 6.9892255) < 1e-9 &&
+          std::abs(f0.altitudeM - 2529.278) < 1e-9 && std::abs(f0.speedMps - 0.284) < 1e-12 &&
+          std::isnan(f0.headingDeg));
+    const orbiscore::GpsFix &f1 = track->fixes[1];
+    CHECK(std::abs(f1.speedMps - 0.384) < 1e-12);
+    // North-east at the same rate in both: ~35 degrees clockwise from north.
+    CHECK(std::abs(f1.headingDeg - 35.0) < 1.0);
+
+    // A stream whose rows never locked: records, but no track.
+    const Bytes noFix = gGps9Sample(44279000, 3, true);
+    const std::vector<orbiscore::GpmfSample> noFixSamples = {
+        orbiscore::ParseGpmfSensorSample(noFix.b.data(), noFix.b.size())};
+    CHECK(orbiscore::GoproGpsRecords(noFixSamples) == 3);
+    CHECK(!orbiscore::MakeGoproGpsTrack(noFixSamples, {0}, err) && !err.empty());
+
+    // No GPS stream at all (the sensor sample above): neither records nor track.
+    const Bytes plain = gSensorSample();
+    const std::vector<orbiscore::GpmfSample> plainSamples = {
+        orbiscore::ParseGpmfSensorSample(plain.b.data(), plain.b.size())};
+    CHECK(orbiscore::GoproGpsRecords(plainSamples) == 0);
+    CHECK(!orbiscore::MakeGoproGpsTrack(plainSamples, {0}, err) && !err.empty());
 }
 
 // The GoPro MAX's in-camera cubemap: the two strips' faces onto the sphere.
@@ -5201,6 +5287,7 @@ int main()
     testGoproGpmf();
     testGoproModes();
     testGoproImuTrack();
+    testGoproGps();
     testEacCube();
     testYcbcrRows();
     testMp4BoxTree();

@@ -53,6 +53,10 @@ struct GpmfStream {
     int64_t stmpUs = 0; // STMP: the camera clock's time of this stream's first row
     uint64_t tsmp = 0;  // TSMP: this stream's rows so far, cumulative across the take
     double scal = 1.0;  // SCAL: raw / scal is in `unit`
+    // Every SCAL element, in field order: a stream whose rows hold several
+    // quantities (the GPS row: position, speeds, clock) scales each by its
+    // own, and `scal` above is only the first.
+    std::vector<double> scales;
     bool hasMtrx = false;
     // MTRX: this stream's sensor axes in the camera body, row-major. A real
     // matrix rather than a guess, and per stream.
