@@ -23,6 +23,7 @@ extern "C" {
 #include <orbis-core/media/VulkanVideoDecoder.h> // orbiscore::VulkanVideoDecoder (stage 2, GPU decode)
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -30,6 +31,7 @@ extern "C" {
 #include <cstring>
 #include <numbers>
 #include <string>
+#include <thread>
 
 namespace stitch {
 
@@ -47,12 +49,33 @@ Frame ToRgbaFrame(const orbiscore::Image &eq, const orbiscore::FramePts &pts)
     f.rgba.resize(n * 4);
     const uint8_t *src = eq.rgb.data();
     uint8_t *dst = f.rgba.data();
-    for (size_t i = 0; i < n; ++i) {
-        dst[i * 4 + 0] = src[i * 3 + 0];
-        dst[i * 4 + 1] = src[i * 3 + 1];
-        dst[i * 4 + 2] = src[i * 3 + 2];
-        dst[i * 4 + 3] = 255;
-    }
+    // 58 MB in and 58 MB out for a 5376-wide sphere: split the rows over the
+    // cores, as the stitch itself is.
+    const int h = eq.h;
+    const int w = eq.w;
+    std::atomic<int> nextRow{0};
+    const auto rows = [&] {
+        for (;;) {
+            const int y = nextRow.fetch_add(1);
+            if (y >= h)
+                return;
+            const size_t i0 = static_cast<size_t>(y) * w;
+            for (int x = 0; x < w; ++x) {
+                const size_t i = i0 + x;
+                dst[i * 4 + 0] = src[i * 3 + 0];
+                dst[i * 4 + 1] = src[i * 3 + 1];
+                dst[i * 4 + 2] = src[i * 3 + 2];
+                dst[i * 4 + 3] = 255;
+            }
+        }
+    };
+    const unsigned hw = std::max(1u, std::thread::hardware_concurrency());
+    std::vector<std::thread> pool;
+    pool.reserve(hw);
+    for (unsigned t = 0; t < hw; ++t)
+        pool.emplace_back(rows);
+    for (std::thread &t : pool)
+        t.join();
     return f;
 }
 
