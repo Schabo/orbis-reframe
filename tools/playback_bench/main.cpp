@@ -138,7 +138,8 @@ void benchDecode(const std::string &path, int frames, double fps)
                 1000.0 * n / ms, 1000.0 * n / ms / fps);
 }
 
-std::unique_ptr<stitch::NativeStitchSource> openSource(const std::string &path, int eqW)
+std::unique_ptr<stitch::NativeStitchSource> openSource(const std::string &path, int eqW,
+                                                       bool allGpuNeeded = true)
 {
     auto src = std::make_unique<stitch::NativeStitchSource>();
     stitch::PreviewStitchConfig cfg;
@@ -152,7 +153,10 @@ std::unique_ptr<stitch::NativeStitchSource> openSource(const std::string &path, 
         std::printf("  open FAILED: %s\n", src->GetLastError().c_str());
         return nullptr;
     }
-    if (!src->GpuReframeAvailable()) {
+    // The equirect bench reads frames the split path makes too (VA-API or CPU
+    // decode + GPU stitch); only the flat-view benches need the all-GPU path
+    // and its lens frames.
+    if (allGpuNeeded && !src->GpuReframeAvailable()) {
         std::printf("  not on the all-GPU path -- numbers would not be comparable\n");
         return nullptr;
     }
@@ -161,7 +165,7 @@ std::unique_ptr<stitch::NativeStitchSource> openSource(const std::string &path, 
 
 void benchEquirect(const std::string &path, int eqW, int frames, double fps)
 {
-    auto src = openSource(path, eqW);
+    auto src = openSource(path, eqW, /*allGpuNeeded=*/false);
     if (!src)
         return;
     Stats total, dec, wait, gpu, copy, seam;
@@ -251,7 +255,7 @@ void benchFlat(const std::string &path, int eqW, int frames, double fps, FlatKin
 
 void benchLens(const std::string &path, int frames, double fps)
 {
-    auto src = openSource(path, 0); // Auto: the measure grid of the preview
+    auto src = openSource(path, 0, /*allGpuNeeded=*/false); // Auto: the measure grid of the preview
     if (!src)
         return;
     if (!src->LensFramesAvailable()) {

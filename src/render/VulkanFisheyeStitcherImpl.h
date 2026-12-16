@@ -399,6 +399,12 @@ struct VulkanFisheyeStitcher::Impl {
     }
     PFN_vkGetMemoryFdKHR getMemoryFd = nullptr; // exportable ring
     uint8_t deviceUuid[16] = {};
+    // fillLensFrameHost's upload buffer, kept from call to call: the planes of
+    // both lenses, packed (luma then CbCr, per lens).
+    VkBuffer hostStage = VK_NULL_HANDLE;
+    VkDeviceMemory hostStageMem = VK_NULL_HANDLE;
+    void *hostStageMap = nullptr;
+    VkDeviceSize hostStageSize = 0;
     std::shared_ptr<void> keepAlive;
     std::shared_ptr<LensRingCore> ring;
     bool nv12 = false; // stitchVk path: sample decoder NV12 images via ycbcr

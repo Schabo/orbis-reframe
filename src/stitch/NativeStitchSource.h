@@ -240,8 +240,11 @@ public:
     bool SensorRowOf(const double eqDir[3], int &lens, double &rowFrac) const;
 
     // IStitchSource: the decoded pair in an exportable ring slot
-    // (render::VulkanFisheyeStitcher::fillLensFrameVk). Available on the
-    // all-GPU path unless ORBIS_PLAYBACK_EQUIRECT is set.
+    // (render::VulkanFisheyeStitcher::fillLensFrameVk / fillLensFrameHost).
+    // Available on the all-GPU path unless ORBIS_PLAYBACK_EQUIRECT is set;
+    // on the CPU/VA-API split path only for an 8-bit camera-stitched cube
+    // without privacy blur (the viewport's fused lens pass has no seam layers
+    // or blur cells there; those clips keep the equirect preview).
     bool LensFramesAvailable() const override;
     bool ReadLensFrame(render::LensFrame &out) override;
     void TrimLensFrames() override;
@@ -472,6 +475,13 @@ private:
     // (forgetSeamFrames) -- and a seek measures nothing before its frame.
     bool stills_ = false;
     void forgetSeamFrames();
+    // The split path's host fused view / lens frames need 8-bit YUV planes:
+    // the host demux converts 10-bit sources to RGB24, which mustn't be
+    // widened back into 10-bit output.
+    bool hostDecodeTenBit() const;
+    // Whether the clip has privacy blur regions (SetBlurQuads): the host lens
+    // frame pass has no blur-cell pass, so playback keeps the equirect path.
+    bool hasBlur() const;
     // The CPU decode's lens pictures, kept from frame to frame: a fresh
     // pair is two 106 MB buffers for each photo of an X5 series.
     orbiscore::Image cpu_lens_[2];
@@ -517,6 +527,9 @@ private:
     std::string last_error_;
     GpuFallback gpu_fallback_;
     ReadTiming last_timing_;
+    // The lens export failed once (most often no room for a ring slot): the
+    // controller reads equirects from then on, so playback goes on.
+    bool lens_export_off_ = false;
 };
 
 // The clip's lens profile for a lens-guard choice; null for none (bare lens)

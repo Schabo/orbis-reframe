@@ -1452,6 +1452,14 @@ bool NativeStitchSource::GpuReframeAvailable() const
 
 bool NativeStitchSource::GpuViewAvailable() const { return vdec_ && gpu_ && gpu_->viewReady(); }
 
+bool NativeStitchSource::hostDecodeTenBit() const { return demux_ && demux_->lens(0).bitDepth > 8; }
+
+bool NativeStitchSource::hasBlur() const
+{
+    std::lock_guard<std::mutex> lk(rs_mx_);
+    return static_cast<bool>(blur_quads_);
+}
+
 FlatFrame NativeStitchSource::ReadFlatFrame(int outW, int outH, const view::Pose *pose,
                                             const float stab[9], const color::Grade *colorGrade)
 {
@@ -1732,7 +1740,16 @@ void NativeStitchSource::ReleaseHeldPair()
 
 bool NativeStitchSource::LensFramesAvailable() const
 {
-    return vdec_ && gpu_ && gpu_->lensExportReady() && !std::getenv("ORBIS_PLAYBACK_EQUIRECT");
+    if (!gpu_ || !gpu_->lensExportReady() || lens_export_off_ ||
+        std::getenv("ORBIS_PLAYBACK_EQUIRECT"))
+        return false;
+    if (vdec_)
+        return true;
+    // The host lens pass draws a camera-stitched cube only, 8-bit, without
+    // privacy blur: a fisheye clip needs its seam layers measured, a 10-bit
+    // clip's planes don't fit the host ring, and the viewport's lens shader
+    // expects blur cells this path doesn't compute.
+    return cube_ && !hostDecodeTenBit() && !hasBlur();
 }
 
 void NativeStitchSource::TrimLensFrames()
@@ -1800,6 +1817,55 @@ bool NativeStitchSource::ReadLensFrame(render::LensFrame &out)
         last_error_ = "ReadLensFrame without the all-GPU lens export path";
         return false;
     }
+    if (!vdec_) {
+        // VA-API (or CPU) decode: the demux's own planes, straight into the
+        // ring -- no RGB conversion, no equirect. The viewport draws the fused
+        // view from them (fisheye_view_nv12.comp, which has the cube branch).
+        orbiscore::FisheyeDemux::Planes planes;
+        orbiscore::FramePts pts;
+        std::string err;
+        const auto t0 = std::chrono::steady_clock::now();
+        if (!demux_->readNextPairPlanes(planes, &pts, err)) {
+            last_error_ = err; // empty at end-of-stream
+            return false;
+        }
+        last_timing_ = ReadTiming{};
+        last_timing_.decodeMs =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+                .count();
+        last_clip_us_ = pts.us;
+        resume_from_us_ = last_clip_us_ + 1;
+        const orbiscore::FisheyeDemux::Planes::Lens &l0 = planes.lens[0];
+        const orbiscore::FisheyeDemux::Planes::Lens &l1 = planes.lens[1];
+        if (l0.width <= 0 || l0.width != l1.width || l0.height != l1.height || !l0.y || !l1.y) {
+            // Not a pair this source can hand out: the equirect path from now on.
+            lens_export_off_ = true;
+            last_error_ = "the two lenses' pictures aren't the same size";
+            return false;
+        }
+        const uint8_t *y[2] = {l0.y, l1.y};
+        const uint8_t *uv[2] = {l0.uv, l1.uv};
+        const int ys[2] = {l0.yStride, l1.yStride};
+        const int uvs[2] = {l0.uvStride, l1.uvStride};
+        orbiscore::StitchGpuParams p = paramsAt(pts);
+        std::string gerr;
+        if (!gpu_->fillLensFrameHost(y, ys, uv, uvs, l0.width, l0.height, planes.bitDepth,
+                                     planes.ycbcr, p, out, gerr)) {
+            // Most often the graphics memory is full for the moment: the
+            // equirect preview takes over rather than failing the frame.
+            std::fprintf(stderr,
+                         "[NativeStitchSource] lens frame upload failed (%s); "
+                         "the equirect preview from now on\n",
+                         gerr.c_str());
+            lens_export_off_ = true;
+            last_error_ = gerr;
+            return false;
+        }
+        out.timestamp_ms = pts.ms;
+        out.timestamp_us = pts.us;
+        copyGpuTiming();
+        return true;
+    }
     AVFrame *f0 = nullptr;
     AVFrame *f1 = nullptr;
     orbiscore::FramePts pts;
@@ -1855,10 +1921,15 @@ Frame NativeStitchSource::readCpuDecode()
     orbiscore::Image &b = cpu_lens_[1];
     orbiscore::FramePts pts;
     std::string err;
+    const auto tDecode = std::chrono::steady_clock::now();
     if (!readPairCpu(a, b, &pts, err)) {
         last_error_ = err; // empty on a clean end-of-stream
         return Frame{};
     }
+    last_timing_ = ReadTiming{};
+    last_timing_.decodeMs =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tDecode)
+            .count();
     resume_from_us_ = last_clip_us_ + 1; // a resume carries on after it
 
     // A scrub's passing frame is stitched with the last frame's seam, as the
@@ -1947,6 +2018,7 @@ Frame NativeStitchSource::readCpuDecode()
         if (gpu_->stitch(a.rgb.data(), b.rgb.data(), p, eq_w_, eq_h_, f.rgba, gerr, measureFlow)) {
             if (measureFlow)
                 seam_flow_gpu_ = true;
+            copyGpuTiming(); // the fence wait, the stitch pass, the readback
             return f;
         }
         std::fprintf(stderr, "[NativeStitchSource] GPU stitch failed (%s); falling back to CPU\n",

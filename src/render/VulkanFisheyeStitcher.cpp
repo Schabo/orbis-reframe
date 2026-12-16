@@ -1633,6 +1633,230 @@ bool VulkanFisheyeStitcher::fillLensFrameVk(const VulkanLensInput &f0, const Vul
     return true;
 }
 
-const StitchTiming &VulkanFisheyeStitcher::lastTiming() const { return d->timing; }
+bool VulkanFisheyeStitcher::fillLensFrameHost(const uint8_t *const y[2], const int yStride[2],
+                                              const uint8_t *const uv[2], const int uvStride[2],
+                                              int width, int height, int bitDepth,
+                                              const orbiscore::YcbcrCoding &ycbcr,
+                                              const orbiscore::StitchGpuParams &params,
+                                              LensFrame &out, std::string &err)
+{
+    if (!lensExportReady()) {
+        err = "lens frames need external memory on this device";
+        return false;
+    }
+    if (!params.eacCube) {
+        err = "host lens frames need a camera-stitched cube";
+        return false;
+    }
+    if (bitDepth != 8) {
+        err = "host lens frames are 8-bit only (the ring has 8-bit planes)";
+        return false;
+    }
+    if (!params.blur.empty()) {
+        err = "host lens frames have no privacy blur pass";
+        return false;
+    }
+    if (width <= 0 || height <= 0 || (width & 1) || (height & 1)) {
+        err = "bad lens dimensions";
+        return false;
+    }
+    if (!d->settle(err))
+        return false;
+    if (!d->ensureFlow(params, err))
+        return false;
+    LensRingCore::Slot *slot = d->acquireLensSlot(width, height, d->flowW, d->flowH, err);
+    if (!slot)
+        return false;
+    struct Release {
+        LensRingCore *ring;
+        LensRingCore::Slot *slot;
+        bool armed = true;
+        ~Release()
+        {
+            if (!armed)
+                return;
+            std::lock_guard<std::mutex> lk(ring->mx);
+            slot->busy = false;
+            ring->cv.notify_all();
+        }
+    } release{d->ring.get(), slot};
 
+    ShaderParams sp{};
+    packParams(params, 0, 0, sp); // no equirect: dims.zw unused
+    // The viewport converts the planes itself (fisheye_view.frag).
+    orbiscore::YcbcrToRgbRows(ycbcr, bitDepth, sp.ycc);
+
+    // Both lenses' planes, packed into the upload buffer: luma then CbCr, per
+    // lens, the sample size the slot's images hold (8- or 16-bit).
+    const int bytes = bitDepth > 8 ? 2 : 1;
+    const VkDeviceSize lumaBytes = static_cast<VkDeviceSize>(width) * height * bytes;
+    const VkDeviceSize chromaBytes =
+        static_cast<VkDeviceSize>(width / 2) * (height / 2) * 2 * bytes;
+    const VkDeviceSize need = 2 * (lumaBytes + chromaBytes);
+    if (d->hostStageSize < need) {
+        if (d->hostStageMap) {
+            vkUnmapMemory(d->device, d->hostStageMem);
+            d->hostStageMap = nullptr;
+        }
+        if (d->hostStage)
+            vkDestroyBuffer(d->device, d->hostStage, nullptr);
+        if (d->hostStageMem)
+            vkFreeMemory(d->device, d->hostStageMem, nullptr);
+        d->hostStage = VK_NULL_HANDLE;
+        d->hostStageMem = VK_NULL_HANDLE;
+        d->hostStageSize = 0;
+        VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+        bi.size = need;
+        bi.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+        bi.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+        VkMemoryRequirements req{};
+        if (vkCreateBuffer(d->device, &bi, nullptr, &d->hostStage) != VK_SUCCESS) {
+            err = "vkCreateBuffer (lens upload) failed";
+            return false;
+        }
+        vkGetBufferMemoryRequirements(d->device, d->hostStage, &req);
+        uint32_t type = 0;
+        if (!d->findMemoryType(
+                req.memoryTypeBits,
+                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, type)) {
+            err = "no host-visible memory for the lens upload";
+            return false;
+        }
+        VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+        ai.allocationSize = req.size;
+        ai.memoryTypeIndex = type;
+        if (vkAllocateMemory(d->device, &ai, nullptr, &d->hostStageMem) != VK_SUCCESS ||
+            vkBindBufferMemory(d->device, d->hostStage, d->hostStageMem, 0) != VK_SUCCESS ||
+            vkMapMemory(d->device, d->hostStageMem, 0, VK_WHOLE_SIZE, 0, &d->hostStageMap) !=
+                VK_SUCCESS) {
+            err = "allocating the lens upload buffer failed";
+            return false;
+        }
+        d->hostStageSize = need;
+    }
+    // Packed copies: the plane strides the decoder gave needn't be tight.
+    auto *dst = static_cast<uint8_t *>(d->hostStageMap);
+    VkDeviceSize at[2][2] = {}; // [lens][plane], offsets in the buffer
+    for (int i = 0; i < 2; ++i) {
+        at[i][0] = i * (lumaBytes + chromaBytes);
+        at[i][1] = at[i][0] + lumaBytes;
+        const int rowBytes = width * bytes;
+        for (int row = 0; row < height; ++row)
+            std::memcpy(dst + at[i][0] + static_cast<VkDeviceSize>(row) * rowBytes,
+                        y[i] + static_cast<ptrdiff_t>(row) * yStride[i], rowBytes);
+        const int cw = width / 2;
+        for (int row = 0; row < height / 2; ++row)
+            std::memcpy(dst + at[i][1] + static_cast<VkDeviceSize>(row) * cw * 2 * bytes,
+                        uv[i] + static_cast<ptrdiff_t>(row) * uvStride[i],
+                        static_cast<size_t>(cw) * 2 * bytes);
+    }
+
+    VkCommandBuffer cmd = d->cmd;
+    vkResetCommandBuffer(cmd, 0);
+    VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
+    bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    vkBeginCommandBuffer(cmd, &bi);
+    d->tsReset();
+    d->tsWrite(VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, 0);
+
+    auto imgBarrier = [](VkImage img, VkImageLayout from, VkImageLayout to, VkAccessFlags src,
+                         VkAccessFlags dst, uint32_t srcQ = VK_QUEUE_FAMILY_IGNORED,
+                         uint32_t dstQ = VK_QUEUE_FAMILY_IGNORED) {
+        VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+        b.oldLayout = from;
+        b.newLayout = to;
+        b.srcAccessMask = src;
+        b.dstAccessMask = dst;
+        b.srcQueueFamilyIndex = srcQ;
+        b.dstQueueFamilyIndex = dstQ;
+        b.image = img;
+        b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        return b;
+    };
+    // The upload's host writes, then the slots as transfer targets (their old
+    // contents discarded).
+    VkBufferMemoryBarrier host{VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER};
+    host.srcAccessMask = VK_ACCESS_HOST_WRITE_BIT;
+    host.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    host.srcQueueFamilyIndex = host.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    host.buffer = d->hostStage;
+    host.offset = 0;
+    host.size = VK_WHOLE_SIZE;
+    VkImageMemoryBarrier pre[LensSlot::kImages];
+    for (int i = 0; i < LensSlot::kImages; ++i)
+        pre[i] = imgBarrier(slot->img[i], VK_IMAGE_LAYOUT_UNDEFINED,
+                            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, VK_ACCESS_TRANSFER_WRITE_BIT);
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_HOST_BIT,
+                         VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0,
+                         nullptr, 1, &host, LensSlot::kImages, pre);
+
+    // Plane copies: the slot's luma / interleaved CbCr images, whole.
+    for (int i = 0; i < 2; ++i) {
+        for (int plane = 0; plane < 2; ++plane) {
+            VkBufferImageCopy c{};
+            c.bufferOffset = at[i][plane];
+            c.bufferRowLength = static_cast<uint32_t>(plane == 0 ? width : width / 2);
+            c.bufferImageHeight = 0; // tightly packed rows
+            c.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+            c.imageExtent = {static_cast<uint32_t>(plane == 0 ? width : width / 2),
+                             static_cast<uint32_t>(plane == 0 ? height : height / 2), 1};
+            vkCmdCopyBufferToImage(cmd, d->hostStage, slot->img[i * 2 + plane],
+                                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &c);
+        }
+    }
+
+    // Released to the importing device (the viewport), as fillLensFrameVk.
+    VkImageMemoryBarrier rel[LensSlot::kImages];
+    for (int i = 0; i < LensSlot::kImages; ++i)
+        rel[i] = imgBarrier(slot->img[i], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_ACCESS_TRANSFER_WRITE_BIT,
+                            0, d->queueFamily, VK_QUEUE_FAMILY_EXTERNAL);
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                         0, 0, nullptr, 0, nullptr, LensSlot::kImages, rel);
+    d->tsWrite(VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 1);
+    vkEndCommandBuffer(cmd);
+
+    const auto tSubmit = std::chrono::steady_clock::now();
+    VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
+    si.commandBufferCount = 1;
+    si.pCommandBuffers = &cmd;
+    if (d->submit(si) != VK_SUCCESS) {
+        if (d->pending) {
+            release.armed = false;
+            d->whenIdle([ring = d->ring, slot] {
+                std::lock_guard<std::mutex> lk(ring->mx);
+                slot->busy = false;
+                ring->cv.notify_all();
+            });
+        }
+        err = "vkQueueSubmit (lens upload) failed";
+        return false;
+    }
+    if (!d->waitSubmitted(err))
+        return false;
+    const auto tDone = std::chrono::steady_clock::now();
+
+    out.fill = ++slot->fill;
+    // The viewport samples the copies, each a whole lens.
+    for (int i = 0; i < 2; ++i) {
+        const float whole[4] = {0.0f, 0.0f, 1.0f, 1.0f}, open[4] = {-1e9f, -1e9f, 1e9f, 1e9f};
+        std::memcpy(sp.lensRect[i], whole, sizeof whole);
+        std::memcpy(sp.lensBox[i], open, sizeof open);
+    }
+    std::memcpy(out.params.data(), &sp, sizeof(sp));
+    out.blurQuads.clear();
+    std::shared_ptr<LensRingCore> ring = d->ring;
+    out.slot = std::shared_ptr<const LensSlot>(&slot->pub, [ring, slot](const LensSlot *) {
+        std::lock_guard<std::mutex> lk(ring->mx);
+        slot->busy = false;
+        ring->cv.notify_all();
+    });
+    release.armed = false;
+
+    d->timing.fenceWaitMs = msBetween(tSubmit, tDone);
+    d->timing.copyMs = 0.0;
+    return true;
+}
+
+const StitchTiming &VulkanFisheyeStitcher::lastTiming() const { return d->timing; }
 } // namespace render

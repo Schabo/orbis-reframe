@@ -108,6 +108,8 @@ void VulkanFisheyeStitcher::Impl::destroyResources()
         m = VK_NULL_HANDLE;
     };
     killBuf(staging, stagingMem, stagingMap);
+    killBuf(hostStage, hostStageMem, hostStageMap);
+    hostStageSize = 0;
     killBuf(ubo, uboMem, uboMap);
     killBuf(blurBuf, blurMem, blurMap);
     killBuf(outBuf, outMem, outMap);
@@ -956,14 +958,42 @@ bool VulkanFisheyeStitcher::init(std::string &err)
     qci.queueFamilyIndex = d->queueFamily;
     qci.queueCount = 1;
     qci.pQueuePriorities = &prio;
+    // The lens ring exports its slots to the viewport's device by FD, so
+    // playback draws straight from the lenses on this device too (no Vulkan
+    // video decode needed): a device without the extension keeps the equirect
+    // preview.
+    bool haveFd = false;
+    {
+        uint32_t n = 0;
+        vkEnumerateDeviceExtensionProperties(d->phys, nullptr, &n, nullptr);
+        std::vector<VkExtensionProperties> ext(n);
+        vkEnumerateDeviceExtensionProperties(d->phys, nullptr, &n, ext.data());
+        for (const VkExtensionProperties &e : ext)
+            if (!std::strcmp(e.extensionName, VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME))
+                haveFd = true;
+    }
+    const char *extName = VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME;
     VkDeviceCreateInfo dci{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
     dci.queueCreateInfoCount = 1;
     dci.pQueueCreateInfos = &qci;
+    if (haveFd) {
+        dci.enabledExtensionCount = 1;
+        dci.ppEnabledExtensionNames = &extName;
+    }
     if (const VkResult r = vkCreateDevice(d->phys, &dci, nullptr, &d->device); r != VK_SUCCESS) {
         err = "vkCreateDevice failed, VkResult " + std::to_string(r);
         return false;
     }
     vkGetDeviceQueue(d->device, d->queueFamily, 0, &d->queue);
+    if (haveFd) {
+        d->getMemoryFd = reinterpret_cast<PFN_vkGetMemoryFdKHR>(
+            vkGetDeviceProcAddr(d->device, "vkGetMemoryFdKHR"));
+        VkPhysicalDeviceIDProperties idp{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES};
+        VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
+        p2.pNext = &idp;
+        vkGetPhysicalDeviceProperties2(d->phys, &p2);
+        std::memcpy(d->deviceUuid, idp.deviceUUID, sizeof d->deviceUuid);
+    }
 
     return bringUp(false, err);
 }
@@ -1470,7 +1500,7 @@ VkPipeline VulkanFisheyeStitcher::Impl::viewPassPipeline(bool reframe, bool shap
     return v == 3 ? viewPassPipeline(reframe, true, false) : plain;
 }
 
-bool VulkanFisheyeStitcher::lensExportReady() const { return m_ready && d->nv12 && d->getMemoryFd; }
+bool VulkanFisheyeStitcher::lensExportReady() const { return m_ready && d->getMemoryFd; }
 
 void VulkanFisheyeStitcher::trimLensRing()
 {

@@ -104,6 +104,29 @@ public:
     // returns the pair after it. Requires exactly 2 lens streams.
     bool readNextPair(Image &out0, Image &out1, FramePts *pts, std::string &err);
 
+    // The same pair as the decoder gave it, without the RGB conversion: luma
+    // and the interleaved CbCr plane, NV12 (8-bit) or P010 (16-bit samples,
+    // the 10 bits at the top). For a consumer that converts the planes itself
+    // -- the GPU stitch's ycbcr conversion and the viewport's fused view.
+    struct Planes {
+        // One lens's part of its picture (LensSource::rect), the pointer its
+        // first row, `yStride` / `uvStride` bytes apart.
+        struct Lens {
+            const uint8_t *y = nullptr;
+            int yStride = 0;
+            const uint8_t *uv = nullptr;
+            int uvStride = 0;
+            int width = 0; // the lens's picture, luma samples
+            int height = 0;
+        };
+        Lens lens[2];
+        int bitDepth = 8; // 8 (NV12) or 10 (P010)
+        YcbcrCoding ycbcr;
+    };
+    // `out` points into the decoder's frame or this instance's own buffers:
+    // valid until the next read on this instance.
+    bool readNextPairPlanes(Planes &out, FramePts *pts, std::string &err);
+
 private:
     void close();
     // `frm` as RGB24 into `out`, a hardware frame copied to memory first;
@@ -131,6 +154,11 @@ private:
     // kept from frame to frame.
     AVFrame *m_download = nullptr;
     AVFrame *m_planar = nullptr;
+    // The same for readNextPairPlanes(): one copied hardware frame per lens
+    // (a proxy holds both in one), and the interleaved CbCr of a software
+    // decoder's planar picture.
+    AVFrame *m_hold[2] = {nullptr, nullptr};
+    std::vector<uint8_t> m_uvScratch[2];
     Image m_frame; // both lenses' frame converted, kept for the next (readNextPair)
     SwsContext *m_sws = nullptr;
     AVFrame *m_swsSrc = nullptr; // convert()'s frames for swscale, kept from call to call

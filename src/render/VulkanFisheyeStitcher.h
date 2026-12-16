@@ -299,6 +299,18 @@ public:
     // Free the ring slots nobody holds (a source going idle).
     void trimLensRing();
 
+    // fillLensFrameVk for an 8-bit camera-stitched cube (`params.eacCube`,
+    // with no privacy blur) the CPU or VA-API decoded: `y` / `uv` are the two
+    // lenses' luma and interleaved CbCr planes, `yStride` / `uvStride` bytes
+    // apart, uploaded through a staging buffer. `bitDepth` must be 8 (the
+    // host ring's images are 8-bit); `ycbcr` is the stream's, which the
+    // viewport's own conversion takes.
+    bool fillLensFrameHost(const uint8_t *const y[2], const int yStride[2],
+                           const uint8_t *const uv[2], const int uvStride[2], int width, int height,
+                           int bitDepth, const orbiscore::YcbcrCoding &ycbcr,
+                           const orbiscore::StitchGpuParams &params, LensFrame &out,
+                           std::string &err);
+
     const StitchTiming &lastTiming() const;
 
 private:

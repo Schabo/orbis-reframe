@@ -27,6 +27,10 @@ void FisheyeDemux::close()
     m_demux.close();
     av_frame_free(&m_download);
     av_frame_free(&m_planar);
+    av_frame_free(&m_hold[0]);
+    av_frame_free(&m_hold[1]);
+    m_uvScratch[0].clear();
+    m_uvScratch[1].clear();
     av_frame_free(&m_swsSrc);
     av_frame_free(&m_swsDst);
     // What the next file's lenses are cut to is its own: whole frames unless
@@ -469,6 +473,122 @@ bool FisheyeDemux::readNextPair(Image &out0, Image &out1, FramePts *pts, std::st
     crop(0, out0);
     crop(1, out1);
     return true;
+}
+
+bool FisheyeDemux::readNextPairPlanes(Planes &out, FramePts *pts, std::string &err)
+{
+    AVFrame *f0 = nullptr;
+    AVFrame *f1 = nullptr;
+    if (!m_demux.readNextPair(f0, f1, pts, err))
+        return false;
+    const bool shared = samePicture(f0, f1);
+    out = Planes{};
+    bool ok = true;
+    for (int i = 0; i < 2 && ok; ++i) {
+        const AVFrame *frm = (shared || i == 0) ? f0 : f1;
+        const InsvStreamInfo &stream = lens(i);
+        out.bitDepth = stream.bitDepth;
+        out.ycbcr = stream.ycbcr;
+        // The lens's picture, on even pixels: the chroma plane is half size.
+        const CropBox b = cropBox(m_rect[i], frm->width, frm->height);
+        const int x0 = b.x & ~1, y0 = b.y & ~1;
+        const int w = (b.w + (b.x - x0)) & ~1, h = (b.h + (b.y - y0)) & ~1;
+        if (w <= 0 || h <= 0) {
+            err = "a lens's part of the picture is empty";
+            ok = false;
+            break;
+        }
+        Planes::Lens &l = out.lens[i];
+        l.width = w;
+        l.height = h;
+        if (frm->hw_frames_ctx) {
+            const auto *fc = reinterpret_cast<const AVHWFramesContext *>(frm->hw_frames_ctx->data);
+            const bool tenBit = fc->sw_format == AV_PIX_FMT_P010;
+            if ((fc->sw_format != AV_PIX_FMT_NV12 && !tenBit) || tenBit != (out.bitDepth > 8)) {
+                err = std::string("the GPU decodes to ") +
+                      (av_get_pix_fmt_name(fc->sw_format) ? av_get_pix_fmt_name(fc->sw_format)
+                                                          : "?") +
+                      ", not the stream's NV12 or P010";
+                ok = false;
+                break;
+            }
+            if ((!m_hold[i] && !(m_hold[i] = av_frame_alloc())) ||
+                !reuseFrame(m_hold[i], fc->sw_format, frm->width, frm->height)) {
+                err = "out of memory for the frame copied from the GPU";
+                ok = false;
+                break;
+            }
+            if (const int r = av_hwframe_transfer_data(m_hold[i], frm, 0); r < 0) {
+                char why[AV_ERROR_MAX_STRING_SIZE] = {0};
+                av_strerror(r, why, sizeof(why));
+                err = std::string("copying the frame from the GPU failed: ") + why;
+                ok = false;
+                break;
+            }
+            l.y = m_hold[i]->data[0] + static_cast<ptrdiff_t>(y0) * m_hold[i]->linesize[0] + x0;
+            l.yStride = m_hold[i]->linesize[0];
+            l.uv =
+                m_hold[i]->data[1] + static_cast<ptrdiff_t>(y0 / 2) * m_hold[i]->linesize[1] + x0;
+            l.uvStride = m_hold[i]->linesize[1];
+        } else {
+            // A software decoder's planar picture: its CbCr planes interleaved
+            // into one (channels swapped, as NV12 has them), and 10-bit
+            // samples moved into P010's top bits. 8-bit luma needs no copy.
+            const bool tenBit = out.bitDepth > 8;
+            const int cw = w / 2, ch = h / 2;
+            std::vector<uint8_t> &uv = m_uvScratch[i];
+            const size_t uvBytes = static_cast<size_t>(cw) * ch * 2 * (tenBit ? 2 : 1);
+            uv.resize(uvBytes + (tenBit ? static_cast<size_t>(w) * h * 2 : 0));
+            for (int y = 0; y < ch; ++y) {
+                if (tenBit) {
+                    const auto *u = reinterpret_cast<const uint16_t *>(
+                        frm->data[1] + static_cast<ptrdiff_t>(y0 / 2 + y) * frm->linesize[1] + x0);
+                    const auto *v = reinterpret_cast<const uint16_t *>(
+                        frm->data[2] + static_cast<ptrdiff_t>(y0 / 2 + y) * frm->linesize[2] + x0);
+                    auto *o =
+                        reinterpret_cast<uint16_t *>(uv.data()) + static_cast<size_t>(y) * cw * 2;
+                    for (int x = 0; x < cw; ++x) {
+                        o[2 * x] = static_cast<uint16_t>(u[x] << 6);
+                        o[2 * x + 1] = static_cast<uint16_t>(v[x] << 6);
+                    }
+                } else {
+                    const uint8_t *u =
+                        frm->data[1] + static_cast<ptrdiff_t>(y0 / 2 + y) * frm->linesize[1] + x0;
+                    const uint8_t *v =
+                        frm->data[2] + static_cast<ptrdiff_t>(y0 / 2 + y) * frm->linesize[2] + x0;
+                    uint8_t *o = uv.data() + static_cast<size_t>(y) * cw * 2;
+                    for (int x = 0; x < cw; ++x) {
+                        o[2 * x] = u[x];
+                        o[2 * x + 1] = v[x];
+                    }
+                }
+            }
+            if (tenBit) {
+                // Luma into P010's order too, after the chroma in the same
+                // buffer: sized above, so the chroma pointer set below stays
+                // valid.
+                auto *y16 = reinterpret_cast<uint16_t *>(uv.data() + uvBytes);
+                for (int y = 0; y < h; ++y) {
+                    const auto *s = reinterpret_cast<const uint16_t *>(
+                        frm->data[0] + static_cast<ptrdiff_t>(y0 + y) * frm->linesize[0] + x0);
+                    for (int x = 0; x < w; ++x)
+                        y16[static_cast<size_t>(y) * w + x] = static_cast<uint16_t>(s[x] << 6);
+                }
+                l.y = uv.data() + uvBytes;
+                l.yStride = w * 2;
+                l.uv = uv.data();
+                l.uvStride = cw * 4;
+            } else {
+                l.y = frm->data[0] + static_cast<ptrdiff_t>(y0) * frm->linesize[0] + x0;
+                l.yStride = frm->linesize[0];
+                l.uv = uv.data();
+                l.uvStride = cw * 2;
+            }
+        }
+    }
+    av_frame_free(&f0);
+    av_frame_free(&f1);
+    return ok;
 }
 
 bool FisheyeDemux::readFrameAt(int lens, int64_t timestampMs, Image &out, std::string &err)

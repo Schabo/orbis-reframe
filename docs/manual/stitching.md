@@ -457,7 +457,13 @@ changes only the preview you see while editing, never the export, and it
 almost never matters. The viewport normally draws straight from the two
 lens pictures at full detail. Only when the graphics card or driver can't
 do that does orbis-reframe stitch a flat 360° preview first, and this sets
-its size. When the card's memory is only short for a moment, the viewport
+its size. That is a card without a way to hand its decoded pictures over
+(no Vulkan video decode and no external memory), or a clip played without
+Vulkan video decode that isn't an 8-bit camera-stitched cube (fisheye clips,
+10-bit clips and clips with privacy blur use the flat preview); on those the
+size is worth lowering, and **2560 × 1280** keeps most of the detail at about
+half the work of Auto.
+When the card's memory is only short for a moment, the viewport
 shows the flat preview for a few seconds and then draws from the lenses
 again by itself. **Auto** uses the clip's full detail, as much as can play
 smoothly at its frame rate.

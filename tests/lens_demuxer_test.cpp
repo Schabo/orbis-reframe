@@ -30,6 +30,7 @@ extern "C" {
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <type_traits>
@@ -130,6 +131,97 @@ void testPairsInStep(const std::string &a, const std::string &b)
     if (n != kFrames)
         std::printf("  %d pairs, not %d\n", n, kFrames);
     CHECK(n == kFrames);
+}
+
+// The same pairs as readNextPairPlanes hands them out: the decoder's own
+// planes, per lens, before the RGB conversion -- which is what the GPU stitch
+// and the viewport's fused view take.
+double lumaMean(const orbiscore::FisheyeDemux::Planes::Lens &l)
+{
+    double sum = 0;
+    for (int y = 0; y < l.height; ++y)
+        for (int x = 0; x < l.width; ++x)
+            sum += l.y[static_cast<ptrdiff_t>(y) * l.yStride + x];
+    return sum / (static_cast<double>(l.width) * l.height);
+}
+
+void testPlanesInStep(const std::string &a, const std::string &b)
+{
+    std::printf("  two files: the decoder's planes, per lens\n");
+    orbiscore::FisheyeDemux d;
+    std::string err;
+    CHECK(d.open({{a, 0}, {b, 0}}, err));
+    int n = 0;
+    for (;; ++n) {
+        orbiscore::FisheyeDemux::Planes p;
+        if (!d.readNextPairPlanes(p, nullptr, err)) {
+            if (!err.empty())
+                std::printf("  readNextPairPlanes: %s\n", err.c_str());
+            break;
+        }
+        if (p.bitDepth != 8 || p.lens[0].width != 64 || p.lens[1].width != 64 ||
+            p.lens[0].height != 64 || p.lens[1].height != 64 || !p.lens[0].uv || !p.lens[1].uv) {
+            std::printf("  pair %d: %d bits, %dx%d / %dx%d\n", n, p.bitDepth, p.lens[0].width,
+                        p.lens[0].height, p.lens[1].width, p.lens[1].height);
+            CHECK(false);
+            return;
+        }
+        // The luma plane carries the frame's own grey (limited range, as the
+        // encoder wrote it): the picture in the order the GPU stitch takes it.
+        const double g0 = lumaMean(p.lens[0]), g1 = lumaMean(p.lens[1]);
+        if (std::abs(g0 - greyA(n)) > 2.0 || std::abs(g1 - greyB(n)) > 2.0) {
+            std::printf("  pair %d: luma %.1f / %.1f, not %d / %d\n", n, g0, g1, greyA(n),
+                        greyB(n));
+            CHECK(false);
+            return;
+        }
+    }
+    if (n != kFrames)
+        std::printf("  %d plane pairs, not %d\n", n, kFrames);
+    CHECK(n == kFrames);
+}
+
+// A 10-bit software decode: the planes are P010 (16-bit samples, the 10-bit
+// code in the top bits), as fillLensFrameHost expects them.
+void testPlanesTenBit(const std::string &dir)
+{
+    std::printf("  two streams: 10-bit decoder planes as P010\n");
+    testmedia::VideoSpec spec;
+    spec.width = 64;
+    spec.height = 64;
+    spec.fps = kFps;
+    spec.frames = kFrames;
+    spec.streams = 2;
+    spec.tenBit = true;
+    spec.luma = [](int, int, int) { return uint8_t(200); };
+    const std::string path = dir + "/planes10.mkv";
+    CHECK(testmedia::writeVideo(path, spec));
+    orbiscore::FisheyeDemux d;
+    std::string err;
+    if (!d.open({{path, 0}, {path, 1}}, err)) {
+        std::printf("  open: %s\n", err.c_str());
+        CHECK(false);
+        return;
+    }
+    orbiscore::FisheyeDemux::Planes p;
+    if (!d.readNextPairPlanes(p, nullptr, err) || !err.empty()) {
+        std::printf("  readNextPairPlanes: %s\n", err.c_str());
+        CHECK(false);
+        return;
+    }
+    CHECK(p.bitDepth == 10);
+    for (int i = 0; i < 2; ++i) {
+        const orbiscore::FisheyeDemux::Planes::Lens &l = p.lens[i];
+        CHECK(l.width == 64 && l.height == 64 && l.y && l.uv && l.yStride >= l.width * 2 &&
+              l.uvStride >= l.width * 2);
+        if (!l.y || !l.uv)
+            continue;
+        uint16_t y = 0, u0 = 0, v0 = 0;
+        std::memcpy(&y, l.y + static_cast<ptrdiff_t>(32) * l.yStride + 32 * 2, 2);
+        std::memcpy(&u0, l.uv + static_cast<ptrdiff_t>(16) * l.uvStride, 2);
+        std::memcpy(&v0, l.uv + static_cast<ptrdiff_t>(16) * l.uvStride + 2, 2);
+        CHECK(y == (200u << 8) && u0 == (128u << 8) && v0 == (128u << 8));
+    }
 }
 
 void testSeek(const std::string &a, const std::string &b)
@@ -1129,6 +1221,8 @@ int main()
         return 1;
     }
     testPairsInStep(a, b);
+    testPlanesInStep(a, b);
+    testPlanesTenBit(dir.string());
     testSeek(a, b);
     testLensOrder(a, b);
     testErrors(a, dir.string());

@@ -205,7 +205,11 @@ depth-aware seam) or `--no-depth-seam` (the old one with a fixed seam); the
 the flow), or the depth-aware seam's measuring and solving.
 
 `--proxy` measures playback from the camera's preview file instead (*Play
-from preview files*); the `decode` row still reads the full file.
+from preview files*); the `decode` row still reads the full file. The
+`eq` and `lens` rows measure any machine: the equirect sizes whether or not
+the all-GPU path is there, and the lens row when the source can export lens
+frames (Vulkan decode, or an 8-bit camera-stitched cube on VA-API / CPU
+decode with external memory and no privacy blur).
 
 **When:** after a change to decoding, stitching or the frame path, to see
 whether a mode still plays in real time. The preview-size presets and the
