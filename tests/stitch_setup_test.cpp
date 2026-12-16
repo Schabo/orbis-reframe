@@ -3,7 +3,8 @@
 // carry one, that the set-up applies it only when asked (the new stitcher)
 // and only over the file's calibration, not a chart calibration, and that
 // the stitch applies it as it does the seam correction, the two composing;
-// and where the per-clip measurements read their frames (MeasureFrameMs).
+// where the per-clip measurements read their frames (MeasureFrameMs); and the
+// equirect the export stitches for each kind of clip (ExportStitchWidth).
 // No GPU, no clip. Exit code is the failure count.
 
 #include "ClipMeasure.h"
@@ -221,12 +222,26 @@ void testMeasureFrameMs()
     CHECK(stitch::MeasureFrameMs(series, 156, 30.0) == 156);
 }
 
+// The export's equirect is the clip's own sphere, never a magnification of it:
+// a fisheye lens's is twice its width, a camera-written cube's (the MAX's
+// 4096x1344 strip of three faces) twice the strip's height.
+void testExportStitchWidth()
+{
+    CHECK(stitch::ExportStitchWidth(3840, 3840, false, 1920) == 7680);
+    CHECK(stitch::ExportStitchWidth(4096, 1344, true, 1920) == 5376);
+    CHECK(stitch::ExportStitchWidth(4096, 1344, false, 1920) == 8192);
+    // Never below 2x the output, nor below 3840.
+    CHECK(stitch::ExportStitchWidth(1000, 500, true, 3840) == 7680);
+    CHECK(stitch::ExportStitchWidth(1000, 500, true, 100) == 3840);
+}
+
 int main()
 {
     testModels();
     testSetup();
     testStitchCorrection();
     testMeasureFrameMs();
+    testExportStitchWidth();
     if (g_failures == 0)
         std::printf("stitch_setup_test: all checks passed\n");
     return g_failures;

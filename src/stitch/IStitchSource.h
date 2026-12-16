@@ -227,10 +227,14 @@ inline int AutoPreviewWidth(int lensWidth, double fps)
 }
 
 // Export: all the detail the clip has, and at least 2x the output width so the
-// rectilinear reproject never magnifies the equirect.
-inline int ExportStitchWidth(int lensWidth, int outWidth)
+// rectilinear reproject never magnifies the equirect. `lensWidth` is a fisheye
+// lens's (the sphere is 2x it); for a camera that wrote its own cube
+// (camera_stitched, GoPro's strip of three faces) the strip is `lensHeight`
+// tall and the sphere is 4x that. Twice the strip's width would upsample the
+// MAX's 5376-wide sphere to 8192 and lose detail to the extra resample.
+inline int ExportStitchWidth(int lensWidth, int lensHeight, bool camera_stitched, int outWidth)
 {
-    int w = FullSphereWidth(lensWidth);
+    int w = FullSphereWidth(camera_stitched ? 2 * lensHeight : lensWidth);
     if (w < 2 * outWidth)
         w = 2 * outWidth;
     if (w < 3840)

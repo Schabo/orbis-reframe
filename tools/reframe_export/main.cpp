@@ -411,7 +411,9 @@ int main(int argc, char **argv)
     if (trimOut - trimIn < 100)
         die("trimmed range shorter than 100 ms");
 
-    int eqW = a.stitchW > 0 ? a.stitchW : stitch::ExportStitchWidth(probe.width, a.outW);
+    int eqW = a.stitchW > 0 ? a.stitchW
+                            : stitch::ExportStitchWidth(probe.width, probe.height,
+                                                        probe.camera_stitched, a.outW);
     eqW &= ~1;
     const int eqH = (a.stitchH > 0 ? a.stitchH : eqW / 2) & ~1;
 

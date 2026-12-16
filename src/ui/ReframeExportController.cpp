@@ -171,7 +171,8 @@ QImage ReframeExportController::renderStill(const ClipJob &c, qint64 sourceMs,
     if (!stitch::ProbeClip(c.clipPath.toStdString(), probe, perr))
         probe = stitch::ClipProbe{};
     stitch::PreviewStitchConfig sc;
-    sc.width = stitch::ExportStitchWidth(probe.width, outW) & ~1;
+    sc.width =
+        stitch::ExportStitchWidth(probe.width, probe.height, probe.camera_stitched, outW) & ~1;
     sc.height = (sc.width / 2) & ~1;
     sc.lensGuard = c.lensGuard;
     sc.lensCalibration = c.lensCalibration;
@@ -516,7 +517,8 @@ void ReframeExportController::run(const Request &req)
             probe = stitch::ClipProbe{};
         int eqW = req.stitchWidth;
         if (eqW <= 0)
-            eqW = stitch::ExportStitchWidth(probe.width, req.outWidth);
+            eqW = stitch::ExportStitchWidth(probe.width, probe.height, probe.camera_stitched,
+                                            req.outWidth);
         // Conform: output frame k of this clip shows the source frame whose
         // time window [pts - half, pts + half) holds the source time of its
         // timeline time. A faster source (or speed > 1) drops frames, a
