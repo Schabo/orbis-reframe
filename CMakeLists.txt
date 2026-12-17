@@ -298,6 +298,8 @@ add_library(reframe_model STATIC
     src/core/ProjectLibrary.h
     src/core/OutputSettings.h
     src/core/PaneLayout.h
+    src/core/OffsetTrack.cpp
+    src/core/OffsetTrack.h
     src/core/ReframeTrack.cpp
     src/core/ReframeTrack.h
     src/core/MotionTelemetry.cpp

@@ -214,8 +214,14 @@ public:
     // 24: a 360 video's own stabilization and colour in its media entry
     // ("media": [{..., "stabilization": {...}, "color": {...}}], as a
     // clip's; MediaItem::settings), written only for a video that has them:
-    // an older build would drop them.
-    static constexpr int kFormatVersion = 24;
+    // an older build would drop them. 25 added keyframe groups: a key's
+    // "group" (its group id) and the track's "groups" ([{id, keys: [tMs,
+    // yaw, pitch, roll, zoom, ease]}], the group's offset keyframes -- the
+    // offset applied on top of its keys when the track is sampled), written
+    // only when a clip has a group: an older build would drop the group and
+    // show the keys un-offset.
+    static constexpr int kFormatVersion = 25;
+    static constexpr int kKeyGroupsFormatVersion = 25;
     static constexpr int kMediaSettingsFormatVersion = 24;
     static constexpr int kEffectsFormatVersion = 23;
     static constexpr int kViewShapeFormatVersion = 23;

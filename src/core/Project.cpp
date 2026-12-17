@@ -290,9 +290,61 @@ json reframeToJson(const ReframeTrack &track)
             jk["fisheye"] = k.pose.fisheye;
         if (k.ease != keytrack::Ease::Linear)
             jk["ease"] = keytrack::easeName(k.ease);
+        if (k.group > 0)
+            jk["group"] = k.group;
         keys.push_back(std::move(jk));
     }
-    return json{{"keys", std::move(keys)}};
+    json out{{"keys", std::move(keys)}};
+    json groups = json::array();
+    for (int id : track.groupIds()) {
+        const QList<OffsetKey> &offsetKeys = track.groupOffsetKeys(id);
+        if (offsetKeys.isEmpty())
+            continue;
+        json jk = json::array();
+        for (const OffsetKey &k : offsetKeys) {
+            json j{
+                {"tMs", static_cast<qint64>(k.timeMs)},
+                {"yaw", k.offset.yaw},
+                {"pitch", k.offset.pitch},
+                {"roll", k.offset.roll},
+                {"zoom", k.offset.zoom},
+            };
+            if (k.ease != keytrack::Ease::Linear)
+                j["ease"] = keytrack::easeName(k.ease);
+            jk.push_back(std::move(j));
+        }
+        groups.push_back({{"id", id}, {"keys", std::move(jk)}});
+    }
+    if (!groups.empty())
+        out["groups"] = std::move(groups);
+    return out;
+}
+
+// A track's group offset keys ("groups" in its JSON); empty when it has none.
+QMap<int, QList<OffsetKey>> reframeGroupsFromJson(const json &j)
+{
+    QMap<int, QList<OffsetKey>> groups;
+    if (!j.is_object() || !j.contains("groups") || !j.at("groups").is_array())
+        return groups;
+    for (const json &jg : j.at("groups")) {
+        const int id = jg.value("id", 0);
+        if (id <= 0 || !jg.contains("keys") || !jg.at("keys").is_array())
+            continue;
+        QList<OffsetKey> keys;
+        for (const json &jk : jg.at("keys")) {
+            OffsetKey k;
+            k.timeMs = jk.value("tMs", qint64(0));
+            k.offset.yaw = jk.value("yaw", 0.0f);
+            k.offset.pitch = jk.value("pitch", 0.0f);
+            k.offset.roll = jk.value("roll", 0.0f);
+            k.offset.zoom = jk.value("zoom", 1.0f);
+            k.ease = keytrack::easeFromName(jk.value("ease", std::string()));
+            keys.push_back(k);
+        }
+        if (!keys.isEmpty())
+            groups[id] = keys;
+    }
+    return groups;
 }
 
 // `version` is the file's; before kWideViewFormatVersion a key held the
@@ -321,6 +373,7 @@ std::vector<ReframeKey> reframeKeysFromJson(const json &j, int version, double a
             k.pose.fov = view::fovFor<double>(jk.value("fovY", 1.309f), 0.0, aspect);
         }
         k.ease = keytrack::easeFromName(jk.value("ease", std::string()));
+        k.group = jk.value("group", 0);
         keys.push_back(k);
     }
     return keys;
@@ -604,8 +657,10 @@ struct ParsedClip {
     int sourceHeight = 0;
     bool mediaMissing = false;
     std::vector<ReframeKey> reframeKeys;
+    QMap<int, QList<OffsetKey>> reframeGroups;
     pane::Split split;
     std::array<std::vector<ReframeKey>, pane::kMaxPanes - 1> paneKeys;
+    std::array<QMap<int, QList<OffsetKey>>, pane::kMaxPanes - 1> paneGroups;
     double audioGainDb = 0.0;
     bool audioMuted = false;
     int audioTrack = 0;
@@ -1829,6 +1884,7 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
     bool anyDirectionLock = false;
     bool anySplit = false;
     bool anyReframeKey = false; // keys hold the diagonal field of view
+    bool anyKeyGroup = false;   // a clip has a keyframe group
     bool anyViewShape = false;  // a key's distortion past 1, Natural or Fisheye
     bool anyEffect = false;     // a clip with a video effect
     // The first 360 clip's stitch settings, and whether every 360 clip has
@@ -1893,6 +1949,12 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
         const bool paneKeys = std::any_of(c.panes.begin(), c.panes.end(),
                                           [](const ReframeTrack &t) { return !t.isEmpty(); });
         anyReframeKey = anyReframeKey || paneKeys || !c.reframe.isEmpty();
+        const auto hasGroup = [](const ReframeTrack &t) {
+            return std::any_of(t.keys().begin(), t.keys().end(),
+                               [](const ReframeKey &k) { return k.group > 0; });
+        };
+        anyKeyGroup = anyKeyGroup || hasGroup(c.reframe) ||
+                      std::any_of(c.panes.begin(), c.panes.end(), hasGroup);
         const auto hasViewShape = [](const ReframeTrack &t) {
             return std::any_of(t.keys().begin(), t.keys().end(), [](const ReframeKey &k) {
                 return k.pose.distortion > 1.0f || k.pose.panini > 0.0f || k.pose.fisheye > 0.0f;
@@ -2085,7 +2147,8 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
     }
     json doc = {
         {"format", kFormatTag},
-        {"version", anyMediaSettings                       ? kMediaSettingsFormatVersion
+        {"version", anyKeyGroup                            ? kKeyGroupsFormatVersion
+                    : anyMediaSettings                     ? kMediaSettingsFormatVersion
                     : anyEffect                            ? kEffectsFormatVersion
                     : anyViewShape                         ? kViewShapeFormatVersion
                     : anyParts || anyMediaMark             ? kPartsFormatVersion
@@ -2227,8 +2290,10 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
             pc.mediaMissing = !QFileInfo::exists(pc.sourcePath);
             const double outAspect =
                 double(parsedOutput.width) / double(std::max(1, parsedOutput.height));
-            if (jc.contains("reframe"))
+            if (jc.contains("reframe")) {
                 pc.reframeKeys = reframeKeysFromJson(jc.at("reframe"), version, outAspect);
+                pc.reframeGroups = reframeGroupsFromJson(jc.at("reframe"));
+            }
             if (jc.contains("split") && jc.at("split").is_object()) {
                 const json &js = jc.at("split");
                 pc.split.layout = pane::layoutFromName(js.value("layout", std::string()).c_str());
@@ -2238,10 +2303,12 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
                 const std::vector<pane::Rect> rects =
                     pane::rects(pc.split, parsedOutput.width, parsedOutput.height);
                 if (js.contains("panes") && js.at("panes").is_array())
-                    for (size_t i = 0; i < js.at("panes").size() && i < pc.paneKeys.size(); ++i)
+                    for (size_t i = 0; i < js.at("panes").size() && i < pc.paneKeys.size(); ++i) {
                         pc.paneKeys[i] = reframeKeysFromJson(
                             js.at("panes")[i], version,
                             i + 1 < rects.size() ? rects[i + 1].aspect() : outAspect);
+                        pc.paneGroups[i] = reframeGroupsFromJson(js.at("panes")[i]);
+                    }
             }
             parsed.push_back(std::move(pc));
         }
@@ -2410,11 +2477,34 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
                                             pc.measured.lensColourGuard);
         for (int pane = 0; pane < pane::kMaxPanes; ++pane) {
             const std::vector<ReframeKey> &keys = pane ? pc.paneKeys[pane - 1] : pc.reframeKeys;
+            const QMap<int, QList<OffsetKey>> &groups =
+                pane ? pc.paneGroups[pane - 1] : pc.reframeGroups;
             for (const ReframeKey &k : keys)
                 m_timeline->upsertClipReframeKey(id, k.timeMs, k.pose, pane);
             for (const ReframeKey &k : keys) // once the next key is in
                 if (k.ease != keytrack::Ease::Linear)
                     m_timeline->setClipReframeEase(id, k.timeMs, k.ease, pane);
+            // Groups after the keys are in (an offset needs its group's keys);
+            // the ids are the file's, the load gives them the track's own. A
+            // group with no offset keys of its own still keeps its keys
+            // together.
+            QList<int> groupIds;
+            for (const ReframeKey &k : keys)
+                if (k.group > 0 && !groupIds.contains(k.group))
+                    groupIds.append(k.group);
+            for (auto it = groups.cbegin(); it != groups.cend(); ++it)
+                if (!groupIds.contains(it.key()))
+                    groupIds.append(it.key());
+            for (const int fileGroup : groupIds) {
+                QList<qint64> times;
+                for (const ReframeKey &k : keys)
+                    if (k.group == fileGroup)
+                        times.append(k.timeMs);
+                const int group = m_timeline->addClipReframeGroup(id, times, pane);
+                if (group > 0)
+                    m_timeline->setClipReframeGroupOffsetKeys(id, group, groups.value(fileGroup),
+                                                              pane);
+            }
         }
         m_timeline->setClipSplit(id, pc.split);
         m_timeline->setClipMediaMissing(id, pc.mediaMissing);

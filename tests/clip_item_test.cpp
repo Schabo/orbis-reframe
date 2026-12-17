@@ -5,6 +5,9 @@
 
 #include "support/ModelTest.h"
 
+#include <array>
+#include <cmath>
+
 namespace {
 
 void testClipItemTrim()
@@ -319,6 +322,376 @@ void testClipItemColor()
     CHECK(c.color.temperature == ColorGrade::kMinPercent);
 }
 
+// The camera's own up axis in the world: a pose's rotation (Ry Rx Rz)
+// applied to (0, 1, 0).
+static std::array<float, 3> poseUp(const ReframePose &p)
+{
+    const float cy = std::cos(p.yaw), sy = std::sin(p.yaw);
+    const float cp = std::cos(p.pitch), sp = std::sin(p.pitch);
+    const float cr = std::cos(p.roll), sr = std::sin(p.roll);
+    return {-cy * sr + sy * sp * cr, cp * cr, sy * sr + cy * sp * cr};
+}
+
+// Keyframe groups: an offset applied on top of the group's keys when the
+// track is sampled -- a rotation in the view's own frame and a zoom on the
+// field of view -- so the keys themselves stay as tracked, the offset clamps
+// inside the sample, and ungrouping folds the offset in without moving the
+// picture.
+void testKeyGroups()
+{
+    ReframeTrack plain;
+    plain.upsert(0, {0.2f, 0.1f, 0.0f, 1.5}, 40);
+    plain.upsert(1000, {0.6f, 0.0f, 0.3f, 1.0}, 40);
+    const ReframeTrack grouped = [&] {
+        ReframeTrack r = plain;
+        const int g = r.newGroup();
+        CHECK(g == 1);
+        CHECK(r.setKeysGroup({0, 1000}, g));
+        CHECK(!r.setKeysGroup({0, 1000}, g)); // already so
+        CHECK(r.keys()[0].group == g && r.keys()[1].group == g);
+        return r;
+    }();
+    // No offset yet: bit-identical to the same keys ungrouped.
+    for (qint64 ms : {qint64(0), qint64(250), qint64(500), qint64(1000)})
+        CHECK(grouped.sample(ms) == plain.sample(ms));
+
+    ReframeTrack r = grouped;
+    const GroupOffset half = {0.5f, 0.0f, 0.0f, 2.0f};
+    CHECK(r.setGroupOffset(1, 0, half, 40));
+    CHECK(!r.setGroupOffset(1, 0, half, 40)); // unchanged
+    const ReframePose a = r.sample(0), b = r.sample(1000);
+    // The shown pose is the key's with the offset applied in its own frame.
+    CHECK(a == withGroupOffset(r.keys()[0].pose, half));
+    CHECK(b == withGroupOffset(r.keys()[1].pose, half));
+    CHECK(std::abs(a.fov - 3.0) < 1e-6 && std::abs(b.fov - 2.0) < 1e-6);
+    // The keys themselves still hold the tracked poses.
+    CHECK(std::abs(r.keys()[0].pose.yaw - 0.2f) < 1e-6f &&
+          std::abs(r.keys()[0].pose.fov - 1.5) < 1e-9);
+    // A key's shown pose is effectivePose(), and the offset comes back out.
+    CHECK(r.effectivePose(r.keys()[0]) == a);
+    const ReframePose back = withoutGroupOffset(a, half);
+    CHECK(std::abs(back.yaw - r.keys()[0].pose.yaw) < 1e-5f);
+    CHECK(std::abs(back.pitch - r.keys()[0].pose.pitch) < 1e-5f);
+    CHECK(std::abs(back.fov - r.keys()[0].pose.fov) < 1e-5);
+    // A yaw offset turns about the view's own up axis, not the world's: on a
+    // view looking steeply down the camera's up axis stays put, where turning
+    // about the world's vertical would swing it round.
+    {
+        const ReframePose down{-0.4f, -1.4f, 0.2f, 1.0};
+        const ReframePose turned = withGroupOffset(down, {0.3f, 0.0f, 0.0f, 1.0f});
+        const std::array<float, 3> before = poseUp(down), after = poseUp(turned);
+        for (int i = 0; i < 3; ++i)
+            CHECK(std::abs(before[i] - after[i]) < 1e-5f);
+        CHECK(std::abs(turned.yaw - down.yaw) > 0.05f); // it did turn
+        // And a roll turns about the view's forward axis: the up axes differ.
+        const ReframePose rolled = withGroupOffset(down, {0.0f, 0.0f, 0.3f, 1.0f});
+        const std::array<float, 3> rup = poseUp(rolled);
+        CHECK(std::abs(rup[0] - before[0]) + std::abs(rup[1] - before[1]) +
+                  std::abs(rup[2] - before[2]) >
+              0.05f);
+    }
+    // Any offset and pose: the inverse and the difference agree.
+    for (float p : {0.0f, 0.9f, -1.4f, 2.0f}) {
+        const ReframePose key{0.3f, p, 0.2f, 1.2};
+        const GroupOffset o{0.25f, -0.15f, 0.1f, 1.3f};
+        const ReframePose shown = withGroupOffset(key, o);
+        const ReframePose out = withoutGroupOffset(shown, o);
+        CHECK(std::abs(view::withinPoles(out).pitch - view::withinPoles(key).pitch) < 1e-4f);
+        const GroupOffset got = groupOffsetBetween(key, shown);
+        CHECK(std::abs(got.yaw - o.yaw) < 1e-4f && std::abs(got.pitch - o.pitch) < 1e-4f &&
+              std::abs(got.roll - o.roll) < 1e-4f && std::abs(got.zoom - o.zoom) < 1e-4f);
+    }
+
+    // The offset tilts pitch without a stop (the view goes over the top) and
+    // clamps the field of view at the projection's.
+    ReframeTrack c;
+    c.upsert(0, {0.0f, 1.5f, 0.0f, 1.0}, 40);
+    const int cg = c.newGroup();
+    c.setKeysGroup({0}, cg);
+    c.setGroupOffset(cg, 0, {0.0f, 0.5f, 0.0f, 0.01}, 40);
+    // Pitch keeps going over the top (no stop), in the pose nearest the key's.
+    CHECK(std::abs(view::withinPoles(c.sample(0)).pitch -
+                   view::withinPoles(withGroupOffset(c.keys()[0].pose, {0.0f, 0.5f, 0.0f, 1.0f}))
+                       .pitch) < 1e-6f);
+    CHECK(c.sample(0).pitch < -1.0f || c.sample(0).pitch > 1.0f); // past straight up
+    CHECK(c.sample(0).fov == view::kMinFov);
+    c.setGroupOffset(cg, 0, {0.0f, 0.0f, 0.0f, 100.0}, 40);
+    CHECK(c.sample(0).fov == view::maxFov(c.keys()[0].pose));
+    CHECK(c.removeGroupOffsetKeyNear(cg, 0, 40)); // no offset keys: zero offset
+    CHECK(c.groupOffsetAt(cg, 0) == GroupOffset{});
+    CHECK(std::abs(c.sample(0).pitch - 1.5f) < 1e-6f);
+
+    // A hand-set key inside a group: the view given is the one that shows, so
+    // the key stores the pose without the offset and keeps its group.
+    const ReframePose set{0.9f, -0.2f, 0.1f, 1.2};
+    r.upsert(0, set, 40);
+    CHECK(r.keys()[0].group == 1);
+    CHECK(std::abs(r.sample(0).yaw - set.yaw) < 1e-6f);
+    CHECK(std::abs(r.sample(0).fov - set.fov) < 1e-6);
+
+    // No jump across a group's edge: a key in the group next to one outside
+    // it interpolates between the shown poses.
+    ReframeTrack edge;
+    edge.upsert(0, {0.0f, 0.0f, 0.0f, 1.0}, 40);
+    edge.upsert(1000, {0.2f, 0.0f, 0.0f, 1.0}, 40);
+    const int eg = edge.newGroup();
+    edge.setKeysGroup({0}, eg);
+    edge.setGroupOffset(eg, 0, {0.4f, 0.0f, 0.0f, 1.0}, 40);
+    CHECK(std::abs(edge.sample(0).yaw - 0.4f) < 1e-6f);
+    CHECK(std::abs(edge.sample(500).yaw - 0.3f) < 1e-6f);
+    CHECK(std::abs(edge.sample(1000).yaw - 0.2f) < 1e-6f);
+
+    // Ungrouping folds the offset into the keys: the picture does not move.
+    ReframeTrack u = grouped;
+    u.setGroupOffset(1, 0, {0.5f, 0.0f, 0.0f, 2.0}, 40);
+    const ReframePose before = u.sample(0);
+    CHECK(u.ungroup(1));
+    CHECK(u.keys()[0].group == 0 && u.keys()[1].group == 0 && u.groupIds().isEmpty());
+    CHECK(std::abs(u.sample(0).yaw - before.yaw) < 1e-6f);
+    CHECK(std::abs(u.sample(0).fov - before.fov) < 1e-6);
+
+    // A group with nothing left in it is forgotten, offset and all; the next
+    // group takes a fresh id.
+    ReframeTrack p = grouped;
+    p.setGroupOffset(1, 0, {0.5f, 0.0f, 0.0f, 2.0}, 40);
+    CHECK(p.removeNear(0, 40)); // one key left: the group and its offset stay
+    CHECK(p.groupIds() == QList<int>({1}) && !p.groupOffsetAt(1, 0).isIdentity());
+    CHECK(p.removeNear(1000, 40));
+    CHECK(p.groupIds().isEmpty());
+    p.upsert(500, {0.0f, 0.0f, 0.0f, 1.0}, 40);
+    CHECK(p.newGroup() == 1); // no key or offset left holding it
+
+    // Track subject's span goes in as a fresh group.
+    ReframeTrack t;
+    const int t1 =
+        t.replaceSpan(1000, 2000, {{1500, {0.1f, 0.0f, 0.0f, 1.0}}}, ReframeTrack::kNewGroup);
+    const int t2 =
+        t.replaceSpan(1000, 2000, {{1500, {0.2f, 0.0f, 0.0f, 1.0}}}, ReframeTrack::kNewGroup);
+    CHECK(t1 > 0 && t2 > 0); // the replaced group is gone, the new keys are grouped
+    CHECK(t.keys()[0].group == t2);
+    // Its transform starts as one identity offset key at the group's first key.
+    CHECK(t.groupOffsetKeys(t2).size() == 1);
+    if (t.groupOffsetKeys(t2).size() == 1) {
+        CHECK(t.groupOffsetKeys(t2)[0].timeMs == 1500);
+        CHECK(t.groupOffsetKeys(t2)[0].offset.isIdentity());
+    }
+    CHECK(t.groupIds() == QList<int>({t2}));
+    t.replaceSpan(1000, 2000, {{1500, {0.2f, 0.0f, 0.0f, 1.0}}}, 0);
+    CHECK(t.keys()[0].group == 0);
+
+    // A group is one unbroken run of keys: a key added between two of its
+    // keys joins it, and pasting onto one of them keeps it in the group. Its
+    // stored pose is under the group's offset, as any key of the group's is.
+    ReframeTrack k = grouped;
+    k.upsert(500, withGroupOffset({0.5f, 0.1f, 0.1f, 1.2}, k.groupOffsetAt(1, 500)), 40);
+    CHECK(k.count() == 3);
+    CHECK(k.keys()[1].timeMs == 500 && k.keys()[1].group == 1);
+    CHECK(std::abs(k.sample(500).yaw -
+                   withGroupOffset({0.5f, 0.1f, 0.1f, 1.2}, k.groupOffsetAt(1, 500)).yaw) < 1e-4f);
+    k.setKey(0, withGroupOffset({0.1f, 0.0f, 0.0f, 1.0}, k.groupOffsetAt(1, 0)),
+             keytrack::Ease::Out, 40);
+    CHECK(k.keys()[0].group == 1 && k.keys()[1].group == 1 && k.keys().last().group == 1);
+    // Added between plain keys, or before or after the group: ungrouped.
+    ReframeTrack k2;
+    k2.upsert(0, {0.0f, 0.0f, 0.0f, 1.0}, 40);
+    k2.upsert(1000, {0.1f, 0.0f, 0.0f, 1.0}, 40);
+    k2.upsert(2000, {0.2f, 0.0f, 0.0f, 1.0}, 40);
+    const int kg = k2.newGroup();
+    k2.setKeysGroup({1000, 2000}, kg);
+    k2.upsert(500, {0.05f, 0.0f, 0.0f, 1.0}, 40); // before it
+    CHECK(k2.keys()[1].timeMs == 500 && k2.keys()[1].group == 0);
+    k2.upsert(3000, {0.3f, 0.0f, 0.0f, 1.0}, 40); // after it
+    CHECK(k2.keys().last().group == 0);
+
+    // A re-track that starts inside a group writes into that group and keeps
+    // its offset keys (the framing survives); groupAt says which group the
+    // playhead is inside of.
+    {
+        ReframeTrack tr;
+        tr.replaceSpan(0, 1000, {{0, {0.0f, 0.0f, 0.0f, 1.0}}, {500, {0.1f, 0.0f, 0.0f, 1.0}}},
+                       ReframeTrack::kNewGroup);
+        const int g = tr.keys()[0].group;
+        CHECK(g > 0);
+        CHECK(tr.setGroupOffset(g, 0, {0.3f, 0.0f, 0.0f, 1.0}, 40));
+        CHECK(tr.groupAt(250) == g);
+        const int kept = tr.replaceSpan(
+            400, 900, {{600, {0.2f, 0.0f, 0.0f, 1.0}}, {700, {0.3f, 0.0f, 0.0f, 1.0}}}, g);
+        CHECK(kept == g);
+        CHECK(tr.groupOffsetKeys(g).size() == 1); // still its one offset key
+        CHECK(std::abs(tr.groupOffsetAt(g, 600).yaw - 0.3f) < 1e-6f);
+        CHECK(tr.keys()[0].group == g && tr.keys().last().group == g);
+        CHECK(tr.groupAt(-100) == g); // before it: the first key's group
+    }
+    // The key at or before the playhead decides; before the first key, the
+    // first key's group.
+    {
+        ReframeTrack tr;
+        tr.upsert(0, {0.0f, 0.0f, 0.0f, 1.0}, 40);    // plain
+        tr.upsert(1000, {0.0f, 0.0f, 0.0f, 1.0}, 40); // the group's
+        tr.upsert(2000, {0.0f, 0.0f, 0.0f, 1.0}, 40); // plain
+        const int g = tr.newGroup();
+        tr.setKeysGroup({1000}, g);
+        CHECK(tr.groupAt(-100) == 0); // before the first key: its group (plain)
+        CHECK(tr.groupAt(500) == 0);  // the key before has no group
+        CHECK(tr.groupAt(1000) == g);
+        CHECK(tr.groupAt(1500) == g);
+        CHECK(tr.groupAt(2000) == 0);
+    }
+    {
+        ReframeTrack tr;
+        tr.upsert(0, {0.0f, 0.0f, 0.0f, 1.0}, 40);
+        CHECK(tr.groupAt(0) == 0); // no group at all
+    }
+}
+
+// A group's offset is its own little key track: one offset key holds its value
+// throughout; two make a move (a slow zoom over the group), eased like view
+// keys; between two keys of the group the offset is sampled at the playhead,
+// so an offset key between view keys takes effect too.
+void testKeyGroupOffsetTrack()
+{
+    // The group's view keys hold one shot (fov 1.0); the offset zooms 1 -> 2.
+    ReframeTrack r;
+    r.upsert(0, {0.0f, 0.0f, 0.0f, 1.0}, 40);
+    r.upsert(1000, {0.0f, 0.0f, 0.0f, 1.0}, 40);
+    const int g = r.newGroup();
+    r.setKeysGroup({0, 1000}, g);
+    CHECK(r.setGroupOffset(g, 0, {0.0f, 0.0f, 0.0f, 1.0}, 40));
+    CHECK(r.setGroupOffset(g, 1000, {0.0f, 0.0f, 0.0f, 2.0}, 40));
+    CHECK(r.groupOffsetKeys(g).size() == 2);
+    CHECK(std::abs(r.groupOffsetAt(g, 500).zoom - 1.5f) < 1e-5f); // even at rest at both ends
+    CHECK(std::abs(r.sample(500).fov - 1.5) < 1e-5);
+    CHECK(std::abs(r.sample(1000).fov - 2.0) < 1e-6);
+    CHECK(std::abs(r.sample(0).fov - 1.0) < 1e-6);
+    // Held after the last offset key, and before the first.
+    CHECK(std::abs(r.sample(5000).fov - 2.0) < 1e-6);
+
+    // An offset key between two view keys of the group is sampled there.
+    CHECK(r.setGroupOffset(g, 500, {0.0f, 0.0f, 0.0f, 3.0}, 40));
+    CHECK(std::abs(r.sample(500).fov - 3.0) < 1e-6);
+    CHECK(!r.setGroupOffset(g, 520, {0.0f, 0.0f, 0.0f, 3.0}, 40)); // within snap: same key
+    CHECK(r.groupOffsetKeys(g).size() == 3);
+    CHECK(r.removeGroupOffsetKeyNear(g, 500, 40));
+    CHECK(std::abs(r.sample(500).fov - 1.5) < 1e-5);
+
+    // The offset key's ease shapes its move.
+    CHECK(r.setGroupOffsetEase(g, 0, 40, keytrack::Ease::Out));
+    const float out = r.groupOffsetAt(g, 500).zoom;
+    CHECK(out > 1.5f);                                           // ahead of even, starting fast
+    CHECK(!r.setGroupOffsetEase(g, 0, 40, keytrack::Ease::Out)); // already so
+    r.setGroupOffsetEase(g, 0, 40, keytrack::Ease::Linear);
+    CHECK(std::abs(r.groupOffsetAt(g, 500).zoom - 1.5f) < 1e-5f);
+
+    // Across a group's edge the move is continuous, and the offset at the
+    // key's own time is in the key's shown pose.
+    ReframeTrack e;
+    e.upsert(0, {0.0f, 0.0f, 0.0f, 1.0}, 40);
+    e.upsert(1000, {0.0f, 0.0f, 0.0f, 1.0}, 40);
+    e.upsert(2000, {0.0f, 0.0f, 0.0f, 1.0}, 40);
+    const int eg = e.newGroup();
+    e.setKeysGroup({1000, 2000}, eg);
+    e.setGroupOffset(eg, 1000, {0.0f, 0.0f, 0.0f, 1.0}, 40);
+    e.setGroupOffset(eg, 2000, {0.0f, 0.0f, 0.0f, 2.0}, 40);
+    const double justBefore = e.sample(998).fov, atKey = e.sample(1000).fov,
+                 justAfter = e.sample(1002).fov;
+    CHECK(std::abs(atKey - 1.0) < 1e-6);
+    CHECK(std::abs(justBefore - atKey) < 0.01 && std::abs(justAfter - atKey) < 0.01);
+    CHECK(std::abs(e.sample(1500).fov - 1.5) < 1e-5);
+    const double beforeLast = e.sample(1998).fov, afterLast = e.sample(2002).fov;
+    CHECK(std::abs(beforeLast - 2.0) < 0.01 && std::abs(afterLast - 2.0) < 0.01);
+
+    // Re-authoring a grouped key stores its view under the offset at its time.
+    CHECK(e.setGroupOffset(eg, 2000, {0.0f, 0.0f, 0.0f, 2.0}, 40) == false);
+    e.upsert(2000, {0.0f, 0.0f, 0.0f, 0.8}, 40);
+    CHECK(std::abs(e.sample(2000).fov - 0.8) < 1e-6);
+    CHECK(std::abs(e.keys()[2].pose.fov - 0.4) < 1e-6); // stored without the x2
+
+    // Ungrouping folds each key's offset at its own time into it.
+    ReframeTrack u = r;
+    const double at0 = u.sample(0).fov, at1 = u.sample(1000).fov;
+    CHECK(u.ungroup(g));
+    CHECK(std::abs(u.sample(0).fov - at0) < 1e-6);
+    CHECK(std::abs(u.sample(1000).fov - at1) < 1e-6);
+
+    // Previewing an offset edit not yet keyed: the view with the offset
+    // replaced at the playhead.
+    ReframeTrack v;
+    v.upsert(0, {0.0f, 0.0f, 0.0f, 1.0}, 40);
+    v.upsert(1000, {0.0f, 0.0f, 0.0f, 1.0}, 40);
+    const int vg = v.newGroup();
+    v.setKeysGroup({0, 1000}, vg);
+    v.setGroupOffset(vg, 0, {0.0f, 0.0f, 0.0f, 1.5}, 40);
+    CHECK(v.sampleWithGroupOffset(500, vg, {0.0f, 0.0f, 0.0f, 1.5}) == v.sample(500));
+    CHECK(std::abs(v.sampleWithGroupOffset(500, vg, {0.0f, 0.0f, 0.0f, 2.0}).fov - 2.0) < 1e-6);
+    CHECK(std::abs(v.sampleWithGroupOffset(500, 0, {}).fov - v.sample(500).fov) < 1e-9);
+    CHECK(std::abs(v.sample(500).fov - 1.5) < 1e-6); // the stored offset is untouched
+
+    // Setting a whole offset track as given (a project load) keeps close keys.
+    ReframeTrack l;
+    l.upsert(0, {0.0f, 0.0f, 0.0f, 1.0}, 40);
+    const int lg = l.newGroup();
+    l.setKeysGroup({0}, lg);
+    l.setGroupOffsetKeys(lg, {{0, {0.0f, 0.0f, 0.0f, 1.0}, keytrack::Ease::Out},
+                              {100, {0.0f, 0.0f, 0.0f, 2.0}, keytrack::Ease::Linear}});
+    CHECK(l.groupOffsetKeys(lg).size() == 2);
+    CHECK(l.groupOffsetKeys(lg)[0].ease == keytrack::Ease::Out);
+    l.setGroupOffsetKeys(lg, {});
+    CHECK(l.groupOffsetKeys(lg).isEmpty());
+}
+
+// The offset a view shows: offsetForView is the inverse of the sampling, so a
+// previewed view keyed at the playhead stays as it was shown -- on a held
+// key, between two group keys, and on the edge where the group's share fades
+// into a plain neighbour. Off the group altogether it has no share to key.
+void testGroupOffsetForView()
+{
+    ReframeTrack r;
+    r.upsert(0, {0.0f, 0.0f, 0.0f, 1.0}, 40);
+    r.upsert(1000, {0.5f, 0.1f, 0.2f, 1.0}, 40);
+    r.upsert(2000, {0.8f, 0.0f, 0.0f, 1.0}, 40); // plain
+    r.upsert(3000, {1.0f, 0.0f, 0.0f, 1.0}, 40); // plain
+    const int g = r.newGroup();
+    r.setKeysGroup({0, 1000}, g);
+    const GroupOffset want{0.3f, 0.1f, 0.2f, 1.4f};
+    r.setGroupOffset(g, 0, want, 40);
+    r.setGroupOffset(g, 1000, want, 40);
+
+    const auto near = [](const GroupOffset &a, const GroupOffset &b) {
+        return std::abs(a.yaw - b.yaw) < 1e-4f && std::abs(a.pitch - b.pitch) < 1e-4f &&
+               std::abs(a.roll - b.roll) < 1e-4f && std::abs(a.zoom - b.zoom) < 1e-4f;
+    };
+    GroupOffset got;
+    // From the group's first keyframe to its last (on the keys, between
+    // them, held on a one-key group): the offset comes back out exactly.
+    for (qint64 ms : {qint64(0), qint64(500), qint64(1000)}) {
+        const ReframePose view = r.sampleWithGroupOffset(ms, g, want);
+        CHECK(r.offsetForView(ms, g, view, &got));
+        CHECK(near(got, want));
+    }
+    CHECK(r.groupCovers(g, 0) && r.groupCovers(g, 1000) && !r.groupCovers(g, -1));
+    // Before the group's first key, after its last, or between plain keys:
+    // no offset keyframe goes there (a blend's share is not a place to key).
+    CHECK(!r.groupCovers(g, -500) && !r.groupCovers(g, 1500));
+    for (qint64 ms : {qint64(-500), qint64(1500), qint64(2500)}) {
+        CHECK(!r.offsetForView(ms, g, r.sampleWithGroupOffset(ms, g, want), &got));
+    }
+    CHECK(!r.offsetForView(500, 0, r.sample(500), &got)); // no group
+
+    // A one-key group covers its own key and nothing else.
+    ReframeTrack b;
+    b.upsert(0, {0.0f, 0.0f, 0.0f, 1.0}, 40);
+    b.upsert(1000, {0.0f, 0.0f, 0.0f, 1.0}, 40);
+    const int bg = b.newGroup();
+    b.setKeysGroup({0}, bg);
+    b.setGroupOffset(bg, 0, {0.4f, 0.0f, 0.0f, 1.0}, 40);
+    CHECK(b.groupCovers(bg, 0) && !b.groupCovers(bg, 1));
+    CHECK(b.offsetForView(0, bg, b.sample(0), &got));
+    CHECK(std::abs(got.yaw - 0.4f) < 1e-4f);
+    CHECK(!b.offsetForView(450, bg, b.sample(450), &got));
+    // At the group's edge the offset still fades into the plain neighbour.
+    CHECK(std::abs(b.sample(500).yaw - 0.2f) < 0.01f); // half the offset at half way
+}
+
 } // namespace
 
 int main()
@@ -329,6 +702,9 @@ int main()
     testKeyEasing();
     testSoftMoves();
     testWideViewKeys();
+    testKeyGroups();
+    testKeyGroupOffsetTrack();
+    testGroupOffsetForView();
     testPitchOverTheTop();
     testClipItemColor();
     return modeltest::finish("clip_item_test");

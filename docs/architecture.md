@@ -162,6 +162,24 @@ a change on real clips without the GUI ([`tools/README.md`](../tools/README.md))
 3. **View**: a virtual camera (yaw, pitch, roll, field of view and
    distortion from the clip's reframe keyframes, plus the stabilizer's
    per-frame rotation) looks into the sphere and produces the flat picture.
+   A keyframe group's offset (added to the rotations, multiplying the field
+   of view) is applied inside `ReframeTrack::sample` (`src/core/ReframeTrack.h`)
+   -- the group's offset at the playhead, applied to its key wherever the
+   group has a share of the view: a hold, two keys of one group, or the
+   group's end of a move at an edge, weighted by that end's share -- so
+   every path that samples a pose sees the same offset, and the offset is
+   never written into the keys. The offset layer is `OffsetTrack`
+   (`src/core/OffsetTrack.h`): a small keyed track owned per group, the same
+   piece a 360 transition's animated offset over keyframes will own. The
+   offset turns in the view's own frame (`withGroupOffset`: the key's
+   orientation, then the offset, as rotations about the view's own axes,
+   decomposed back to yaw/pitch/roll nearest the key's angles). Its preview (a
+   Group field edited but not yet keyed) is `sampleWithGroupOffset`, and
+   `offsetForView` is the inverse a viewport drag, a view field or K keys
+   from -- only within the group's own keys (`groupCovers`), since at an
+   edge its offset is a share of a blend, not a keyframe to set. A group is
+   one unbroken run of keys: a key added between two of its keys joins it
+   (`upsert`, `setKey`).
    For speed, the viewport and the GPU export usually go straight from the
    fisheyes to the view (`fisheye_view.frag`, `fisheye_view_nv12.comp`)
    instead of building an equirect first.
@@ -296,7 +314,8 @@ drone clip, half again as much shake left on the horizon.
 
 A project is one `.orp` file (JSON), written by `core/Project`.
 
-- **Everything the user decides is in it**: clip trims, keyframes, colour,
+- **Everything the user decides is in it**: clip trims, keyframes (with
+  their keyframe groups' memberships and offset keyframes), colour,
   LUTs, stitch settings per file, stabilization per clip, audio, overlays,
   titles, transitions, privacy regions, output format. A setting that changes
   a project's output and isn't stored here is a bug: it is lost on save,

@@ -3745,6 +3745,149 @@ void testSplitJson()
 // Version 17: keys hold the diagonal field of view and the distortion. An
 // older file's vertical angle becomes the diagonal that frames the same
 // corners at the output's aspect (or its pane's), with Auto.
+// Keyframe groups round-trip: the keys' group ids, the track's group offsets
+// (yaw, pitch, roll, zoom) and the sampled pose they give; a project with
+// keys but no group writes neither and keeps its version.
+void testKeyGroupJson()
+{
+    QTemporaryDir tmp;
+    CHECK(tmp.isValid());
+    writeFile(tmp.path() + "/clip.insv");
+    const QString file = tmp.path() + "/g.orp";
+    {
+        Project p;
+        const int id =
+            p.timeline()->appendClip(tmp.path() + "/clip.insv", 10000, 30.0, 1920, 960, 0);
+        p.timeline()->upsertClipReframeKey(id, 1000, {0.1f, 0.0f, 0.0f, 1.0});
+        p.timeline()->upsertClipReframeKey(id, 2000, {0.2f, 0.0f, 0.0f, 1.0});
+        p.timeline()->upsertClipReframeKey(id, 3000, {0.3f, 0.0f, 0.0f, 1.0});
+        const int g = p.timeline()->addClipReframeGroup(id, {1000, 2000});
+        CHECK(g > 0);
+        CHECK(p.timeline()->addClipReframeGroup(id, {2500}) == 0); // no key there
+        // A group's offset keys: a slow zoom over it, with an eased move.
+        GroupOffset o;
+        o.yaw = 0.25f;
+        o.roll = -0.1f;
+        o.zoom = 1.5f;
+        p.timeline()->setClipReframeGroupOffset(id, g, 1000, o);
+        p.timeline()->setClipReframeGroupOffset(id, g, 2000, {0.0f, 0.0f, 0.0f, 2.0f});
+        p.timeline()->setClipReframeGroupOffsetEase(id, g, 1000, keytrack::Ease::Out);
+        QString err;
+        CHECK(p.save(file, &err));
+    }
+    {
+        QFile f(file);
+        CHECK(f.open(QIODevice::ReadOnly));
+        const QJsonObject doc = QJsonDocument::fromJson(f.readAll()).object();
+        CHECK(doc.value("version").toInt() == Project::kKeyGroupsFormatVersion);
+        const QJsonObject reframe = doc.value("timeline")
+                                        .toObject()
+                                        .value("clips")
+                                        .toArray()
+                                        .at(0)
+                                        .toObject()
+                                        .value("reframe")
+                                        .toObject();
+        const QJsonArray keys = reframe.value("keys").toArray();
+        CHECK(keys.size() == 3);
+        if (keys.size() == 3) {
+            CHECK(keys[0].toObject().value("group").toInt() > 0);
+            CHECK(keys[1].toObject().value("group").toInt() ==
+                  keys[0].toObject().value("group").toInt());
+            CHECK(!keys[2].toObject().contains("group"));
+        }
+        const QJsonArray groups = reframe.value("groups").toArray();
+        CHECK(groups.size() == 1);
+        if (groups.size() == 1) {
+            const QJsonArray offsets = groups[0].toObject().value("keys").toArray();
+            CHECK(offsets.size() == 2);
+            if (offsets.size() == 2) {
+                const QJsonObject j0 = offsets[0].toObject(), j1 = offsets[1].toObject();
+                CHECK(j0.value("tMs").toInt() == 1000 && j1.value("tMs").toInt() == 2000);
+                CHECK(std::abs(j0.value("yaw").toDouble() - 0.25) < 1e-6);
+                CHECK(std::abs(j0.value("roll").toDouble() + 0.1) < 1e-6);
+                CHECK(std::abs(j0.value("zoom").toDouble() - 1.5) < 1e-6);
+                CHECK(j0.value("ease").toString() == "easeOut");
+                CHECK(std::abs(j1.value("zoom").toDouble() - 2.0) < 1e-6);
+                CHECK(!j1.contains("ease"));
+            }
+        }
+    }
+    {
+        Project p;
+        QString err;
+        CHECK(p.load(file, &err));
+        const ClipItem &c = p.timeline()->clipAt(0);
+        CHECK(c.reframe.count() == 3);
+        const int g = c.reframe.keys()[0].group;
+        CHECK(g > 0 && c.reframe.keys()[1].group == g);
+        CHECK(c.reframe.keys()[2].group == 0);
+        const QList<OffsetKey> &offsets = c.reframe.groupOffsetKeys(g);
+        CHECK(offsets.size() == 2);
+        if (offsets.size() == 2) {
+            CHECK(offsets[0].timeMs == 1000 && offsets[1].timeMs == 2000);
+            CHECK(offsets[0].ease == keytrack::Ease::Out);
+        }
+        const GroupOffset o = c.reframe.groupOffsetAt(g, 1000);
+        CHECK(std::abs(o.yaw - 0.25f) < 1e-6f && std::abs(o.roll + 0.1f) < 1e-6f);
+        CHECK(std::abs(o.zoom - 1.5f) < 1e-6f);
+        // The offset shows when sampled: the keys hold their own poses.
+        CHECK(std::abs(c.reframe.sample(1000).yaw - 0.35f) < 1e-5f);
+        CHECK(std::abs(c.reframe.sample(1000).fov - 1.5) < 1e-6);
+        CHECK(std::abs(c.reframe.keys()[0].pose.yaw - 0.1f) < 1e-6f);
+        // The zoom is animated between the two offset keys.
+        CHECK(c.reframe.sample(1500).fov > 1.5 && c.reframe.sample(1500).fov < 2.0);
+    }
+    // A group with no offset keys of its own is still a group after a load.
+    {
+        Project p;
+        const int id =
+            p.timeline()->appendClip(tmp.path() + "/clip.insv", 10000, 30.0, 1920, 960, 0);
+        p.timeline()->upsertClipReframeKey(id, 1000, {0.1f, 0.0f, 0.0f, 1.0});
+        p.timeline()->upsertClipReframeKey(id, 2000, {0.2f, 0.0f, 0.0f, 1.0});
+        const int g = p.timeline()->addClipReframeGroup(id, {1000, 2000});
+        CHECK(g > 0);
+        const QString bare = tmp.path() + "/bare.orp";
+        QString err;
+        CHECK(p.save(bare, &err));
+        Project q;
+        CHECK(q.load(bare, &err));
+        const ClipItem &c = q.timeline()->clipAt(0);
+        const int qg = c.reframe.keys()[0].group;
+        CHECK(qg > 0 && c.reframe.keys()[1].group == qg);
+        // Its transform starts as one identity offset key at the group's first key.
+        CHECK(c.reframe.groupOffsetKeys(qg).size() == 1);
+        if (c.reframe.groupOffsetKeys(qg).size() == 1) {
+            CHECK(c.reframe.groupOffsetKeys(qg)[0].timeMs == 1000);
+            CHECK(c.reframe.groupOffsetKeys(qg)[0].offset.isIdentity());
+        }
+    }
+    // Keys but no group: no "groups" written, and the older version kept.
+    {
+        Project p;
+        const int id =
+            p.timeline()->appendClip(tmp.path() + "/clip.insv", 10000, 30.0, 1920, 960, 0);
+        p.timeline()->upsertClipReframeKey(id, 1000, {0.1f, 0.0f, 0.0f, 1.0});
+        const QString plain = tmp.path() + "/plain.orp";
+        QString err;
+        CHECK(p.save(plain, &err));
+        QFile f(plain);
+        CHECK(f.open(QIODevice::ReadOnly));
+        const QJsonObject doc = QJsonDocument::fromJson(f.readAll()).object();
+        CHECK(doc.value("version").toInt() < Project::kKeyGroupsFormatVersion);
+        const QJsonObject reframe = doc.value("timeline")
+                                        .toObject()
+                                        .value("clips")
+                                        .toArray()
+                                        .at(0)
+                                        .toObject()
+                                        .value("reframe")
+                                        .toObject();
+        CHECK(!reframe.contains("groups"));
+        CHECK(!reframe.value("keys").toArray().at(0).toObject().contains("group"));
+    }
+}
+
 void testWideViewJson()
 {
     QTemporaryDir tmp;
@@ -4349,6 +4492,7 @@ int main(int argc, char **argv)
     testLookJson();
     testSplitJson();
     testWideViewJson();
+    testKeyGroupJson();
     testGlobeJson();
     testNaturalJson();
     testFisheyeJson();

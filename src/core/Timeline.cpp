@@ -625,13 +625,77 @@ void Timeline::setClipReframeEase(int clipId, qint64 sourceMs, keytrack::Ease ea
         emit clipReframeChanged(c->id);
 }
 
-void Timeline::replaceClipReframeSpan(int clipId, qint64 fromMs, qint64 toMs,
-                                      const QList<ReframeKey> &keys, int pane)
+int Timeline::replaceClipReframeSpan(int clipId, qint64 fromMs, qint64 toMs,
+                                     const QList<ReframeKey> &keys, int pane, int group)
+{
+    ClipItem *c = mutableClipById(clipId);
+    if (!c || c->flat)
+        return 0;
+    const int into = c->paneTrack(pane).replaceSpan(fromMs, toMs, keys, group);
+    emit clipReframeChanged(c->id);
+    return into;
+}
+
+int Timeline::addClipReframeGroup(int clipId, const QList<qint64> &sourceMs, int pane)
+{
+    ClipItem *c = mutableClipById(clipId);
+    if (!c || c->flat)
+        return 0;
+    ReframeTrack &t = c->paneTrack(pane);
+    const int group = t.newGroup();
+    if (!t.setKeysGroup(sourceMs, group))
+        return 0;
+    // The group's transform starts as its one offset keyframe, at the
+    // group's first key: the offset the whole group gets until more are set.
+    for (const ReframeKey &k : t.keys())
+        if (k.group == group) {
+            t.setGroupOffsetKeys(group, {OffsetKey{k.timeMs, GroupOffset{}}});
+            break;
+        }
+    emit clipReframeChanged(c->id);
+    return group;
+}
+
+void Timeline::ungroupClipReframeGroup(int clipId, int group, int pane)
+{
+    ClipItem *c = mutableClipById(clipId);
+    if (c && c->paneTrack(pane).ungroup(group))
+        emit clipReframeChanged(c->id);
+}
+
+void Timeline::setClipReframeGroupOffset(int clipId, int group, qint64 sourceMs,
+                                         const GroupOffset &offset, int pane)
+{
+    ClipItem *c = mutableClipById(clipId);
+    if (c &&
+        c->paneTrack(pane).setGroupOffset(group, sourceMs, offset, ClipItem::kReframeDeleteSnapMs))
+        emit clipReframeChanged(c->id);
+}
+
+void Timeline::removeClipReframeGroupOffsetKey(int clipId, int group, qint64 sourceMs, int pane)
+{
+    ClipItem *c = mutableClipById(clipId);
+    if (c && c->paneTrack(pane).removeGroupOffsetKeyNear(group, sourceMs,
+                                                         ClipItem::kReframeDeleteSnapMs))
+        emit clipReframeChanged(c->id);
+}
+
+void Timeline::setClipReframeGroupOffsetEase(int clipId, int group, qint64 sourceMs,
+                                             keytrack::Ease ease, int pane)
+{
+    ClipItem *c = mutableClipById(clipId);
+    if (c && c->paneTrack(pane).setGroupOffsetEase(group, sourceMs, ClipItem::kReframeDeleteSnapMs,
+                                                   ease))
+        emit clipReframeChanged(c->id);
+}
+
+void Timeline::setClipReframeGroupOffsetKeys(int clipId, int group, const QList<OffsetKey> &keys,
+                                             int pane)
 {
     ClipItem *c = mutableClipById(clipId);
     if (!c || c->flat)
         return;
-    c->paneTrack(pane).replaceSpan(fromMs, toMs, keys);
+    c->paneTrack(pane).setGroupOffsetKeys(group, keys);
     emit clipReframeChanged(c->id);
 }
 

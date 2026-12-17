@@ -373,8 +373,34 @@ public slots:
     void clearClipReframe(int clipId, int pane = 0);
     // Replace the clip's keys in [fromMs, toMs] (source time) with `keys` --
     // one edit, one undo step (Track subject writes its path this way).
-    void replaceClipReframeSpan(int clipId, qint64 fromMs, qint64 toMs,
-                                const QList<ReframeKey> &keys, int pane = 0);
+    // `group` is the group the new keys go into (ReframeTrack::replaceSpan:
+    // 0 ungrouped, an existing group id, or kNewGroup); returns the group
+    // they ended in.
+    int replaceClipReframeSpan(int clipId, qint64 fromMs, qint64 toMs,
+                               const QList<ReframeKey> &keys, int pane = 0, int group = 0);
+    // Put the keys at exactly these source times into a fresh keyframe group
+    // of their own; returns its id (0 if none of the times is a key). One
+    // edit, one undo step.
+    int addClipReframeGroup(int clipId, const QList<qint64> &sourceMs, int pane = 0);
+    // Fold the group's offset into its keys and ungroup them -- one edit. The
+    // keys keep the views they had at their own moments.
+    void ungroupClipReframeGroup(int clipId, int group, int pane = 0);
+    // The group's offset at sourceMs (within ClipItem::kReframeDeleteSnapMs:
+    // replaces that offset key, keeping its time and ease; else a new linear
+    // one), applied on top of its keys when the track is sampled. One edit,
+    // one undo step.
+    void setClipReframeGroupOffset(int clipId, int group, qint64 sourceMs,
+                                   const GroupOffset &offset, int pane = 0);
+    // Remove the group's offset key nearest sourceMs (within the snap). One
+    // edit, one undo step.
+    void removeClipReframeGroupOffsetKey(int clipId, int group, qint64 sourceMs, int pane = 0);
+    // Ease of the move from the group's offset key at sourceMs (within the
+    // snap, else the last one before) to the next. One edit, one undo step.
+    void setClipReframeGroupOffsetEase(int clipId, int group, qint64 sourceMs, keytrack::Ease ease,
+                                       int pane = 0);
+    // Put the group's offset keys as given (loading a project): no snapping.
+    void setClipReframeGroupOffsetKeys(int clipId, int group, const QList<OffsetKey> &keys,
+                                       int pane = 0);
     // Split screen (ClipItem::split, clamped). `keys`, when given, also
     // puts a key at `sourceMs` into each of those panes' cameras ({pane,
     // pose}; Fill panes) -- one edit, one undo step. No-op on a flat clip.
