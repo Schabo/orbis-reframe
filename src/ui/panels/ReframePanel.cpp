@@ -228,6 +228,44 @@ ReframePanel::ReframePanel(QWidget *parent)
     connect(m_ease, &QComboBox::activated, this,
             [this] { emit easeEdited(easecombo::ease(m_ease)); });
 
+    // A whole keyframe group's offset and zoom: applied on top of the group's
+    // keys as the track is sampled, so they take effect at once (like the
+    // easing, no arming) and leave the keys as they were tracked.
+    m_groupYaw = makeAngleBox(this, -180.0, 180.0, true);
+    m_groupYaw->setObjectName(QStringLiteral("reframeGroupYaw"));
+    m_groupYaw->setToolTip(tr("Turn the whole group this much about the view's own up "
+                              "axis: the picture moves sideways, whichever way the camera "
+                              "is pointed."));
+    // Like the view's own pitch, a group's tilts as far as it likes: past 90
+    // degrees the view carries on over the top.
+    m_groupPitch = makeAngleBox(this, -180.0, 180.0, true);
+    m_groupPitch->setObjectName(QStringLiteral("reframeGroupPitch"));
+    m_groupPitch->setToolTip(tr("Tilt the whole group this much about the view's own "
+                                "horizontal axis: the picture moves up or down."));
+    m_groupRoll = makeAngleBox(this, -180.0, 180.0, true);
+    m_groupRoll->setObjectName(QStringLiteral("reframeGroupRoll"));
+    m_groupRoll->setToolTip(tr("Roll the whole group this much about the view's own line "
+                               "of sight: the picture turns in the frame."));
+    m_groupRow = new QWidget(this);
+    auto *groupLayout = new QHBoxLayout(m_groupRow);
+    groupLayout->setContentsMargins(0, 0, 0, 0);
+    m_groupZoom = makeAngleBox(m_groupRow, 5.0, 2000.0, false);
+    m_groupZoom->setObjectName(QStringLiteral("reframeGroupZoom"));
+    m_groupZoom->setDecimals(0);
+    m_groupZoom->setSingleStep(5.0);
+    m_groupZoom->setSuffix(QStringLiteral("%"));
+    m_groupZoom->setToolTip(tr("Zoom the whole group: the field of view of each of its "
+                               "keys scaled by this. 100 % leaves them as keyed."));
+    m_groupReset = new QPushButton(tr("Reset"), m_groupRow);
+    m_groupReset->setObjectName(QStringLiteral("reframeGroupReset"));
+    m_groupReset->setToolTip(tr("Zero the group's offset and zoom at the playhead."));
+    groupLayout->addWidget(m_groupZoom, 1);
+    groupLayout->addWidget(m_groupReset);
+    form()->addRow(tr("Group yaw"), m_groupYaw);
+    form()->addRow(tr("Group pitch"), m_groupPitch);
+    form()->addRow(tr("Group roll"), m_groupRoll);
+    form()->addRow(tr("Group zoom"), m_groupRow);
+
     // Copy / paste one keyframe -- the view and the easing -- at the playhead.
     m_keyRow = new QWidget(this);
     auto *keyLayout = new QHBoxLayout(m_keyRow);
@@ -334,6 +372,25 @@ ReframePanel::ReframePanel(QWidget *parent)
     connect(m_fisheye, &QSlider::valueChanged, this, [this](int v) {
         edited([v](ReframePose &p) { p.fisheye = static_cast<float>(v) / 100.0f; });
     });
+    const auto groupEdited = [this] {
+        if (m_updating || !m_groupAvailable)
+            return;
+        emit groupOffsetEdited(groupOffset());
+    };
+    for (QDoubleSpinBox *b : {m_groupYaw, m_groupPitch, m_groupRoll, m_groupZoom})
+        connect(b, &QDoubleSpinBox::valueChanged, this, [groupEdited](double) { groupEdited(); });
+    connect(m_groupReset, &QPushButton::clicked, this, [this, groupEdited] {
+        if (m_updating || !m_groupAvailable)
+            return;
+        m_updating = true;
+        m_groupYaw->setValue(0.0);
+        m_groupPitch->setValue(0.0);
+        m_groupRoll->setValue(0.0);
+        m_groupZoom->setValue(100.0);
+        m_updating = false;
+        groupEdited();
+    });
+    setGroupOffset(false, GroupOffset{});
 }
 
 void ReframePanel::edited(const std::function<void(ReframePose &)> &change)
@@ -408,6 +465,40 @@ void ReframePanel::setActivePane(int pane)
     m_pane->setCurrentIndex(std::clamp(pane, 0, std::max(0, m_pane->count() - 1)));
 }
 
+void ReframePanel::setGroupOffset(bool available, const GroupOffset &offset)
+{
+    m_groupAvailable = available;
+    const bool show = available && !m_flat;
+    form()->setRowVisible(m_groupYaw, show);
+    form()->setRowVisible(m_groupPitch, show);
+    form()->setRowVisible(m_groupRoll, show);
+    form()->setRowVisible(m_groupRow, show);
+    m_updating = true;
+    // A field the user is busy with keeps what they are typing, as showPose.
+    const auto typing = [](const QDoubleSpinBox *b) {
+        return b->hasFocus() && b->cleanText() != b->textFromValue(b->value());
+    };
+    if (!typing(m_groupYaw))
+        m_groupYaw->setValue(offset.yaw * kRadToDeg);
+    if (!typing(m_groupPitch))
+        m_groupPitch->setValue(offset.pitch * kRadToDeg);
+    if (!typing(m_groupRoll))
+        m_groupRoll->setValue(offset.roll * kRadToDeg);
+    if (!typing(m_groupZoom))
+        m_groupZoom->setValue(offset.zoom * 100.0);
+    m_updating = false;
+}
+
+GroupOffset ReframePanel::groupOffset() const
+{
+    GroupOffset o;
+    o.yaw = static_cast<float>(m_groupYaw->value() * kDegToRad);
+    o.pitch = static_cast<float>(m_groupPitch->value() * kDegToRad);
+    o.roll = static_cast<float>(m_groupRoll->value() * kDegToRad);
+    o.zoom = static_cast<float>(m_groupZoom->value() / 100.0);
+    return o;
+}
+
 void ReframePanel::showPaneRow()
 {
     const pane::Layout l = m_paneLayout;
@@ -456,6 +547,9 @@ void ReframePanel::setClip(bool flat, bool fill)
                                                        m_distortionRow, m_naturalRow, m_fisheyeRow,
                                                        m_ease, m_keyRow, m_track})
         form()->setRowVisible(w, !flat);
+    for (QWidget *w :
+         std::initializer_list<QWidget *>{m_groupYaw, m_groupPitch, m_groupRoll, m_groupRow})
+        form()->setRowVisible(w, !flat && m_groupAvailable);
     form()->setRowVisible(m_trackUnavailable, !flat && !m_trackUnavailableReason.isEmpty());
     form()->setRowVisible(m_trackStatus, !flat && m_trackRunning);
     if (flat)
@@ -514,9 +608,9 @@ void ReframePanel::setTrackRunning(bool running)
     form()->setRowVisible(m_trackStatus, running && !m_flat); // as setTrackUnavailable
     if (!running)
         m_trackStatus->clear();
-    for (QWidget *w : std::initializer_list<QWidget *>{m_presetRow, m_yaw, m_pitch, m_roll, m_fov,
-                                                       m_distortionAuto, m_naturalFull, m_natural,
-                                                       m_fisheye, m_pane})
+    for (QWidget *w : std::initializer_list<QWidget *>{
+             m_presetRow, m_yaw, m_pitch, m_roll, m_fov, m_distortionAuto, m_naturalFull, m_natural,
+             m_fisheye, m_pane, m_groupYaw, m_groupPitch, m_groupRoll, m_groupZoom, m_groupReset})
         w->setEnabled(!running);
     m_distortion->setEnabled(!running && !m_pose.distortionIsAuto());
     m_ease->setEnabled(m_easeAvailable && !running);

@@ -16,6 +16,8 @@ overlays. For the names of the window's parts, see
    ([Changing and deleting keyframes](reframing.md#changing-and-deleting-keyframes)).
    A hollow diamond (◇) before a
    clip's name means it has none, and exports looking straight ahead.
+   A box around a run of them marks a [keyframe group](reframing.md#grouping-keyframes),
+   with the group's own offset keyframes as small diamonds on the box's top edge.
    A ✦ before a clip's name means it has an [effect](effects.md) on.
    Yellow dots along the top edge are
    [highlight marks](#highlight-marks): set while recording, or by you.

@@ -288,6 +288,24 @@ private:
     // Copy the viewport's current pose into the Reframe panel's numeric fields
     // (whatever's on screen -- sampled path, free-look, or a drag result).
     void syncReframePanel();
+    // The Reframe panel's Group fields follow the timeline's key selection:
+    // shown with the group's offset when the selection is one whole group.
+    void syncGroupControls();
+    // The keyframe group the timeline's selection picks out -- a whole group
+    // (acted on at the playhead) or one of its offset keys (acted on at the
+    // key's own time): false when it picks out none.
+    bool selectedKeyGroup(int *clipId, int *group, qint64 *sourceMs) const;
+    // The timeline's key selection into a new keyframe group, and its group
+    // ungrouped (the clip menu's entries and G / Shift+G). A selection with
+    // keys already in a group is refused with a notice: it is never split.
+    void groupSelectedKeyframes();
+    void ungroupSelectedKeyframes();
+    // With a keyframe group selected and the view its offset, keys the group's
+    // offset at the playhead from `view`: how a viewport drag, a view field or
+    // K keys a selected group like a view keyframe. False when no group is
+    // selected, the group has no share of the view there, or the view changed
+    // the shape (Distortion, Natural, Fisheye -- per keyframe, not offset).
+    bool keyGroupOffsetFromView(const ReframePose &view);
     // Push a clip's colour grade and effects into the viewport, its LUT
     // loaded.
     void applyColorGrade(const ClipItem &clip);

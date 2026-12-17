@@ -224,8 +224,16 @@ void TimelineWidget::setClips(const QVector<Clip> &clips)
     if (m_keySel.clipId && !m_keySel.overlay) {
         const auto it = std::find_if(clips.begin(), clips.end(),
                                      [&](const Clip &c) { return c.id == m_keySel.clipId; });
-        if (it == clips.end() || it->keySourceMs != m_keySel.clipKeys)
+        bool stale = it == clips.end() || it->keySourceMs != m_keySel.clipKeys;
+        // A picked offset key goes when its key does (a delete, an undo).
+        if (!stale && m_keySel.offsetGroup > 0) {
+            const int ai = it->offsetKeyMs.indexOf(m_keySel.keys.value(0));
+            stale = ai < 0 || it->offsetKeyGroup.value(ai, 0) != m_keySel.offsetGroup;
+        }
+        if (stale) {
             m_keySel = KeySelection();
+            emit keySelectionChanged();
+        }
     }
     followDrag(nullptr); // before rebuildLayout: m_rows still has the old clips
     rebuildLayout();
@@ -901,6 +909,21 @@ TimelineWidget::KeyHit TimelineWidget::keyAt(QPoint pos) const
             }
         }
         const int cy = r.rect.bottom() - kKeyLaneH / 2; // as drawn
+        // A keyframe group's offset keys come first: the small diamonds on its
+        // box's top edge, just above the diamond row (a tighter grab).
+        const int oy = cy - kOffsetKeyUpPx;
+        for (int j = 0; j < r.clip.offsetKeyMs.size(); ++j) {
+            const qint64 ks = r.clip.offsetKeyMs[j];
+            if (!r.clip.showsKeyAt(ks))
+                continue;
+            const int x = xForTimelineMs(r.startMs + r.clip.keyLocalMs(ks));
+            if (std::abs(pos.x() - x) <= kKeyGrabPx && std::abs(pos.y() - oy) <= 5) {
+                k.row = i;
+                k.index = j;
+                k.group = r.clip.offsetKeyGroup.value(j, 0);
+                return k;
+            }
+        }
         for (int j = 0; j < r.clip.keySourceMs.size(); ++j) {
             const qint64 ks = r.clip.keySourceMs[j];
             if (!r.clip.showsKeyAt(ks))
@@ -1068,6 +1091,7 @@ void TimelineWidget::selectKeysTo(QPoint pos)
     }
     std::sort(m_keySel.keys.begin(), m_keySel.keys.end());
     update();
+    emit keySelectionChanged();
 }
 
 void TimelineWidget::clearKeySelection()
@@ -1076,6 +1100,30 @@ void TimelineWidget::clearKeySelection()
         return;
     m_keySel = KeySelection();
     update();
+    emit keySelectionChanged();
+}
+
+int TimelineWidget::selectedKeyGroup() const
+{
+    if (!hasKeySelection() || m_keySel.overlay || m_keySel.offsetGroup > 0)
+        return 0;
+    const auto it = std::find_if(m_clips.begin(), m_clips.end(),
+                                 [this](const Clip &c) { return c.id == m_keySel.clipId; });
+    if (it == m_clips.end() || m_keySel.keys.isEmpty())
+        return 0;
+    const int at = it->keySourceMs.indexOf(m_keySel.keys.first());
+    const int group = at >= 0 ? it->keyGroup.value(at, 0) : 0;
+    if (group <= 0)
+        return 0;
+    int inGroup = 0;
+    for (int j = 0; j < it->keySourceMs.size(); ++j) {
+        if (it->keyGroup.value(j, 0) != group)
+            continue;
+        ++inGroup;
+        if (!m_keySel.keys.contains(it->keySourceMs[j]))
+            return 0;
+    }
+    return inGroup == m_keySel.keys.size() ? group : 0;
 }
 
 void TimelineWidget::deleteSelectedKeys()
@@ -1086,6 +1134,8 @@ void TimelineWidget::deleteSelectedKeys()
     clearKeySelection();
     if (sel.overlay)
         emit trackClipKeysDeleteRequested(sel.clipId, sel.keys);
+    else if (sel.offsetGroup > 0)
+        emit groupOffsetKeyDeleteRequested(sel.clipId, sel.offsetGroup, sel.keys.value(0));
     else
         emit keysDeleteRequested(sel.clipId, sel.keys);
 }
@@ -1094,6 +1144,8 @@ qint64 TimelineWidget::keyTimelineMs(const KeyHit &k) const
 {
     if (k.row >= 0) {
         const Row &r = m_rows[k.row];
+        if (k.group > 0)
+            return r.startMs + r.clip.keyLocalMs(r.clip.offsetKeyMs[k.index]);
         return r.startMs + r.clip.keyLocalMs(k.mark ? r.clip.marks[k.index].sourceMs
                                                     : r.clip.keySourceMs[k.index]);
     }

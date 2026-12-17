@@ -1972,6 +1972,18 @@ void testTransitions()
     t.setClipColor(b, g);
     CHECK(renderjobs::insetFeed(t, 1920, 1080, privacy)[1].pictureKey != key);
 
+    // A keyframe group's offset is part of the picture too: its membership
+    // and its offset keyframes each give the layer a new key.
+    t.upsertClipReframeKey(b, 2000, ReframePose{});
+    t.upsertClipReframeKey(b, 3000, ReframePose{0.2f, 0.0f, 0.0f, 2.0f});
+    const QString plainKey = renderjobs::insetFeed(t, 1920, 1080, privacy)[1].pictureKey;
+    const int grp = t.addClipReframeGroup(b, QList<qint64>{2000, 3000}, 0);
+    CHECK(grp > 0);
+    const QString groupedKey = renderjobs::insetFeed(t, 1920, 1080, privacy)[1].pictureKey;
+    CHECK(groupedKey != plainKey);
+    t.setClipReframeGroupOffset(b, grp, 2000, {0.3f, 0.0f, 0.0f, 1.0f}, 0);
+    CHECK(renderjobs::insetFeed(t, 1920, 1080, privacy)[1].pictureKey != groupedKey);
+
     // The sound: a's runs half the transition past the cut and fades out
     // over all of it, b's starts half of it early and fades in.
     std::vector<orbiscore::MixClip> mix = renderjobs::mixClips(t);

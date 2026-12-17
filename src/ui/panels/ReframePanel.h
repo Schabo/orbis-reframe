@@ -36,6 +36,12 @@ class QToolButton;
 //
 // A split clip (SplitScreenPanel sets the layout): which pane the fields and
 // the viewport steer, the active pane.
+//
+// A whole keyframe group selected on the timeline (setGroupOffset): the
+// Group fields -- offset yaw, pitch, roll and zoom, applied on top of the
+// group's keys -- show. Like the view fields, a change keys the offset at
+// the playhead only while reframe authoring is armed; otherwise it previews
+// and K sets the offset keyframe.
 class ReframePanel : public SettingsPanel {
     Q_OBJECT
 
@@ -85,11 +91,17 @@ public:
     // (0-based). Do not emit.
     void setPaneLayout(pane::Layout layout);
     void setActivePane(int pane);
+
+    // A whole keyframe group is selected (`available`): show its offset and
+    // zoom in the Group fields (does not emit).
+    void setGroupOffset(bool available, const GroupOffset &offset);
 signals:
     // Another pane picked to steer.
     void activePaneEdited(int pane);
     void poseEdited(const ReframePose &pose);
     void easeEdited(keytrack::Ease ease);
+    // A Group field was edited: the selected group's offset and zoom.
+    void groupOffsetEdited(const GroupOffset &offset);
     // Copy the keyframe at the playhead / write the copied one there.
     void copyKeyframeRequested();
     void pasteKeyframeRequested();
@@ -104,6 +116,8 @@ private:
     // Show `pose` in the fields; the field of view's range is its
     // distortion's.
     void showPose(const ReframePose &pose);
+    // The Group fields' values as they stand.
+    GroupOffset groupOffset() const;
     // One field edited: the pose shown with it changed, emitted.
     void edited(const std::function<void(ReframePose &)> &change);
     void showPaneRow();
@@ -129,6 +143,12 @@ private:
     ReframePose m_pose; // the pose shown: an edit changes only its own field
     QComboBox *m_ease = nullptr;
     bool m_easeAvailable = false;
+    QDoubleSpinBox *m_groupYaw = nullptr;
+    QDoubleSpinBox *m_groupPitch = nullptr;
+    QDoubleSpinBox *m_groupRoll = nullptr;
+    QDoubleSpinBox *m_groupZoom = nullptr; // percent
+    QWidget *m_groupRow = nullptr;         // zoom and Reset
+    QPushButton *m_groupReset = nullptr;
     QWidget *m_keyRow = nullptr; // Copy keyframe / Paste keyframe or keyframes
     QPushButton *m_copyKey = nullptr;
     QPushButton *m_pasteKey = nullptr;
@@ -145,5 +165,6 @@ private:
     bool m_flat = false;
     bool m_hasClip = true;
     bool m_trackRunning = false;
-    bool m_updating = false; // true while setPose() writes the widgets
+    bool m_updating = false;       // true while setPose() writes the widgets
+    bool m_groupAvailable = false; // a whole keyframe group is selected
 };

@@ -42,9 +42,11 @@ shortcuts.
 | Key | Does |
 |---|---|
 | `A` | Arm or disarm reframe authoring: while it's on, every drag or zoom in the viewport sets a keyframe. |
-| `K` | Set a reframe keyframe at the playhead, with the current view. With an overlay clip selected: set an overlay keyframe instead, with its current position, size and opacity. |
+| `K` | Set a reframe keyframe at the playhead, with the current view. With an overlay clip selected: set an overlay keyframe instead, with its current position, size and opacity. With a keyframe group (or one of its offset keyframes) selected: set the group's offset keyframe at the playhead, with the offset the view shows -- only from the group's first to its last keyframe; outside that range it shows a message. |
 | `Shift+K` | Delete the reframe keyframe at the playhead. With an overlay clip selected: delete its keyframe at the playhead instead. |
 | `Ctrl+Shift+K` | Delete all reframe keyframes of the clip under the playhead. With an overlay clip selected: delete all its keyframes instead. |
+| `G` | Group the keyframes selected in a clip's keyframe lane, as one group whose transform offsets them together. Refused (with a message) if one of them is already in a group, or if a keyframe between the first and the last selected is left out. Does nothing to an overlay clip's keyframes. |
+| `Shift+G` | Ungroup the selected keyframes' group: the group's offset and zoom go into each of its keyframes, which stay where they are. |
 | `T` | Track subject: draw a box around the subject. Press again to cancel. While tracking runs, `T`, `Space` or `Esc` stops it. |
 
 ## Privacy
@@ -141,7 +143,7 @@ file, `Alt+S` saves (`Enter` does too).
 | Drag a clip | Move it: reorder on the video track; move in time or to another track on audio and overlay tracks (a linked audio clip stays put). |
 | Drag a clip's edge | Trim it. |
 | Right-click a clip | Its menu acts on every selected clip. Entries that need one clip are greyed out when several are selected. |
-| Drag along a video or overlay clip's keyframe lane (its bottom strip) | Select the keyframes in that stretch; `Ctrl`+drag flips the ones it passes over: adds those not selected, takes out those that are. `Delete` or the clip's right-click **Delete keyframes** removes them; **Copy keyframes** copies them; **Paste keyframes** writes the copy at the playhead. Right-clicking one diamond adds **Copy keyframe** to the clip's menu, which copies that keyframe alone. `Esc` or a click on the lane between keyframes clears the selection. |
+| Drag along a video or overlay clip's keyframe lane (its bottom strip) | Select the keyframes in that stretch; `Ctrl`+drag flips the ones it passes over: adds those not selected, takes out those that are. `Delete` or the clip's right-click **Delete keyframes** removes them; **Copy keyframes** copies them; **Paste keyframes** writes the copy at the playhead. Right-clicking one diamond adds **Copy keyframe** to the clip's menu, which copies that keyframe alone. `Esc` or a click on the lane between keyframes clears the selection. Clicking a keyframe of a group selects the whole group; clicking it again selects that keyframe alone. `G` groups the selected keyframes and `Shift+G` ungroups them. A group's offset keyframes are the small diamonds on its box; clicking one selects it and `Delete` removes it. |
 | Click a highlight mark's dot | Move the playhead to it. Right-click: delete it (yours) or hide it (set while recording). |
 | Right-click an empty spot | Add clips, audio or overlays there; add, rename, move or remove tracks; zoom. |
 | Click **M** / **H** in a track header | Mute an audio track (the camera's sound: the *Camera mic* track) / hide an overlay track. |

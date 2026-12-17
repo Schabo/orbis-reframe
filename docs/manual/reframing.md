@@ -369,6 +369,73 @@ easing doesn't need reframe authoring armed.
 New keyframes, and the keyframes **Track subject** sets, are linear. A
 keyframe keeps its easing when you change its view.
 
+### Grouping keyframes
+
+A **keyframe group** is a set of keyframes with a transform on top of them:
+the **Group yaw**, **Group pitch**, **Group roll** and **Group zoom**
+fields in the **Reframe** section, or the viewport's drag and zoom while
+the group is selected, turn and zoom every keyframe in the group at once.
+Track subject puts the keyframes it sets into a group, so you can offset
+the tracked path -- framing the subject off-centre, or zooming out a little
+-- without touching the keyframes it made; tracking again inside a group
+writes into it, so the framing stays.
+
+- **Select a group:** click any of its keyframes. The whole group is
+  selected, shown by a box around its diamonds, and the **Group** fields
+  appear in the **Reframe** section.
+- **Select one keyframe of a group:** click it again. Now the fields edit
+  that keyframe alone, with the group's offset still applied on top; click
+  it once more to select the whole group again.
+- **Offset and zoom the group:** drag in the viewport (or zoom with the
+  wheel), or use the **Group** fields. The offset turns the view about its
+  own axes -- Group yaw moves the picture sideways, Group pitch up or down
+  and Group roll turns it in the frame, however the camera is pointed -- and
+  Group zoom scales the field of view (100 % leaves it as keyed). They work
+  like the view fields: without reframe authoring armed, a change only
+  previews in the viewport, and `K` sets the group's offset keyframe at the
+  playhead with the offset you see. With reframe authoring armed (`A`),
+  every change sets one at once. **Reset** puts the fields back to zero
+  (and 100 %). The group's own keyframes never change, so the tracked path
+  is never lost. An offset keyframe goes between the group's first and last
+  keyframe: with the playhead outside that range, `K` (or a change with
+  reframe authoring armed) shows a message and writes nothing.
+- **The group's transform keyframes:** a group starts with one offset
+  keyframe at its first keyframe, drawn as a small diamond on the group's
+  box. Its offset applies to the whole group. Set another with the
+  playhead somewhere else -- press `K` with the group selected, or edit
+  with reframe authoring armed -- and the offset moves from one to the
+  next, easing in between (the **Easing** field sets how that move goes).
+- **Pick an offset keyframe:** click its diamond on the group's box. The
+  **Easing** field then sets the offset's move, and `Delete` (or **Delete
+  offset keyframe** in the clip's right-click menu) removes it.
+- **Group keyframes of your own:** select the keyframes in the clip's
+  keyframe lane, as you would to delete them, and press `G` (or choose
+  **Group keyframes** in the clip's right-click menu). `Shift+G`, or
+  **Ungroup keyframes** in the menu, ungroups the selected group and folds
+  its offset and zoom into each of its keyframes at its own moment, leaving
+  them as ordinary keyframes; a move the offset animated between keyframes
+  is then blended between them instead. A group is one unbroken run of
+  keyframes: grouping is refused, with a message, if a selected keyframe is
+  already in a group (ungroup it first) or if a keyframe between the first
+  and the last selected is left out, and ungrouping wants the whole group
+  selected. `G` does nothing to an overlay clip's look keyframes.
+- **Adding keyframes to a group:** a keyframe you set (`K`, or a drag with
+  reframe authoring armed) or paste between two keyframes of a group joins
+  it, and pasting onto one of its keyframes keeps it in the group: its view
+  is stored under the group's offset, so the offset moves it like the rest.
+
+A keyframe in a group at one end of a move and one outside it at the other
+blend between the two views as they show: the group's offset moves its own
+end of the move and fades out toward the neighbour. The offset applies as
+it is at the playhead wherever a keyframe of the group has a share of the
+view, so an offset keyframe set at the playhead always shows. **Distortion**,
+**Natural** and **Fisheye** belong to each keyframe, not to the offset: with
+a group selected, changing one of them edits the keyframe at the playhead
+(its view is saved without the group's offset, which stays on top).
+Keyframes you add yourself are not in the group. Deleting keyframes from a
+group leaves the rest grouped; the group, with its offset keyframes, goes
+when its last keyframe does.
+
 ## Track subject
 
 Track subject follows a person, vehicle or other subject through the clip
@@ -407,7 +474,8 @@ may find the subject again. If it doesn't, stop it: the keyframes run up to
 where the subject was last seen, and the playhead waits there. Move the
 playhead to where the subject is visible again and track again from there.
 
-The tracked keyframes are ordinary keyframes. You can change or delete any
+The tracked keyframes are ordinary keyframes, in a group of their own (see
+[Grouping keyframes](#grouping-keyframes)). You can change or delete any
 of them, add your own, or delete them all and try again. Tracking sets a
 lot of keyframes; where it went wrong, drag along the clip's keyframe lane
 over that stretch and press `Delete` to clear it (see

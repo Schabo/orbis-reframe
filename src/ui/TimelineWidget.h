@@ -157,6 +157,11 @@ public:
         bool missing = false;
         bool flat = false;           // a flat video: it cannot hold reframe keys
         QVector<qint64> keySourceMs; // reframe key times, in the clip's source time
+        QVector<int> keyGroup;       // per key: its keyframe group id (0 = none)
+        // Its keyframe groups' offset keys (OffsetKey): small diamonds on the
+        // group's box in the lane, in the clip's source time.
+        QVector<qint64> offsetKeyMs;
+        QVector<int> offsetKeyGroup;
         // The highlight marks it shows, in the clip's source time: dots on
         // the clip's top edge, placed and clicked like keys. `own`: the
         // user's (deleted from its menu), else set while recording (hidden).
@@ -324,6 +329,14 @@ public:
         return hasKeySelection() && m_keySel.overlay ? m_keySel.clipId : 0;
     }
     QVector<qint64> selectedKeys() const { return m_keySel.keys; } // source ms, sorted
+    // The keyframe group the selection picks out: every key of one group of
+    // the clip's camera, and nothing else. 0 when it isn't one group.
+    int selectedKeyGroup() const;
+    // The group whose offset key(s) are selected, or 0.
+    int selectedOffsetGroup() const
+    {
+        return hasKeySelection() && !m_keySel.overlay ? m_keySel.offsetGroup : 0;
+    }
     void clearKeySelection();
     // keysDeleteRequested for the selection, if there is one; clears it.
     void deleteSelectedKeys();
@@ -360,6 +373,14 @@ signals:
     void keysPasteRequested(int clipId, qint64 sourceMs);
     // The same for an overlay clip's look keys.
     void trackClipKeysDeleteRequested(int clipId, const QVector<qint64> &sourceMs);
+    // The keyframe selection changed (keys picked, narrowed, swept, cleared).
+    void keySelectionChanged();
+    // Put the clip's keys at these source times into a new keyframe group.
+    void keysGroupRequested(int clipId, const QVector<qint64> &sourceMs);
+    // Ungroup the clip's camera group `group` (its offset folded into its keys).
+    void keysUngroupRequested(int clipId, int group);
+    // Remove the selected offset key of the clip's camera group `group`.
+    void groupOffsetKeyDeleteRequested(int clipId, int group, qint64 sourceMs);
     // Copy the reframe keyframe at `sourceMs` (its diamond's menu).
     void reframeKeyCopyRequested(int clipId, qint64 sourceMs);
     void scrubRequested(qint64 timelineMs); // while dragging: fast preview
@@ -545,10 +566,11 @@ private:
         int clip = -1;
         int index = -1;
         bool mark = false;
+        int group = 0; // > 0: a group offset key (index into offsetKeyMs)
         bool operator==(const KeyHit &o) const
         {
             return row == o.row && track == o.track && clip == o.clip && index == o.index &&
-                   mark == o.mark;
+                   mark == o.mark && group == o.group;
         }
         bool operator!=(const KeyHit &o) const { return !(*this == o); }
     };
@@ -683,6 +705,7 @@ private:
     struct KeySelection {
         int clipId = 0;
         bool overlay = false;
+        int offsetGroup = 0; // > 0: `keys` are this group's offset key times
         QVector<qint64> keys;
         QVector<std::pair<qint64, qint64>> spans;
         QVector<qint64> clipKeys;

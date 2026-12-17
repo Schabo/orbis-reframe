@@ -2161,6 +2161,76 @@ void testExportRange()
     }
 }
 
+// Keyframe groups: a click on a grouped diamond picks the whole group (and
+// a click on it again narrows to that key alone); a Shift drag in the lane
+// draws a box around the keys in it and asks for them to be grouped.
+void testKeyGroupSelection()
+{
+    Fixture f;
+    TimelineWidget::Clip a;
+    a.id = 1;
+    a.label = "a";
+    a.trimOutMs = a.sourceDurationMs = 10000;
+    a.keySourceMs = {1000, 3000, 5000, 7000};
+    a.keyGroup = {1, 1, 0, 0};
+    f.w.setClips({a});
+    const int keyY = kRulerH + kMainH - 5;
+    const auto at = [&](qint64 ms) { return QPoint(Fixture::x(ms), keyY); };
+
+    QSignalSpy changed(&f.w, &TimelineWidget::keySelectionChanged);
+    QSignalSpy grouped(&f.w, &TimelineWidget::keysGroupRequested);
+
+    // Click a grouped key: the whole group is picked.
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier, at(1000));
+    CHECK(f.w.selectedKeys() == (QVector<qint64>{1000, 3000}));
+    CHECK(f.w.selectedKeyGroup() == 1);
+    CHECK(changed.count() >= 1);
+
+    // Again on it: just that key, on its own.
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier, at(1000));
+    CHECK(f.w.selectedKeys() == (QVector<qint64>{1000}));
+    CHECK(f.w.selectedKeyGroup() == 0);
+
+    // The other key of the group picks the whole group again.
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier, at(3000));
+    CHECK(f.w.selectedKeys() == (QVector<qint64>{1000, 3000}));
+    CHECK(f.w.selectedKeyGroup() == 1);
+
+    // With nothing selected an ungrouped key picks no group.
+    f.w.clearKeySelection();
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier, at(5000));
+    CHECK(f.w.selectedKeys().isEmpty());
+    CHECK(f.w.selectedKeyGroup() == 0);
+
+    // Grouping is the G key's job now (the main window's); a Shift drag in
+    // the lane is just a sweep, and asks for no group.
+    QTest::mousePress(&f.w, Qt::LeftButton, Qt::ShiftModifier, at(4900));
+    for (int i = 1; i <= 4; ++i)
+        QTest::mouseMove(&f.w, at(4900 + (7100 - 4900) * i / 4));
+    QTest::mouseRelease(&f.w, Qt::LeftButton, Qt::ShiftModifier, at(7100));
+    CHECK(grouped.isEmpty());
+    CHECK(f.w.selectedKeys() == (QVector<qint64>{5000, 7000}));
+
+    // A group's offset key (the small diamond on its box's top edge): a click
+    // picks it alone, and Delete asks to remove it.
+    a.offsetKeyMs = {1000};
+    a.offsetKeyGroup = {1};
+    f.w.setClips({a});
+    QSignalSpy offsetDeleted(&f.w, &TimelineWidget::groupOffsetKeyDeleteRequested);
+    QTest::mouseClick(&f.w, Qt::LeftButton, Qt::NoModifier,
+                      QPoint(Fixture::x(1000), keyY - 7)); // kOffsetKeyUpPx
+    CHECK(f.w.selectedOffsetGroup() == 1);
+    CHECK(f.w.selectedKeys() == (QVector<qint64>{1000}));
+    CHECK(f.w.selectedKeyGroup() == 0);
+    f.w.deleteSelectedKeys();
+    CHECK(offsetDeleted.count() == 1);
+    if (offsetDeleted.count() == 1) {
+        CHECK(offsetDeleted.last().at(0).toInt() == 1);
+        CHECK(offsetDeleted.last().at(1).toInt() == 1);
+        CHECK(offsetDeleted.last().at(2).toLongLong() == 1000);
+    }
+}
+
 int main(int argc, char **argv)
 {
     qputenv("QT_QPA_PLATFORM", "offscreen");
@@ -2173,6 +2243,7 @@ int main(int argc, char **argv)
     testReframeKeyCopyMenu();
     testDiamondClipMenu();
     testKeyLane();
+    testKeyGroupSelection();
     testKeyLaneCopy();
     testKeyLanePasteMenu();
     testOverlayKeyLane();

@@ -5625,6 +5625,248 @@ void testEmptyTimelineStops(const Ctx &c)
     play->click();
 }
 
+// G groups the keyframes selected in a clip's keyframe lane, Shift+G
+// ungroups the whole group; a selection holding a key already in a group
+// is refused with a notice (a group is never split), and ungrouping wants
+// the whole group selected.
+void testKeyframeGroupKeys(const Ctx &c)
+{
+    std::printf("  keyframe group keys\n");
+    c.w->openProject(c.orp);
+    CHECK(c.timeline->count() > 0);
+    settle(c);
+    const int a = c.timeline->clipAt(0).id;
+    for (qint64 t : {500, 1500, 2500, 3500})
+        c.timeline->upsertClipReframeKey(a, t, {});
+    settle(c);
+    TimelineWidget *w = c.timelineWidget;
+    const auto *vs = w->findChild<QScrollBar *>(QStringLiteral("timelineVScroll"));
+    if (!vs || vs->value() != 0)
+        return;
+    const int left = 180 + 3;
+    const int width = w->width() - left - 3 - (vs->isVisible() ? 12 : 0);
+    const qint64 total = c.timeline->totalDurationMs();
+    const auto lane = [&](qint64 ms) {
+        return QPoint(left + int(ms * width / total), 14 + 50 - 5);
+    };
+    const auto sweep = [&](qint64 fromMs, qint64 toMs) {
+        QTest::mousePress(w, Qt::LeftButton, Qt::NoModifier, lane(fromMs));
+        for (int i = 1; i <= 8; ++i)
+            QTest::mouseMove(w, lane(fromMs + (toMs - fromMs) * i / 8));
+        QTest::mouseRelease(w, Qt::LeftButton, Qt::NoModifier, lane(toMs));
+    };
+    const ReframeTrack &track = c.timeline->clipById(a)->reframe;
+
+    sweep(1000, 3000);
+    CHECK(w->selectedKeys() == (QVector<qint64>{1500, 2500}));
+    key(c, Qt::Key_G);
+    settle(c);
+    int g = 0;
+    for (const ReframeKey &k : track.keys()) {
+        if (k.timeMs == 1500 || k.timeMs == 2500) {
+            CHECK(k.group > 0);
+            if (g == 0)
+                g = k.group;
+            else
+                CHECK(k.group == g);
+        } else {
+            CHECK(k.group == 0);
+        }
+    }
+    CHECK(g > 0 && track.groupOffsetKeys(g).size() == 1); // its transform key
+
+    // One key of the group alone: G refuses it, Shift+G asks for the whole
+    // group.
+    auto *notice = find<QLabel>(c.w, "editNotice");
+    sweep(1300, 1700);
+    CHECK(w->selectedKeys() == (QVector<qint64>{1500}));
+    key(c, Qt::Key_G);
+    if (notice)
+        CHECK(
+            waitFor([&] { return notice->text().contains(QLatin1String("already in a group")); }));
+    CHECK(w->selectedKeyGroup() == 0);
+    key(c, Qt::Key_G, Qt::ShiftModifier);
+    if (notice)
+        CHECK(waitFor([&] { return notice->text().contains(QLatin1String("whole group")); }));
+    CHECK(g > 0 && !track.groupOffsetKeys(g).isEmpty()); // still one group
+
+    // A selection with a gap left out (500 and 3500, not the group between
+    // them) is refused too: a group is one unbroken run of keyframes.
+    sweep(300, 700);
+    CHECK(w->selectedKeys() == (QVector<qint64>{500}));
+    QTest::mousePress(w, Qt::LeftButton, Qt::ControlModifier, lane(3300));
+    for (int i = 1; i <= 8; ++i)
+        QTest::mouseMove(w, lane(3300 + 400 * i / 8));
+    QTest::mouseRelease(w, Qt::LeftButton, Qt::ControlModifier, lane(3700));
+    CHECK(w->selectedKeys() == (QVector<qint64>{500, 3500}));
+    key(c, Qt::Key_G);
+    if (notice)
+        CHECK(waitFor([&] {
+            return notice->text().contains(QLatin1String("between the first and the last"));
+        }));
+    CHECK(track.groupIds() == QList<int>({g}));
+
+    // The whole group selected: Shift+G ungroups it.
+    sweep(1000, 3000);
+    CHECK(w->selectedKeyGroup() == g);
+    key(c, Qt::Key_G, Qt::ShiftModifier);
+    settle(c);
+    for (const ReframeKey &k : track.keys())
+        CHECK(k.group == 0);
+    CHECK(track.groupIds().isEmpty());
+
+    c.timeline->clearClipReframe(a);
+    w->clearKeySelection();
+    settle(c);
+}
+
+// With a keyframe group selected the view keys the group's offset: K sets
+// an offset keyframe from the viewport's view, armed authoring keys a Group
+// field edit and a viewport drag, and a change of Distortion is a keyframe
+// edit instead (per keyframe, not an offset).
+void testKeyframeGroupKeying(const Ctx &c)
+{
+    std::printf("  keyframe group keying\n");
+    c.w->openProject(c.orp);
+    CHECK(c.timeline->count() > 0);
+    settle(c);
+    const int a = c.timeline->clipAt(0).id;
+    const qint64 at1500 = c.timeline->clipAt(0).sourceAtLocalMs(1500);
+    const qint64 at2000 = c.timeline->clipAt(0).sourceAtLocalMs(2000);
+    const qint64 at2500 = c.timeline->clipAt(0).sourceAtLocalMs(2500);
+    for (qint64 t : {500, 1500, 2500, 3500})
+        c.timeline->upsertClipReframeKey(a, t, {});
+    const int g = c.timeline->addClipReframeGroup(a, QList<qint64>{1500, 2500}, 0);
+    CHECK(g > 0);
+    c.timeline->upsertClipReframeKey(a, 1500, ReframePose{0.1f, 0.0f, 0.0f, 2.0f});
+    c.timeline->upsertClipReframeKey(a, 2500, ReframePose{0.4f, 0.0f, 0.0f, 2.0f});
+    settle(c);
+    TimelineWidget *w = c.timelineWidget;
+    const auto *vs = w->findChild<QScrollBar *>(QStringLiteral("timelineVScroll"));
+    if (!vs || vs->value() != 0)
+        return;
+    const int left = 180 + 3;
+    const int width = w->width() - left - 3 - (vs->isVisible() ? 12 : 0);
+    const qint64 total = c.timeline->totalDurationMs();
+    const auto lane = [&](qint64 ms) {
+        return QPoint(left + int(ms * width / total), 14 + 50 - 5);
+    };
+    // Select the whole group: sweep its keys in the lane.
+    QTest::mousePress(w, Qt::LeftButton, Qt::NoModifier, lane(1000));
+    for (int i = 1; i <= 8; ++i)
+        QTest::mouseMove(w, lane(1000 + 2000 * i / 8));
+    QTest::mouseRelease(w, Qt::LeftButton, Qt::NoModifier, lane(3000));
+    CHECK(w->selectedKeyGroup() == g);
+
+    EquirectViewportWindow *v = c.w->viewport();
+    auto *arm = find<QToolButton>(c.w, "reframeArmButton");
+    auto *zoom = find<QDoubleSpinBox>(c.w, "reframeGroupZoom");
+    CHECK(arm && zoom);
+    if (!arm || !zoom)
+        return;
+
+    // K keys the group's offset from the view the viewport shows.
+    CHECK(seekTo(c, 1500));
+    settle(c);
+    ReframePose want = v->Pose();
+    want.yaw += 0.25f;
+    v->SetPose(want);
+    key(c, Qt::Key_K);
+    settle(c);
+    {
+        const ReframeTrack &track = c.timeline->clipById(a)->reframe;
+        CHECK(track.groupOffsetKeys(g).size() == 1); // the group's transform key, replaced
+        CHECK(std::abs(track.groupOffsetAt(g, at1500).yaw - 0.25f) < 0.02f);
+        CHECK(std::abs(track.sample(at1500).yaw - want.yaw) < 0.02f);
+    }
+
+    // Armed authoring keys a Group field at the playhead at once.
+    CHECK(seekTo(c, 2500));
+    settle(c);
+    arm->setChecked(true);
+    zoom->setValue(150.0);
+    settle(c);
+    {
+        const ReframeTrack &track = c.timeline->clipById(a)->reframe;
+        CHECK(track.groupOffsetKeys(g).size() == 2);
+        CHECK(std::abs(track.groupOffsetAt(g, at2500).zoom - 1.5f) < 0.02f);
+    }
+
+    // Armed, a viewport drag keys the offset the dragged view shows.
+    CHECK(seekTo(c, 2000));
+    settle(c);
+    const float yawBefore = c.timeline->clipById(a)->reframe.sample(at2000).yaw;
+    {
+        const QPointF from(40, 40), to = from + QPoint(40, 0);
+        QMouseEvent press(QEvent::MouseButtonPress, from, v->mapToGlobal(from), Qt::LeftButton,
+                          Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(v, &press);
+        QMouseEvent move(QEvent::MouseMove, to, v->mapToGlobal(to), Qt::NoButton, Qt::LeftButton,
+                         Qt::NoModifier);
+        QCoreApplication::sendEvent(v, &move);
+        QMouseEvent release(QEvent::MouseButtonRelease, to, v->mapToGlobal(to), Qt::LeftButton,
+                            Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(v, &release);
+    }
+    settle(c);
+    {
+        const ReframeTrack &track = c.timeline->clipById(a)->reframe;
+        CHECK(track.groupOffsetKeys(g).size() == 3);
+        CHECK(std::abs(track.sample(at2000).yaw - yawBefore) > 0.05f);
+        CHECK(std::abs(track.sample(at2000).yaw - v->Yaw()) < 0.02f);
+    }
+
+    // With the group selected, a changed Distortion is a keyframe edit: K
+    // sets a view keyframe there, leaving the group's offset keys alone.
+    arm->setChecked(false);
+    settle(c);
+    ReframePose bent = v->Pose();
+    bent.distortion = 0.5f;
+    v->SetPose(bent);
+    key(c, Qt::Key_K);
+    settle(c);
+    {
+        const ReframeTrack &track = c.timeline->clipById(a)->reframe;
+        CHECK(track.groupOffsetKeys(g).size() == 3);
+        const QList<qint64> times = track.keyTimes();
+        const int i = times.indexOf(at2000);
+        CHECK(i >= 0);
+        if (i >= 0)
+            CHECK(std::abs(track.keys()[i].pose.distortion - 0.5f) < 1e-6f);
+    }
+
+    // Outside the group's keyframes (before its first key, at 500 ms) K
+    // refuses the group's offset with a notice and writes nothing. (The
+    // distortion key at 2000 joined the group, so select it again.)
+    {
+        QTest::mousePress(w, Qt::LeftButton, Qt::NoModifier, lane(1000));
+        for (int i = 1; i <= 8; ++i)
+            QTest::mouseMove(w, lane(1000 + 2000 * i / 8));
+        QTest::mouseRelease(w, Qt::LeftButton, Qt::NoModifier, lane(3000));
+        CHECK(w->selectedKeyGroup() == g);
+        auto *notice = find<QLabel>(c.w, "editNotice");
+        CHECK(seekTo(c, 500));
+        settle(c);
+        ReframePose moved = v->Pose();
+        moved.yaw += 0.2f;
+        v->SetPose(moved);
+        const int keysBefore = c.timeline->clipById(a)->reframe.count();
+        key(c, Qt::Key_K);
+        settle(c);
+        if (notice)
+            CHECK(waitFor([&] {
+                return notice->text().contains(QLatin1String("between its first and last"));
+            }));
+        const ReframeTrack &track = c.timeline->clipById(a)->reframe;
+        CHECK(track.count() == keysBefore);
+        CHECK(track.groupOffsetKeys(g).size() == 3);
+    }
+
+    c.timeline->clearClipReframe(a);
+    w->clearKeySelection();
+    settle(c);
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -5772,6 +6014,8 @@ int main(int argc, char **argv)
             testNewProjectResets(c);
             testNaturalReachesViewport(c);
             testPitchOverTheTop(c);
+            testKeyframeGroupKeys(c);
+            testKeyframeGroupKeying(c);
             testEmptyTimelineStops(c);
             testOpenTakeFile(c); // replaces the project
             testRemoveFromFileSystem(c);

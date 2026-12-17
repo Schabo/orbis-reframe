@@ -195,8 +195,9 @@ QString viewKey(const ClipItem &c, const Timeline &timeline)
     for (int pane = 0; pane < c.paneCount(); ++pane) {
         if (pane > 0)
             key += QStringLiteral("|pane%1").arg(pane);
-        for (const ReframeKey &k : c.paneTrack(pane).keys())
-            key += QStringLiteral("|%1:%2,%3,%4,%5,%6,%7,%8,%9")
+        const ReframeTrack &track = c.paneTrack(pane);
+        for (const ReframeKey &k : track.keys())
+            key += QStringLiteral("|%1:%2,%3,%4,%5,%6,%7,%8,%9,g%10")
                        .arg(k.timeMs)
                        .arg(k.pose.yaw)
                        .arg(k.pose.pitch)
@@ -205,7 +206,19 @@ QString viewKey(const ClipItem &c, const Timeline &timeline)
                        .arg(k.pose.distortion)
                        .arg(k.pose.panini)
                        .arg(k.pose.fisheye)
-                       .arg(int(k.ease));
+                       .arg(int(k.ease))
+                       .arg(k.group);
+        // A group's offset keyframes are part of the picture too.
+        for (const int g : track.groupIds())
+            for (const OffsetKey &ok : track.groupOffsetKeys(g))
+                key += QStringLiteral("|g%1:%2,%3,%4,%5,%6,%7")
+                           .arg(g)
+                           .arg(ok.timeMs)
+                           .arg(ok.offset.yaw)
+                           .arg(ok.offset.pitch)
+                           .arg(ok.offset.roll)
+                           .arg(ok.offset.zoom, 0, 'g', 17)
+                           .arg(int(ok.ease));
     }
     if (c.paneCount() > 1)
         key += QStringLiteral("|split%1,%2,%3")

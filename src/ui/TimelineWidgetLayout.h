@@ -12,8 +12,11 @@ namespace timelinelayout {
 constexpr int kHeaderW = 180; // track headers, left of the clips
 constexpr int kMarginX = 3;
 constexpr int kRulerH = 14;
-constexpr int kMainH = 50;       // the main video track's row, its key lane included
-constexpr int kKeyLaneH = 11;    // a main-track clip's key lane, along its bottom
+constexpr int kMainH = 50;    // the main video track's row, its key lane included
+constexpr int kKeyLaneH = 11; // a main-track clip's key lane, along its bottom
+// A keyframe group's offset key diamonds sit on the group's box's top edge,
+// this far above the view key diamonds' row.
+constexpr int kOffsetKeyUpPx = 7;
 constexpr int kTrackH = 28;      // an audio track's row
 constexpr int kOverlayH = 36;    // an overlay track's row, its clips' key lane included
 constexpr int kOverlayLaneH = 9; // an overlay clip's key lane, along its bottom

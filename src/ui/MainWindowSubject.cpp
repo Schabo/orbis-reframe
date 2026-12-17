@@ -163,20 +163,31 @@ void MainWindow::finishSubjectTracking(const subjecttrack::Result &r)
         return;
     }
     const std::vector<track::PathKey> keys = track::reduceToKeys(r.samples, run.req.fps);
+    // A run that starts inside a group writes into that group, whose offset
+    // keys stay: the framing the user set survives a re-track. The tracker
+    // steers by world directions, so the keys go into the un-offset path (the
+    // look's offset taken off) and the group's offset goes back on top when
+    // the track is sampled.
+    const ClipItem *clip = m_timeline->clipById(clipId);
+    const int keep = clip ? clip->paneTrack(run.pane).groupAt(from) : 0;
+    const ReframePose baseLook =
+        keep > 0 ? withoutGroupOffset(look, clip->paneTrack(run.pane).groupOffsetAt(keep, from))
+                 : look;
     // The tracker's yaw and pitch are a direction's, within the poles. A view
     // drawn over the top keeps its own form, turned back over (see
     // view::withinPoles), or the move from the key before would flip it.
-    const bool over = view::overTheTop(look.pitch);
+    const bool over = view::overTheTop(baseLook.pitch);
     constexpr float kPi = std::numbers::pi_v<float>;
     QList<ReframeKey> list;
     for (const track::PathKey &k : keys) {
-        ReframePose p = look;
+        ReframePose p = baseLook;
         p.yaw = over ? float(k.yaw) + kPi : float(k.yaw);
         p.pitch = over ? kPi - float(k.pitch) : float(k.pitch);
         list.append(ReframeKey{k.tMs, p});
     }
     const qint64 until = r.samples.back().tMs;
-    m_timeline->replaceClipReframeSpan(clipId, from, until, list, run.pane); // one undo step
+    m_timeline->replaceClipReframeSpan(clipId, from, until, list, run.pane,
+                                       keep > 0 ? keep : ReframeTrack::kNewGroup); // one undo step
     settle(until);
     const QString secs = QString::number((until - from) / 1000.0, 'f', 1);
     if (r.endedLost)

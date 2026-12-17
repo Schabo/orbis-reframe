@@ -4,6 +4,7 @@
 #include "TimelineWidgetLayout.h"
 
 #include <QFontMetrics>
+#include <QMap>
 #include <QPainter>
 #include <QPaintEvent>
 
@@ -288,7 +289,8 @@ void TimelineWidget::paintEvent(QPaintEvent *)
                 const qint64 ks = r.clip.keySourceMs[j];
                 if (!r.clip.showsKeyAt(ks))
                     continue;
-                const bool hov = !m_hoverKey.mark && m_hoverKey.row == i && m_hoverKey.index == j;
+                const bool hov = !m_hoverKey.mark && m_hoverKey.group == 0 && m_hoverKey.row == i &&
+                                 m_hoverKey.index == j;
                 const bool sel = hasSel && m_keySel.keys.contains(ks);
                 const int s = hov ? 5 : sel ? 4 : 3;
                 const int x = xForTimelineMs(r.startMs + r.clip.keyLocalMs(ks));
@@ -297,6 +299,58 @@ void TimelineWidget::paintEvent(QPaintEvent *)
                                       {double(x + s), double(cy)},
                                       {double(x), double(cy + s)},
                                       {double(x - s), double(cy)}};
+                p.drawPolygon(d, 4);
+            }
+            p.setRenderHint(QPainter::Antialiasing, false);
+        }
+        // Keyframe groups: a box around each group's diamonds, in the accent
+        // colour when the whole group is picked (the offset then acts on it).
+        if (!r.clip.keyGroup.isEmpty() && r.durMs > 0) {
+            const int cy = rc.bottom() - kKeyLaneH / 2;
+            QMap<int, std::pair<int, int>> spans; // group -> leftmost, rightmost x
+            for (int j = 0; j < r.clip.keySourceMs.size() && j < r.clip.keyGroup.size(); ++j) {
+                const int g = r.clip.keyGroup[j];
+                const qint64 ks = r.clip.keySourceMs[j];
+                if (g <= 0 || !r.clip.showsKeyAt(ks))
+                    continue;
+                const int x = xForTimelineMs(r.startMs + r.clip.keyLocalMs(ks));
+                const auto it = spans.find(g);
+                if (it == spans.end())
+                    spans.insert(g, {x, x});
+                else {
+                    it->first = std::min(it->first, x);
+                    it->second = std::max(it->second, x);
+                }
+            }
+            const int picked = hasSel ? selectedKeyGroup() : 0;
+            p.setRenderHint(QPainter::Antialiasing, true);
+            for (auto it = spans.cbegin(); it != spans.cend(); ++it) {
+                QRect box(it->first - 6, cy - 7, it->second - it->first + 13, 15);
+                box = box.intersected(rc);
+                if (box.width() <= 0 || box.height() <= 0)
+                    continue;
+                p.setPen(QPen(it.key() == picked ? tc.accent : tc.waveform, 1));
+                p.setBrush(Qt::NoBrush);
+                p.drawRoundedRect(QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5), 3, 3);
+            }
+            // Each group's offset keys: small diamonds on its box's top edge.
+            const int oy = cy - kOffsetKeyUpPx;
+            for (int j = 0; j < r.clip.offsetKeyMs.size(); ++j) {
+                const int g = r.clip.offsetKeyGroup.value(j, 0);
+                const qint64 ks = r.clip.offsetKeyMs[j];
+                if (g <= 0 || !spans.contains(g) || !r.clip.showsKeyAt(ks))
+                    continue;
+                const int x = xForTimelineMs(r.startMs + r.clip.keyLocalMs(ks));
+                const bool sel = hasSel && m_keySel.offsetGroup == g && m_keySel.keys.contains(ks);
+                const bool hov = !m_hoverKey.mark && m_hoverKey.row == i && m_hoverKey.group == g &&
+                                 m_hoverKey.index == j;
+                const int s = hov ? 4 : sel ? 3 : 2;
+                p.setBrush(hov || sel ? tc.accent : tc.shade);
+                p.setPen(QPen(g == picked ? tc.accent : tc.waveform, 1));
+                const QPointF d[4] = {{double(x), double(oy - s)},
+                                      {double(x + s), double(oy)},
+                                      {double(x), double(oy + s)},
+                                      {double(x - s), double(oy)}};
                 p.drawPolygon(d, 4);
             }
             p.setRenderHint(QPainter::Antialiasing, false);
