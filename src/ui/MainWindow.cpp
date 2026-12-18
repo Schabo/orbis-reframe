@@ -1721,7 +1721,8 @@ protected:
     void mouseReleaseEvent(QMouseEvent *event) override
     {
         QAction *a = actionAt(event->position().toPoint());
-        if (a && a->isCheckable() && a->isEnabled()) {
+        if (event->button() == Qt::LeftButton && a && a->isCheckable() && a->isEnabled() &&
+            a == activeAction()) {
             a->trigger();
             return;
         }
@@ -3045,7 +3046,6 @@ void MainWindow::setupViewMenu()
     guideMenu->setTitle(tr("Composition &guides"));
     viewMenu->addMenu(guideMenu);
     guideMenu->setObjectName(QStringLiteral("compositionGuidesMenu"));
-    guideMenu->setToolTipsVisible(true);
     const auto readGuides = [this] {
         QSettings s = appSettings();
         EquirectViewportWindow::GuideStyle g;

@@ -83,6 +83,7 @@
 #include <QScrollBar>
 #include <QSet>
 #include <QSettings>
+#include <QSignalBlocker>
 #include <QStandardPaths>
 #include <QSignalSpy>
 #include <QSlider>
@@ -4412,6 +4413,14 @@ void testViewMenu(const Ctx &c)
     if (thirds && spiral && flipH && flipV && colour) {
         EquirectViewportWindow *v = c.w->viewport();
         const EquirectViewportWindow::GuideStyle saved = v->Guides();
+        const QVariant savedMask = settings.value(QStringLiteral("view/guides"));
+        const QVariant savedFlipH = settings.value(QStringLiteral("view/guideFlipH"));
+        const QVariant savedFlipV = settings.value(QStringLiteral("view/guideFlipV"));
+        const QVariant savedColor = settings.value(QStringLiteral("view/guideColor"));
+        const bool initThirds = thirds->isChecked();
+        const bool initSpiral = spiral->isChecked();
+        const bool initFlipH = flipH->isChecked();
+        const bool initFlipV = flipV->isChecked();
         for (QAction *a : {thirds, spiral, flipH, flipV})
             if (a->isChecked())
                 a->trigger();
@@ -4443,6 +4452,37 @@ void testViewMenu(const Ctx &c)
         colour->trigger();
         CHECK(v->Guides().color[0] > 0.9f && v->Guides().color[1] < 0.1f);
         CHECK(settings.value(QStringLiteral("view/guideColor")).value<QColor>().red() == 255);
+
+        // The guides submenu stays open while its toggles are clicked (real
+        // clicks, not QAction::trigger).
+        if (QMenu *menu = find<QMenu>(c.w, "compositionGuidesMenu")) {
+            menu->popup(QPoint(200, 200));
+            CHECK(waitFor([&] { return menu->isVisible(); }));
+            const QPoint at = menu->actionGeometry(thirds).center();
+            QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier, at);
+            CHECK(menu->isVisible() && thirds->isChecked());
+            QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier, at);
+            CHECK(menu->isVisible() && !thirds->isChecked());
+            menu->hide();
+        }
+
+        {
+            const QSignalBlocker b1(thirds), b2(spiral), b3(flipH), b4(flipV);
+            thirds->setChecked(initThirds);
+            spiral->setChecked(initSpiral);
+            flipH->setChecked(initFlipH);
+            flipV->setChecked(initFlipV);
+        }
+        const auto restoreKey = [&settings](const char *key, const QVariant &val) {
+            if (val.isValid())
+                settings.setValue(QLatin1String(key), val);
+            else
+                settings.remove(QLatin1String(key));
+        };
+        restoreKey("view/guides", savedMask);
+        restoreKey("view/guideFlipH", savedFlipH);
+        restoreKey("view/guideFlipV", savedFlipV);
+        restoreKey("view/guideColor", savedColor);
         v->SetGuides(saved);
     }
 }

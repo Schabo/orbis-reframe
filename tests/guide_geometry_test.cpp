@@ -143,6 +143,11 @@ void testHarmoniousTriangles()
     const auto tall = guide::segments(guide::HarmoniousTriangles, false, false, 1080.0f, 1920.0f);
     CHECK(tall.size() == 3);
     CHECK(inside(tall, 1080.0f, 1920.0f));
+    // A square frame's two perpendiculars are the same anti-diagonal: drawn
+    // once.
+    const auto square = guide::segments(guide::HarmoniousTriangles, false, false, 1080.0f, 1080.0f);
+    CHECK(square.size() == 2);
+    CHECK(inside(square, 1080.0f, 1080.0f));
 }
 
 void testGoldenTrianglesAndSections()

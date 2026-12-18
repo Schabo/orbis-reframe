@@ -967,13 +967,24 @@ void EquirectViewportRenderer::startNextFrame()
         }
     }
     if (m_regionPipeline && guides.mask != 0) {
-        for (const PaneDraw &d : panes) {
-            const std::vector<guide::Segment> segs =
-                guide::segments(guides.mask, guides.flipH, guides.flipV, d.w, d.h);
+        if (m_guideCache.size() != panes.size())
+            m_guideCache.resize(panes.size());
+        for (size_t i = 0; i < panes.size(); ++i) {
+            const PaneDraw &d = panes[i];
+            GuideCache &cache = m_guideCache[i];
+            if (cache.mask != guides.mask || cache.flipH != guides.flipH ||
+                cache.flipV != guides.flipV || cache.w != d.w || cache.h != d.h) {
+                cache.mask = guides.mask;
+                cache.flipH = guides.flipH;
+                cache.flipV = guides.flipV;
+                cache.w = d.w;
+                cache.h = d.h;
+                cache.segs = guide::segments(guides.mask, guides.flipH, guides.flipV, d.w, d.h);
+            }
             const float ox = d.x - float(rectX), oy = d.y - float(rectY);
             const VkRect2D ps = paneScissor(d);
             const float pad = guideBorder + 1.0f;
-            for (const guide::Segment &s : segs) {
+            for (const guide::Segment &s : cache.segs) {
                 const float ax = ox + s.x0, ay = oy + s.y0;
                 const float bx = ox + s.x1, by = oy + s.y1;
                 if (ax == bx && ay == by)
@@ -1004,28 +1015,32 @@ void EquirectViewportRenderer::startNextFrame()
             }
         }
     }
+    const auto drawRegionDraws = [&](const std::vector<RegionDraw> &draws, float border,
+                                     float alpha) {
+        vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_regionPipeline);
+        vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                m_regionPipelineLayout, 0, 1, &m_regionSlots[frameSlot].set, 0,
+                                nullptr);
+        for (const RegionDraw &r : draws) {
+            vkCmdSetScissor(commandBuffer, 0, 1, &r.scissor);
+            RegionPushConstants rpc{};
+            rpc.origin[0] = float(rectX);
+            rpc.origin[1] = float(rectY);
+            rpc.border = border;
+            rpc.count = r.count;
+            std::copy(r.rgb, r.rgb + 3, rpc.color);
+            rpc.color[3] = alpha;
+            rpc.first = r.first;
+            vkCmdPushConstants(commandBuffer, m_regionPipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT,
+                               0, sizeof(rpc), &rpc);
+            vkCmdDraw(commandBuffer, 3, 1, 0, 0);
+        }
+        vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+    };
     if (m_regionPipeline && (!outlineDraws.empty() || !guideDraws.empty())) {
         if (regionPoints(frameSlot, pts)) {
-            vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_regionPipeline);
-            vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                    m_regionPipelineLayout, 0, 1, &m_regionSlots[frameSlot].set, 0,
-                                    nullptr);
-            for (const RegionDraw &r : outlineDraws) {
-                vkCmdSetScissor(commandBuffer, 0, 1, &r.scissor);
-                RegionPushConstants rpc{};
-                rpc.origin[0] = float(rectX);
-                rpc.origin[1] = float(rectY);
-                rpc.border = regionBorder;
-                rpc.count = r.count;
-                std::copy(r.rgb, r.rgb + 3, rpc.color);
-                rpc.color[3] = 1.0f;
-                rpc.first = r.first;
-                vkCmdPushConstants(commandBuffer, m_regionPipelineLayout,
-                                   VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(rpc), &rpc);
-                vkCmdDraw(commandBuffer, 3, 1, 0, 0);
-            }
             if (!outlineDraws.empty())
-                vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+                drawRegionDraws(outlineDraws, regionBorder, 1.0f);
         } else {
             guideDraws.clear(); // no buffer for the frame: neither can draw
         }
@@ -1088,27 +1103,8 @@ void EquirectViewportRenderer::startNextFrame()
     // The composition guides, over the picture and the insets, under the
     // active pane's outline and the Track box: the active guides' segments
     // on every pane's rect, from the frame's points buffer uploaded above.
-    if (m_regionPipeline && !guideDraws.empty()) {
-        vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_regionPipeline);
-        vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                m_regionPipelineLayout, 0, 1, &m_regionSlots[frameSlot].set, 0,
-                                nullptr);
-        for (const RegionDraw &r : guideDraws) {
-            vkCmdSetScissor(commandBuffer, 0, 1, &r.scissor);
-            RegionPushConstants rpc{};
-            rpc.origin[0] = float(rectX);
-            rpc.origin[1] = float(rectY);
-            rpc.border = guideBorder;
-            rpc.count = r.count;
-            std::copy(guides.color, guides.color + 3, rpc.color);
-            rpc.color[3] = guides.color[3];
-            rpc.first = r.first;
-            vkCmdPushConstants(commandBuffer, m_regionPipelineLayout, VK_SHADER_STAGE_FRAGMENT_BIT,
-                               0, sizeof(rpc), &rpc);
-            vkCmdDraw(commandBuffer, 3, 1, 0, 0);
-        }
-        vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
-    }
+    if (m_regionPipeline && !guideDraws.empty())
+        drawRegionDraws(guideDraws, guideBorder, guides.color[3]);
 
     // The active pane of a split picture, outlined in the selection
     // colour (the viewport's alone: the export has no outline).

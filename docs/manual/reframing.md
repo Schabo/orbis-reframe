@@ -220,7 +220,8 @@ is drawn together:
   ratio divisions.
 - **Golden spiral** -- the spiral through the nested golden rectangles.
 - **Golden spiral sections** -- the nested golden rectangles' edges.
-- **Golden triangles** -- the diagonals of the golden rectangle.
+- **Golden triangles** -- the frame's diagonal and the two diagonals to the
+  golden sections.
 
 **Flip horizontally** and **Flip vertically** mirror them. **Colour…** sets
 their colour and opacity.

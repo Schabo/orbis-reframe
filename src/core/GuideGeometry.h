@@ -112,7 +112,9 @@ inline std::vector<Segment> segments(uint32_t mask, bool flipH, bool flipV, floa
         const float dst = h * h / w;
         detail::line(out, -hw, -hh, hw, hh);
         detail::line(out, -hw + dst, -hh, -hw, hh);
-        detail::line(out, hw, -hh, hw - dst, hh);
+        // In a square frame the two perpendiculars are the same anti-diagonal.
+        if (std::abs(dst - w) > 1e-4f)
+            detail::line(out, hw, -hh, hw - dst, hh);
     }
 
     if (mask & GoldenSections) {

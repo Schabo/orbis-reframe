@@ -324,6 +324,16 @@ private:
     std::vector<RegionSlot> m_regionSlots;
     std::vector<float> m_regionPoints; // this frame's, reused
     bool m_regionMemSaid = false;      // regionPoints' message, once
+    // The composition guides' segments, per pane: rebuilt only when the
+    // style or the pane's size changes (the viewport redraws every frame).
+    struct GuideCache {
+        uint32_t mask = 0;
+        bool flipH = false;
+        bool flipV = false;
+        float w = 0, h = 0;
+        std::vector<guide::Segment> segs;
+    };
+    std::vector<GuideCache> m_guideCache;
     VkDescriptorSetLayout m_regionSetLayout = VK_NULL_HANDLE;
     VkDescriptorPool m_regionPool = VK_NULL_HANDLE;
     VkPipelineLayout m_regionPipelineLayout = VK_NULL_HANDLE;
