@@ -33,6 +33,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QMoveEvent>
 #include <QPlatformSurfaceEvent>
 #include <QPushButton>
@@ -1710,6 +1711,24 @@ MainWindow::~MainWindow()
 
 namespace {
 
+// A menu that stays open while its checkable entries are clicked: tick as
+// many as you like, then leave. Qt closes a menu on any click of an action.
+class StayOpenMenu : public QMenu {
+public:
+    using QMenu::QMenu;
+
+protected:
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        QAction *a = actionAt(event->position().toPoint());
+        if (a && a->isCheckable() && a->isEnabled()) {
+            a->trigger();
+            return;
+        }
+        QMenu::mouseReleaseEvent(event);
+    }
+};
+
 // A widget that takes typed text, so it swallows the editor's single-key
 // shortcuts while focused. Spin boxes report themselves as the focus widget,
 // not their inner QLineEdit.
@@ -3022,7 +3041,9 @@ void MainWindow::setupViewMenu()
     // Composition guides over the reframed picture, per user like the theme
     // and the preview files: they change only what's seen while editing,
     // never the export.
-    QMenu *guideMenu = viewMenu->addMenu(tr("Composition &guides"));
+    auto *guideMenu = new StayOpenMenu(this);
+    guideMenu->setTitle(tr("Composition &guides"));
+    viewMenu->addMenu(guideMenu);
     guideMenu->setObjectName(QStringLiteral("compositionGuidesMenu"));
     guideMenu->setToolTipsVisible(true);
     const auto readGuides = [this] {
