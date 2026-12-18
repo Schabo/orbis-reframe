@@ -207,6 +207,30 @@ the amount rises.
 > default, 75° from top to bottom, is 115° corner to corner in a 16:9
 > picture. To get the old look back, untick **Auto** and set 0 %.
 
+## Composition guides
+
+**View ▸ Composition guides** draws thin lines over the reframed picture to
+compose the shot against. Each is its own tick, and any combination of them
+is drawn together:
+
+- **Rule of thirds** -- the picture in nine parts.
+- **Harmonious triangles** -- the diagonal and the perpendiculars from the
+  other two corners to it.
+- **Golden sections** -- the two vertical and the two horizontal golden
+  ratio divisions.
+- **Golden spiral** -- the spiral through the nested golden rectangles.
+- **Golden spiral sections** -- the nested golden rectangles' edges.
+- **Golden triangles** -- the frame's diagonal and the two diagonals to the
+  golden sections.
+
+**Flip horizontally** and **Flip vertically** mirror them. **Colour…** sets
+their colour and opacity.
+
+The guides sit on the output picture's rectangle, inside the letterbox, and
+on every pane of a split clip. They are only in the viewport: never in the
+export or a screenshot, and they aren't part of the project. orbis-reframe
+remembers the choice.
+
 ## Keyframes
 
 A keyframe stores the view (yaw, pitch, roll, field of view, distortion,

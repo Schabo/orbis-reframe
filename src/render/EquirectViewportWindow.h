@@ -16,6 +16,7 @@
 
 #include "ColorLut.h" // color::Grade
 #include "LensFrame.h"
+#include "../core/GuideGeometry.h"
 #include "../core/InsetGeometry.h"
 #include "../core/PaneLayout.h"
 #include "../core/ViewProjection.h"
@@ -254,6 +255,18 @@ public:
         return m_markerColors[static_cast<int>(style)];
     }
 
+    // Composition guides over the reframed picture: which guides (guide::Type
+    // bits), their mirroring, and the colour (rgb, a). Display only -- the
+    // export never draws them. Thread-safe; checked by the renderer.
+    struct GuideStyle {
+        uint32_t mask = 0;
+        bool flipH = false;
+        bool flipV = false;
+        float color[4] = {1.0f, 1.0f, 1.0f, 0.7f}; // rgb, a
+    };
+    void SetGuides(const GuideStyle &style);
+    GuideStyle Guides() const;
+
     // An equirect frame plus the view to show it through and (optionally) the
     // marker, all applied together when the renderer takes the frame -- Track
     // subject's live playback moves the camera with the subject frame by
@@ -406,6 +419,7 @@ private:
     bool m_hasMarker = false;
     QRectF m_marker; // output-rect fractions, guarded by m_insetMutex
     MarkerStyle m_markerStyle = MarkerStyle::Select;
+    GuideStyle m_guides;              // guarded by m_insetMutex
     bool m_pendingHasOverlay = false; // with the pending frame, guarded by m_frameMutex
     FrameOverlay m_pendingOverlay;
     FrameView m_pendingView;               // with the pending frame, guarded by m_frameMutex

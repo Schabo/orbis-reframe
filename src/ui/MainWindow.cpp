@@ -15,6 +15,7 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QColorDialog>
 #include <QDir>
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -32,6 +33,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QMouseEvent>
 #include <QMoveEvent>
 #include <QPlatformSurfaceEvent>
 #include <QPushButton>
@@ -84,6 +86,7 @@
 #include "TrackFiles.h"
 #include "ThumbnailCache.h"
 #include "../core/Autosave.h"
+#include "../core/GuideGeometry.h"
 #include "WaveformCache.h"
 #include "ClipFactsCache.h"
 #include "TelemetryCache.h"
@@ -1708,6 +1711,25 @@ MainWindow::~MainWindow()
 
 namespace {
 
+// A menu that stays open while its checkable entries are clicked: tick as
+// many as you like, then leave. Qt closes a menu on any click of an action.
+class StayOpenMenu : public QMenu {
+public:
+    using QMenu::QMenu;
+
+protected:
+    void mouseReleaseEvent(QMouseEvent *event) override
+    {
+        QAction *a = actionAt(event->position().toPoint());
+        if (event->button() == Qt::LeftButton && a && a->isCheckable() && a->isEnabled() &&
+            a == activeAction()) {
+            a->trigger();
+            return;
+        }
+        QMenu::mouseReleaseEvent(event);
+    }
+};
+
 // A widget that takes typed text, so it swallows the editor's single-key
 // shortcuts while focused. Spin boxes report themselves as the focus widget,
 // not their inner QLineEdit.
@@ -3016,6 +3038,99 @@ void MainWindow::setupViewMenu()
     connect(m_proxyGroup, &QActionGroup::triggered, this,
             [this](QAction *a) { setPlayFromProxies(a->data().toBool()); });
     m_editorActions += proxyMenu->menuAction();
+
+    // Composition guides over the reframed picture, per user like the theme
+    // and the preview files: they change only what's seen while editing,
+    // never the export.
+    auto *guideMenu = new StayOpenMenu(this);
+    guideMenu->setTitle(tr("Composition &guides"));
+    viewMenu->addMenu(guideMenu);
+    guideMenu->setObjectName(QStringLiteral("compositionGuidesMenu"));
+    const auto readGuides = [this] {
+        QSettings s = appSettings();
+        EquirectViewportWindow::GuideStyle g;
+        g.mask = s.value(QStringLiteral("view/guides"), 0).toUInt();
+        g.flipH = s.value(QStringLiteral("view/guideFlipH"), false).toBool();
+        g.flipV = s.value(QStringLiteral("view/guideFlipV"), false).toBool();
+        QColor c =
+            s.value(QStringLiteral("view/guideColor"), QColor(250, 250, 255, 180)).value<QColor>();
+        g.color[0] = c.redF();
+        g.color[1] = c.greenF();
+        g.color[2] = c.blueF();
+        g.color[3] = c.alphaF();
+        m_viewport->SetGuides(g);
+        return g;
+    };
+    const EquirectViewportWindow::GuideStyle guides0 = readGuides();
+    const auto saveGuides = [this](const EquirectViewportWindow::GuideStyle &g) {
+        QSettings s = appSettings();
+        s.setValue(QStringLiteral("view/guides"), g.mask);
+        s.setValue(QStringLiteral("view/guideFlipH"), g.flipH);
+        s.setValue(QStringLiteral("view/guideFlipV"), g.flipV);
+        s.setValue(QStringLiteral("view/guideColor"),
+                   QColor::fromRgbF(g.color[0], g.color[1], g.color[2], g.color[3]));
+        m_viewport->SetGuides(g);
+    };
+    struct GuideToggle {
+        const char *action;
+        guide::Type type;
+        const char *label;
+    };
+    static const GuideToggle kGuideToggles[] = {
+        {"guideThirdsAction", guide::Thirds, "Rule of thirds"},
+        {"guideHarmoniousTrianglesAction", guide::HarmoniousTriangles, "Harmonious triangles"},
+        {"guideGoldenSectionsAction", guide::GoldenSections, "Golden sections"},
+        {"guideGoldenSpiralAction", guide::GoldenSpiral, "Golden spiral"},
+        {"guideGoldenSpiralSectionsAction", guide::GoldenSpiralSections, "Golden spiral sections"},
+        {"guideGoldenTrianglesAction", guide::GoldenTriangles, "Golden triangles"},
+    };
+    for (const GuideToggle &t : kGuideToggles) {
+        QAction *a = guideMenu->addAction(tr(t.label));
+        a->setObjectName(QString::fromLatin1(t.action));
+        a->setCheckable(true);
+        a->setChecked((guides0.mask & t.type) != 0);
+        const uint32_t bit = t.type;
+        connect(a, &QAction::toggled, this, [this, saveGuides, bit](bool on) {
+            EquirectViewportWindow::GuideStyle g = m_viewport->Guides();
+            g.mask = on ? (g.mask | bit) : (g.mask & ~bit);
+            saveGuides(g);
+        });
+    }
+    guideMenu->addSeparator();
+    QAction *flipHAction = guideMenu->addAction(tr("Flip &horizontally"));
+    flipHAction->setObjectName(QStringLiteral("guideFlipHAction"));
+    flipHAction->setCheckable(true);
+    flipHAction->setChecked(guides0.flipH);
+    connect(flipHAction, &QAction::toggled, this, [this, saveGuides](bool on) {
+        EquirectViewportWindow::GuideStyle g = m_viewport->Guides();
+        g.flipH = on;
+        saveGuides(g);
+    });
+    QAction *flipVAction = guideMenu->addAction(tr("Flip &vertically"));
+    flipVAction->setObjectName(QStringLiteral("guideFlipVAction"));
+    flipVAction->setCheckable(true);
+    flipVAction->setChecked(guides0.flipV);
+    connect(flipVAction, &QAction::toggled, this, [this, saveGuides](bool on) {
+        EquirectViewportWindow::GuideStyle g = m_viewport->Guides();
+        g.flipV = on;
+        saveGuides(g);
+    });
+    QAction *colourAction = guideMenu->addAction(tr("&Colour…"));
+    colourAction->setObjectName(QStringLiteral("guideColourAction"));
+    connect(colourAction, &QAction::triggered, this, [this, saveGuides] {
+        EquirectViewportWindow::GuideStyle g = m_viewport->Guides();
+        const QColor current = QColor::fromRgbF(g.color[0], g.color[1], g.color[2], g.color[3]);
+        const QColor picked = QColorDialog::getColor(current, this, tr("Composition guide colour"),
+                                                     QColorDialog::ShowAlphaChannel);
+        if (!picked.isValid())
+            return;
+        g.color[0] = picked.redF();
+        g.color[1] = picked.greenF();
+        g.color[2] = picked.blueF();
+        g.color[3] = picked.alphaF();
+        saveGuides(g);
+    });
+    m_editorActions += guideMenu->menuAction();
 
     // The app's colours, per user (QSettings ui/theme, read in main()).
     // Also on the start screen, unlike the preview's settings.
