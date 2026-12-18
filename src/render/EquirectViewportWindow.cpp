@@ -512,6 +512,19 @@ bool EquirectViewportWindow::Marker(float out[4], MarkerStyle *style) const
     return true;
 }
 
+void EquirectViewportWindow::SetGuides(const GuideStyle &style)
+{
+    QMutexLocker lock(&m_insetMutex);
+    m_guides = style;
+    requestUpdate();
+}
+
+EquirectViewportWindow::GuideStyle EquirectViewportWindow::Guides() const
+{
+    QMutexLocker lock(&m_insetMutex);
+    return m_guides;
+}
+
 void EquirectViewportWindow::mousePressEvent(QMouseEvent *event)
 {
     if (m_boxSelect) {

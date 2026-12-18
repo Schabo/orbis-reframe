@@ -57,6 +57,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QContextMenuEvent>
 #include <QDialog>
@@ -4399,6 +4400,51 @@ void testViewMenu(const Ctx &c)
             CHECK(c.project->previewStitch().width == before);
             break;
         }
+
+    // Composition guides: per-user toggles, mirrors and colour in the app
+    // settings (not the project), the viewport told.
+    QAction *thirds = action(c, "guideThirdsAction");
+    QAction *spiral = action(c, "guideGoldenSpiralAction");
+    QAction *flipH = action(c, "guideFlipHAction");
+    QAction *flipV = action(c, "guideFlipVAction");
+    QAction *colour = action(c, "guideColourAction");
+    CHECK(thirds && spiral && flipH && flipV && colour);
+    if (thirds && spiral && flipH && flipV && colour) {
+        EquirectViewportWindow *v = c.w->viewport();
+        const EquirectViewportWindow::GuideStyle saved = v->Guides();
+        for (QAction *a : {thirds, spiral, flipH, flipV})
+            if (a->isChecked())
+                a->trigger();
+        thirds->trigger();
+        spiral->trigger();
+        CHECK(thirds->isChecked() && spiral->isChecked());
+        CHECK(v->Guides().mask == (guide::Thirds | guide::GoldenSpiral));
+        CHECK(settings.value(QStringLiteral("view/guides")).toUInt() ==
+              (guide::Thirds | guide::GoldenSpiral));
+        flipH->trigger();
+        CHECK(v->Guides().flipH && settings.value(QStringLiteral("view/guideFlipH")).toBool());
+        flipV->trigger();
+        CHECK(v->Guides().flipV && settings.value(QStringLiteral("view/guideFlipV")).toBool());
+        thirds->trigger();
+        CHECK(v->Guides().mask == guide::GoldenSpiral);
+        spiral->trigger();
+        flipH->trigger();
+        flipV->trigger();
+        CHECK(v->Guides().mask == 0 && !v->Guides().flipH && !v->Guides().flipV);
+
+        whenDialog([](QWidget *w) {
+            if (auto *dialog = qobject_cast<QColorDialog *>(w)) {
+                dialog->setCurrentColor(QColor(255, 0, 0, 255));
+                dialog->accept();
+            } else {
+                w->close();
+            }
+        });
+        colour->trigger();
+        CHECK(v->Guides().color[0] > 0.9f && v->Guides().color[1] < 0.1f);
+        CHECK(settings.value(QStringLiteral("view/guideColor")).value<QColor>().red() == 255);
+        v->SetGuides(saved);
+    }
 }
 
 void testHelpAndSettingsDialogs(const Ctx &c)
