@@ -163,6 +163,14 @@ public:
     // mouse handlers already mutate these while the render thread reads them.
     void SetPose(const view::Pose &pose);
 
+    // How a viewport drag steers the view: Orbit adds yaw / pitch per pixel
+    // (the camera on its tripod); Grab solves the pose that puts the sphere
+    // point under the press back under the cursor -- pulling the picture
+    // around. Orbit default.
+    enum class DragMode { Orbit, Grab };
+    void SetDragMode(DragMode mode) { m_dragMode = mode; }
+    DragMode dragMode() const { return m_dragMode; }
+
     // Split screen: the picture in panes (PaneLayout.h), each with its own
     // view. The window's pose (Pose(), SetPose, a drag) is the
     // *active* pane's -- the one the user steers; `poses` are every pane's
@@ -334,6 +342,12 @@ private:
     // `pose`, then the stabilization. False outside a globe's disc, `out` the
     // direction at its rim.
     bool sphereDir(double fx, double fy, const view::Pose &pose, float aspect, float out[3]) const;
+    // sphereDir without the stabilization: the direction in the pose's own
+    // frame -- the frame a grab drag turns in.
+    bool poseDir(double fx, double fy, const view::Pose &pose, float aspect, float out[3]) const;
+    // The view ray at fractions (fx, fy) of a pane `aspect` wide through
+    // `pose`'s lens -- before roll, pitch, yaw and the stabilization.
+    bool viewRay(double fx, double fy, const view::Pose &pose, float aspect, float out[3]) const;
     // The topmost inset under `pos` (window coordinates), or -1.
     int insetAt(QPointF pos) const;
 
@@ -356,6 +370,13 @@ private:
     float m_pressYaw = 0.0f;
     float m_pressPitch = 0.0f;
     Qt::MouseButton m_dragButton = Qt::NoButton;
+    DragMode m_dragMode = DragMode::Orbit;
+    // A grab drag's press state: the sphere direction under the cursor then,
+    // and the pane it was pressed in (its rect and aspect serve the whole
+    // drag, wherever the cursor goes). m_grabbing = the press had a ray.
+    bool m_grabbing = false;
+    float m_grabDir[3] = {0.0f, 0.0f, 0.0f};
+    int m_grabPane = 0;
 
     // The active pane's view. Its roll and distortion are set only via SetPose
     // (numeric panel / reframe path).

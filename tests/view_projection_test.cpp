@@ -700,6 +700,96 @@ void testFisheye()
     }
 }
 
+// grabSolve: the yaw/pitch that put the pressed direction back under the
+// cursor, roll untouched (it isn't an output), continuous past the pole,
+// false when no pitch can.
+void testGrab()
+{
+    // The pose turn the viewport applies to a view ray: Rz(roll), then
+    // Rx(pitch), then Ry(yaw) -- sphereDir's, in the pose's own frame.
+    const auto turn = [](float yaw, float pitch, float roll, const float v[3], float out[3]) {
+        const float cr = std::cos(roll), sr = std::sin(roll);
+        const float cp = std::cos(pitch), sp = std::sin(pitch);
+        const float cy = std::cos(yaw), sy = std::sin(yaw);
+        const float x1 = v[0] * cr - v[1] * sr, y1 = v[0] * sr + v[1] * cr, z1 = v[2];
+        const float y2 = y1 * cp - z1 * sp, z2 = y1 * sp + z1 * cp;
+        out[0] = x1 * cy + z2 * sy;
+        out[1] = y2;
+        out[2] = -x1 * sy + z2 * cy;
+        const float n = std::sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
+        for (int i = 0; i < 3; ++i)
+            out[i] /= n;
+    };
+    // A view ray at fractions of a pane, through a lens.
+    const auto ray = [](double fx, double fy, float fovY, float d, float panini, float fisheye,
+                        float v[3]) {
+        return view::ndcToRay(float(2.0 * fx - 1.0), float(2.0 * fy - 1.0),
+                              view::halfHeight(fovY, d, panini), 16.0f / 9.0f, d, v, panini,
+                              fisheye);
+    };
+    struct Case {
+        float yaw, pitch, roll, fovY, d, panini, fisheye;
+    };
+    for (const Case &cs :
+         {Case{0.0f, 0.0f, 0.0f, 1.3f, 0.0f, 0.0f, 0.0f}, // level
+          Case{0.4f, 1.0f, 0.0f, 1.3f, 0.0f, 0.0f, 0.0f}, // pitched ~60 deg
+          Case{0.2f, 0.3f, 0.5f, 1.3f, 0.0f, 0.0f, 0.0f}, // rolled
+          Case{0.1f, 2.0f, 0.0f, 1.3f, 0.0f, 0.0f, 0.0f}, // upside down
+          Case{0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f}, // narrow field
+          Case{0.0f, 0.0f, 0.0f, 2.4f, 0.9f, 0.0f, 0.0f}, // wide field
+          Case{0.0f, 0.0f, 0.0f, 1.3f, 0.9f, 0.8f, 0.0f}, // panini
+          Case{0.0f, 0.0f, 0.0f, 2.2f, 0.0f, 0.0f, 1.2f}}) { // fisheye
+        float press[3], cursor[3];
+        CHECK(ray(0.35, 0.42, cs.fovY, cs.d, cs.panini, cs.fisheye, press));
+        CHECK(ray(0.68, 0.61, cs.fovY, cs.d, cs.panini, cs.fisheye, cursor));
+        float d[3];
+        turn(cs.yaw, cs.pitch, cs.roll, press, d);
+        float yaw = cs.yaw, pitch = cs.pitch;
+        CHECK(view::grabSolve(d, cursor, cs.roll, yaw, pitch));
+        float back[3];
+        turn(yaw, pitch, cs.roll, cursor, back);
+        CHECK(near(back[0], d[0], 1e-5) && near(back[1], d[1], 1e-5) && near(back[2], d[2], 1e-5));
+    }
+
+    // Over the top and back: a near-pole press point dragged past the
+    // view's centre pitches the camera over the top; a sweep keeps every
+    // solve near the last pose -- no jump, no NaN -- and back at the press
+    // spot the point is under the cursor again.
+    {
+        float press[3], v[3];
+        CHECK(ray(0.5, 0.49, 1.3f, 0.0f, 0.0f, 0.0f, press));
+        float d[3];
+        turn(0.0f, 1.45f, 0.0f, press, d); // pressed near the pole
+        float yaw = 0.0f, pitch = 1.45f, lastPitch = 1.45f;
+        bool sawTop = false;
+        for (const double fy : {0.6, 0.8, 1.0, 1.2, 1.4, 1.2, 1.0, 0.8, 0.6, 0.49}) {
+            CHECK(ray(0.5, fy, 1.3f, 0.0f, 0.0f, 0.0f, v));
+            if (view::grabSolve(d, v, 0.0f, yaw, pitch)) {
+                CHECK(std::isfinite(yaw) && std::isfinite(pitch));
+                CHECK(std::abs(pitch - lastPitch) < 0.6);
+                lastPitch = pitch;
+                sawTop = sawTop || pitch > kPi / 2.0;
+            }
+        }
+        CHECK(sawTop);
+        float under[3];
+        turn(yaw, pitch, 0.0f, v, under);
+        CHECK(near(under[0], d[0], 1e-5) && near(under[1], d[1], 1e-5) &&
+              near(under[2], d[2], 1e-5));
+    }
+
+    // No solution: the pole can't be brought to a side ray at roll 0; the
+    // pose stands.
+    {
+        const float d[3] = {0.0f, 1.0f, 0.0f};
+        float ray_[3];
+        CHECK(ray(0.9, 0.5, 0.5f, 0.0f, 0.0f, 0.0f, ray_));
+        float yaw = 0.3f, pitch = 0.2f;
+        CHECK(!view::grabSolve(d, ray_, 0.0f, yaw, pitch));
+        CHECK(yaw == 0.3f && pitch == 0.2f);
+    }
+}
+
 } // namespace
 
 int main()
@@ -720,5 +810,6 @@ int main()
     testOutline();
     testNatural();
     testFisheye();
+    testGrab();
     return modeltest::finish("view_projection_test");
 }

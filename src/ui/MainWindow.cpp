@@ -3017,6 +3017,39 @@ void MainWindow::setupViewMenu()
             [this](QAction *a) { setPlayFromProxies(a->data().toBool()); });
     m_editorActions += proxyMenu->menuAction();
 
+    // What a viewport drag does, per user (QSettings viewport/dragGrab):
+    // orbit turns the camera by the pixels dragged; grab keeps the sphere
+    // point under the press under the cursor.
+    QMenu *dragMenu = viewMenu->addMenu(tr("&Viewport drag"));
+    dragMenu->setObjectName(QStringLiteral("viewportDragMenu"));
+    dragMenu->setToolTipsVisible(true);
+    const QString dragTip =
+        tr("Orbit turns the view like a camera on a tripod -- yaw and pitch by the pixels "
+           "dragged. Grab pulls the picture around: the point under the cursor when the drag "
+           "starts stays under it. An input style only -- the picture's keyframes and the "
+           "export don't change.");
+    auto *dragGroup = new QActionGroup(this);
+    const bool grabDrag =
+        appSettings().value(QStringLiteral("viewport/dragGrab"), false).toBool();
+    for (const bool grab : {false, true}) {
+        QAction *a = dragMenu->addAction(grab ? tr("&Grab the picture") : tr("&Orbit the camera"));
+        a->setObjectName(grab ? QStringLiteral("dragGrabAction")
+                              : QStringLiteral("dragOrbitAction"));
+        a->setData(grab);
+        a->setCheckable(true);
+        a->setChecked(grab == grabDrag);
+        a->setToolTip(dragTip);
+        dragGroup->addAction(a);
+    }
+    m_viewport->SetDragMode(grabDrag ? EquirectViewportWindow::DragMode::Grab
+                                     : EquirectViewportWindow::DragMode::Orbit);
+    connect(dragGroup, &QActionGroup::triggered, this, [this](QAction *a) {
+        const bool grab = a->data().toBool();
+        m_viewport->SetDragMode(grab ? EquirectViewportWindow::DragMode::Grab
+                                     : EquirectViewportWindow::DragMode::Orbit);
+        appSettings().setValue(QStringLiteral("viewport/dragGrab"), grab);
+    });
+
     // The app's colours, per user (QSettings ui/theme, read in main()).
     // Also on the start screen, unlike the preview's settings.
     viewMenu->addSeparator();
