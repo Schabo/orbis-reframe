@@ -3029,8 +3029,7 @@ void MainWindow::setupViewMenu()
            "starts stays under it. An input style only -- the picture's keyframes and the "
            "export don't change.");
     auto *dragGroup = new QActionGroup(this);
-    const bool grabDrag =
-        appSettings().value(QStringLiteral("viewport/dragGrab"), false).toBool();
+    const bool grabDrag = appSettings().value(QStringLiteral("viewport/dragGrab"), false).toBool();
     for (const bool grab : {false, true}) {
         QAction *a = dragMenu->addAction(grab ? tr("&Grab the picture") : tr("&Orbit the camera"));
         a->setObjectName(grab ? QStringLiteral("dragGrabAction")

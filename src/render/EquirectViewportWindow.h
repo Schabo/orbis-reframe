@@ -167,7 +167,10 @@ public:
     // (the camera on its tripod); Grab solves the pose that puts the sphere
     // point under the press back under the cursor -- pulling the picture
     // around. Orbit default.
-    enum class DragMode { Orbit, Grab };
+    enum class DragMode {
+        Orbit,
+        Grab
+    };
     void SetDragMode(DragMode mode) { m_dragMode = mode; }
     DragMode dragMode() const { return m_dragMode; }
 
@@ -373,7 +376,8 @@ private:
     DragMode m_dragMode = DragMode::Orbit;
     // A grab drag's press state: the sphere direction under the cursor then,
     // and the pane it was pressed in (its rect and aspect serve the whole
-    // drag, wherever the cursor goes). m_grabbing = the press had a ray.
+    // drag, wherever the cursor goes). m_grabbing = a grab drag whose press
+    // had a ray; a grab press without one orbits.
     bool m_grabbing = false;
     float m_grabDir[3] = {0.0f, 0.0f, 0.0f};
     int m_grabPane = 0;

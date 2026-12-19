@@ -730,15 +730,14 @@ void testGrab()
     struct Case {
         float yaw, pitch, roll, fovY, d, panini, fisheye;
     };
-    for (const Case &cs :
-         {Case{0.0f, 0.0f, 0.0f, 1.3f, 0.0f, 0.0f, 0.0f}, // level
-          Case{0.4f, 1.0f, 0.0f, 1.3f, 0.0f, 0.0f, 0.0f}, // pitched ~60 deg
-          Case{0.2f, 0.3f, 0.5f, 1.3f, 0.0f, 0.0f, 0.0f}, // rolled
-          Case{0.1f, 2.0f, 0.0f, 1.3f, 0.0f, 0.0f, 0.0f}, // upside down
-          Case{0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f}, // narrow field
-          Case{0.0f, 0.0f, 0.0f, 2.4f, 0.9f, 0.0f, 0.0f}, // wide field
-          Case{0.0f, 0.0f, 0.0f, 1.3f, 0.9f, 0.8f, 0.0f}, // panini
-          Case{0.0f, 0.0f, 0.0f, 2.2f, 0.0f, 0.0f, 1.2f}}) { // fisheye
+    for (const Case &cs : {Case{0.0f, 0.0f, 0.0f, 1.3f, 0.0f, 0.0f, 0.0f},    // level
+                           Case{0.4f, 1.0f, 0.0f, 1.3f, 0.0f, 0.0f, 0.0f},    // pitched ~60 deg
+                           Case{0.2f, 0.3f, 0.5f, 1.3f, 0.0f, 0.0f, 0.0f},    // rolled
+                           Case{0.1f, 2.0f, 0.0f, 1.3f, 0.0f, 0.0f, 0.0f},    // upside down
+                           Case{0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f},    // narrow field
+                           Case{0.0f, 0.0f, 0.0f, 2.4f, 0.9f, 0.0f, 0.0f},    // wide field
+                           Case{0.0f, 0.0f, 0.0f, 1.3f, 0.9f, 0.8f, 0.0f},    // panini
+                           Case{0.0f, 0.0f, 0.0f, 2.2f, 0.0f, 0.0f, 1.2f}}) { // fisheye
         float press[3], cursor[3];
         CHECK(ray(0.35, 0.42, cs.fovY, cs.d, cs.panini, cs.fisheye, press));
         CHECK(ray(0.68, 0.61, cs.fovY, cs.d, cs.panini, cs.fisheye, cursor));
@@ -778,14 +777,60 @@ void testGrab()
               near(under[2], d[2], 1e-5));
     }
 
-    // No solution: the pole can't be brought to a side ray at roll 0; the
-    // pose stands.
+    // Out of reach: with the horizon held the pole stays on the picture's
+    // centre line, so a point near it dragged far to the side can't be put
+    // under the cursor. It comes as close as any pose at this roll brings
+    // it -- checked against a search over yaw and pitch -- and the drag
+    // there carries on smoothly instead of stopping.
+    {
+        float press[3], v[3];
+        CHECK(ray(0.5, 0.45, 1.3f, 0.0f, 0.0f, 0.0f, press));
+        float d[3];
+        turn(0.5f, 1.45f, 0.0f, press, d); // pressed near the pole
+        // Near the edge of reach the yaw turns fast (as round the pole
+        // anywhere), so the drag's steps are fine: no step may jump.
+        constexpr int kSteps = 2000;
+        float yaw = 0.5f, pitch = 1.45f, lastYaw = yaw, lastPitch = pitch;
+        for (int i = 1; i <= kSteps; ++i) {
+            const double t = double(i) / kSteps;
+            CHECK(ray(0.5 + 0.45 * t, 0.45 + 0.4 * t, 1.3f, 0.0f, 0.0f, 0.0f, v));
+            CHECK(view::grabSolve(d, v, 0.0f, yaw, pitch));
+            CHECK(std::isfinite(yaw) && std::isfinite(pitch));
+            CHECK(std::abs(yaw - lastYaw) < 0.2f && std::abs(pitch - lastPitch) < 0.2f);
+            lastYaw = yaw;
+            lastPitch = pitch;
+        }
+        float under[3];
+        turn(yaw, pitch, 0.0f, v, under);
+        const float got = under[0] * d[0] + under[1] * d[1] + under[2] * d[2];
+        CHECK(got < 0.9999f); // really out of reach
+        float best = -1.0f;
+        for (int py = -180; py < 180; ++py)
+            for (int pp = -180; pp < 180; ++pp) {
+                float t[3];
+                turn(float(py) * kPi / 180.0f, float(pp) * kPi / 180.0f, 0.0f, v, t);
+                best = std::max(best, t[0] * d[0] + t[1] * d[1] + t[2] * d[2]);
+            }
+        CHECK(got >= best - 1e-4f);
+    }
+
+    // The pole itself: any yaw puts it on the centre line, so the yaw stands.
     {
         const float d[3] = {0.0f, 1.0f, 0.0f};
-        float ray_[3];
-        CHECK(ray(0.9, 0.5, 0.5f, 0.0f, 0.0f, 0.0f, ray_));
+        float side[3];
+        CHECK(ray(0.9, 0.5, 0.5f, 0.0f, 0.0f, 0.0f, side));
         float yaw = 0.3f, pitch = 0.2f;
-        CHECK(!view::grabSolve(d, ray_, 0.0f, yaw, pitch));
+        CHECK(view::grabSolve(d, side, 0.0f, yaw, pitch));
+        CHECK(yaw == 0.3f && std::isfinite(pitch));
+    }
+
+    // A degenerate direction: no answer, the pose stands.
+    {
+        const float d[3] = {0.0f, 0.0f, 0.0f};
+        float v[3];
+        CHECK(ray(0.5, 0.5, 1.3f, 0.0f, 0.0f, 0.0f, v));
+        float yaw = 0.3f, pitch = 0.2f;
+        CHECK(!view::grabSolve(d, v, 0.0f, yaw, pitch));
         CHECK(yaw == 0.3f && pitch == 0.2f);
     }
 }

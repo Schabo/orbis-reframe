@@ -573,19 +573,20 @@ void EquirectViewportWindow::mousePressEvent(QMouseEvent *event)
     m_lastMousePos = event->pos();
     m_pressYaw = m_pose.yaw;
     m_pressPitch = m_pose.pitch;
-    // A grab drag's press state: the pane pressed in serves its rect and
-    // aspect for the whole drag, and the direction under the cursor then is
-    // the point the pose is solved to keep under it.
+    // A grab drag's press state: the pane pressed in (the active one for a
+    // press beside the picture -- its ray carries on past the edge) serves
+    // its rect and aspect for the whole drag, and the direction under the
+    // cursor then is the point the pose is solved to keep under it. A press
+    // with no ray (outside a fisheye's or a globe's disc) orbits instead.
     m_grabbing = false;
     if (m_dragMode == DragMode::Grab) {
         const int i = paneAt(event->position());
-        const QRectF rect = i >= 0 ? paneRect(i) : QRectF();
-        m_grabPane = i;
+        m_grabPane = i >= 0 ? i : EffectiveActivePane();
+        const QRectF rect = paneRect(m_grabPane);
         if (rect.width() > 0 && rect.height() > 0)
-            m_grabbing =
-                poseDir((event->position().x() - rect.x()) / rect.width(),
-                        (event->position().y() - rect.y()) / rect.height(), m_pose,
-                        float(rect.width() / rect.height()), m_grabDir);
+            m_grabbing = poseDir((event->position().x() - rect.x()) / rect.width(),
+                                 (event->position().y() - rect.y()) / rect.height(), m_pose,
+                                 float(rect.width() / rect.height()), m_grabDir);
     }
     emit draggingChanged(true);
 }
@@ -630,9 +631,7 @@ void EquirectViewportWindow::mouseMoveEvent(QMouseEvent *event)
     const QPoint delta = event->pos() - m_lastMousePos;
     m_lastMousePos = event->pos();
 
-    if (m_dragMode == DragMode::Grab) {
-        if (!m_grabbing)
-            return; // the press wasn't on the picture
+    if (m_grabbing) {
         // The pressed pane's rect for the cursor's ray -- outside 0..1 of it
         // is still a direction the view can be turned to.
         const QRectF rect = paneRect(m_grabPane);
@@ -643,7 +642,7 @@ void EquirectViewportWindow::mouseMoveEvent(QMouseEvent *event)
                      float(rect.width() / rect.height()), ray))
             return; // off the picture (e.g. a fisheye's corners)
         // Solved from the press direction every move, so nothing drifts;
-        // roll is untouched. No solution at this roll: the pose stays.
+        // roll is untouched.
         float yaw = m_pose.yaw, pitch = m_pose.pitch;
         if (view::grabSolve(m_grabDir, ray, m_pose.roll, yaw, pitch)) {
             m_pose.yaw = yaw;
