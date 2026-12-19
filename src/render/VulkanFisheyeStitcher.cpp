@@ -229,6 +229,34 @@ void packParams(const orbiscore::StitchGpuParams &p, int eqW, int eqH, ShaderPar
     sp.blur0[1] = sp.blur0[2] = sp.blur0[3] = 0.0f;
 }
 
+// memcpy split over worker threads. The first read of a host buffer the
+// GPU just wrote is slower than a plain heap copy (a Radeon 8060S / RADV
+// reads a 118 MB equirect at ~11 GB/s where heap memory runs ~26), and it
+// is memory-bound, not CPU-bound: on that card the time stops improving
+// at 4 lanes (~2 ms saved), so the copy runs on at most that many --
+// kinder to the decode and background jobs next to it -- and buffers
+// under 16 MB keep memcpy, where thread setup would cost the gain.
+void copyParallel(void* dst, const void* src, size_t bytes)
+{
+    const unsigned hw = std::min(4u, std::max(1u, std::thread::hardware_concurrency()));
+    if (bytes < size_t(16) << 20 || hw < 2) {
+        std::memcpy(dst, src, bytes);
+        return;
+    }
+    const size_t chunk = (bytes + hw - 1) / hw;
+    std::vector<std::thread> pool;
+    for (unsigned t = 0; t < hw; ++t) {
+        const size_t off = static_cast<size_t>(t) * chunk;
+        if (off >= bytes)
+            break;
+        const size_t n = std::min(chunk, bytes - off);
+        pool.emplace_back([=] { std::memcpy(static_cast<uint8_t*>(dst) + off,
+                                            static_cast<const uint8_t*>(src) + off, n); });
+    }
+    for (auto& th : pool)
+        th.join();
+}
+
 // Interleave an RGB24 buffer into RGBA8 (opaque alpha), parallel over rows.
 void expandRgbToRgba(const uint8_t *src, uint8_t *dst, int w, int h)
 {
@@ -561,7 +589,7 @@ bool VulkanFisheyeStitcher::stitchRgbImpl(const uint8_t *rgb0, const uint8_t *rg
     if (doStitch) {
         const size_t outBytes = static_cast<size_t>(eqW) * eqH * 4;
         outRgba->resize(outBytes);
-        std::memcpy(outRgba->data(), d->outMap, outBytes);
+        copyParallel(outRgba->data(), d->outMap, outBytes);
     }
     return true;
 }
@@ -663,7 +691,7 @@ bool VulkanFisheyeStitcher::stitchVk(const VulkanLensInput &f0, const VulkanLens
 
     const size_t outBytes = static_cast<size_t>(eqW) * eqH * 4;
     outRgba.resize(outBytes);
-    std::memcpy(outRgba.data(), d->outMap, outBytes);
+    copyParallel(outRgba.data(), d->outMap, outBytes);
     d->timing.fenceWaitMs = msBetween(tSubmit, tDone);
     d->timing.copyMs = msBetween(tDone, std::chrono::steady_clock::now());
     return true;
@@ -916,7 +944,7 @@ bool VulkanFisheyeStitcher::stitchAndReframeImpl(
 
     const size_t nbytes = static_cast<size_t>(outW) * outH * 3 / 2;
     outNv12.resize(nbytes);
-    std::memcpy(outNv12.data(), d->flatMap, nbytes);
+    copyParallel(outNv12.data(), d->flatMap, nbytes);
     d->timing.fenceWaitMs = msBetween(tSubmit, tDone);
     d->timing.copyMs = msBetween(tDone, std::chrono::steady_clock::now());
     return true;
@@ -1167,7 +1195,7 @@ bool VulkanFisheyeStitcher::renderViewsImpl(const VulkanLensInput &f0, const Vul
     d->tsRead(false);
 
     out.resize(static_cast<size_t>(outBytes));
-    std::memcpy(out.data(), d->flatMap, static_cast<size_t>(outBytes));
+    copyParallel(out.data(), d->flatMap, static_cast<size_t>(outBytes));
     d->timing.fenceWaitMs = msBetween(tSubmit, tDone);
     d->timing.copyMs = msBetween(tDone, std::chrono::steady_clock::now());
     return true;
