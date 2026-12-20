@@ -3049,11 +3049,13 @@ void MainWindow::setupViewMenu()
     const auto readGuides = [this] {
         QSettings s = appSettings();
         EquirectViewportWindow::GuideStyle g;
+        const EquirectViewportWindow::GuideStyle defaults;
+        const QColor defaultColor = QColor::fromRgbF(defaults.color[0], defaults.color[1],
+                                                     defaults.color[2], defaults.color[3]);
         g.mask = s.value(QStringLiteral("view/guides"), 0).toUInt();
         g.flipH = s.value(QStringLiteral("view/guideFlipH"), false).toBool();
         g.flipV = s.value(QStringLiteral("view/guideFlipV"), false).toBool();
-        QColor c =
-            s.value(QStringLiteral("view/guideColor"), QColor(250, 250, 255, 180)).value<QColor>();
+        const QColor c = s.value(QStringLiteral("view/guideColor"), defaultColor).value<QColor>();
         g.color[0] = c.redF();
         g.color[1] = c.greenF();
         g.color[2] = c.blueF();
@@ -3077,12 +3079,14 @@ void MainWindow::setupViewMenu()
         const char *label;
     };
     static const GuideToggle kGuideToggles[] = {
-        {"guideThirdsAction", guide::Thirds, "Rule of thirds"},
-        {"guideHarmoniousTrianglesAction", guide::HarmoniousTriangles, "Harmonious triangles"},
-        {"guideGoldenSectionsAction", guide::GoldenSections, "Golden sections"},
-        {"guideGoldenSpiralAction", guide::GoldenSpiral, "Golden spiral"},
-        {"guideGoldenSpiralSectionsAction", guide::GoldenSpiralSections, "Golden spiral sections"},
-        {"guideGoldenTrianglesAction", guide::GoldenTriangles, "Golden triangles"},
+        {"guideThirdsAction", guide::Thirds, QT_TR_NOOP("Rule of thirds")},
+        {"guideHarmoniousTrianglesAction", guide::HarmoniousTriangles,
+         QT_TR_NOOP("Harmonious triangles")},
+        {"guideGoldenSectionsAction", guide::GoldenSections, QT_TR_NOOP("Golden sections")},
+        {"guideGoldenSpiralAction", guide::GoldenSpiral, QT_TR_NOOP("Golden spiral")},
+        {"guideGoldenSpiralSectionsAction", guide::GoldenSpiralSections,
+         QT_TR_NOOP("Golden spiral sections")},
+        {"guideGoldenTrianglesAction", guide::GoldenTriangles, QT_TR_NOOP("Golden triangles")},
     };
     for (const GuideToggle &t : kGuideToggles) {
         QAction *a = guideMenu->addAction(tr(t.label));

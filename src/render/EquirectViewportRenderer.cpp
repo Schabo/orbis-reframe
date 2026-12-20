@@ -766,7 +766,8 @@ void EquirectViewportRenderer::createInsetResources()
     if (m_markerPipeline == VK_NULL_HANDLE)
         std::fprintf(stderr, "[viewport] marker pipeline failed; the tracking box won't show\n");
 
-    // The region outlines: set 0 is the frame's points (regionPoints).
+    // The region outlines and composition guides: set 0 is the frame's
+    // points (regionPoints).
     VkDescriptorSetLayoutBinding rb{0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1,
                                     VK_SHADER_STAGE_FRAGMENT_BIT, nullptr};
     VkDescriptorSetLayoutCreateInfo rsli{};
@@ -811,7 +812,8 @@ void EquirectViewportRenderer::createInsetResources()
         m_regionPipeline =
             makePipeline(render::shaders::regionFrag(), m_regionPipelineLayout, /*blend=*/true);
     if (m_regionPipeline == VK_NULL_HANDLE)
-        std::fprintf(stderr, "[viewport] region pipeline failed; the blur regions won't show\n");
+        std::fprintf(stderr,
+                     "[viewport] region pipeline failed; the blur regions and guides won't show\n");
 }
 
 void EquirectViewportRenderer::destroyRegionSlot(RegionSlot &slot)
@@ -863,8 +865,8 @@ bool EquirectViewportRenderer::regionPoints(uint32_t index, const std::vector<fl
         if (!ok) {
             destroyRegionSlot(slot);
             if (!m_regionMemSaid)
-                std::fprintf(stderr, "[viewport] no memory for the blur region outlines; they "
-                                     "won't show\n");
+                std::fprintf(stderr, "[viewport] no memory for the blur region outlines and "
+                                     "guides; they won't show\n");
             m_regionMemSaid = true;
             return false;
         }

@@ -1,9 +1,20 @@
 #pragma once
 
 // Composition guides drawn over the reframed picture (the viewport's alone,
-// never the export): the line segments of each guide in the picture rect's
-// pixels, with (0, 0) at its top left. The set and its shapes are digiKam's
-// Composition Guide, the ones photographers know.
+// never the export): the polylines of each guide in the picture rect's
+// pixels, with (0, 0) at its top left. The set and the geometry of the
+// golden-mean guides and the harmonious triangles are ported from digiKam's
+// ratio-crop guides, core/dplugins/editor/transform/ratiocrop/
+// imageselectionwidget.cpp (updatePixmap(), drawGoldenMean(),
+// drawHarmoniousTriangles()):
+//
+//   Copyright (C) 2007      Jaromir Malenko <malenko at email.cz>
+//   Copyright (C) 2008      Roberto Castagnola <roberto dot castagnola at gmail dot com>
+//   Copyright (C) 2004-2019 Gilles Caulier <caulier dot gilles at gmail dot com>
+//
+// That file is licensed under the GNU General Public License, version 2 or
+// (at your option) any later version. This project is GPL-3.0-or-later; see
+// THIRD_PARTY.md.
 //
 // Header-only and free of Qt / FFmpeg / Vulkan, like PaneLayout.h.
 
@@ -27,31 +38,37 @@ enum Type : uint32_t {
 inline constexpr float kPhi = 1.61803398875f;
 inline constexpr float kInvPhi = 1.0f / kPhi;
 
+struct Point {
+    float x, y;
+};
+
+using Polyline = std::vector<Point>;
+
+namespace detail {
+
 struct Segment {
     float x0, y0, x1, y1;
 };
 
-namespace detail {
-
-inline void line(std::vector<Segment> &out, float x0, float y0, float x1, float y1)
+inline void line(std::vector<Polyline> &out, float x0, float y0, float x1, float y1)
 {
-    out.push_back({x0, y0, x1, y1});
+    out.push_back({{x0, y0}, {x1, y1}});
 }
 
 // One quarter of an ellipse in Qt's arc angles (0 at 3 o'clock, positive
-// counter-clockwise on screen), as short segments.
-inline void arc(std::vector<Segment> &out, float cx, float cy, float rx, float ry, float startDeg)
+// counter-clockwise on screen), as one open polyline.
+inline void arc(std::vector<Polyline> &out, float cx, float cy, float rx, float ry, float startDeg)
 {
     constexpr int kSteps = 24;
     constexpr float kPi = 3.14159265358979323846f;
     const float a0 = startDeg * (kPi / 180.0f);
-    auto at = [&](float a) { return std::pair{cx + rx * std::cos(a), cy - ry * std::sin(a)}; };
-    auto p = at(a0);
-    for (int i = 1; i <= kSteps; ++i) {
-        const auto q = at(a0 + float(i) / float(kSteps) * (kPi / 2.0f));
-        line(out, p.first, p.second, q.first, q.second);
-        p = q;
+    Polyline pts;
+    pts.reserve(kSteps + 1);
+    for (int i = 0; i <= kSteps; ++i) {
+        const float a = a0 + float(i) / float(kSteps) * (kPi / 2.0f);
+        pts.push_back({cx + rx * std::cos(a), cy - ry * std::sin(a)});
     }
+    out.push_back(std::move(pts));
 }
 
 // Liang-Barsky: the part of the segment inside [0, w] x [0, h].
@@ -83,22 +100,28 @@ inline bool clip(Segment &s, float w, float h)
 
 } // namespace detail
 
-// The segments of the guides in `mask` for a w x h rect. flipH / flipV mirror
-// the guides about the rect's centre (the asymmetric ones; the others are
-// symmetric anyway), as digiKam's flips do.
-inline std::vector<Segment> segments(uint32_t mask, bool flipH, bool flipV, float w, float h)
+// The polylines of the guides in `mask` for a w x h rect. flipH / flipV
+// mirror the guides about the rect's centre (the asymmetric ones; the others
+// are symmetric anyway), as digiKam's flips do. On a portrait frame they are
+// laid out on the transposed rect and swapped back, so the golden-mean
+// guides follow the long side.
+inline std::vector<Polyline> polylines(uint32_t mask, bool flipH, bool flipV, float w, float h)
 {
-    std::vector<Segment> out;
+    std::vector<Polyline> out;
     if (mask == 0 || !(w > 0.0f && h > 0.0f))
         return out;
 
     // DigiKam's guides are laid out around the rect's centre; so are these,
-    // then mirrored, moved into the rect's pixels and clipped to it.
-    const float hw = w * 0.5f, hh = h * 0.5f;
+    // in a landscape working rect, then mirrored, moved into the frame's
+    // pixels (transposing a portrait frame's back) and clipped to it.
+    const bool portrait = h > w;
+    const float gw = portrait ? h : w;
+    const float gh = portrait ? w : h;
+    const float hw = gw * 0.5f, hh = gh * 0.5f;
 
     if (mask & Thirds) {
-        const float x1 = -hw + w / 3.0f, x2 = hw - w / 3.0f;
-        const float y1 = -hh + h / 3.0f, y2 = hh - h / 3.0f;
+        const float x1 = -hw + gw / 3.0f, x2 = hw - gw / 3.0f;
+        const float y1 = -hh + gh / 3.0f, y2 = hh - gh / 3.0f;
         detail::line(out, x1, -hh, x1, hh);
         detail::line(out, x2, -hh, x2, hh);
         detail::line(out, -hw, y1, hw, y1);
@@ -109,17 +132,17 @@ inline std::vector<Segment> segments(uint32_t mask, bool flipH, bool flipV, floa
         // The diagonal and the perpendiculars from the other two corners to
         // it; a perpendicular leaves the top (or the right) edge h^2/w from
         // the corner.
-        const float dst = h * h / w;
+        const float dst = gh * gh / gw;
         detail::line(out, -hw, -hh, hw, hh);
         detail::line(out, -hw + dst, -hh, -hw, hh);
         // In a square frame the two perpendiculars are the same anti-diagonal.
-        if (std::abs(dst - w) > 1e-4f)
+        if (std::abs(dst - gw) > 1e-4f)
             detail::line(out, hw, -hh, hw - dst, hh);
     }
 
     if (mask & GoldenSections) {
-        const float v1 = -hw + w * (1.0f - kInvPhi), v2 = -hw + w * kInvPhi;
-        const float h1 = -hh + h * (1.0f - kInvPhi), h2 = -hh + h * kInvPhi;
+        const float v1 = -hw + gw * (1.0f - kInvPhi), v2 = -hw + gw * kInvPhi;
+        const float h1 = -hh + gh * (1.0f - kInvPhi), h2 = -hh + gh * kInvPhi;
         detail::line(out, v1, -hh, v1, hh);
         detail::line(out, v2, -hh, v2, hh);
         detail::line(out, -hw, h1, hw, h1);
@@ -127,10 +150,10 @@ inline std::vector<Segment> segments(uint32_t mask, bool flipH, bool flipV, floa
     }
 
     // The golden mean's nested rects, as digiKam lays them out.
-    const float wg = w * kInvPhi, hg = h * kInvPhi;
-    const float r1x = -hw, r1y = -hh, r1w = wg, r1h = h;
-    const float r2x = wg - hw, r2y = hh - hg, r2w = w - wg, r2h = hg;
-    const float r3x = hw - r2w * kInvPhi, r3y = -hh, r3w = r2w * kInvPhi, r3h = h - r2h;
+    const float wg = gw * kInvPhi, hg = gh * kInvPhi;
+    const float r1x = -hw, r1y = -hh, r1w = wg, r1h = gh;
+    const float r2x = wg - hw, r2y = hh - hg, r2w = gw - wg, r2h = hg;
+    const float r3x = hw - r2w * kInvPhi, r3y = -hh, r3w = r2w * kInvPhi, r3h = gh - r2h;
     const float r4x = r2x, r4y = r1y, r4w = r3x - r2x, r4h = r3h * kInvPhi;
     const float r4b = r4y + r4h;
     const float r5x = r4x, r5y = r4b, r5w = r4w * kInvPhi, r5h = r3h - r4h;
@@ -166,27 +189,40 @@ inline std::vector<Segment> segments(uint32_t mask, bool flipH, bool flipV, floa
         detail::arc(out, r7x, r7y + r7h, r7w, r7h, 0.0f);
     }
 
-    // Mirror about the centre, then move into the rect's pixels.
-    for (Segment &s : out) {
-        float p[4] = {s.x0, s.y0, s.x1, s.y1};
-        if (flipH) {
-            p[0] = -p[0];
-            p[2] = -p[2];
+    // Mirror, move into the frame's pixels (transposing a portrait frame's
+    // back before the mirror), then clip each segment to the rect; a piece
+    // that leaves the rect and comes back starts its own polyline.
+    std::vector<Polyline> kept;
+    for (Polyline &line : out) {
+        for (Point &p : line) {
+            float x = p.x + hw, y = p.y + hh;
+            if (portrait)
+                std::swap(x, y);
+            if (flipH)
+                x = w - x;
+            if (flipV)
+                y = h - y;
+            p = {x, y};
         }
-        if (flipV) {
-            p[1] = -p[1];
-            p[3] = -p[3];
+        Polyline cur;
+        const auto flush = [&] {
+            if (cur.size() >= 2)
+                kept.push_back(std::move(cur));
+            cur.clear();
+        };
+        for (size_t i = 0; i + 1 < line.size(); ++i) {
+            detail::Segment s{line[i].x, line[i].y, line[i + 1].x, line[i + 1].y};
+            if (!detail::clip(s, w, h)) {
+                flush();
+                continue;
+            }
+            const Point a{s.x0, s.y0}, b{s.x1, s.y1};
+            if (cur.empty() || cur.back().x != a.x || cur.back().y != a.y)
+                cur.push_back(a);
+            cur.push_back(b);
         }
-        s = {p[0] + hw, p[1] + hh, p[2] + hw, p[3] + hh};
+        flush();
     }
-
-    // Clip to the rect: a portrait frame's harmonious-triangle perpendiculars
-    // reach past the horizontal edges.
-    std::vector<Segment> kept;
-    kept.reserve(out.size());
-    for (Segment s : out)
-        if (detail::clip(s, w, h))
-            kept.push_back(s);
     return kept;
 }
 

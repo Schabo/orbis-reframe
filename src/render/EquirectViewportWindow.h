@@ -262,7 +262,7 @@ public:
         uint32_t mask = 0;
         bool flipH = false;
         bool flipV = false;
-        float color[4] = {1.0f, 1.0f, 1.0f, 0.7f}; // rgb, a
+        float color[4] = {250.0f / 255.0f, 250.0f / 255.0f, 255.0f / 255.0f, 180.0f / 255.0f};
     };
     void SetGuides(const GuideStyle &style);
     GuideStyle Guides() const;
