@@ -5,11 +5,13 @@
 // frame; and with read and decode errors made on purpose
 // (support/FfmpegFaults.h). Also what the Vulkan decoder hands a frame's
 // consumer and writes back into the frame after it, and that FisheyeDemux
-// on a VA-API device gives the software decoder's pictures. Exit code is the
-// failure count.
+// on a VA-API device gives the software decoder's pictures, and the NAL
+// units' trailing zeros dropped before decoding. Exit code is the failure
+// count.
 
 #include "GpuChoice.h" // core::gpuChoice
 #include <orbis-core/media/FisheyeDemux.h>
+#include <orbis-core/media/LensDemuxer.h>
 #include <orbis-core/media/StillPicture.h>
 #include <orbis-core/media/StreamCompare.h>
 #include <orbis-core/media/VulkanVideoDecoder.h>
@@ -17,6 +19,7 @@
 #include "support/TestMedia.h"
 
 extern "C" {
+#include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/error.h>
 #include <libavutil/buffer.h>
@@ -26,6 +29,7 @@ extern "C" {
 #include <libavutil/mem.h>
 }
 
+#include <algorithm>
 #include <cerrno>
 #include <cmath>
 #include <cstdint>
@@ -1118,6 +1122,85 @@ void testVaapi(const std::string &dir)
     av_buffer_unref(&dev);
 }
 
+// StripNalTrailingZeros on hand-made packets, NalLengthSize on hand-made
+// parameter sets.
+void testNalTrailingZeros()
+{
+    using Bytes = std::vector<uint8_t>;
+    const auto packet = [](const Bytes &b) {
+        AVPacket *p = av_packet_alloc();
+        if (p && av_new_packet(p, static_cast<int>(b.size())) == 0)
+            std::copy(b.begin(), b.end(), p->data);
+        return p;
+    };
+    const auto bytes = [](const AVPacket *p) { return Bytes(p->data, p->data + p->size); };
+    const auto paddingZero = [](const AVPacket *p) {
+        for (int i = 0; i < AV_INPUT_BUFFER_PADDING_SIZE; ++i)
+            if (p->data[p->size + i])
+                return false;
+        return true;
+    };
+
+    // Two units, the first with trailing zeros: shortened and the second moved up.
+    AVPacket *p = packet({0, 0, 0, 6, 0x65, 0xaa, 0x01, 0x80, 0, 0, 0, 0, 0, 3, 0x06, 0x05, 0x80});
+    CHECK(p && orbiscore::StripNalTrailingZeros(p, 4));
+    CHECK(bytes(p) == Bytes({0, 0, 0, 4, 0x65, 0xaa, 0x01, 0x80, 0, 0, 0, 3, 0x06, 0x05, 0x80}));
+    CHECK(paddingZero(p));
+    av_packet_free(&p);
+
+    // One unit, as cameras write them, with a 2-byte length field: only shortened.
+    p = packet({0, 5, 0x41, 0x9a, 0x80, 0, 0});
+    CHECK(p && orbiscore::StripNalTrailingZeros(p, 2));
+    CHECK(bytes(p) == Bytes({0, 3, 0x41, 0x9a, 0x80}));
+    CHECK(paddingZero(p));
+    av_packet_free(&p);
+
+    // Nothing to drop, a zero inside a unit, and an emulation prevention byte
+    // at the end: unchanged.
+    const Bytes clean = {0, 0, 0, 5, 0x65, 0x00, 0x00, 0x03, 0x80, 0, 0, 0, 4, 0x41, 0, 0, 3};
+    p = packet(clean);
+    CHECK(p && orbiscore::StripNalTrailingZeros(p, 4) && bytes(p) == clean);
+    av_packet_free(&p);
+
+    // Length fields that don't add up to the packet: left as it is.
+    const Bytes tooLong = {0, 0, 0, 9, 0x65, 0x80, 0, 0};
+    p = packet(tooLong);
+    CHECK(p && !orbiscore::StripNalTrailingZeros(p, 4) && bytes(p) == tooLong);
+    av_packet_free(&p);
+    const Bytes cutField = {0, 0, 0, 2, 0x65, 0, 0, 0};
+    p = packet(cutField);
+    CHECK(p && !orbiscore::StripNalTrailingZeros(p, 4) && bytes(p) == cutField);
+    av_packet_free(&p);
+
+    // NalLengthSize: avcC and hvcC give their length size, start codes 0.
+    AVCodecParameters *par = avcodec_parameters_alloc();
+    const auto withExtradata = [par](AVCodecID codec, const Bytes &b) {
+        av_freep(&par->extradata);
+        par->codec_id = codec;
+        par->extradata =
+            static_cast<uint8_t *>(av_mallocz(b.size() + AV_INPUT_BUFFER_PADDING_SIZE));
+        std::copy(b.begin(), b.end(), par->extradata);
+        par->extradata_size = static_cast<int>(b.size());
+        return orbiscore::NalLengthSize(par);
+    };
+    CHECK(par);
+    CHECK(withExtradata(AV_CODEC_ID_H264, {1, 0x64, 0, 0x1f, 0xff, 0xe1, 0}) == 4);
+    CHECK(withExtradata(AV_CODEC_ID_H264, {1, 0x64, 0, 0x1f, 0xfd, 0xe1, 0}) == 2);
+    CHECK(withExtradata(AV_CODEC_ID_H264, {0, 0, 0, 1, 0x67, 0x64, 0}) == 0);
+    Bytes hvcc(23, 0);
+    hvcc[0] = 1;
+    hvcc[21] = 0x0f;
+    CHECK(withExtradata(AV_CODEC_ID_HEVC, hvcc) == 4);
+    Bytes startCode(23, 0); // parameter sets behind start codes: 00 00 00 01 40 01 ...
+    startCode[3] = 1;
+    startCode[4] = 0x40;
+    startCode[5] = 0x01;
+    CHECK(withExtradata(AV_CODEC_ID_HEVC, startCode) == 0);
+    CHECK(withExtradata(AV_CODEC_ID_AV1, {0x81, 0, 0x0c, 0}) == 0);
+    avcodec_parameters_free(&par);
+    CHECK(orbiscore::NalLengthSize(nullptr) == 0);
+}
+
 int main()
 {
     const auto dir = std::filesystem::temp_directory_path() / "orbis_lens_demuxer_test";
@@ -1143,6 +1226,7 @@ int main()
     testPhotoSeries(dir.string());
     testPartCodedUnlike(a, b, dir.string());
     testFrameState();
+    testNalTrailingZeros();
     testVaapi(dir.string());
     if (!g_failures)
         std::filesystem::remove_all(dir);

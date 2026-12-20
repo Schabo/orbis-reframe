@@ -29,6 +29,7 @@
 #include "../core/Log.h"
 #include "../core/Version.h"
 #include "../export/ReframeFlatten.h"
+#include "../core/VulkanHwDevice.h" // core::SharedVulkanDeviceScope
 
 extern "C" {
 #include <libavutil/log.h>
@@ -209,6 +210,8 @@ int clipReportCommand(int argc, char *argv[], int at)
 
 int main(int argc, char *argv[])
 {
+    // First, so that the GPU device goes as main ends (VulkanHwDevice.h).
+    core::SharedVulkanDeviceScope gpuDevice;
 #ifdef _WIN32
     attachParentConsole();
 #endif

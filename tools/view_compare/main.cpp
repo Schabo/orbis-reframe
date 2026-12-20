@@ -23,6 +23,7 @@
 //   DIR/<pose>_fused.p010.
 
 #include <NativeStitchSource.h>
+#include <VulkanHwDevice.h> // core::SharedVulkanDeviceScope
 #include <orbis-core/Environment.h>
 
 #include <algorithm>
@@ -158,6 +159,8 @@ const char kUsage[] =
 
 int main(int argc, char **argv)
 {
+    // First, so that the GPU device goes as main ends (VulkanHwDevice.h).
+    core::SharedVulkanDeviceScope gpuDevice;
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
             std::fputs(kUsage, stdout);

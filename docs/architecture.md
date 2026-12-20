@@ -92,6 +92,14 @@ discussion in an issue first, not a pull request.
 `tools/` holds command-line tools that link the same libraries, for checking
 a change on real clips without the GUI ([`tools/README.md`](../tools/README.md)).
 
+The process has one Vulkan device for decoding, stitching and the Vulkan
+encoders (`core::sharedVulkanDevice`). Every program that can reach it (the
+app, a tool, a test that opens a stitch source or exports) declares a
+`core::SharedVulkanDeviceScope` first thing in `main()`, so the device is
+destroyed as `main` ends. Destroying it later, inside `exit()`, can hang or
+crash in NVIDIA's driver while it still compiles a shader in the background.
+A device made without the scope says so in the log.
+
 ## The picture's path
 
 1. **Demux and decode** (`orbis-core/media/FisheyeDemux`, `orbis-core/media/VulkanVideoDecoder`): the

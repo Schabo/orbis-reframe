@@ -9,13 +9,19 @@
 # doesn't need a new review); also on a row nothing bundled needs any more.
 # A new or updated package is read by hand -- the copyright file, and the
 # source where it is unclear which files the shipped library is built from
-# -- before it is added. THIRD_PARTY.md's AppImage table is made from this
+# -- before it is added, and its notices fetched
+# (scripts/upstream_notices.py --update appimage <package>; the build fails
+# while they are of another version). THIRD_PARTY.md's AppImage table is made from this
 # file (scripts/third_party_tables.sh --update).
 #
 # Columns:
 #   package   Debian source package, or the project for our own builds
 #   version   the version reviewed (Debian source version)
-#   ships     binary packages / components whose files are bundled
+#   ships     binary packages / components whose files are bundled; for a
+#             header-only library built into a bundled one, "(built into
+#             <binary package>, ...)": nothing of its own is bundled, the
+#             row is needed while that binary package is, and its version
+#             is the one Debian 13 builds that package against
 #   licence   SPDX expression for the parts we ship (not the whole source
 #             package: tools, tests and docs are left out); LicenseRef-* for
 #             licences SPDX has no id for, named as in the copyright file
@@ -23,13 +29,27 @@
 #             notices only), `snapshot` (linked by exact version on
 #             snapshot.debian.org), `hosted` (on our release, because Debian
 #             doesn't have it or the licence doesn't allow a third-party server)
+#   notices   the component's own licence and notice files, by their path in
+#             its source package (scripts/upstream_notices.py: `ARCHIVE!PATH`
+#             inside an archive there, wildcards allowed), or `-`
 #   why       why it can be shipped inside a GPL-3.0-or-later program
 #
-# Every row's licence texts are copied into the AppImage, into
-# usr/share/doc/orbis-reframe/licenses/<package>/ (for Debian's packages,
-# their copyright file), which carries the notices and the acknowledgements
-# the permissive licences ask for. The `snapshot` and `hosted` rows make up
-# the list in the release's orbis-reframe-<version>-appimage-sources.tar.
+# What is shipped (the policy): every bundled component's licence and notice
+# files as its upstream publishes them, including the files it says must go
+# with it (ONNX Runtime's ThirdPartyNotices.txt, glslang's LICENSE.txt inside
+# ncnn) -- the `notices` column, kept in packaging/appimage/notices/<package>/
+# by scripts/upstream_notices.py --update and checked by its --check -- and,
+# for Debian's packages, Debian's copyright file beside them. A header-only
+# library built into a bundled one is a component too (its own row). The
+# notices inside individual source files aren't mined beyond that, except
+# for our own FFmpeg build, whose upstream LICENSE.md points at files under
+# other licences: scripts/build_ffmpeg.sh collects those files' notices
+# (licenses/ffmpeg/NOTICES.txt).
+#
+# All of it goes into usr/share/doc/orbis-reframe/licenses/<package>/ in the
+# AppImage (the upstream files in its upstream/ folder). The `snapshot` and
+# `hosted` rows, a built-in row's with them, make up the list in the
+# release's orbis-reframe-<version>-appimage-sources.tar.
 #
 # Where a package offers a choice of licences, the one named first in `why`
 # is the one we distribute under. LGPL-2.1-or-later and GPL-2.0-or-later
@@ -39,43 +59,47 @@
 # Nothing here is GPL-2.0-only, which is what matters next to the Apache-2.0
 # parts (OpenCV, ONNX Runtime, ONNX, abseil, oneTBB): Apache-2.0 is
 # compatible with GPL-3 but not GPL-2.
-package	version	ships	licence	offer	why
-abseil	20240722.0-4	libabsl20240722	Apache-2.0	no	Permissive; Apache-2.0 is GPL-3 compatible.
-brotli	1.1.0-2+deb13u1	libbrotli1	MIT	no	Permissive.
-bzip2	1.0.8-6	libbz2-1.0	bzip2-1.0.6	no	Permissive (BSD-style). Debian's GPL-2 packaging patches change the bzip2 program, not the library.
-cpuinfo	0.0~git20250327.39ea79a-1	libcpuinfo0	BSD-2-Clause	no	Permissive.
-dbus	1.16.6-0+deb13u1	libdbus-1-3	GPL-2.0-or-later OR AFL-2.1	snapshot	GPL-2.0-or-later, as GPL-3.0-or-later (AFL-2.1 is not GPL-compatible, so not that option). Copyleft, so the source is owed.
-double-conversion	3.3.1-1	libdouble-conversion3	BSD-3-Clause	no	Permissive.
-gcc-14	14.2.0-19	libatomic1, libgfortran5, libgomp1	GPL-3.0-or-later WITH GCC-exception-3.1	snapshot	The runtime library exception allows linking from any program; the libraries themselves are GPL-3.0-or-later, so their source is owed.
-glib2.0	2.84.4-3~deb13u5	libglib2.0-0t64	LGPL-2.1-or-later	snapshot	LGPL-2.1-or-later, as LGPL-3.0-or-later (xdgmime: its LGPL option; gnulib parts LGPL-2.0-or-later; small permissive parts).
-graphite2	1.3.14-2+deb13u1	libgraphite2-3	LGPL-2.1-or-later OR MPL-1.1 OR GPL-2.0-or-later	snapshot	LGPL-2.1-or-later, as LGPL-3.0-or-later.
-icu	76.1-4	libicu76	Unicode-3.0	no	Permissive (ICU licence, with the third-party data notices in the copyright file).
-lapack	3.12.1-6	libblas3, liblapack3	BSD-3-Clause	no	Permissive.
-libb2	0.98.1-1.1	libb2-1	CC0-1.0	no	Public-domain dedication.
-libcap2	1:2.75-10+deb13u1	libcap2	BSD-3-Clause OR GPL-2.0-only	no	BSD-3-Clause (the GPL-2.0-only option is not used).
-libffi	3.4.8-2	libffi8	MIT	no	Permissive; the GPL files are build helpers and the test suite.
-libglvnd	1.7.0-1	libglvnd0, libglx0, libopengl0	MIT	no	Permissive (uthash BSD-1-Clause). The glvnd fallback, loaded only where the host has none.
-libpng1.6	1.6.48-1+deb13u6	libpng16-16t64	libpng-2.0	no	Permissive; the advertising-clause files are contrib/gregbook examples, not in the library.
-libva	2.22.0-3	libva2, libva-drm2	MIT	no	Permissive. The advertising-clause files (va/x11) are in libva-x11, not bundled.
-libxau	1:1.0.11-1	libxau6	MIT-open-group	no	Permissive.
-libxdmcp	1:1.1.5-1	libxdmcp6	MIT-open-group	no	Permissive.
-libxkbcommon	1.7.0-2	libxkbcommon0	MIT AND HPND	no	Permissive (X11 / SGI-style notices).
-libzstd	1.5.7+dfsg-1	libzstd1	BSD-3-Clause OR GPL-2.0-only	no	BSD-3-Clause (the GPL-2.0-only option is not used).
-md4c	0.5.2-2	libmd4c0	MIT	no	Permissive.
-onetbb	2022.1.0-1+deb13u1	libtbb12	Apache-2.0	no	Permissive.
-onnx	1.17.0-3	libonnx1t64	MIT AND Apache-2.0	no	Permissive.
-onnxruntime	1.21.0+dfsg-1	libonnxruntime1.21	MIT AND Apache-2.0 AND MPL-2.0	no	Permissive; the MPL-2.0 files (Eigen's thread pool) aren't marked incompatible with secondary licences, so MPL-2.0 is GPL-compatible. Shipped as built (no changes), so MPL owes no source of ours.
-opencv	4.10.0+dfsg-5	libopencv-calib3d410, libopencv-contrib410, libopencv-core410, libopencv-dnn410, libopencv-features2d410, libopencv-flann410, libopencv-imgproc410, libopencv-objdetect410, libopencv-video410	Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause	no	Permissive.
-pcre2	10.46-1~deb13u3	libpcre2-8-0, libpcre2-16-0	BSD-3-Clause WITH PCRE2-exception	no	Permissive (sljit BSD-2-Clause).
-protobuf	3.21.12-11+deb13u1	libprotobuf32t64	BSD-3-Clause	no	Permissive.
-pthreadpool	0.0~git20240616.560c60d-1	libpthreadpool0	BSD-2-Clause	no	Permissive.
-qt6-base	6.8.2+dfsg-9+deb13u2	libqt6core6t64, libqt6dbus6, libqt6gui6, libqt6opengl6, libqt6widgets6, qt6-xdgdesktopportal-platformtheme	LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only	snapshot	LGPL-3.0-only (Qt's GPL-2 and GPL-3-only parts are tools, wasm and examples, not shipped); bundled third-party code is permissive (forkfd, pixman, easing, rfc6234, md4 / md5, tinycbor, Unicode data, sRGB ICC). Shared libraries, so the user can replace them.
-qt6-svg	6.8.2-3	libqt6svg6, qt6-svg-plugins	LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only	snapshot	LGPL-3.0-only (qsvghandler.cpp also carries an HPND notice).
-qt6-wayland	6.8.2-4	libqt6waylandclient6, qt6-wayland	LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only	snapshot	LGPL-3.0-only (protocol XML MIT / HPND); the GPL-3-only compositor parts aren't shipped.
-re2	20240702-3	libre2-11	BSD-3-Clause	no	Permissive (UTF-8 code: Lucent's permissive notice).
-systemd	257.13-1~deb13u1	libsystemd0	LGPL-2.1-or-later	snapshot	As LGPL-3.0-or-later (siphash CC0, MurmurHash public domain; kernel headers GPL-2.0 WITH Linux-syscall-note).
-wayland	1.23.1-3	libwayland-cursor0, libwayland-egl1	MIT	no	Permissive.
-xnnpack	0.0~git20241108.4ea82e5-2	libxnnpack0.20241108	BSD-3-Clause	no	Permissive.
-ffmpeg	9.1	our build: libavcodec, libavfilter, libavformat, libavutil, libswresample, libswscale	LGPL-2.1-or-later	hosted	Configured without --enable-gpl, --enable-version3 or --enable-nonfree (configure reports "LGPL version 2.1 or later"); nv-codec-headers MIT. Debian doesn't have our build, so the source tarball and the configure line are hosted on the release.
-ncnn	20261020	Tencent's ubuntu-2404-shared release: libncnn.so.1	BSD-3-Clause AND Zlib AND BSD-2-Clause	no	Permissive; the same library the .debs ship when ncnn isn't installed on the build host (THIRD_PARTY.md).
-type2-runtime	fedfad5	the AppImage runtime (AppImage/type2-runtime's release binary, fetched and checked by scripts/build_appimage_runtime.sh; built in its Alpine 3.21 container), statically linked: libfuse 3.15.0, squashfuse 0.5.2, zlib 1.3.2, zstd 1.5.6, mimalloc 2.1.7, musl 1.2.5	MIT AND LGPL-2.1-only AND BSD-2-Clause AND Zlib AND BSD-3-Clause	hosted	The runtime and mimalloc are MIT; libfuse's library is LGPL-2.1-only and linked statically, so the runtime's source with libfuse's and squashfuse's tarballs (enough to rebuild and relink) is hosted on the release. Built from that source with the Alpine packages in packaging/appimage/type2-runtime-fedfad5-packages.txt (in the source archive), it is byte-identical to upstream's binary (build_appimage_runtime.sh --verify, when the commit was pinned). Versions from those packages and the pinned tarballs.
+package	version	ships	licence	offer	notices	why
+abseil	20240722.0-4	libabsl20240722	Apache-2.0	no	LICENSE	Permissive; Apache-2.0 is GPL-3 compatible.
+brotli	1.1.0-2+deb13u1	libbrotli1	MIT	no	LICENSE	Permissive.
+bzip2	1.0.8-6	libbz2-1.0	bzip2-1.0.6	no	LICENSE	Permissive (BSD-style). Debian's GPL-2 packaging patches change the bzip2 program, not the library.
+cpuinfo	0.0~git20250327.39ea79a-1	libcpuinfo0	BSD-2-Clause	no	LICENSE	Permissive.
+dbus	1.16.6-0+deb13u1	libdbus-1-3	(GPL-2.0-or-later OR AFL-2.1) AND MIT AND LicenseRef-Tcl-BSDish	snapshot	COPYING	GPL-2.0-or-later, as GPL-3.0-or-later (AFL-2.1 is not GPL-compatible, so not that option); a few files MIT and a Tcl-style BSD licence (its copyright file). Copyleft, so the source is owed.
+double-conversion	3.3.1-1	libdouble-conversion3	BSD-3-Clause	no	LICENSE	Permissive.
+eigen3	3.4.0-5	(built into libonnxruntime1.21, libopencv-core410, libopencv-calib3d410)	MPL-2.0	snapshot	COPYING.MPL2 COPYING.README	Header-only, built into ONNX Runtime (with EIGEN_MPL2_ONLY) and into OpenCV's core and calib3d (Core, Eigenvalues and the dense solvers: MPL-2.0 files only). In executable form, so its source is owed (MPL-2.0 3.2(a)). The version Debian 13 builds both against.
+fp16	0.0~git20200514.4dfe081-5	(built into libxnnpack0.20241108)	MIT	no	LICENSE	Header-only, built into XNNPACK. Permissive.
+fxdiv	0.0~git20200417.b408327-4	(built into libxnnpack0.20241108, libpthreadpool0)	MIT	no	LICENSE	Header-only, built into XNNPACK and pthreadpool. Permissive.
+gcc-14	14.2.0-19	libatomic1, libgfortran5, libgomp1	GPL-3.0-or-later WITH GCC-exception-3.1 AND BSD-3-Clause	snapshot	gcc-*.tar.*!COPYING3 gcc-*.tar.*!COPYING.RUNTIME gcc-*.tar.*!libbacktrace/README	The runtime library exception allows linking from any program; the libraries themselves are GPL-3.0-or-later, so their source is owed. libgfortran has libbacktrace built in (BSD-3-Clause).
+glib2.0	2.84.4-3~deb13u5	libglib2.0-0t64	LGPL-2.1-or-later AND MIT AND LicenseRef-Kuchling-PD AND LicenseRef-Plumb-PD	snapshot	COPYING LICENSES/*	LGPL-2.1-or-later, as LGPL-3.0-or-later (xdgmime: its LGPL option; gnulib parts LGPL-2.0-or-later); the Unix XDG parser MIT, gchecksum's parts public domain (Kuchling, Plumb).
+graphite2	1.3.14-2+deb13u1	libgraphite2-3	LGPL-2.1-or-later OR MPL-1.1 OR GPL-2.0-or-later	snapshot	LICENSE COPYING	LGPL-2.1-or-later, as LGPL-3.0-or-later.
+icu	76.1-4	libicu76	Unicode-3.0 AND ICU AND BSD-3-Clause AND BSD-2-Clause AND NAIST-2003 AND LicenseRef-public-domain	no	LICENSE	Permissive: the Unicode licence, the older ICU licence, and the notices of its data in its upstream LICENSE (the Chinese / Japanese dictionary: Google, libtabe BSD-3-Clause, IPADIC NAIST-2003; Lao BSD-2-Clause; Burmese BSD-3-Clause; the time zone database public domain).
+lapack	3.12.1-6	libblas3, liblapack3	BSD-3-Clause	no	LICENSE	Permissive.
+libb2	0.98.1-1.1	libb2-1	CC0-1.0	no	COPYING	Public-domain dedication.
+libcap2	1:2.75-10+deb13u1	libcap2	BSD-3-Clause OR GPL-2.0-only	no	License	BSD-3-Clause (the GPL-2.0-only option is not used).
+libffi	3.4.8-2	libffi8	MIT	no	LICENSE	Permissive; the GPL files are build helpers and the test suite.
+libglvnd	1.7.0-1	libglvnd0, libglx0, libopengl0	MIT AND BSD-1-Clause	no	README.md	Permissive (uthash BSD-1-Clause). The glvnd fallback, loaded only where the host has none.
+libpng1.6	1.6.48-1+deb13u6	libpng16-16t64	libpng-2.0	no	LICENSE	Permissive; the advertising-clause files are contrib/gregbook examples, not in the library.
+libva	2.22.0-3	libva2, libva-drm2	MIT	no	COPYING	Permissive. The advertising-clause files (va/x11) are in libva-x11, not bundled.
+libxau	1:1.0.11-1	libxau6	MIT-open-group	no	COPYING	Permissive.
+libxdmcp	1:1.1.5-1	libxdmcp6	MIT-open-group	no	COPYING	Permissive.
+libxkbcommon	1.7.0-2	libxkbcommon0	MIT AND HPND	no	LICENSE	Permissive (X11 / SGI-style notices).
+libzstd	1.5.7+dfsg-1	libzstd1	(BSD-3-Clause OR GPL-2.0-only) AND MIT	no	LICENSE	BSD-3-Clause (the GPL-2.0-only option is not used); divsufsort in the dictionary builder MIT.
+md4c	0.5.2-2	libmd4c0	MIT	no	LICENSE.md	Permissive.
+onetbb	2022.1.0-1+deb13u1	libtbb12	Apache-2.0	no	LICENSE.txt third-party-programs.txt	Permissive.
+onnx	1.17.0-3	libonnx1t64	MIT AND Apache-2.0 AND NCSA	no	LICENSE	Permissive (array_ref.h from LLVM, University of Illinois / NCSA).
+onnxruntime	1.21.0+dfsg-1	libonnxruntime1.21	MIT AND Apache-2.0 AND MPL-2.0 AND BSD-3-Clause AND BSL-1.0	snapshot	LICENSE ThirdPartyNotices.txt	Permissive parts, and MPL-2.0: its Eigen thread pool and the Eigen built in (row eigen3; built with EIGEN_MPL2_ONLY). MPL-2.0 files aren't marked incompatible with secondary licences, so it's GPL-compatible; shipped in executable form, their source is owed (MPL-2.0 3.2(a)). Header-only libraries built in (Eigen, GSL, SafeInt, nlohmann/json, flatbuffers, date, Boost, DLPack) are in its ThirdPartyNotices.txt.
+opencv	4.10.0+dfsg-5	libopencv-calib3d410, libopencv-contrib410, libopencv-core410, libopencv-dnn410, libopencv-features2d410, libopencv-flann410, libopencv-imgproc410, libopencv-objdetect410, libopencv-video410	Apache-2.0 AND BSD-3-Clause AND BSD-2-Clause AND ISC AND MIT	no	LICENSE COPYRIGHT contrib/LICENSE	Permissive (quirc in objdetect ISC; the ONNX protocol file in dnn MIT); Eigen built into core and calib3d (row eigen3).
+pcre2	10.46-1~deb13u3	libpcre2-8-0, libpcre2-16-0	BSD-3-Clause WITH PCRE2-exception AND BSD-2-Clause	no	LICENCE.md	Permissive (sljit BSD-2-Clause).
+protobuf	3.21.12-11+deb13u1	libprotobuf32t64	BSD-3-Clause	no	LICENSE	Permissive.
+psimd	0.0~git20200517.072586a-2	(built into libxnnpack0.20241108)	MIT	no	LICENSE	Header-only, built into XNNPACK. Permissive.
+pthreadpool	0.0~git20240616.560c60d-1	libpthreadpool0	BSD-2-Clause	no	LICENSE	Permissive; FXdiv built in (its row).
+qt6-base	6.8.2+dfsg-9+deb13u2	libqt6core6t64, libqt6dbus6, libqt6gui6, libqt6opengl6, libqt6widgets6, qt6-xdgdesktopportal-platformtheme	(LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only) AND MIT AND BSD-3-Clause AND CC0-1.0 AND LicenseRef-public-domain AND Unicode-3.0 AND LicenseRef-ICC-License AND (Apache-2.0 OR MIT)	snapshot	LICENSES/*	LGPL-3.0-only (Qt's GPL-2 and GPL-3-only parts are tools, wasm and examples, not shipped); bundled third-party code is permissive: forkfd, pixman and tinycbor MIT, easing and rfc6234 BSD-3-Clause, sha3 CC0, md4 / md5 public domain, Unicode data, the sRGB ICC profile, the Vulkan registry (Apache-2.0 OR MIT). Shared libraries, so the user can replace them.
+qt6-svg	6.8.2-3	libqt6svg6, qt6-svg-plugins	(LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only) AND HPND-sell-variant	snapshot	LICENSES/*	LGPL-3.0-only (qsvghandler.cpp also carries an HPND notice).
+qt6-wayland	6.8.2-4	libqt6waylandclient6, qt6-wayland	(LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only) AND MIT AND HPND	snapshot	LICENSES/*	LGPL-3.0-only (protocol XML MIT / HPND); the GPL-3-only compositor parts aren't shipped.
+re2	20240702-3	libre2-11	BSD-3-Clause AND LicenseRef-Lucent	no	LICENSE	Permissive (UTF-8 code: Lucent's permissive notice).
+systemd	257.13-1~deb13u1	libsystemd0	LGPL-2.1-or-later AND CC0-1.0 AND MIT AND LicenseRef-public-domain AND GPL-2.0-only WITH Linux-syscall-note	snapshot	LICENSE.LGPL2.1 LICENSES/*	As LGPL-3.0-or-later (siphash CC0, sparse-endian.h MIT, MurmurHash and lookup3 public domain; kernel headers GPL-2.0 WITH Linux-syscall-note).
+wayland	1.23.1-3	libwayland-cursor0, libwayland-egl1	MIT	no	COPYING	Permissive.
+xnnpack	0.0~git20241108.4ea82e5-2	libxnnpack0.20241108	BSD-3-Clause	no	LICENSE	Permissive; fp16, FXdiv and psimd built in (their rows).
+ffmpeg	9.1	our build: libavcodec, libavfilter, libavformat, libavutil, libswresample, libswscale	LGPL-2.1-or-later AND MIT AND ISC AND BSD-2-Clause AND BSD-3-Clause AND IJG AND Zlib	hosted	-	Configured without --enable-gpl, --enable-version3 or --enable-nonfree (configure reports "LGPL version 2.1 or later"); the files under other licences (MIT, ISC, BSD, the IJG's DCT code, adler32 zlib; nv-codec-headers MIT) are listed with their notices in licenses/ffmpeg/NOTICES.txt (scripts/ffmpeg_notices.sh). Debian doesn't have our build, so the source tarball and the configure line are hosted on the release.
+ncnn	20261020	Tencent's ubuntu-2404-shared release: libncnn.so.1	BSD-3-Clause AND BSD-2-Clause AND Zlib AND MIT AND MIT-Khronos-old AND Apache-2.0 AND AML-glslang AND GPL-3.0-or-later WITH Bison-exception-2.2	no	-	Permissive; glslang is built in (its preprocessor under NVIDIA's licence, AML-glslang; its parser GPL-3.0-or-later with the Bison exception, which lets it be distributed under any terms), its LICENSE.txt shipped beside ncnn's (packaging/licenses/ncnn-glslang-LICENSE.txt). The same library the .debs ship when ncnn isn't installed on the build host (THIRD_PARTY.md).
+type2-runtime	fedfad5	the AppImage runtime (AppImage/type2-runtime's release binary, fetched and checked by scripts/build_appimage_runtime.sh; built in its Alpine 3.21 container), statically linked: libfuse 3.15.0, squashfuse 0.5.2, zlib 1.3.2, zstd 1.5.6, mimalloc 2.1.7, musl 1.2.5	MIT AND LGPL-2.1-only AND BSD-2-Clause AND Zlib AND BSD-3-Clause	hosted	-	The runtime and mimalloc are MIT; libfuse's library is LGPL-2.1-only and linked statically, so the runtime's source with libfuse's and squashfuse's tarballs (enough to rebuild and relink) is hosted on the release. Built from that source with the Alpine packages in packaging/appimage/type2-runtime-fedfad5-packages.txt (in the source archive), it is byte-identical to upstream's binary (build_appimage_runtime.sh --verify, when the commit was pinned). Versions from those packages and the pinned tarballs.

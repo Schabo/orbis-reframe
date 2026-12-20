@@ -762,8 +762,9 @@ std::optional<std::string> GoproReader::clipFileFor(const std::string &path) con
         return std::nullopt;
     if (p.stem().string().compare(0, 2, "GS") != 0)
         return std::nullopt;
-    // A proxy names its own chapter's file: a clip claims only its own
-    // file's proxy (ClipMetadata::proxyPath).
+    // A proxy names its own chapter's file, which claims it as its proxy;
+    // ClipFileOf goes on from a later chapter to the take, whose side file
+    // it is (ClipMetadata::sideFiles).
     if (ext == ".lrv") {
         const std::string own = sibling(p, ".360");
         return own.empty() ? (p.parent_path() / (p.stem().string() + ".360")).string() : own;

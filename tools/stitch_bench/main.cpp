@@ -68,7 +68,8 @@
 #include <orbis-core/stitch/FisheyeProjection.h>
 #include <orbis-core/stab/GyroStabilizer.h>
 
-#include <ClipMetadata.h> // camera::ReadClipImu
+#include <ClipMetadata.h>   // camera::ReadClipImu
+#include <VulkanHwDevice.h> // core::SharedVulkanDeviceScope
 
 #include <opencv2/imgproc.hpp>
 
@@ -1090,6 +1091,8 @@ bool RunEntry(const Entry &e, const Options &opt, std::string &err)
 
 int main(int argc, char **argv)
 {
+    // First, so that the GPU device goes as main ends (VulkanHwDevice.h).
+    core::SharedVulkanDeviceScope gpuDevice;
     Options opt;
     std::string list;
     for (int i = 1; i < argc; ++i) {

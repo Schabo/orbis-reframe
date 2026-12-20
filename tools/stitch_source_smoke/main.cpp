@@ -7,7 +7,7 @@
 #include <ClipSeam.h>
 #include <LensCalibrationJson.h>
 #include <NativeStitchSource.h>
-#include <VulkanHwDevice.h> // core::sharedDeviceMemory
+#include <VulkanHwDevice.h> // core::sharedDeviceMemory, core::SharedVulkanDeviceScope
 
 #include <ClipMetadata.h> // camera::ReadClipImu
 #include <orbis-core/stab/GyroStabilizer.h>
@@ -67,6 +67,8 @@ const char kUsage[] =
 
 int main(int argc, char **argv)
 {
+    // First, so that the GPU device goes as main ends (VulkanHwDevice.h).
+    core::SharedVulkanDeviceScope gpuDevice;
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0) {
             std::fputs(kUsage, stdout);

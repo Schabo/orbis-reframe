@@ -12,6 +12,7 @@
 
 #include "ReframeFlatten.h"
 #include "support/FfmpegFaults.h"
+#include "VulkanHwDevice.h" // core::SharedVulkanDeviceScope
 
 extern "C" {
 #include <libavformat/avformat.h>
@@ -259,6 +260,8 @@ void testWriteFaults(const std::filesystem::path &dir)
 
 int main()
 {
+    // First, so that the GPU device goes as main ends (VulkanHwDevice.h).
+    core::SharedVulkanDeviceScope gpuDevice;
     if (!exportpipe::hwEncoderAvailable()) {
         std::printf("flatten_writer_test: no hardware encoder, skipped\n");
         return 77;

@@ -13,9 +13,26 @@ struct AVBufferRef;
 namespace core {
 
 // A new reference to the device (caller unrefs), created on first use and
-// kept for the process lifetime; nullptr when it can't be created (FFmpeg
-// built without Vulkan, or no driver). Thread-safe.
+// kept while the program's SharedVulkanDeviceScope lives; nullptr when it
+// can't be created (FFmpeg built without Vulkan, or no driver) or after the
+// scope ended. Thread-safe.
 AVBufferRef *sharedVulkanDevice();
+
+// The shared device's lifetime: declare one first thing in main() of every
+// program that may use the device (directly, or through a stitch source or
+// an export), so that it's destroyed before main returns, when the last
+// other reference has gone too. Not from an exit handler: inside exit(),
+// NVIDIA's driver tears down the shader compiler it loaded while running
+// before a handler of ours could run, and a background compile of its own
+// still going then hangs or crashes the device's destruction. Made without
+// one, the device is left to the process's end, and that is said in the log.
+class SharedVulkanDeviceScope {
+public:
+    SharedVulkanDeviceScope();
+    ~SharedVulkanDeviceScope();
+    SharedVulkanDeviceScope(const SharedVulkanDeviceScope &) = delete;
+    SharedVulkanDeviceScope &operator=(const SharedVulkanDeviceScope &) = delete;
+};
 
 // The graphics memory of the shared device's GPU, from VK_EXT_memory_budget,
 // over its device-local heaps: `budget` is what this process can use now --

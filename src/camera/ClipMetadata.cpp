@@ -180,8 +180,40 @@ std::shared_ptr<const ClipMetadata> ReadClipMetadata(const std::string &path, st
     return lookup(path, err, why).clip;
 }
 
-std::string ClipFileOf(const std::string &path, std::string *err)
+namespace {
+
+// Whether `clip` takes `path` in as one of its files: a part's clip or lens
+// file, a proxy (the clip's or a part's), or a side file.
+bool Claims(const ClipMetadata &clip, const std::string &path)
 {
+    const auto same = [&](const std::string &other) {
+        std::error_code ec;
+        return !other.empty() && std::filesystem::equivalent(other, path, ec);
+    };
+    if (same(clip.proxyPath))
+        return true;
+    for (const Part &part : clip.parts) {
+        if (same(part.path))
+            return true;
+        for (const LensSource &l : part.lenses)
+            if (same(l.path))
+                return true;
+        for (const LensSource &l : part.proxyLenses)
+            if (same(l.path))
+                return true;
+    }
+    for (const std::string &f : clip.sideFiles)
+        if (same(f))
+            return true;
+    return false;
+}
+
+} // namespace
+
+std::string ClipFileOf(const std::string &path, std::string *err, std::string *partFile)
+{
+    if (partFile)
+        *partFile = path;
     for (const CameraReader *r : readers()) {
         const std::optional<std::string> clipFile = r->clipFileFor(path);
         if (!clipFile)
@@ -200,19 +232,21 @@ std::string ClipFileOf(const std::string &path, std::string *err)
                 *err = "part of the clip " + name + ", which can't be read (" + e + ")";
             return {};
         }
-        const auto same = [&](const std::string &other) {
-            std::error_code ec2;
-            return !other.empty() && std::filesystem::equivalent(other, path, ec2);
-        };
-        bool claimed = same(clip->proxyPath);
-        for (const Part &part : clip->parts)
-            for (const LensSource &l : part.lenses)
-                claimed = claimed || same(l.path);
-        if (!claimed) {
+        if (!Claims(*clip, path)) {
             if (err)
                 *err = "named as part of the clip " + name + ", which doesn't match it";
             return {};
         }
+        if (partFile)
+            *partFile = *clipFile;
+        // A reader names a later part's own file for its proxy or lens file
+        // (the part's file read alone claims them); that file may itself be
+        // a later part of a take, which then opens whole. Kept at the part
+        // when the take doesn't take `path` in.
+        const std::string take = ClipFileOf(*clipFile);
+        if (!take.empty() && take != *clipFile)
+            if (const auto whole = ReadClipMetadata(take); whole && Claims(*whole, path))
+                return take;
         return *clipFile;
     }
     return path;

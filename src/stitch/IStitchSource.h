@@ -333,6 +333,15 @@ public:
     // set. Not safe to call concurrently with itself, GetFrame, or SeekTo.
     virtual Frame ReadFrame() = 0;
 
+    // ReadFrame into `into`, keeping its buffer: for a loop that reads frame
+    // after frame of one size. A frame bigger than glibc's largest mmap
+    // threshold (32 MiB; an 8K equirect is 118 MB) is otherwise a fresh
+    // mapping every time, which the kernel faults in and zeroes page by page
+    // while the frame is copied into it -- several times the copy itself.
+    // `into` ends as ReadFrame's result would be (rgba empty at end-of-clip
+    // or on error). Default: `into = ReadFrame()`.
+    virtual void ReadFrameInto(Frame &into) { into = ReadFrame(); }
+
     virtual const std::string &GetLastError() const = 0;
 
     // Why the last read gave no frame, beside GetLastError()'s text.

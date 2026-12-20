@@ -638,6 +638,9 @@ void ReframeExportController::run(const Request &req)
         // end of the clip can be held (below).
         stitch::FlatFrame lastFlat;
         stitch::Frame lastEq;
+        // The equirect being read; it and lastEq trade buffers, so an 8K
+        // frame isn't a fresh allocation every time (ReadFrameInto).
+        stitch::Frame nextEq;
         int64_t lastPtsUs = -1;
         view::Pose lastPose;
         float lastStab[9];
@@ -703,8 +706,8 @@ void ReframeExportController::run(const Request &req)
                 lastFlat = std::move(ff);
                 lastPtsUs = lastFlat.timestamp_us;
             } else {
-                stitch::Frame eq = src->ReadFrame();
-                if (eq.rgba.empty()) { // clean end-of-clip, or error
+                src->ReadFrameInto(nextEq);
+                if (nextEq.rgba.empty()) { // clean end-of-clip, or error
                     const std::string &e = src->GetLastError();
                     if (!e.empty()) {
                         failClip(QString::fromStdString(e));
@@ -714,9 +717,9 @@ void ReframeExportController::run(const Request &req)
                 }
                 // NativeStitchSource::SeekTo already lands at-or-after trimInMs;
                 // drop any straggler still ahead of the in-point just in case.
-                if (eq.timestamp_ms + srcHalfMs < readFromMs)
+                if (nextEq.timestamp_ms + srcHalfMs < readFromMs)
                     continue;
-                lastEq = std::move(eq);
+                std::swap(lastEq, nextEq);
                 lastPtsUs = lastEq.timestamp_us;
                 lastPosed =
                     false; // posed only when written: a dropped frame skips the CPU reproject

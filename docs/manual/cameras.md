@@ -162,8 +162,8 @@ Experimental: a `.360` clip filmed at 5.6K opens, plays and exports. The
 camera stitched it already, so the Stitching panel's settings don't apply.
 Its clips are [stabilized](stabilization.md#on-the-gopro-max) from the
 camera's gyro and accelerometer. A take the camera split into several
-files (`GS01…`, `GS02…`) opens as one clip, from any of them; keep them
-together in one folder. If a file of the take is missing, a missing file
+files (`GS01…`, `GS02…`) opens as one clip, from any of them or their
+`.LRV` (on the command line); keep them together in one folder. If a file of the take is missing, a missing file
 between two others leaves a gap where it was (black and silent), and
 without the first file the clip starts at the first one that's there;
 [Media information](media-information.md) shows the gap, or names the

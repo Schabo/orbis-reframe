@@ -125,7 +125,7 @@ file, `Alt+S` saves (`Enter` does too).
 
 | Action | Does |
 |---|---|
-| Drag | Look around. With reframe authoring armed, sets a keyframe when you let go. |
+| Drag | Look around. With reframe authoring armed, sets a keyframe when you let go. **View ▸ Viewport drag ▸ Grab the picture** makes the point under the cursor follow it instead. |
 | Mouse wheel | Zoom in / out (field of view). With reframe authoring armed, sets a keyframe. |
 | Click a PiP or title | Select it. |
 | Drag a PiP or title | Move it. |

@@ -3,7 +3,9 @@
 # builds with no installed ncnn. CMake picks explicit NCNN_ROOT, then an
 # installed ncnn, then this fetched copy; only the fetched / NCNN_ROOT copy
 # is bundled into lib/orbis-reframe/. Keep NCNN_VERSION in sync with
-# CMakeLists.txt and docs/dev-environment.md.
+# CMakeLists.txt and docs/dev-environment.md, and with it
+# packaging/licenses/ncnn-LICENSE.txt and ncnn-glslang-LICENSE.txt, the
+# release source's LICENSE.txt and glslang/LICENSE.txt (--windows checks).
 #
 # --windows builds it for the Windows build instead: ncnn's Windows releases
 # are MSVC builds, whose C++ ABI MinGW can't link, so the release's full
@@ -36,6 +38,12 @@ if [[ "${1:-}" == "--windows" ]]; then
         mv "$SRC_ZIP.part" "$SRC_ZIP"
     fi
     echo "$NCNN_SOURCE_SHA256  $SRC_ZIP" | sha256sum -c -
+    # The licence files every package ships for ncnn (packaging/licenses/)
+    # are this version's: ncnn's, and glslang's, which ncnn builds in.
+    for pair in LICENSE.txt:ncnn-LICENSE.txt glslang/LICENSE.txt:ncnn-glslang-LICENSE.txt; do
+        unzip -p "$SRC_ZIP" "${pair%%:*}" | cmp -s - "$REPO_ROOT/packaging/licenses/${pair#*:}" \
+            || { echo "packaging/licenses/${pair#*:} isn't ncnn $NCNN_VERSION's ${pair%%:*}" >&2; exit 1; }
+    done
     WORK=$(mktemp -d "$DEST/build.XXXXXX")
     trap 'rm -rf "$WORK"' EXIT
     unzip -q "$SRC_ZIP" -d "$WORK/src"

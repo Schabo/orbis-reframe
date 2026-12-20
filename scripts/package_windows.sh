@@ -50,8 +50,10 @@ version=$(sed -nE 's/.*ORBIS_VERSION_STRING "([^"]+)".*/\1/p' "$version_header")
 name="orbis-reframe-$version-windows-x86_64"
 echo "== orbis-reframe $version (windows)"
 
-# The libraries, fetched or built once and reused.
+# The libraries, fetched or built once and reused; the kept upstream
+# notices match the licence review.
 "$REPO_ROOT/scripts/windows_sysroot.py"
+"$REPO_ROOT/scripts/upstream_notices.py" --check windows
 "$REPO_ROOT/scripts/build_qt_host_tools.sh"
 "$REPO_ROOT/scripts/build_ffmpeg.sh" --windows
 "$REPO_ROOT/scripts/fetch_ncnn.sh" --windows
@@ -161,7 +163,8 @@ while read -r pkg ver file _; do
         fi
     done < <(tar --zstd -tf "$TP/windows/msys2/$file")
 done < packaging/windows/msys2-packages.lock
-# DLL <TAB> package <TAB> version <TAB> origin (msys2, debian, ours).
+# DLL <TAB> package <TAB> version <TAB> origin (msys2, debian, ours; built-in
+# rows are added below).
 manifest="$BUILD_DIR/bundled.tsv"
 : > "$manifest"
 for key in $(printf '%s\n' "${!from[@]}" | sort); do
@@ -188,11 +191,15 @@ done >> "$manifest"
 [[ "$missing" -eq 0 ]] || exit 1
 
 # The review: a row for every package and upstream version bundled, and no
-# row nothing bundled needs.
-declare -A review=() used=()
-while IFS=$'\t' read -r pkg ver _ offer _; do
+# row nothing bundled needs -- but a header-only library a bundled package
+# was built with (its .BUILDINFO names the row's version), which goes into
+# the manifest after the DLLs.
+declare -A review=() used=() review_ver=() notices_of=()
+while IFS=$'\t' read -r pkg ver _ offer notices _; do
     [[ -z "$pkg" || "$pkg" == \#* || "$pkg" == package ]] && continue
     review["$pkg $(upstream "$ver")"]=$offer
+    review_ver["$pkg $(upstream "$ver")"]=$ver
+    notices_of[$pkg]=$notices
 done < packaging/windows/licenses.tsv
 lic_fail=0
 while IFS=$'\t' read -r dll pkg ver _; do
@@ -203,6 +210,17 @@ while IFS=$'\t' read -r dll pkg ver _; do
     fi
     used[$k]=$ver
 done < "$manifest"
+bundled_msys2=$(awk -F'\t' '$4 == "msys2" {print $2}' "$manifest" | sort -u)
+while read -r pkg uver; do
+    k="$pkg $uver"
+    [[ -n "${used[$k]:-}" ]] && continue
+    ver=${review_ver[$k]}
+    hosts=$(comm -12 <(echo "$bundled_msys2") \
+        <("$REPO_ROOT/scripts/windows_sysroot.py" --built-into "$pkg" "$ver" | sort -u) | paste -sd, -)
+    [[ -n "$hosts" ]] || continue
+    printf '(built into %s)\t%s\t%s\tbuilt-in\n' "$hosts" "$pkg" "$ver" >> "$manifest"
+    used[$k]=$ver
+done < <(printf '%s\n' "${!review[@]}" | sort)
 for k in "${!review[@]}"; do
     [[ -n "${used[$k]:-}" ]] \
         || { echo "FAIL: $k is in packaging/windows/licenses.tsv but nothing bundled comes from it" >&2; lic_fail=1; }
@@ -224,6 +242,26 @@ for pkg in $(awk -F'\t' '$4 == "msys2" { print $2 }' "$manifest" | sort -u); do
         cp "$sysroot/${f#ucrt64/}" "$licenses/msys2/$pkg/$rel"
     done <<< "${pkglic[$pkg]:-}"
 done
+# The upstream licence files MSYS2's packages don't install (the review's
+# `notices`, kept in packaging/windows/notices/, checked against their
+# checksums).
+notices_dir="$REPO_ROOT/packaging/windows/notices"
+while IFS=$'\t' read -r _ pkg ver origin; do
+    [[ "$origin" == msys2 || "$origin" == built-in ]] || continue
+    [[ "${notices_of[$pkg]}" != - && ! -d "$licenses/msys2/$pkg/upstream" ]] || continue
+    want=${review_ver["$pkg $(upstream "$ver")"]}
+    kept=$(awk -F'\t' -v p="$pkg" '$1 == p {print $2}' "$notices_dir/SOURCES.tsv" | sort -u)
+    if [[ "$kept" != "$want" ]]; then
+        echo "FAIL: packaging/windows/notices/$pkg is of '$kept', the review of $want (scripts/upstream_notices.py --update windows $pkg)" >&2
+        missing=1
+        continue
+    fi
+    awk -F'\t' -v p="$pkg" '$1 == p {print $6 "  " $5}' "$notices_dir/SOURCES.tsv" \
+        | (cd "$notices_dir/$pkg" && sha256sum -c --quiet -) \
+        || { echo "FAIL: packaging/windows/notices/$pkg doesn't match its SOURCES.tsv" >&2; missing=1; continue; }
+    mkdir -p "$licenses/msys2/$pkg"
+    cp -r "$notices_dir/$pkg" "$licenses/msys2/$pkg/upstream"
+done < "$manifest"
 [[ "$missing" -eq 0 ]] || exit 1
 {
     echo "The DLLs in this folder and where each comes from, with where its"
@@ -232,9 +270,10 @@ done
     while IFS=$'\t' read -r dll pkg ver origin; do
         case "$origin:$pkg" in
             ours:ffmpeg) echo "$dll  FFmpeg $ver, built from source (licenses/ffmpeg/)" ;;
-            ours:ncnn) echo "$dll  ncnn $ver, built from source (licenses/ncnn-LICENSE.txt)" ;;
+            ours:ncnn) echo "$dll  ncnn $ver, built from source, glslang built in (licenses/ncnn-LICENSE.txt, ncnn-glslang-LICENSE.txt)" ;;
             msys2:*) echo "$dll  MSYS2 mingw-w64-ucrt-x86_64-$pkg $ver (licenses/msys2/$pkg/)" ;;
             debian:*) echo "$dll  Debian $pkg $ver, the MinGW-w64 runtime (licenses/mingw-w64/)" ;;
+            built-in:*) echo "$pkg $ver: header-only, $dll (licenses/msys2/$pkg/)" ;;
         esac
     done < "$manifest"
 } > "$licenses/BUNDLED.txt"
@@ -259,7 +298,7 @@ hosted=()   # "package version file"
 debian=()   # "source package version"
 while IFS=$'\t' read -r pkg ver origin; do
     case "${offer_of["$pkg $(upstream "$ver")"]}:$origin" in
-        hosted:msys2)
+        hosted:msys2 | hosted:built-in)
             hosted+=("$pkg $ver $("$REPO_ROOT/scripts/windows_sysroot.py" --source "$pkg" "$ver")") ;;
         hosted:ours)
             [[ "$pkg" == ffmpeg ]] || { echo "FAIL: no source to host for our $pkg" >&2; exit 1; }

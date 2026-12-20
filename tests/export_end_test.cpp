@@ -12,6 +12,7 @@
 #include "ReframeExportController.h"
 #include "RenderJobs.h"
 #include "../core/Timeline.h"
+#include "VulkanHwDevice.h" // core::SharedVulkanDeviceScope
 #include <NativeStitchSource.h>
 #include <ProbeClip.h>
 #include <ReframeFlatten.h> // exportpipe::hwEncoderAvailable
@@ -156,6 +157,8 @@ int64_t planned(int64_t ms, double fps)
 
 int main(int argc, char **argv)
 {
+    // First, so that the GPU device goes as main ends (VulkanHwDevice.h).
+    core::SharedVulkanDeviceScope gpuDevice;
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
     if (!exportpipe::hwEncoderAvailable()) {

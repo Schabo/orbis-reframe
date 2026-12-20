@@ -268,10 +268,16 @@ ReadClipMetadata(const std::string &path, std::string *err = nullptr, ReadFailur
 // The file that names the clip `path` belongs to: for another file of a
 // take -- a lens's own file or the camera's proxy (the ONE X2's
 // `VID_…_10_…` and `LRV_…_11_….insv`) -- the take's clip file, once that
-// file is read and claims `path`; for any other file `path` itself. Empty,
-// with `err` set, when `path` is named as such a file but its clip file
-// isn't there or doesn't claim it. Safe from any thread.
-std::string ClipFileOf(const std::string &path, std::string *err = nullptr);
+// file is read and claims `path`; for any other file `path` itself. A file
+// of a later part of a split take (its proxy, a GoPro chapter's `.LRV`)
+// leads on to the take's first file when that one takes it in too, so the
+// take opens whole from any of its files. Empty, with `err` set, when `path`
+// is named as such a file but its clip file isn't there or doesn't claim
+// it. `partFile`, if given, gets the file the camera's reader names for
+// `path` (for a later part's proxy, that part's own file), or `path` when
+// none does. Safe from any thread.
+std::string ClipFileOf(const std::string &path, std::string *err = nullptr,
+                       std::string *partFile = nullptr);
 
 // Where `path`'s sound comes from: each part of the clip it names, from
 // where it starts in the clip -- or `path` alone at 0 when it isn't a clip

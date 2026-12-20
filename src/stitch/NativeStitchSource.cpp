@@ -35,10 +35,19 @@ namespace stitch {
 
 namespace {
 
-// RGB24 (orbiscore::Image) -> interleaved RGBA (stitch::Frame), opaque alpha.
-Frame ToRgbaFrame(const orbiscore::Image &eq, const orbiscore::FramePts &pts)
+// The frame a read gives when it has no picture: empty, its buffer kept.
+void NoFrame(Frame &f, const orbiscore::FramePts &pts = {})
 {
-    Frame f;
+    f.rgba.clear();
+    f.width = 0;
+    f.height = 0;
+    f.timestamp_ms = pts.ms;
+    f.timestamp_us = pts.us;
+}
+
+// RGB24 (orbiscore::Image) -> interleaved RGBA (stitch::Frame), opaque alpha.
+void ToRgbaFrame(const orbiscore::Image &eq, const orbiscore::FramePts &pts, Frame &f)
+{
     f.width = eq.w;
     f.height = eq.h;
     f.timestamp_ms = pts.ms;
@@ -53,7 +62,6 @@ Frame ToRgbaFrame(const orbiscore::Image &eq, const orbiscore::FramePts &pts)
         dst[i * 4 + 2] = src[i * 3 + 2];
         dst[i * 4 + 3] = 255;
     }
-    return f;
 }
 
 // `next` as the stitch's parameters, where the lenses are in the decoded
@@ -930,7 +938,7 @@ void NativeStitchSource::KeyframesAround(int64_t timestamp_ms, int64_t &before,
         demux_->keyframesAroundMs(timestamp_ms, before, after);
 }
 
-Frame NativeStitchSource::readGpuAllVulkan()
+void NativeStitchSource::readGpuAllVulkan(Frame &frame)
 {
     ReleaseHeldPair(); // a held frame goes before the decoder moves on
     AVFrame *f0 = nullptr;
@@ -944,14 +952,14 @@ Frame NativeStitchSource::readGpuAllVulkan()
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     if (!got) {
         last_error_ = err; // empty at EOS
-        return Frame{};
+        NoFrame(frame);
+        return;
     }
     resume_from_us_ = last_clip_us_ + 1; // a resume carries on after it
 
     orbiscore::VulkanLensFrame lf0, lf1;
     vdec_->lockPair(f0, f1, lf0, lf1);
 
-    Frame frame;
     frame.width = eq_w_;
     frame.height = eq_h_;
     frame.timestamp_ms = pts.ms;
@@ -971,14 +979,15 @@ Frame NativeStitchSource::readGpuAllVulkan()
 
     if (!blurred) {
         refuseFrame(std::move(blurErr));
-        return refusedFrame(pts);
+        refusedFrame(frame, pts);
+        return;
     }
     if (!ok) {
         last_error_ = "GPU stitchVk failed: " + gerr;
-        return Frame{};
+        NoFrame(frame);
+        return;
     }
     copyGpuTiming();
-    return frame;
 }
 
 void NativeStitchSource::SetSeamCorrection(const orbiscore::SeamCorrection &c)
@@ -1151,12 +1160,9 @@ void NativeStitchSource::refuseFrame(std::string err)
     blur_refused_ = true;
 }
 
-Frame NativeStitchSource::refusedFrame(const orbiscore::FramePts &pts)
+void NativeStitchSource::refusedFrame(Frame &out, const orbiscore::FramePts &pts)
 {
-    Frame f;
-    f.timestamp_ms = pts.ms;
-    f.timestamp_us = pts.us;
-    return f;
+    NoFrame(out, pts);
 }
 
 IStitchSource::ReadFailure NativeStitchSource::GetLastFailure() const
@@ -1826,7 +1832,7 @@ bool NativeStitchSource::ReadLensFrame(render::LensFrame &out)
     return true;
 }
 
-Frame NativeStitchSource::readCpuDecode()
+void NativeStitchSource::readCpuDecode(Frame &f)
 {
     orbiscore::Image &a = cpu_lens_[0];
     orbiscore::Image &b = cpu_lens_[1];
@@ -1834,7 +1840,8 @@ Frame NativeStitchSource::readCpuDecode()
     std::string err;
     if (!readPairCpu(a, b, &pts, err)) {
         last_error_ = err; // empty on a clean end-of-stream
-        return Frame{};
+        NoFrame(f);
+        return;
     }
     resume_from_us_ = last_clip_us_ + 1; // a resume carries on after it
 
@@ -1907,10 +1914,10 @@ Frame NativeStitchSource::readCpuDecode()
     std::string blurErr;
     if (!blurQuadsAt(pts, p, blurErr)) {
         refuseFrame(std::move(blurErr));
-        return refusedFrame(pts);
+        refusedFrame(f, pts);
+        return;
     }
     if (gpu_) {
-        Frame f;
         f.width = eq_w_;
         f.height = eq_h_;
         f.timestamp_ms = pts.ms;
@@ -1924,7 +1931,7 @@ Frame NativeStitchSource::readCpuDecode()
         if (gpu_->stitch(a.rgb.data(), b.rgb.data(), p, eq_w_, eq_h_, f.rgba, gerr, measureFlow)) {
             if (measureFlow)
                 seam_flow_gpu_ = true;
-            return f;
+            return;
         }
         std::fprintf(stderr, "[NativeStitchSource] GPU stitch failed (%s); falling back to CPU\n",
                      gerr.c_str());
@@ -1942,29 +1949,44 @@ Frame NativeStitchSource::readCpuDecode()
         // isn't shown unblurred.
         if (!p.blur.empty()) {
             refuseFrame("the privacy blur needs the GPU stitch for this clip");
-            return refusedFrame(pts);
+            refusedFrame(f, pts);
+            return;
         }
         cube_->renderEquirect(a, b, eq);
-        return ToRgbaFrame(eq, pts);
+        ToRgbaFrame(eq, pts, f);
+        return;
     }
     stitcher_->renderEquirect(a, b, eq, seamQ, blend, p.blur.data(),
                               static_cast<int>(p.blur.size()),
                               p.seamColourActive ? &p.seamColour[0][0] : nullptr, p.seamFlow.get(),
                               p.seamColourActive ? &p.seamVeil[0][0] : nullptr);
-    return ToRgbaFrame(eq, pts);
+    ToRgbaFrame(eq, pts, f);
 }
 
 Frame NativeStitchSource::ReadFrame()
 {
+    Frame f;
+    ReadFrameInto(f);
+    return f;
+}
+
+void NativeStitchSource::ReadFrameInto(Frame &into)
+{
     blur_refused_ = false;
-    if (!resumeForRead())
-        return Frame{};
-    if (vdec_)
-        return readGpuAllVulkan();
-    if (demux_ && (stitcher_ || cube_))
-        return readCpuDecode();
+    if (!resumeForRead()) {
+        NoFrame(into);
+        return;
+    }
+    if (vdec_) {
+        readGpuAllVulkan(into);
+        return;
+    }
+    if (demux_ && (stitcher_ || cube_)) {
+        readCpuDecode(into);
+        return;
+    }
     last_error_ = "ReadFrame before a successful Open";
-    return Frame{};
+    NoFrame(into);
 }
 
 Frame NativeStitchSource::GetFrame(int64_t timestamp_ms)

@@ -434,19 +434,8 @@ bool EquirectViewportWindow::sphereDir(double fx, double fy, const view::Pose &p
 {
     // equirect.frag's ray: view ray from the NDC (ViewProjection.h), roll,
     // pitch, yaw, then the stabilization.
-    const float ndcX = float(2.0 * fx - 1.0);
-    const float ndcY = float(2.0 * fy - 1.0);
-    const view::Lens lens = view::lens(pose, aspect);
-    float v[3];
-    const bool inPicture =
-        view::ndcToRay(ndcX, ndcY, view::halfHeight(lens.fovY, lens.distortion, lens.panini),
-                       aspect, lens.distortion, v, lens.panini, lens.fisheye);
-    const float cr = std::cos(pose.roll), sr = std::sin(pose.roll);
-    const float cp = std::cos(pose.pitch), sp = std::sin(pose.pitch);
-    const float cy = std::cos(pose.yaw), sy = std::sin(pose.yaw);
-    const float x1 = v[0] * cr - v[1] * sr, y1 = v[0] * sr + v[1] * cr, z1 = v[2];
-    const float y2 = y1 * cp - z1 * sp, z2 = y1 * sp + z1 * cp;
-    const float p[3] = {x1 * cy + z2 * sy, y2, -x1 * sy + z2 * cy};
+    float p[3];
+    const bool inPicture = poseDir(fx, fy, pose, aspect, p);
     float m[9];
     StabRowMajor(m);
     float n = 0.0f;
@@ -458,6 +447,37 @@ bool EquirectViewportWindow::sphereDir(double fx, double fy, const view::Pose &p
     for (int i = 0; i < 3; ++i)
         out[i] /= n;
     return inPicture;
+}
+
+bool EquirectViewportWindow::poseDir(double fx, double fy, const view::Pose &pose, float aspect,
+                                     float out[3]) const
+{
+    // sphereDir's ray without the stabilization: view ray from the NDC
+    // (ViewProjection.h), roll, pitch, yaw.
+    float v[3];
+    const bool inPicture = viewRay(fx, fy, pose, aspect, v);
+    const float cr = std::cos(pose.roll), sr = std::sin(pose.roll);
+    const float cp = std::cos(pose.pitch), sp = std::sin(pose.pitch);
+    const float cy = std::cos(pose.yaw), sy = std::sin(pose.yaw);
+    const float x1 = v[0] * cr - v[1] * sr, y1 = v[0] * sr + v[1] * cr, z1 = v[2];
+    const float y2 = y1 * cp - z1 * sp, z2 = y1 * sp + z1 * cp;
+    out[0] = x1 * cy + z2 * sy;
+    out[1] = y2;
+    out[2] = -x1 * sy + z2 * cy;
+    const float n = std::sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2]);
+    for (int i = 0; i < 3; ++i)
+        out[i] /= n;
+    return inPicture;
+}
+
+bool EquirectViewportWindow::viewRay(double fx, double fy, const view::Pose &pose, float aspect,
+                                     float out[3]) const
+{
+    const float ndcX = float(2.0 * fx - 1.0);
+    const float ndcY = float(2.0 * fy - 1.0);
+    const view::Lens lens = view::lens(pose, aspect);
+    return view::ndcToRay(ndcX, ndcY, view::halfHeight(lens.fovY, lens.distortion, lens.panini),
+                          aspect, lens.distortion, out, lens.panini, lens.fisheye);
 }
 
 int EquirectViewportWindow::insetAt(QPointF pos) const
@@ -566,6 +586,21 @@ void EquirectViewportWindow::mousePressEvent(QMouseEvent *event)
     m_lastMousePos = event->pos();
     m_pressYaw = m_pose.yaw;
     m_pressPitch = m_pose.pitch;
+    // A grab drag's press state: the pane pressed in (the active one for a
+    // press beside the picture -- its ray carries on past the edge) serves
+    // its rect and aspect for the whole drag, and the direction under the
+    // cursor then is the point the pose is solved to keep under it. A press
+    // with no ray (outside a fisheye's or a globe's disc) orbits instead.
+    m_grabbing = false;
+    if (m_dragMode == DragMode::Grab) {
+        const int i = paneAt(event->position());
+        m_grabPane = i >= 0 ? i : EffectiveActivePane();
+        const QRectF rect = paneRect(m_grabPane);
+        if (rect.width() > 0 && rect.height() > 0)
+            m_grabbing = poseDir((event->position().x() - rect.x()) / rect.width(),
+                                 (event->position().y() - rect.y()) / rect.height(), m_pose,
+                                 float(rect.width() / rect.height()), m_grabDir);
+    }
     emit draggingChanged(true);
 }
 
@@ -608,6 +643,26 @@ void EquirectViewportWindow::mouseMoveEvent(QMouseEvent *event)
         return;
     const QPoint delta = event->pos() - m_lastMousePos;
     m_lastMousePos = event->pos();
+
+    if (m_grabbing) {
+        // The pressed pane's rect for the cursor's ray -- outside 0..1 of it
+        // is still a direction the view can be turned to.
+        const QRectF rect = paneRect(m_grabPane);
+        float ray[3];
+        if (rect.width() <= 0 || rect.height() <= 0 ||
+            !viewRay((event->position().x() - rect.x()) / rect.width(),
+                     (event->position().y() - rect.y()) / rect.height(), m_pose,
+                     float(rect.width() / rect.height()), ray))
+            return; // off the picture (e.g. a fisheye's corners)
+        // Solved from the press direction every move, so nothing drifts;
+        // roll is untouched.
+        float yaw = m_pose.yaw, pitch = m_pose.pitch;
+        if (view::grabSolve(m_grabDir, ray, m_pose.roll, yaw, pitch)) {
+            m_pose.yaw = yaw;
+            m_pose.pitch = pitch;
+        }
+        return;
+    }
 
     // Over the top the view is upside down, and turning about the vertical
     // moves the picture the other way across the screen: turn the other way

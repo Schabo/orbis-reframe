@@ -118,7 +118,8 @@ Another app can hand over the part of the clip to work on:
 start 12.345 s and end 40.5 s after the first frame of the file named. The
 times are seconds with `.` as the decimal point, and either can be given
 alone. They count from that file even when it's a later part of a split
-recording, which opens as the whole recording. The clip starts with the
+recording, or that part's preview file (a GoPro chapter's `.LRV`), which
+opens as the whole recording. The clip starts with the
 frame at the in time, or the first one after it, and ends just before the
 frame at the out time: a frame's time is when it starts, to the
 millisecond, so the in point is the time of the first frame to keep and the

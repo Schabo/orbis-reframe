@@ -363,14 +363,11 @@ bool VulkanFisheyeStitcher::Impl::ensureStrips(VkDeviceSize bytes, std::string &
     return true;
 }
 
-VkImageView VulkanFisheyeStitcher::Impl::nv12ViewFor(VkImage img, VkFormat fmt)
+VkImageView VulkanFisheyeStitcher::Impl::makeLensView(VkImage img, VkFormat fmt)
 {
     // The ycbcr conversion is for one format; a view of another is invalid.
     if (fmt != lensFormat)
         return VK_NULL_HANDLE;
-    auto it = nv12Views.find(img);
-    if (it != nv12Views.end())
-        return it->second;
     // The decoder's images carry STORAGE (and video) usage, which the
     // 2-plane format can't back in a view: sample-only views.
     VkImageViewUsageCreateInfo usage{VK_STRUCTURE_TYPE_IMAGE_VIEW_USAGE_CREATE_INFO};
@@ -387,7 +384,6 @@ VkImageView VulkanFisheyeStitcher::Impl::nv12ViewFor(VkImage img, VkFormat fmt)
     VkImageView view = VK_NULL_HANDLE;
     if (vkCreateImageView(device, &vi, nullptr, &view) != VK_SUCCESS)
         return VK_NULL_HANDLE;
-    nv12Views.emplace(img, view);
     return view;
 }
 
@@ -849,9 +845,6 @@ VulkanFisheyeStitcher::~VulkanFisheyeStitcher()
         d->destroyResources();
         d->destroySeamFlowPipeline();
         d->ring.reset(); // freed now, or by the last LensFrame still holding a slot
-        for (auto &[img, view] : d->nv12Views)
-            vkDestroyImageView(d->device, view, nullptr);
-        d->nv12Views.clear();
         d->sharpen.destroy();
         d->luts.destroy();
         d->effects.destroy();

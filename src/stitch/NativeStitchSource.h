@@ -102,6 +102,7 @@ public:
     int64_t NearestKeyframeMs(int64_t timestamp_ms) const override;
     void KeyframesAround(int64_t timestamp_ms, int64_t &before, int64_t &after) const override;
     Frame ReadFrame() override;
+    void ReadFrameInto(Frame &into) override;
     const std::string &GetLastError() const override { return last_error_; }
     ReadFailure GetLastFailure() const override;
     GpuFallback GetGpuFallback() const override { return gpu_fallback_; }
@@ -353,7 +354,7 @@ private:
     // and GetLastFailure() say so. The source stays past it.
     void refuseFrame(std::string err);
     // What ReadFrame gives for a refused frame: no picture, its time.
-    static Frame refusedFrame(const orbiscore::FramePts &pts);
+    static void refusedFrame(Frame &out, const orbiscore::FramePts &pts);
     // A decoded pair, unlocked between uses (the decoder may lock it as a
     // reference frame meanwhile): locked only around each GPU submission.
     struct HeldPair;
@@ -366,9 +367,10 @@ private:
     orbiscore::StitchGpuParams paramsWithSeam(const orbiscore::FramePts &pts,
                                               render::VulkanLensInput &in0,
                                               render::VulkanLensInput &in1);
-    Frame readGpuAllVulkan(); // vdec_ + gpu_->stitchVk (stage 2, all-GPU)
-    Frame readCpuDecode();    // demux_ + gpu_->stitch or stitcher_ (stage 1 / CPU)
-    void copyGpuTiming();     // gpu_->lastTiming() -> last_timing_
+    // Into `out`, keeping its buffer (ReadFrameInto).
+    void readGpuAllVulkan(Frame &out); // vdec_ + gpu_->stitchVk (stage 2, all-GPU)
+    void readCpuDecode(Frame &out);    // demux_ + gpu_->stitch or stitcher_ (stage 1 / CPU)
+    void copyGpuTiming();              // gpu_->lastTiming() -> last_timing_
     // Shared body of ReadFlatFrame / ReadViewFrame: decode the next pair and
     // render the view into `out` (NV12 via the equirect, NV12 fused, or RGBA
     // fused). False with last_error_ set on error; false with it empty at EOS.

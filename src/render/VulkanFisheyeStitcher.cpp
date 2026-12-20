@@ -13,6 +13,7 @@
 #include <map>
 #include <mutex>
 #include <numbers>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -584,9 +585,10 @@ bool VulkanFisheyeStitcher::stitchVk(const VulkanLensInput &f0, const VulkanLens
     if (!d->ensureOutput(eqW, eqH, err))
         return false;
 
-    const VkImageView v0 = d->nv12ViewFor(f0.image, f0.format);
-    const VkImageView v1 = d->nv12ViewFor(f1.image, f1.format);
-    if (!v0 || !v1) {
+    const Impl::LensViews lensViews(*d, f0, f1);
+    const VkImageView v0 = lensViews[0];
+    const VkImageView v1 = lensViews[1];
+    if (!lensViews.ok()) {
         err = "vkCreateImageView (ycbcr) failed";
         return false;
     }
@@ -730,9 +732,10 @@ bool VulkanFisheyeStitcher::stitchAndReframeImpl(
         !d->ensureFlat(static_cast<VkDeviceSize>(outW) * outH * 3 / 2, err))
         return false;
 
-    const VkImageView v0 = d->nv12ViewFor(f0.image, f0.format);
-    const VkImageView v1 = d->nv12ViewFor(f1.image, f1.format);
-    if (!v0 || !v1) {
+    const Impl::LensViews lensViews(*d, f0, f1);
+    const VkImageView v0 = lensViews[0];
+    const VkImageView v1 = lensViews[1];
+    if (!lensViews.ok()) {
         err = "vkCreateImageView (ycbcr) failed";
         return false;
     }
@@ -997,9 +1000,10 @@ bool VulkanFisheyeStitcher::renderViewsImpl(const VulkanLensInput &f0, const Vul
     if (!d->ensureUbo(err) || !d->ensureFlat(outBytes, err))
         return false;
 
-    const VkImageView v0 = d->nv12ViewFor(f0.image, f0.format);
-    const VkImageView v1 = d->nv12ViewFor(f1.image, f1.format);
-    if (!v0 || !v1) {
+    const Impl::LensViews lensViews(*d, f0, f1);
+    const VkImageView v0 = lensViews[0];
+    const VkImageView v1 = lensViews[1];
+    if (!lensViews.ok()) {
         err = "vkCreateImageView (ycbcr) failed";
         return false;
     }
@@ -1225,9 +1229,10 @@ bool VulkanFisheyeStitcher::measureSeamImpl(const VulkanLensInput &f0, const Vul
         !(viaView ? d->ensureFlat(16, err)
                   : d->ensureOutput(std::max(d->ew, 16), std::max(d->eh, 8), err)))
         return false;
-    const VkImageView v0 = d->nv12ViewFor(f0.image, f0.format);
-    const VkImageView v1 = d->nv12ViewFor(f1.image, f1.format);
-    if (!v0 || !v1) {
+    const Impl::LensViews lensViews(*d, f0, f1);
+    const VkImageView v0 = lensViews[0];
+    const VkImageView v1 = lensViews[1];
+    if (!lensViews.ok()) {
         err = "vkCreateImageView (ycbcr) failed";
         return false;
     }
@@ -1445,12 +1450,14 @@ bool VulkanFisheyeStitcher::fillLensFrameVk(const VulkanLensInput &f0, const Vul
     // The privacy blur's cell colours are worked out here (pass 5, from the
     // decoder's images) and travel in the slot; the viewport only mixes them.
     const bool blur = !params.blur.empty();
+    std::optional<Impl::LensViews> lensViews; // pass 5's, until its submission is done
     if (blur) {
         if (!d->ensureUbo(err))
             return false;
-        const VkImageView v0 = d->nv12ViewFor(f0.image, f0.format);
-        const VkImageView v1 = d->nv12ViewFor(f1.image, f1.format);
-        if (!v0 || !v1) {
+        lensViews.emplace(*d, f0, f1);
+        const VkImageView v0 = (*lensViews)[0];
+        const VkImageView v1 = (*lensViews)[1];
+        if (!lensViews->ok()) {
             err = "vkCreateImageView (ycbcr) failed";
             return false;
         }

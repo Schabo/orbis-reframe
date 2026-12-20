@@ -14,7 +14,9 @@
 #   <version>-<os>/usr/{lib,include}      the build, per build system (<os> is
 #                                         /etc/os-release's ID-VERSION_CODENAME)
 #   <version>-<os>/usr/lib/pkgconfig      .pc files pointing at that folder
-#   <version>-<os>/usr/share/doc/ffmpeg/  licence texts, configure line
+#   <version>-<os>/usr/share/doc/ffmpeg/  licence texts (with NOTICES.txt, the
+#                                         notices of the files under other
+#                                         licences), configure line
 # Configured with --prefix=/usr so no build-machine path ends up in the
 # libraries (avcodec_configuration() embeds the configure line).
 #
@@ -99,7 +101,8 @@ case "${1:-}" in
 esac
 
 STAMP="$OUT/usr/share/doc/ffmpeg/configure.txt"
-if [[ -f "$STAMP" && "$(cat "$STAMP")" == "${CONFIGURE_FLAGS[*]}" ]]; then
+if [[ -f "$STAMP" && "$(cat "$STAMP")" == "${CONFIGURE_FLAGS[*]}" \
+      && -f "$OUT/usr/share/doc/ffmpeg/NOTICES.txt" ]]; then
     echo "FFmpeg $FFMPEG_VERSION already built in $OUT"
     exit 0
 fi
@@ -148,6 +151,15 @@ SRC="$WORK/ffmpeg-$FFMPEG_VERSION"
     make -j"$(nproc)" > "$WORK/make.log" 2>&1 || { tail -40 "$WORK/make.log"; exit 1; }
     rm -rf "$OUT"
     make install DESTDIR="$OUT" > /dev/null
+    # The notices of the files under other licences than FFmpeg's, which
+    # LICENSE.md only mentions (scripts/ffmpeg_notices.sh).
+    if [[ "$WINDOWS" -eq 1 ]]; then
+        nv_include="$SYSROOT/include"
+    else
+        nv_include=$(pkg-config --variable=includedir ffnvcodec 2> /dev/null || true)
+    fi
+    mkdir -p "$OUT/usr/share/doc/ffmpeg"
+    "$REPO_ROOT/scripts/ffmpeg_notices.sh" . "$OUT/usr/share/doc/ffmpeg/NOTICES.txt" "$nv_include"
 )
 # The .pc files say prefix=/usr; point them at this folder so the app's
 # pkg-config finds these headers and libraries.

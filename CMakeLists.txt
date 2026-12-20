@@ -834,7 +834,10 @@ if(FFMPEG_FOUND)
 
             target_sources(orbis_app PRIVATE src/ui/PlateScanJob.cpp src/ui/PlateScanJob.h
                 src/ui/PlateJobController.cpp src/ui/PlateJobController.h)
+            # glslang is built into ncnn (it compiles the Vulkan shaders), and
+            # its notices aren't in ncnn's licence file.
             install(FILES packaging/licenses/ncnn-LICENSE.txt
+                packaging/licenses/ncnn-glslang-LICENSE.txt
                 DESTINATION share/doc/orbis-reframe/licenses)
             if(ORBIS_NCNN_BUNDLED AND NOT WIN32)
                 # Fetched / NCNN_ROOT copy: ship next to the app (INSTALL_RPATH).

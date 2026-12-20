@@ -77,6 +77,10 @@ if [[ "$TARGET" == appimage ]]; then
     # runtime is built first, here: that build runs in a container of its own.
     command -v podman > /dev/null || { echo "podman isn't installed (needed for --target appimage)" >&2; exit 1; }
     "$REPO_ROOT/scripts/build_appimage_runtime.sh"
+    # The kept upstream notices match the licence review (needs Python,
+    # which the build container doesn't have; the build checks their
+    # checksums).
+    "$REPO_ROOT/scripts/upstream_notices.py" --check appimage
     apt_cache="$REPO_ROOT/tmp/package-apt-cache/$TARGET"
     mkdir -p "$apt_cache"
     echo "== $TARGET: building in $(target_image "$TARGET")"

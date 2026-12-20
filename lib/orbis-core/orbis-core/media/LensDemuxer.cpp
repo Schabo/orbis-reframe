@@ -25,6 +25,70 @@ extern "C" {
 
 namespace orbiscore {
 
+int NalLengthSize(const AVCodecParameters *par)
+{
+    const uint8_t *d = par ? par->extradata : nullptr;
+    const int n = par ? par->extradata_size : 0;
+    if (!d)
+        return 0;
+    // As FFmpeg's decoders tell the MP4 forms from a start-code stream's
+    // parameter sets.
+    if (par->codec_id == AV_CODEC_ID_H264 && n >= 7 && d[0] == 1)
+        return (d[4] & 3) + 1;
+    if (par->codec_id == AV_CODEC_ID_HEVC && n >= 23 && (d[0] || d[1] || d[2] > 1))
+        return (d[21] & 3) + 1;
+    return 0;
+}
+
+bool StripNalTrailingZeros(AVPacket *pkt, int nalLengthSize)
+{
+    if (!pkt || !pkt->data || nalLengthSize < 1 || nalLengthSize > 4)
+        return false;
+    const auto unitLength = [nalLengthSize](const uint8_t *p) {
+        size_t n = 0;
+        for (int i = 0; i < nalLengthSize; ++i)
+            n = n << 8 | p[i];
+        return n;
+    };
+    // Checked whole first: nothing is changed in a packet that doesn't parse.
+    bool zeros = false;
+    size_t at = 0;
+    const size_t size = static_cast<size_t>(pkt->size);
+    while (at < size) {
+        if (size - at < static_cast<size_t>(nalLengthSize))
+            return false;
+        const size_t n = unitLength(pkt->data + at);
+        at += nalLengthSize;
+        if (n == 0 || n > size - at)
+            return false;
+        zeros = zeros || (n > 1 && pkt->data[at + n - 1] == 0);
+        at += n;
+    }
+    if (!zeros)
+        return true;
+    if (av_packet_make_writable(pkt) < 0)
+        return false;
+    uint8_t *const d = pkt->data;
+    size_t read = 0, write = 0;
+    while (read < size) {
+        const size_t n = unitLength(d + read);
+        const uint8_t *unit = d + read + nalLengthSize;
+        size_t kept = n;
+        while (kept > 1 && unit[kept - 1] == 0)
+            --kept;
+        for (int i = 0; i < nalLengthSize; ++i)
+            d[write + i] = static_cast<uint8_t>(kept >> (8 * (nalLengthSize - 1 - i)));
+        // Moved only behind a unit that got shorter: a packet of one unit,
+        // as cameras write them, is never copied.
+        if (write != read)
+            memmove(d + write + nalLengthSize, unit, kept);
+        write += nalLengthSize + kept;
+        read += nalLengthSize + n;
+    }
+    av_shrink_packet(pkt, static_cast<int>(write)); // and zeroes the padding after it
+    return true;
+}
+
 namespace {
 // `what`, then FFmpeg's message for `rc`.
 std::string AvError(const std::string &what, int rc)
@@ -307,6 +371,7 @@ private:
                 err = AvError("reading", rc);
                 break;
             } else if (pkt->stream_index == streamIndex) {
+                StripNalTrailingZeros(pkt, NalLengthSize(fmt->streams[streamIndex]->codecpar));
                 rc = avcodec_send_packet(dec, pkt);
                 av_packet_unref(pkt);
                 if (rc < 0 && rc != AVERROR(EAGAIN)) {
@@ -878,6 +943,8 @@ bool LensDemuxer::pumpOnce(int input, std::string &err)
         return false;
     }
     const int lens = streamToLens(input, m_pkt->stream_index);
+    if (lens >= 0)
+        StripNalTrailingZeros(m_pkt, NalLengthSize(in.fmt->streams[m_pkt->stream_index]->codecpar));
     const bool sent = lens < 0 || (sendPacket(lens, m_pkt, err) && drainDecoder(lens, err));
     av_packet_unref(m_pkt);
     return sent;

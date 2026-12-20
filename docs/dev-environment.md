@@ -262,12 +262,16 @@ the packages `package.sh` installs, can also run directly:
   `install_manifest.txt`, and when the list and the licence review
   (`packaging/appimage/licenses.tsv`) differ: a source package without a
   row, another upstream version than the one reviewed, a binary package not
-  in the row's `ships`, or a row nothing needs any more. A new library or
-  version is reviewed by hand into that file first;
+  in the row's `ships`, or a row nothing needs any more (a header-only
+  library built into a bundled one has a row "built into" that binary
+  package, needed while it is). A new library or version is reviewed by
+  hand into that file first;
 - each source package's licence texts go into
   `usr/share/doc/orbis-reframe/licenses/<package>/` (Debian's `copyright`
-  file; FFmpeg's texts and configure line; ncnn's; the runtime's and those of
-  what it links), and the sources list into `licenses/appimage-sources.txt`:
+  file, and in `upstream/` the component's own licence and notice files
+  the review's `notices` column names; FFmpeg's texts, configure line and
+  `NOTICES.txt`; ncnn's and glslang's; the runtime's and those of what it
+  links), and the sources list into `licenses/appimage-sources.txt`:
   the copyleft packages (`snapshot` in the review) linked by exact version
   on snapshot.debian.org, each link checked, and the archives the release
   hosts. A Debian security update just out may not be on snapshot.debian.org
@@ -296,6 +300,18 @@ linuxdeploy and appimagetool are pinned by SHA-256 to tagged releases in
 `packaging/appimage/tools.sha256` and downloaded into
 `third_party/appimage-tools/`; both are AppImages and run with
 `APPIMAGE_EXTRACT_AND_RUN=1`, as a container has no FUSE.
+
+The upstream notice files are kept in the repository, in
+`packaging/appimage/notices/<package>/` (and `packaging/windows/notices/`
+for the zip), with where each came from and its SHA-256 in
+`SOURCES.tsv` there: `scripts/upstream_notices.py --update appimage
+[PACKAGE...]` fetches the reviewed version's source (Debian's from
+deb.debian.org or snapshot.debian.org, MSYS2's through
+`windows_sysroot.py --source`) and copies the files the review names;
+review the diff like the licence review itself. `--check` (no network;
+`package.sh` runs it before each build) fails while a row's notices are
+missing, of another version, or changed. It needs Python and
+`dpkg-source` (dpkg-dev).
 
 `THIRD_PARTY.md`'s "Bundled in the AppImage" table is made from
 `packaging/appimage/licenses.tsv` (and its Windows table from

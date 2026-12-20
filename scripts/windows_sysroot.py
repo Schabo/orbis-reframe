@@ -8,6 +8,8 @@ sysroot for the MinGW-w64 cross compiler (cmake/mingw-w64-ucrt64.cmake).
     scripts/windows_sysroot.py --update-keyring   renew MSYS2's signing keys
     scripts/windows_sysroot.py --source NAME VERSION
                                              fetch a locked package's source
+    scripts/windows_sysroot.py --built-into NAME VERSION
+                                             the locked packages built with it
 
 packaging/windows/msys2-packages.txt names what the build needs, and as
 name=version any older package file needed beside the current one (when a
@@ -35,7 +37,10 @@ msys2-keyring package, whose signature the pinned keyring checks first.
 upstream tarballs) a locked package was built from, checks its signature
 against the same keyring, keeps it in third_party/windows/msys2-sources/
 and prints its path: the copyleft ones go on the release
-(scripts/package_windows.sh).
+(scripts/package_windows.sh). NAME may also be a header-only library a
+locked package was built with (Eigen, built into ONNX Runtime and OpenCV),
+which its .BUILDINFO names with the exact version; --built-into lists those
+packages.
 
 MSYS2's compiler, C runtime and winpthreads aren't taken: Debian's
 g++-mingw-w64-ucrt64 brings its own, of the same GCC version (checked by
@@ -235,17 +240,39 @@ def fetch():
     print(f"Windows sysroot ready in {SYSROOT} ({len(rows)} packages)")
 
 
+def built_into(name, version):
+    """The locked packages whose .BUILDINFO names `name` `version` as installed
+    when they were built: a header-only library they have built in."""
+    want = f"installed = {PFX}{name}-{version}-any"
+    hosts = []
+    for r in read_lock():
+        pkg = os.path.join(CACHE, r[2])
+        if not os.path.exists(pkg):
+            continue
+        info = subprocess.run(["tar", "--zstd", "-xOf", pkg, ".BUILDINFO"],
+                              capture_output=True, text=True).stdout
+        if want in info.splitlines():
+            hosts.append(r[0])
+    return hosts
+
+
 def source(name, version):
     rows = [r for r in read_lock() if r[0] == name and r[1] == version]
-    if not rows:
-        sys.exit(f"{name} {version} isn't in {os.path.relpath(LOCK, ROOT)}")
-    pkg = os.path.join(CACHE, rows[0][2])
-    if not os.path.exists(pkg):
-        sys.exit(f"{rows[0][2]} isn't fetched: run scripts/windows_sysroot.py first")
-    # The package's base name (gettext-runtime is built from gettext's).
-    info = subprocess.run(["tar", "--zstd", "-xOf", pkg, ".PKGINFO"], check=True,
-                          capture_output=True, text=True).stdout
-    base = re.search(r"^pkgbase = (.*)$", info, re.M).group(1)
+    if rows:
+        pkg = os.path.join(CACHE, rows[0][2])
+        if not os.path.exists(pkg):
+            sys.exit(f"{rows[0][2]} isn't fetched: run scripts/windows_sysroot.py first")
+        # The package's base name (gettext-runtime is built from gettext's).
+        info = subprocess.run(["tar", "--zstd", "-xOf", pkg, ".PKGINFO"], check=True,
+                              capture_output=True, text=True).stdout
+        base = re.search(r"^pkgbase = (.*)$", info, re.M).group(1)
+    elif built_into(name, version):
+        # A header-only library a locked package was built with: its base
+        # name is its own.
+        base = "mingw-w64-" + name
+    else:
+        sys.exit(f"{name} {version} isn't in {os.path.relpath(LOCK, ROOT)}, "
+                 "nor built into a package there")
     fn = f"{base}-{version}.src.tar.zst"
     path = os.path.join(SOURCES, fn)
     if not os.path.exists(path):
@@ -269,6 +296,8 @@ def main():
         update_keyring()
     elif arg == "--source" and len(sys.argv) == 4:
         source(sys.argv[2], sys.argv[3])
+    elif arg == "--built-into" and len(sys.argv) == 4:
+        print("\n".join(built_into(sys.argv[2], sys.argv[3])))
     elif arg == "":
         fetch()
     else:

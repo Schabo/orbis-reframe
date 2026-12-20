@@ -85,6 +85,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 
 namespace view {
@@ -724,6 +725,66 @@ template <class T> inline T fovFor(T fovY, T distortion, T aspect, T panini = T(
     if (distortion <= T(0))
         return T(2) * std::atan(std::tan(fovY * T(0.5)) * k);
     return T(2) * angleOfRadius(planeRadius(fovY * T(0.5), distortion) * k, distortion);
+}
+
+// A viewport grab-drag's yaw/pitch solve (EquirectViewportWindow's "grab
+// the picture" drag). `d` is the sphere direction under the cursor when the
+// drag started, in the pose's own frame (before any stabilization); `ray`
+// the view ray under the cursor now (ndcToRay's); `roll` the pose's roll,
+// which a drag never changes. Solves the yaw and pitch that put `d` back
+// under the cursor, each taken nearest its `yaw`/`pitch` argument so a
+// drag past the pole or round the back carries on instead of wrapping.
+// Where no pose at this roll can (a point near the pole dragged far to the
+// side: with the horizon held, the pole stays on the picture's centre
+// line), `d` comes as close to the cursor as it can instead, so the
+// picture keeps following the drag; the two pitches meet there, so the
+// pose doesn't jump going in or out. False only for a degenerate `d` or
+// `ray` (`yaw` / `pitch` keep the arguments' values then).
+template <class T> inline bool grabSolve(const T d[3], const T ray[3], T roll, T &yaw, T &pitch)
+{
+    // u = Rz(roll)·ray, rolled only: pitch and yaw turn it onto `d` from
+    // here. `d` is normalized; `u` may be any length (its angles are all
+    // that matters, and R below is relative).
+    const T dn = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    if (!(dn > T(0)))
+        return false;
+    const T dx = d[0] / dn, dy = d[1] / dn, dz = d[2] / dn;
+    const T cr = std::cos(roll), sr = std::sin(roll);
+    const T ux = ray[0] * cr - ray[1] * sr;
+    const T uy = ray[0] * sr + ray[1] * cr;
+    const T uz = ray[2];
+    constexpr T kTurn = T(2) * std::numbers::pi_v<T>;
+    const auto nearest = [](T v, T to) { return v + kTurn * std::round((to - v) / kTurn); };
+    // Pitch solves uy·cos p − uz·sin p = d.y -- R·cos(φ+p) = d.y with
+    // R = hypot(u.y, u.z) and φ its angle. Two roots, p = ±acos(d.y/R) − φ;
+    // the one nearest the pitch we have is the drag's. Past |d.y/R| = 1 the
+    // nearest reachable height is the extreme, where the roots meet.
+    const T r = std::hypot(uy, uz);
+    if (!(r > T(0)))
+        return false;
+    const T un = std::sqrt(ray[0] * ray[0] + ray[1] * ray[1] + ray[2] * ray[2]);
+    const T c = std::clamp(dy * un / r, T(-1), T(1));
+    const T phi = std::atan2(uz, uy);
+    // Yaw turns (u.x, z) onto (d.x, d.z); with either on the axis (the
+    // pole) any yaw does, and the current one stands.
+    const bool dOnAxis = std::hypot(dx, dz) <= T(1e-6);
+    T bestPitch = pitch, bestYaw = yaw;
+    T bestDist = std::numeric_limits<T>::max();
+    for (const T s : {T(1), T(-1)}) {
+        const T p = nearest(s * std::acos(c) - phi, pitch);
+        const T z = uy * std::sin(p) + uz * std::cos(p);
+        const T w =
+            !dOnAxis && std::hypot(ux, z) > T(1e-9) ? std::atan2(dx, dz) - std::atan2(ux, z) : yaw;
+        const T dist = std::abs(p - pitch);
+        if (dist < bestDist) {
+            bestDist = dist;
+            bestPitch = p;
+            bestYaw = w;
+        }
+    }
+    pitch = bestPitch;
+    yaw = nearest(bestYaw, yaw);
+    return true;
 }
 
 // What a renderer draws `pose` with at `aspect` (width / height): the

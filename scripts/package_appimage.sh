@@ -28,7 +28,8 @@
 #   - every bundled file mapped to the package and version it comes from
 #     (usr/share/doc/orbis-reframe/bundled.txt) and checked against the
 #     licence review, packaging/appimage/licenses.tsv; their licence texts in
-#     usr/share/doc/orbis-reframe/licenses/<package>/; the list of where the
+#     usr/share/doc/orbis-reframe/licenses/<package>/ (with the upstream
+#     notices kept in packaging/appimage/notices/); the list of where the
 #     copyleft parts' sources are (Debian's on snapshot.debian.org, links
 #     checked; ours in the sources archive), in the AppImage and that archive;
 #   - appimagetool packs it behind our runtime, with the update information
@@ -227,12 +228,19 @@ $unplaced"
 
 # The review: a row for every source package, at the reviewed upstream
 # version, naming every binary package; no row for anything not bundled.
-declare -A REVIEW_VERSION REVIEW_SHIPS REVIEW_OFFER
-while IFS=$'\t' read -r pkg ver ships _ offer _; do
+declare -A REVIEW_VERSION REVIEW_SHIPS REVIEW_OFFER REVIEW_NOTICES BUILT_INTO
+while IFS=$'\t' read -r pkg ver ships _ offer notices _; do
     [[ -z "$pkg" || "$pkg" == \#* || "$pkg" == package ]] && continue
     REVIEW_VERSION[$pkg]=$ver
-    REVIEW_SHIPS[$pkg]=", $ships,"
     REVIEW_OFFER[$pkg]=$offer
+    REVIEW_NOTICES[$pkg]=$notices
+    # A header-only library built into bundled ones: "(built into a, b)".
+    if [[ "$ships" == "(built into "*")" ]]; then
+        ships=${ships#"(built into "}
+        BUILT_INTO[$pkg]=", ${ships%)},"
+    else
+        REVIEW_SHIPS[$pkg]=", $ships,"
+    fi
 done < "$LICENSES_TSV"
 lic_fail=0
 declare -A USED
@@ -242,10 +250,20 @@ while IFS=$'\t' read -r rel bin src ver _; do
     fi
     [[ "$(upstream "$ver")" == "$(upstream "${REVIEW_VERSION[$src]}")" ]] \
         || { echo "FAIL: $rel: $src is $ver, the review is of ${REVIEW_VERSION[$src]} (packaging/appimage/licenses.tsv)" >&2; lic_fail=1; }
-    [[ "$bin" == - || "${REVIEW_SHIPS[$src]}" == *", $bin,"* ]] \
+    [[ "$bin" == - || "${REVIEW_SHIPS[$src]:-}" == *", $bin,"* ]] \
         || { echo "FAIL: $rel: binary package $bin isn't in $src's ships column (packaging/appimage/licenses.tsv)" >&2; lic_fail=1; }
     USED[$src]=$ver
 done < "$manifest"
+# The built-in rows: needed while a binary package they are built into is
+# bundled; listed in the manifest after the files.
+for pkg in $(printf '%s\n' "${!BUILT_INTO[@]}" | sort); do
+    hosts=$(cut -f2 "$manifest" | sort -u | while read -r bin; do
+        if [[ "${BUILT_INTO[$pkg]}" == *", $bin,"* ]]; then echo "$bin"; fi
+    done | paste -sd, -)
+    [[ -n "$hosts" ]] || continue
+    USED[$pkg]=${REVIEW_VERSION[$pkg]}
+    printf '(built into %s)\t-\t%s\t%s\t-\n' "$hosts" "$pkg" "${REVIEW_VERSION[$pkg]}" >> "$manifest"
+done
 for pkg in "${!REVIEW_VERSION[@]}"; do
     [[ -n "${USED[$pkg]:-}" ]] || { echo "FAIL: $pkg is in packaging/appimage/licenses.tsv but nothing bundled comes from it" >&2; lic_fail=1; }
 done
@@ -255,21 +273,39 @@ done
     echo "# The files orbis-reframe $version's AppImage bundles and where each comes"
     echo "# from: path, Debian 13 binary package, source package, source version,"
     echo "# binary package version (\"-\": our own build). \"runtime\" is the"
-    echo "# AppImage's runtime, in front of the image."
+    echo "# AppImage's runtime, in front of the image; \"(built into ...)\" a"
+    echo "# header-only library built into those binary packages."
     echo "# Licence texts: licenses/<source package>/; where the sources are:"
     echo "# licenses/appimage-sources.txt."
     cat "$manifest"
 } > "$DOC_DIR/bundled.txt"
 
-# Licence texts, one folder per source package.
+# Licence texts, one folder per source package: Debian's copyright file and
+# the upstream licence and notice files the review names (kept in
+# packaging/appimage/notices/, checked against their checksums), or our own
+# builds' texts.
+notices_dir="$REPO_ROOT/packaging/appimage/notices"
 while IFS=$'\t' read -r _ bin src _; do
     dest="$DOC_DIR/licenses/$src"
     mkdir -p "$dest"
+    if [[ "${REVIEW_NOTICES[$src]}" != - && ! -d "$dest/upstream" ]]; then
+        [[ -d "$notices_dir/$src" ]] || die "no packaging/appimage/notices/$src (scripts/upstream_notices.py --update appimage $src)"
+        kept=$(awk -F'\t' -v p="$src" '$1 == p {print $2}' "$notices_dir/SOURCES.tsv" | sort -u)
+        [[ "$kept" == "${REVIEW_VERSION[$src]}" ]] \
+            || die "packaging/appimage/notices/$src is of '$kept', the review of ${REVIEW_VERSION[$src]} (scripts/upstream_notices.py --update appimage $src)"
+        awk -F'\t' -v p="$src" '$1 == p {print $6 "  " $5}' "$notices_dir/SOURCES.tsv" \
+            | (cd "$notices_dir/$src" && sha256sum -c --quiet -) \
+            || die "packaging/appimage/notices/$src doesn't match its SOURCES.tsv"
+        cp -r "$notices_dir/$src" "$dest/upstream"
+    fi
     case "$src" in
         ffmpeg) cp "$FFMPEG/share/doc/ffmpeg/"* "$dest/" ;;
-        ncnn) cp "$REPO_ROOT/packaging/licenses/ncnn-LICENSE.txt" "$dest/" ;;
+        ncnn) cp "$REPO_ROOT/packaging/licenses/ncnn-LICENSE.txt" \
+                 "$REPO_ROOT/packaging/licenses/ncnn-glslang-LICENSE.txt" "$dest/" ;;
         type2-runtime) cp "$runtime_dir/licenses/"* "$dest/" ;;
         *)
+            # A header-only library built in: its upstream files only.
+            [[ "$bin" == - ]] && continue
             # One copyright file per source package; Debian installs the same
             # one with each binary package.
             f="/usr/share/doc/$bin/copyright"

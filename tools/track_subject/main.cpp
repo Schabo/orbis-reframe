@@ -34,6 +34,7 @@
 #include <NativeStitchSource.h>             // stitch::NativeStitchSource
 #include <ProbeClip.h>                      // stitch::ProbeClip
 #include <SubjectTracker.h>                 // track::SubjectTracker, reduceToKeys
+#include <VulkanHwDevice.h>                 // core::SharedVulkanDeviceScope
 
 #include "ReframeFlatten.h" // exportpipe::FlattenWriter
 
@@ -333,6 +334,8 @@ void dumpStabilizedEquirect(const stitch::Frame &eq, const float stab[9], const 
 
 int main(int argc, char **argv)
 {
+    // First, so that the GPU device goes as main ends (VulkanHwDevice.h).
+    core::SharedVulkanDeviceScope gpuDevice;
     const Args a = parseArgs(argc, argv);
 
     std::string err;

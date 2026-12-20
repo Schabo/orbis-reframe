@@ -1,0 +1,7 @@
+# Written by scripts/upstream_notices.py --update: where each kept notice
+# file comes from. package, version, source, the source's SHA-256 (.dsc
+# or MSYS2 source package), file, the file's SHA-256.
+eigen3	5.0.1-1	msys2 mingw-w64-eigen3-5.0.1-1.src.tar.zst	cb76d0d673fd10bdce9927f34162419b120423f1e08b7cf333b4c1f97e17afe3	COPYING.MPL2	66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172
+eigen3	5.0.1-1	msys2 mingw-w64-eigen3-5.0.1-1.src.tar.zst	cb76d0d673fd10bdce9927f34162419b120423f1e08b7cf333b4c1f97e17afe3	COPYING.README	db640ff2bd90c6abd6a4d3fbb351e0ee4d555417cf840492054d1cbb2ea85644
+opencv	5.1.0-2	msys2 mingw-w64-opencv-5.1.0-2.src.tar.zst	50f63988a32dfd1d281788ca0cb6e61069aaa649eda62ba8a90520345d563e09	COPYRIGHT	5b8559278fabdb2d38e5251facf259e394f5dc2c604c5e91c1b3befb99ecbc11
+opencv	5.1.0-2	msys2 mingw-w64-opencv-5.1.0-2.src.tar.zst	50f63988a32dfd1d281788ca0cb6e61069aaa649eda62ba8a90520345d563e09	LICENSE	cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30

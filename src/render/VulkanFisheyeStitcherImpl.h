@@ -25,7 +25,6 @@
 #include <condition_variable>
 #include <cstdint>
 #include <functional>
-#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -408,8 +407,6 @@ struct VulkanFisheyeStitcher::Impl {
     bool deepLens() const { return lensFormat != VK_FORMAT_G8_B8R8_2PLANE_420_UNORM; }
     // The decoder's stream's matrix and range (initAdopt).
     orbiscore::YcbcrCoding ycbcr;
-    // Cached ycbcr image views over the decoder's pooled images (nv12 mode).
-    std::map<VkImage, VkImageView> nv12Views;
 
     // Dimension-dependent resources.
     int fw = 0, fh = 0, ew = 0, eh = 0;
@@ -622,9 +619,44 @@ struct VulkanFisheyeStitcher::Impl {
     // fill + measure pass + stitch pass, into the already-begun `cmd`.
     void recordStitchPasses(int eqW, int eqH);
 
-    // nv12 mode: a cached ycbcr-conversion view over one of the decoder's
-    // pooled 2-plane images.
-    VkImageView nv12ViewFor(VkImage img, VkFormat fmt);
+    // nv12 mode: a ycbcr-conversion view over one of the decoder's 2-plane
+    // images, VK_NULL_HANDLE if it can't be made. The caller destroys it
+    // (LensViews).
+    VkImageView makeLensView(VkImage img, VkFormat fmt);
+
+    // nv12 mode: the views one call samples the decoder's two lens images
+    // through, made for that call and destroyed once its submission has
+    // finished (whenIdle: at once, or after the wait that gave up). Never
+    // kept by image handle between calls: FFmpeg frees a frame pool once its
+    // decoder has made a new one -- H.264 does after every seek -- and the
+    // driver gives the freed handles to the new pool's images, so a kept view
+    // samples freed memory, a GPU fault that loses the device. Making and
+    // destroying one costs about a microsecond.
+    class LensViews {
+    public:
+        LensViews(Impl &d, const VulkanLensInput &f0, const VulkanLensInput &f1)
+            : d_(d)
+        {
+            v_[0] = d.makeLensView(f0.image, f0.format);
+            v_[1] = lensImages(f0, f1) == 1 ? v_[0] : d.makeLensView(f1.image, f1.format);
+        }
+        ~LensViews()
+        {
+            d_.whenIdle([device = d_.device, v0 = v_[0], v1 = v_[1]] {
+                vkDestroyImageView(device, v0, nullptr);
+                if (v1 != v0)
+                    vkDestroyImageView(device, v1, nullptr);
+            });
+        }
+        LensViews(const LensViews &) = delete;
+        LensViews &operator=(const LensViews &) = delete;
+        bool ok() const { return v_[0] && v_[1]; }
+        VkImageView operator[](int lens) const { return v_[lens]; }
+
+    private:
+        Impl &d_;
+        VkImageView v_[2] = {VK_NULL_HANDLE, VK_NULL_HANDLE};
+    };
 
     // UBO + seam cost buffer + blur region buffer, created once, and bound
     // (0, 5 and 10) in both the stitch set and the view set.

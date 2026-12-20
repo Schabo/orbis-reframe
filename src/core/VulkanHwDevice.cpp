@@ -26,6 +26,10 @@ namespace {
 
 std::mutex g_mx;
 AVBufferRef *g_device = nullptr; // guarded by g_mx
+// SharedVulkanDeviceScope's state, guarded by g_mx: whether one is live, and
+// whether one has ended (no device after that).
+bool g_scoped = false;
+bool g_ended = false;
 
 // Whether `phys` has VK_EXT_memory_budget. The query below only needs the
 // extension supported, not enabled on the device (a physical-device query).
@@ -48,6 +52,8 @@ bool HasMemoryBudget(VkPhysicalDevice phys)
 AVBufferRef *sharedVulkanDevice()
 {
     std::lock_guard<std::mutex> lk(g_mx);
+    if (g_ended)
+        return nullptr;
     if (!g_device) {
         // FFmpeg's device string is the place in the loader's order, which
         // its own instance shares with the choice's in this process; the
@@ -58,21 +64,48 @@ AVBufferRef *sharedVulkanDevice()
         if (av_hwdevice_ctx_create(&g_device, AV_HWDEVICE_TYPE_VULKAN,
                                    index.empty() ? nullptr : index.c_str(), nullptr, 0) < 0) {
             g_device = nullptr;
-        } else if (const GpuInfo *best = choice.best()) {
-            const auto *dctx = reinterpret_cast<const AVHWDeviceContext *>(g_device->data);
-            const VkPhysicalDevice phys =
-                static_cast<const AVVulkanDeviceContext *>(dctx->hwctx)->phys_dev;
-            if (deviceUuid(phys) != best->uuid) {
-                VkPhysicalDeviceProperties props{};
-                vkGetPhysicalDeviceProperties(phys, &props);
-                std::fprintf(stderr,
-                             "[gpu] FFmpeg's Vulkan device %s is %s, not the chosen %s; "
-                             "decoding there\n",
-                             index.c_str(), props.deviceName, best->name.c_str());
+        } else {
+            if (!g_scoped)
+                std::fprintf(stderr, "[gpu] the Vulkan device was made with no "
+                                     "SharedVulkanDeviceScope in main(); it's left to the "
+                                     "process's end\n");
+            if (const GpuInfo *best = choice.best()) {
+                const auto *dctx = reinterpret_cast<const AVHWDeviceContext *>(g_device->data);
+                const VkPhysicalDevice phys =
+                    static_cast<const AVVulkanDeviceContext *>(dctx->hwctx)->phys_dev;
+                if (deviceUuid(phys) != best->uuid) {
+                    VkPhysicalDeviceProperties props{};
+                    vkGetPhysicalDeviceProperties(phys, &props);
+                    std::fprintf(stderr,
+                                 "[gpu] FFmpeg's Vulkan device %s is %s, not the chosen %s; "
+                                 "decoding there\n",
+                                 index.c_str(), props.deviceName, best->name.c_str());
+                }
             }
         }
     }
     return g_device ? av_buffer_ref(g_device) : nullptr;
+}
+
+SharedVulkanDeviceScope::SharedVulkanDeviceScope()
+{
+    std::lock_guard<std::mutex> lk(g_mx);
+    g_scoped = true;
+}
+
+SharedVulkanDeviceScope::~SharedVulkanDeviceScope()
+{
+    std::lock_guard<std::mutex> lk(g_mx);
+    g_scoped = false;
+    g_ended = true;
+    if (!g_device)
+        return;
+    // Whoever still holds a reference keeps the device until they let go;
+    // at this point that's a leak, left to the process's end.
+    if (av_buffer_get_ref_count(g_device) > 1)
+        std::fprintf(stderr, "[gpu] the Vulkan device is still in use at the end of main(); "
+                             "it's left to the process's end\n");
+    av_buffer_unref(&g_device);
 }
 
 GpuMemory sharedDeviceMemory()
@@ -87,7 +120,7 @@ GpuMemory sharedDeviceMemory()
     }
     if (!phys)
         return {};
-    // The device is kept for the process lifetime, so its GPU is too.
+    // The device is kept while the scope lives, so its GPU is too.
     static const bool hasBudget = [phys] {
         const bool has = HasMemoryBudget(phys);
         if (!has)

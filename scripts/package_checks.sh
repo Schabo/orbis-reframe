@@ -55,6 +55,7 @@ check_install_tree() {
     # License texts (THIRD_PARTY.md).
     for f in doc/orbis-reframe/LICENSE doc/orbis-reframe/THIRD_PARTY.md \
              doc/orbis-reframe/LICENSE.lucide doc/orbis-reframe/licenses/ncnn-LICENSE.txt \
+             doc/orbis-reframe/licenses/ncnn-glslang-LICENSE.txt \
              doc/orbis-reframe/licenses/nlohmann-json-LICENSE.MIT doc/orbis-reframe/licenses/miniaudio-LICENSE \
              doc/orbis-reframe/licenses/orbis-core-LICENSE-MIT \
              doc/orbis-reframe/licenses/orbis-core-LICENSE-APACHE \

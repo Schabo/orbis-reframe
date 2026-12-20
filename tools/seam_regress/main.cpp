@@ -50,6 +50,7 @@
 #include <ClipSeam.h>
 #include <ClipSeamAnalysis.h>
 #include <NativeStitchSource.h>
+#include <VulkanHwDevice.h> // core::SharedVulkanDeviceScope
 
 #include <orbis-core/Environment.h>
 #include <orbis-core/stitch/FisheyeProjection.h>
@@ -1322,6 +1323,8 @@ bool RunEntry(const Entry &e, const Options &opt, std::string &err)
 
 int main(int argc, char **argv)
 {
+    // First, so that the GPU device goes as main ends (VulkanHwDevice.h).
+    core::SharedVulkanDeviceScope gpuDevice;
     Options opt;
     std::string list;
     for (int i = 1; i < argc; ++i) {

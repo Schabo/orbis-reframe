@@ -42,6 +42,7 @@
 
 struct AVCodec;
 struct AVCodecContext;
+struct AVCodecParameters;
 struct AVFormatContext;
 struct AVFrame;
 struct AVInputFormat;
@@ -60,6 +61,21 @@ void KeyframesAroundMs(AVFormatContext *fmt, int stream, int64_t timestampMs, in
 // The last keyframe of `stream` at or before `timestampMs`, in seconds; -1 if
 // the index has none (unknown).
 double KeyframeAtOrBeforeSec(AVFormatContext *fmt, int stream, int64_t timestampMs);
+
+// The size of the length field before each NAL unit in the packets of a
+// stream with `par`, 1 to 4 bytes: H.264 and HEVC as MP4 stores them (avcC /
+// hvcC). 0 for anything else, start-code streams included.
+int NalLengthSize(const AVCodecParameters *par);
+// Drops the zero bytes the NAL units of `pkt` end in, shortening their length
+// fields (`nalLengthSize`, NalLengthSize's). A NAL unit never ends in a zero
+// byte (H.264 7.4.1, H.265 7.4.2), but some cameras store the byte stream's
+// trailing zeros inside it, and FFmpeg's Vulkan decode passes them on: they
+// can join stale bytes FFmpeg leaves in the bitstream buffer after the last
+// slice into a start code, which NVIDIA's driver decodes as a new slice of the
+// picture (a flat grey IDR picture, and every frame predicted from it). The
+// pictures don't change. A packet whose length fields don't add up to its
+// size, or that can't be made writable, is left as it is (false).
+bool StripNalTrailingZeros(AVPacket *pkt, int nalLengthSize);
 
 struct InsvStreamInfo {
     int width = 0;

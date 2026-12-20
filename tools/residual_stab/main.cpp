@@ -41,6 +41,7 @@
 #include <NativeStitchSource.h>              // stitch::NativeStitchSource, stitch::Frame
 #include <ProbeClip.h>                       // stitch::ProbeClip
 #include <ClipSync.h>                        // stitch::MeasureClipSync
+#include <VulkanHwDevice.h>                  // core::SharedVulkanDeviceScope
 #include <orbis-core/stab/ResidualPanEstimator.h> // orbiscore::ResidualPanEstimator, ResidualTrack
 
 #include "ReframeFlatten.h" // exportpipe::FlattenWriter
@@ -1199,6 +1200,8 @@ void diagVideoImuSync(const orbiscore::ResidualPanEstimator &estRaw,
 
 int main(int argc, char **argv)
 {
+    // First, so that the GPU device goes as main ends (VulkanHwDevice.h).
+    core::SharedVulkanDeviceScope gpuDevice;
     Args a = parseArgs(argc, argv);
     if (!a.stabIn.empty()) { // fail before any decoder/GPU thread exists
         FILE *f = std::fopen(a.stabIn.c_str(), "r");

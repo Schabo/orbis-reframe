@@ -27,6 +27,7 @@
 #include "support/FfmpegFaults.h"
 #include "support/TestMedia.h"
 #include "support/TestTrailer.h"
+#include "VulkanHwDevice.h" // core::SharedVulkanDeviceScope
 
 extern "C" {
 #include <libavutil/error.h>
@@ -1118,13 +1119,21 @@ void testSplitRecording(const std::filesystem::path &dir)
           clip->parts[1].proxyLenses[1].rect.x == 0.0);
     CHECK(clip->durationMs == 3200);
     // Where each part starts in the recording: a range handed over with a
-    // later part (--in / --out) counts from there.
-    for (const auto &[file, startMs] : {std::pair{p1, int64_t(0)}, std::pair{p2, int64_t(2000)}}) {
+    // later part or its proxy (--in / --out) counts from there.
+    for (const auto &[file, startMs] : {std::pair{p1, int64_t(0)}, std::pair{p2, int64_t(2000)},
+                                        std::pair{lrv2, int64_t(2000)}}) {
         stitch::ClipProbe probe;
-        CHECK(stitch::ProbeClip(file, probe, err) && probe.file_start_ms == startMs);
+        CHECK(stitch::ProbeClip(file, probe, err) && probe.clip_path == p1 &&
+              probe.file_start_ms == startMs);
     }
-    // Either part names the clip; the first part alone is still a clip.
+    // Either part names the clip, and so does the later part's proxy (its
+    // part's file, then the recording's first); the first part alone is
+    // still a clip.
     CHECK(camera::ClipFileOf(p2) == p1);
+    {
+        std::string part;
+        CHECK(camera::ClipFileOf(lrv2, &err, &part) == p1 && part == p2);
+    }
     CHECK(camera::ClipFileOf(p1) == p1);
     CHECK(camera::ClipFileOf(other) == other);
     const auto second = camera::ReadClipMetadata(p2);
@@ -1713,17 +1722,19 @@ void testGoproChapters(const std::filesystem::path &first)
     // it, nothing after.
     CHECK(clip->missingFirst.empty() && clip->mayContinueIn.empty());
 
-    // Any chapter names the take's first file; a chapter's proxy its own
-    // chapter (a clip claims only its own file's proxy).
+    // Any chapter, and any chapter's proxy, names the take's first file: the
+    // same moment opens as the same recording from either file.
     const auto at = [&](const char *name) { return (first.parent_path() / name).string(); };
     CHECK(camera::ClipFileOf(at("GS022266.360")) == first.string());
     CHECK(camera::ClipFileOf(at("GS032266.360")) == first.string());
-    CHECK(camera::ClipFileOf(at("GS022266.LRV")) == at("GS022266.360"));
+    CHECK(camera::ClipFileOf(at("GS022266.LRV")) == first.string());
+    CHECK(camera::ClipFileOf(at("GS032266.LRV")) == first.string());
     // Where each chapter starts in the take: a range handed over with a
-    // later chapter (--in / --out) counts from there. The first chapter's
-    // proxy is the take's, from its start.
+    // later chapter or its proxy (--in / --out) counts from there. The
+    // first chapter's proxy is the take's, from its start.
     for (const auto &[name, part] : {std::pair{"GS012266.360", 0}, std::pair{"GS022266.360", 1},
-                                     std::pair{"GS032266.360", 2}, std::pair{"GS012266.LRV", 0}}) {
+                                     std::pair{"GS032266.360", 2}, std::pair{"GS012266.LRV", 0},
+                                     std::pair{"GS022266.LRV", 1}, std::pair{"GS032266.LRV", 2}}) {
         stitch::ClipProbe probe;
         CHECK(stitch::ProbeClip(at(name), probe, err) && probe.clip_path == first.string() &&
               probe.file_start_ms == clip->parts[part].startUs / 1000);
@@ -2052,6 +2063,8 @@ void testGoproMax(const std::filesystem::path &clip360, const std::filesystem::p
 
 int main(int argc, char **argv)
 {
+    // First, so that the GPU device goes as main ends (VulkanHwDevice.h).
+    core::SharedVulkanDeviceScope gpuDevice;
     const auto dir = std::filesystem::temp_directory_path() / "orbis_camera_test";
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir);

@@ -22,14 +22,15 @@ step() {
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq > /dev/null
 # docs/dev-environment.md's build dependencies, all of them (package.sh's
-# ORBIS_REQUIRE_ALL_FEATURES), plus what fetch_ncnn.sh and unpacking need.
+# ORBIS_REQUIRE_ALL_FEATURES), plus what fetch_ncnn.sh and unpacking need,
+# and gdb for gpu_tools.sh's stacks of a hung tool.
 step deps apt-get install -y -qq --no-install-recommends \
     g++ cmake ninja-build pkgconf \
     qt6-base-dev qt6-base-dev-tools qt6-wayland qt6-svg-plugins \
     libvulkan-dev glslang-tools nlohmann-json3-dev zlib1g-dev \
     libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libva-dev \
     libopencv-dev libopencv-contrib-dev libonnxruntime-dev \
-    curl unzip ca-certificates xz-utils
+    curl unzip ca-certificates xz-utils gdb
 
 mkdir -p /build
 tar -xJf /dist/orbis-reframe-*-source.tar.xz -C /build

@@ -9,7 +9,15 @@
 # Each tool's output goes to OUT_DIR/<tool>.log, what it writes to
 # OUT_DIR/tools/, and "<tool>=<exit status>" is appended to
 # OUT_DIR/results.txt. Exits non-zero if any tool failed.
+#
+# A tool still running after `limit` (15 min) is stopped, status 124: first
+# gdb (if installed) writes every thread's stack to OUT_DIR/<tool>.stacks.log,
+# then it gets SIGKILL. A hang inside the driver ignores a job's cancel and
+# would otherwise hold the runner, and its stacks can only be read from
+# inside the container it runs in.
 set -uo pipefail
+
+limit=900 # s; the slowest tool takes under 4 min with a cold shader cache
 
 build=$(realpath "$1")
 out=$(realpath -m "$2")
@@ -24,10 +32,31 @@ t1=$((t0 + 2000))
 failed=0
 # step NAME CMD...: run CMD in OUT_DIR/tools with its output in NAME.log.
 step() {
-    local name=$1 status
+    local name=$1 status pid waited=0
     shift
-    (cd "$out/tools" && "$@") > "$out/$name.log" 2>&1
-    status=$?
+    # Its own process group, so a stop takes anything it started too.
+    (cd "$out/tools" && exec setsid "$@") > "$out/$name.log" 2>&1 &
+    pid=$!
+    while kill -0 "$pid" 2> /dev/null && ((waited < limit)); do
+        sleep 1
+        ((++waited))
+    done
+    if kill -0 "$pid" 2> /dev/null; then
+        if command -v gdb > /dev/null; then
+            timeout 120 gdb -p "$pid" -batch -ex "info threads" -ex "thread apply all bt" \
+                > "$out/$name.stacks.log" 2>&1
+        else
+            echo "gdb not installed: no stacks" > "$out/$name.stacks.log"
+        fi
+        kill -KILL -- "-$pid" 2> /dev/null
+        wait "$pid" 2> /dev/null
+        echo "gpu_tools.sh: $name still running after $limit s; stopped (stacks in $name.stacks.log)" \
+            >> "$out/$name.log"
+        status=124
+    else
+        wait "$pid"
+        status=$?
+    fi
     echo "$name=$status" | tee -a "$out/results.txt"
     [[ $status -eq 0 ]] || failed=1
 }
