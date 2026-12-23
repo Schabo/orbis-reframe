@@ -4,6 +4,8 @@
 #include "EquirectViewportWindow.h"
 #include "EquirectViewportRenderer.h"
 
+#include <QCoreApplication>
+#include <QEvent>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QMutexLocker>
@@ -32,14 +34,29 @@ QVulkanWindowRenderer *EquirectViewportWindow::createRenderer()
 
 void EquirectViewportWindow::exposeEvent(QExposeEvent *event)
 {
+    // An expose queued before the window was hidden can arrive after it, still
+    // saying exposed. The window's surface is gone by then, and starting Vulkan
+    // on it crashes in the driver (seen with Mesa's Intel driver on Wayland).
+    // Shown again, the window gets an expose of its own.
+    if (isExposed() && !isVisible())
+        return;
+
     // QVulkanWindow creates its device and swapchain here. Shown and sized,
     // it is ready afterwards unless one of them failed. (A device lost while
     // being created is the one failure Qt tries again, in 2 s; it's rare
     // enough that the message for it stands.)
+    const bool wasValid = isValid();
     QVulkanWindow::exposeEvent(event);
     if (isExposed() && !size().isEmpty() && !isValid())
         ReportVulkanFailure(device() ? "couldn't create the swapchain"
                                      : "couldn't create the Vulkan device");
+
+    // Started again after being hidden, the window draws nothing by itself: on
+    // Wayland, hiding drops the frame callback an update request was waiting
+    // for, but Qt still counts the request as pending and ignores new ones.
+    // One frame drawn directly gets the callback, and the updates, going again.
+    if (!wasValid && isValid())
+        QCoreApplication::postEvent(this, new QEvent(QEvent::UpdateRequest));
 }
 
 void EquirectViewportWindow::ReportVulkanFailure(const char *what)
