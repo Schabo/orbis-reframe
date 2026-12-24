@@ -34,7 +34,7 @@ bool VulkanFisheyeStitcher::Impl::ensureFlat(VkDeviceSize bytes, std::string &er
     // TRANSFER_DST: a canvas of views is filled first (vkCmdFillBuffer).
     if (!makeReadbackBuffer(bytes,
                             VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-                            flatBuf, flatMem, &flatMap)) {
+                            flatBuf, flatMem, &flatMap, flatInvalidate)) {
         err = "flat output buffer allocation failed";
         return false;
     }
@@ -43,22 +43,36 @@ bool VulkanFisheyeStitcher::Impl::ensureFlat(VkDeviceSize bytes, std::string &er
 }
 
 bool VulkanFisheyeStitcher::Impl::makeReadbackBuffer(VkDeviceSize size, VkBufferUsageFlags usage,
-                                                     VkBuffer &buf, VkDeviceMemory &mem, void **map)
+                                                     VkBuffer &buf, VkDeviceMemory &mem, void **map,
+                                                     bool &invalidate)
 {
     const VkMemoryPropertyFlags coherent =
         VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    if (makeBuffer(size, usage, coherent | VK_MEMORY_PROPERTY_HOST_CACHED_BIT, buf, mem, map))
+    const VkMemoryPropertyFlags cached =
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
+    const auto discard = [&] {
+        if (buf) {
+            vkDestroyBuffer(device, buf, nullptr);
+            buf = VK_NULL_HANDLE;
+        }
+    };
+    invalidate = false;
+    if (makeBuffer(size, usage, coherent | cached, buf, mem, map))
         return true;
-    if (buf) {
-        vkDestroyBuffer(device, buf, nullptr);
-        buf = VK_NULL_HANDLE;
+    discard();
+    VkMemoryPropertyFlags chosen = 0;
+    if (makeBuffer(size, usage, cached, buf, mem, map, &chosen)) {
+        invalidate = !(chosen & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+        return true;
     }
+    discard();
     return makeBuffer(size, usage, coherent, buf, mem, map);
 }
 
 bool VulkanFisheyeStitcher::Impl::makeBuffer(VkDeviceSize size, VkBufferUsageFlags usage,
                                              VkMemoryPropertyFlags mprops, VkBuffer &buf,
-                                             VkDeviceMemory &mem, void **map)
+                                             VkDeviceMemory &mem, void **map,
+                                             VkMemoryPropertyFlags *chosen)
 {
     VkBufferCreateInfo bi{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
     bi.size = size;
@@ -71,14 +85,17 @@ bool VulkanFisheyeStitcher::Impl::makeBuffer(VkDeviceSize size, VkBufferUsageFla
     uint32_t type = 0;
     if (!findMemoryType(req.memoryTypeBits, mprops, type))
         return false;
+    if (chosen)
+        *chosen = memProps.memoryTypes[type].propertyFlags;
     VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
     ai.allocationSize = req.size;
     ai.memoryTypeIndex = type;
     if (vkAllocateMemory(device, &ai, nullptr, &mem) != VK_SUCCESS)
         return false;
     vkBindBufferMemory(device, buf, mem, 0);
+    // To the end of the memory, so a VK_WHOLE_SIZE invalidate is valid.
     if (map)
-        vkMapMemory(device, mem, 0, size, 0, map);
+        vkMapMemory(device, mem, 0, VK_WHOLE_SIZE, 0, map);
     return true;
 }
 
@@ -396,7 +413,7 @@ bool VulkanFisheyeStitcher::Impl::ensureUbo(std::string &err)
     if (!makeBuffer(sizeof(ShaderParams), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, hostVis, ubo, uboMem,
                     &uboMap) ||
         !makeReadbackBuffer(kSeamBufBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, seamBuf, seamMem,
-                            &seamMap) ||
+                            &seamMap, seamInvalidate) ||
         !makeBuffer(kBlurQuadBytes, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, hostVis, blurBuf, blurMem,
                     &blurMap)) {
         err = "uniform / seam / blur region buffer allocation failed";
@@ -550,7 +567,8 @@ bool VulkanFisheyeStitcher::Impl::ensureOutput(int new_, int neh, std::string &e
     outBuf = VK_NULL_HANDLE;
     outMem = VK_NULL_HANDLE;
     if (!makeReadbackBuffer(static_cast<VkDeviceSize>(new_) * neh * 4,
-                            VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, outBuf, outMem, &outMap)) {
+                            VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, outBuf, outMem, &outMap,
+                            outInvalidate)) {
         err = "host-visible buffer allocation failed";
         return false;
     }

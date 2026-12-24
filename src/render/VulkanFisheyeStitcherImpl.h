@@ -418,6 +418,7 @@ struct VulkanFisheyeStitcher::Impl {
     void *stagingMap = nullptr;
     void *uboMap = nullptr;
     void *outMap = nullptr;
+    bool outInvalidate = false; // see makeReadbackBuffer
     // Depth-aware seam measures (binding 5): the cost volume, (NCC, texture)
     // per bin x candidate, then the cut statistics, four vec4 per bin x row.
     static constexpr VkDeviceSize kSeamCostBytes =
@@ -427,6 +428,7 @@ struct VulkanFisheyeStitcher::Impl {
     VkBuffer seamBuf = VK_NULL_HANDLE;
     VkDeviceMemory seamMem = VK_NULL_HANDLE;
     void *seamMap = nullptr;
+    bool seamInvalidate = false;
     // The new stitcher's seam flow (binding 6): the frame's field as an
     // RGBA16F texture of its grid (1 x 1 of zeros until a field comes),
     // wrapping round in azimuth, clamped across, and under the grid's rows
@@ -542,6 +544,7 @@ struct VulkanFisheyeStitcher::Impl {
     VkBuffer flatBuf = VK_NULL_HANDLE; // host-visible flat output (NV12 or RGBA)
     VkDeviceMemory flatMem = VK_NULL_HANDLE;
     void *flatMap = nullptr;
+    bool flatInvalidate = false;
     VkDeviceSize flatBytes = 0; // size backing flatBuf
 
     // Fused fisheye -> view pass (renderViewVk): the stitch's set layout, its
@@ -581,12 +584,35 @@ struct VulkanFisheyeStitcher::Impl {
     // A buffer the CPU reads back every frame: host-cached if the device has
     // it. Plain HOST_VISIBLE|COHERENT system memory is write-combined, and CPU
     // reads from it run at ~0.3 GB/s (tools/playback_bench: 100 ms to copy a
-    // 3840x1920 RGBA frame, vs 1 ms for the stitch itself).
+    // 3840x1920 RGBA frame, vs 1 ms for the stitch itself). So, in order:
+    // cached and coherent; cached only, as some devices offer no type with
+    // both; write-combined as the last resort. `invalidate` is set when the
+    // memory isn't coherent: the caller must then call invalidateReadback after
+    // the GPU work has finished and before every CPU read, or it may read stale
+    // data.
     bool makeReadbackBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkBuffer &buf,
-                            VkDeviceMemory &mem, void **map);
+                            VkDeviceMemory &mem, void **map, bool &invalidate);
 
+    // Makes the GPU's writes to a mapped readback buffer visible to the CPU;
+    // does nothing unless `invalidate`, as coherent memory needs no help.
+    bool invalidateReadback(VkDeviceMemory mem, bool invalidate, std::string &err) const
+    {
+        if (!invalidate)
+            return true;
+        VkMappedMemoryRange range{VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE};
+        range.memory = mem;
+        range.size = VK_WHOLE_SIZE;
+        if (vkInvalidateMappedMemoryRanges(device, 1, &range) != VK_SUCCESS) {
+            err = "vkInvalidateMappedMemoryRanges failed";
+            return false;
+        }
+        return true;
+    }
+
+    // `chosen`, if given, gets the properties of the memory type picked.
     bool makeBuffer(VkDeviceSize size, VkBufferUsageFlags usage, VkMemoryPropertyFlags mprops,
-                    VkBuffer &buf, VkDeviceMemory &mem, void **map);
+                    VkBuffer &buf, VkDeviceMemory &mem, void **map,
+                    VkMemoryPropertyFlags *chosen = nullptr);
 
     void destroyResources();
 

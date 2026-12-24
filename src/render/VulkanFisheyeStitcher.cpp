@@ -589,6 +589,8 @@ bool VulkanFisheyeStitcher::stitchRgbImpl(const uint8_t *rgb0, const uint8_t *rg
         return false;
 
     if (doStitch) {
+        if (!d->invalidateReadback(d->outMem, d->outInvalidate, err))
+            return false;
         const size_t outBytes = static_cast<size_t>(eqW) * eqH * 4;
         outRgba->resize(outBytes);
         std::memcpy(outRgba->data(), d->outMap, outBytes);
@@ -692,6 +694,8 @@ bool VulkanFisheyeStitcher::stitchVk(const VulkanLensInput &f0, const VulkanLens
     const auto tDone = std::chrono::steady_clock::now();
     d->tsRead(false);
 
+    if (!d->invalidateReadback(d->outMem, d->outInvalidate, err))
+        return false;
     const size_t outBytes = static_cast<size_t>(eqW) * eqH * 4;
     outRgba.resize(outBytes);
     std::memcpy(outRgba.data(), d->outMap, outBytes);
@@ -948,6 +952,8 @@ bool VulkanFisheyeStitcher::stitchAndReframeImpl(
     const auto tDone = std::chrono::steady_clock::now();
     d->tsRead(true);
 
+    if (!d->invalidateReadback(d->flatMem, d->flatInvalidate, err))
+        return false;
     const size_t nbytes = static_cast<size_t>(outW) * outH * 3 / 2;
     outNv12.resize(nbytes);
     std::memcpy(outNv12.data(), d->flatMap, nbytes);
@@ -1203,6 +1209,8 @@ bool VulkanFisheyeStitcher::renderViewsImpl(const VulkanLensInput &f0, const Vul
     const auto tDone = std::chrono::steady_clock::now();
     d->tsRead(false);
 
+    if (!d->invalidateReadback(d->flatMem, d->flatInvalidate, err))
+        return false;
     out.resize(static_cast<size_t>(outBytes));
     std::memcpy(out.data(), d->flatMap, static_cast<size_t>(outBytes));
     d->timing.fenceWaitMs = msBetween(tSubmit, tDone);
@@ -1394,6 +1402,8 @@ bool VulkanFisheyeStitcher::measureSeamImpl(const VulkanLensInput &f0, const Vul
                               VK_ACCESS_2_SHADER_READ_BIT, r0, r1, err))
         return false;
 
+    if (!d->invalidateReadback(d->seamMem, d->seamInvalidate, err))
+        return false;
     const float *c = static_cast<const float *>(d->seamMap);
     if (out)
         for (int b = 0; b < orbiscore::kSeamDepthBins; ++b)

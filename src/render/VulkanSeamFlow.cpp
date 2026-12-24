@@ -588,14 +588,16 @@ bool VulkanFisheyeStitcher::readSeamFlow(orbiscore::SeamFlowField &out, std::str
     VkBuffer buf = VK_NULL_HANDLE;
     VkDeviceMemory mem = VK_NULL_HANDLE;
     void *map = nullptr;
+    bool invalidate = false;
     const VkDeviceSize bytes = static_cast<VkDeviceSize>(W) * H * 8;
-    if (!d->makeReadbackBuffer(bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT, buf, mem, &map)) {
+    if (!d->makeReadbackBuffer(bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT, buf, mem, &map,
+                               invalidate)) {
         if (buf)
             vkDestroyBuffer(d->device, buf, nullptr);
         err = "readSeamFlow: readback buffer failed";
         return false;
     }
-    const bool ok = d->submitOnce(
+    bool ok = d->submitOnce(
         [&](VkCommandBuffer c) {
             VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
             b.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
@@ -621,6 +623,7 @@ bool VulkanFisheyeStitcher::readSeamFlow(orbiscore::SeamFlowField &out, std::str
                                  0, nullptr, 1, &hb, 0, nullptr);
         },
         err);
+    ok = ok && d->invalidateReadback(mem, invalidate, err);
     if (ok) {
         out.grid.cols = W;
         out.grid.rows = H - 1;
