@@ -39,6 +39,13 @@ PictureCache<CacheKey, Picture> &cache()
     static PictureCache<CacheKey, Picture> c(64, size_t(256) << 20);
     return c;
 }
+// Sizes without their pixels, for many more: every title of a project is asked
+// for its own on each edit, and a song's words alone can be hundreds.
+PictureCache<CacheKey, Picture> &sizes()
+{
+    static PictureCache<CacheKey, Picture> c(4096, 1);
+    return c;
+}
 
 // The text as it is laid out: a line break is a line separator.
 QString layoutText(const QString &text)
@@ -107,7 +114,8 @@ void blur(QImage &alpha, double extentPx)
 
 // `visible` < 0: all of the text; else its first `visible` graphemes, the
 // picture otherwise as it would be with all of it.
-Picture draw(const title::Style &style, int fontPx, int visible, bool tabularDigits)
+Picture draw(const title::Style &style, int fontPx, int visible, bool tabularDigits,
+             bool measure = false)
 {
     Picture pic;
     if (style.text.trimmed().isEmpty() || fontPx <= 0)
@@ -193,6 +201,11 @@ Picture draw(const title::Style &style, int fontPx, int visible, bool tabularDig
     const QRectF textRect(padX, padY, std::ceil(textW), std::ceil(textH));
     const int w = static_cast<int>(textRect.width()) + 2 * padX;
     const int h = static_cast<int>(textRect.height()) + 2 * padY;
+    if (measure) {
+        pic.width = w;
+        pic.height = h;
+        return pic;
+    }
 
     // Where each line is drawn: its layout position moved by this. A line
     // being typed lines up by what is typed of it, so its typed part grows
@@ -337,6 +350,18 @@ Picture render(const title::Style &style, int fontPx, int visible, bool tabularD
     Picture pic =
         overlaytext::onTextThread([&] { return draw(style, fontPx, visible, tabularDigits); });
     return cache().insert({style, fontPx, visible, tabularDigits}, std::move(pic));
+}
+
+QSize sizeOf(const title::Style &style, int fontPx, bool tabularDigits)
+{
+    const CacheKey key{style, fontPx, -1, tabularDigits};
+    Picture pic = sizes().find(key);
+    if (pic.width <= 0) {
+        pic =
+            overlaytext::onTextThread([&] { return draw(style, fontPx, -1, tabularDigits, true); });
+        sizes().insert(key, pic);
+    }
+    return pic.width > 0 ? QSize(pic.width, pic.height) : QSize();
 }
 
 int fontPxFor(float maxSize, int outH, int capPx)

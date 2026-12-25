@@ -2,6 +2,8 @@
 
 #include "../core/Title.h"
 
+#include <QSize>
+
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -39,6 +41,9 @@ struct Picture {
 Picture render(const title::Style &style, int fontPx, int visible = -1, bool tabularDigits = false);
 // The same if it has been made and is still kept, else an empty picture.
 Picture cached(const title::Style &style, int fontPx, int visible = -1, bool tabularDigits = false);
+// How large the picture of all of it is, without making it: cheap for any
+// number of titles. Invalid where there is nothing to draw.
+QSize sizeOf(const title::Style &style, int fontPx, bool tabularDigits = false);
 
 // How many graphemes (letters as a reader counts them; spaces and line
 // breaks count too) `text` has.

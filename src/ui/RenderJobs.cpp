@@ -69,17 +69,17 @@ std::shared_ptr<GaugeSource> gaugeSource(const TrackClip &c, int outW, int outH,
 }
 
 // Is a title worth a layer: has it text to show, now or as its clock runs?
-// `pic`: its picture at its start.
-bool showsTitle(const TrackClip &c, const exportpipe::Still &pic)
+// `size`: its picture's at its start.
+bool showsTitle(const TrackClip &c, QSize size)
 {
-    return !pic.empty() || title::hasFields(c.title->text);
+    return size.isValid() || title::hasFields(c.title->text);
 }
 
 // A title's picture's shape at its start (exportpipe::Still: each picture
 // is placed by its own), 1 if it shows nothing then.
-double titleAspect(const exportpipe::Still &pic)
+double titleAspect(QSize size)
 {
-    return pic.empty() ? 1.0 : double(pic.width) / pic.height;
+    return size.isValid() ? double(size.width()) / size.height() : 1.0;
 }
 
 // A clip's cameras on a job: pane 0's reframe track as poseAt (none: a
@@ -551,11 +551,11 @@ std::vector<InsetFeed::Clip> insetFeed(const Timeline &timeline, int outW, int o
             if (c.mediaMissing)
                 continue;
             std::shared_ptr<exportpipe::StillSource> drawn;
-            exportpipe::Still pic;
+            QSize size;
             if (c.isTitle()) {
                 auto title = titleSource(c, outW, outH, kViewFontCapPx, clock);
-                pic = title->full();
-                if (!showsTitle(c, pic) || outW <= 0)
+                size = title->fullSize();
+                if (!showsTitle(c, size) || outW <= 0)
                     continue; // no text
                 drawn = title;
             } else if (c.isGauge()) {
@@ -580,7 +580,7 @@ std::vector<InsetFeed::Clip> insetFeed(const Timeline &timeline, int outW, int o
             f.outAspect = outH > 0 ? double(outW) / outH : 16.0 / 9.0;
             if (drawn) {
                 f.still = drawn;
-                f.aspect = c.isGauge() ? gauge::aspect(c.gauge->kind) : titleAspect(pic);
+                f.aspect = c.isGauge() ? gauge::aspect(c.gauge->kind) : titleAspect(size);
                 f.frame = {};
             }
             clips.push_back(std::move(f));
@@ -647,11 +647,11 @@ std::vector<exportpipe::InsetClipJob> insetJobs(const Timeline &timeline, int ou
             if (c.mediaMissing)
                 continue;
             std::shared_ptr<exportpipe::StillSource> drawn;
-            exportpipe::Still pic;
+            QSize size;
             if (c.isTitle()) {
                 auto title = titleSource(c, outW, outH, kExportFontCapPx, clock);
-                pic = title->full();
-                if (!showsTitle(c, pic) || outW <= 0)
+                size = title->fullSize();
+                if (!showsTitle(c, size) || outW <= 0)
                     continue; // no text
                 drawn = title;
             } else if (c.isGauge()) {
@@ -679,7 +679,7 @@ std::vector<exportpipe::InsetClipJob> insetJobs(const Timeline &timeline, int ou
                 // centreX the text's anchor: each picture is placed by its
                 // own numbers, as playback places it.
                 j.still = drawn;
-                j.aspect = c.isGauge() ? gauge::aspect(c.gauge->kind) : titleAspect(pic);
+                j.aspect = c.isGauge() ? gauge::aspect(c.gauge->kind) : titleAspect(size);
                 j.frame = {};
             }
             jobs.push_back(std::move(j));

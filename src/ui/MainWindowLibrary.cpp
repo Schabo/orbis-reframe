@@ -79,7 +79,6 @@ void MainWindow::openClip(const QString &clipPath, const openrange::Asked &range
     const QString path = item.path;
     m_clipPath = path;
     m_fps = probe.fps;
-    m_rebindingModel = true;
     m_clipFacts->set(path, probe);
     // The range counts from the named file's first frame, which may be a
     // later part of the recording opened.
@@ -87,8 +86,9 @@ void MainWindow::openClip(const QString &clipPath, const openrange::Asked &range
     std::optional<std::pair<qint64, qint64>> trim;
     if (range.any() && !placed.whole)
         trim = std::make_pair(placed.inMs, placed.outMs);
-    m_clipId = m_project->resetWithClip(item, audioStreamCount(path), probe.lens_guards, trim);
-    m_rebindingModel = false;
+    rebuildModel([&] {
+        m_clipId = m_project->resetWithClip(item, audioStreamCount(path), probe.lens_guards, trim);
+    });
     if (const ClipItem *c = m_timeline->clipById(m_clipId))
         applyColorGrade(*c);
     refreshClipPanels();
@@ -172,12 +172,13 @@ void MainWindow::openProject(const QString &projectPath)
     const QString recovery = Autosave::pathFor(projectPath);
     // Before the load: rebuilding the timeline already asks for waveforms.
     updateCacheDirs(projectPath);
-    m_rebindingModel = true;
-    const bool loaded = recover ? m_project->recover(recovery, projectPath, &error)
-                                : m_project->load(projectPath, &error);
-    if (loaded && recover)
-        m_autosave->tick(); // the recovery file is this session's now
-    m_rebindingModel = false;
+    bool loaded = false;
+    rebuildModel([&] {
+        loaded = recover ? m_project->recover(recovery, projectPath, &error)
+                         : m_project->load(projectPath, &error);
+        if (loaded && recover)
+            m_autosave->tick(); // the recovery file is this session's now
+    });
     m_files->settleLock(std::move(lock));
     if (!loaded) {
         updateCacheDirs(m_project->filePath());
@@ -241,10 +242,10 @@ void MainWindow::newProject()
         projectfolder::removeUnused(made->file);
         return;
     }
-    m_rebindingModel = true;
-    m_project->newProject();
-    m_project->setOutput(made->output);
-    m_rebindingModel = false;
+    rebuildModel([&] {
+        m_project->newProject();
+        m_project->setOutput(made->output);
+    });
     // Saved straight away, so the project is on disk and in the library
     // from the start. (The folder is new: no other window has it.)
     QString error;
@@ -263,9 +264,7 @@ void MainWindow::closeToLibrary()
     if (!m_files->confirmDiscard())
         return;
     stopPlateJob(); // its scan is about clips that are going away
-    m_rebindingModel = true;
-    m_project->newProject();
-    m_rebindingModel = false;
+    rebuildModel([this] { m_project->newProject(); });
     bindEmptyTimeline();
     showLibrary();
 }

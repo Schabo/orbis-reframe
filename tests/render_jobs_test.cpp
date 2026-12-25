@@ -61,6 +61,18 @@ int g_failures = 0;
         }                                                                                          \
     } while (0)
 
+// What a paused player draws at `ms` once its thread has made the pictures of
+// all `count` titles there.
+std::vector<EquirectViewportWindow::InsetDraw> drawnAt(InsetFeed &player, qint64 ms, size_t count)
+{
+    std::vector<EquirectViewportWindow::InsetDraw> drawn = player.frameFor(ms, false);
+    for (int i = 0; i < 1000 && drawn.size() < count; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        drawn = player.frameFor(ms, false);
+    }
+    return drawn;
+}
+
 bool near(double a, double b, double eps = 1e-4) { return std::abs(a - b) < eps; }
 
 // The different pictures among those inserted, by content. A list compared
@@ -311,7 +323,7 @@ void testTitleMotion()
     const exportpipe::InsetClipJob &j = jobs[0];
     const TrackClip &c = *t.trackClipById(id);
     for (qint64 ms : {2000, 2300, 2999, 4000, 5700, 5999}) {
-        const std::vector<EquirectViewportWindow::InsetDraw> drawn = player.frameFor(ms, false);
+        const std::vector<EquirectViewportWindow::InsetDraw> drawn = drawnAt(player, ms, 1);
         CHECK(drawn.size() == 1);
         if (drawn.size() != 1)
             continue;
@@ -394,6 +406,13 @@ void testTypeOn()
         const titlerender::Picture line2 = titlerender::render(style, 60, 13); // + "\nslo"
         const titlerender::Picture all = titlerender::render(style, 60, 16);
         CHECK(all.rgba == full.rgba); // every letter: the full picture
+        // Measured without being drawn, and nothing there for blank text.
+        CHECK(titlerender::sizeOf(style, 60) == QSize(full.width, full.height));
+        title::Style unseen = style;
+        unseen.text = "Only measured";
+        CHECK(titlerender::sizeOf(unseen, 61).isValid() && titlerender::cached(unseen, 61).empty());
+        unseen.text = " \n ";
+        CHECK(!titlerender::sizeOf(unseen, 61).isValid());
         for (const titlerender::Picture *p : {&none, &some, &line2}) {
             CHECK(p->width == full.width && p->height == full.height &&
                   p->widthPerFontPx == full.widthPerFontPx && p->anchorX == full.anchorX);
@@ -2409,12 +2428,30 @@ void testManyOverlays()
     CHECK(renderjobs::insetJobs(t, 1920, 1080, privacy).size() == size_t(kOverlays));
     InsetFeed player;
     player.setClips(feed);
-    const std::vector<EquirectViewportWindow::InsetDraw> drawn = player.frameFor(3000, false);
+    const std::vector<EquirectViewportWindow::InsetDraw> drawn = drawnAt(player, 3000, kOverlays);
     CHECK(drawn.size() == size_t(kOverlays));
     std::vector<int> drawnIds;
     for (const EquirectViewportWindow::InsetDraw &d : drawn)
         drawnIds.push_back(d.clipId);
     CHECK(drawnIds == bottomFirst);
+}
+
+// More titles than pictures are kept: asking for the layers makes none of
+// them, so another edit costs no more than the first.
+void testManyTitles()
+{
+    Timeline t;
+    t.appendClip("/c/ride.insv", 200000, 30.0);
+    const int v = t.addTrack(Track::Kind::Video, "Titles");
+    title::Style style;
+    for (int i = 0; i < 150; ++i) {
+        style.text = QStringLiteral("WORD %1").arg(i);
+        t.addTitleClip(v, i * 1000, style, 900);
+    }
+    const std::vector<InsetFeed::Clip> feed = renderjobs::insetFeed(t, 1080, 1920, PrivacyBlur());
+    CHECK(feed.size() == 150);
+    for (const InsetFeed::Clip &f : feed)
+        CHECK(f.still && f.still->ready(0).empty());
 }
 
 void testMissingSources()
@@ -2866,6 +2903,7 @@ int main(int argc, char **argv)
     testSourceGaps();
     testOverlays();
     testManyOverlays();
+    testManyTitles();
     testTitles();
     testTitleMotion();
     testTypeOn();

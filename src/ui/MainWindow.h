@@ -502,6 +502,10 @@ private:
     bool plateFollowing() const;
     void stopPlateJob();
 
+    // Runs `change`, which replaces the project's contents (a load, an undo).
+    // The timeline tells of every clip and title as it is put back; the window
+    // follows once, after the last.
+    void rebuildModel(const std::function<void()> &change);
     void onTracksChanged();
     void fitTimelineHeight(); // the split, until the user drags it
     // The Audio panel: the selected audio clip if there is one, else the
@@ -912,4 +916,7 @@ private:
     // clipTrimChanged handler doesn't try to remap the playhead against a
     // half-built timeline / a stale m_clipId.
     bool m_rebindingModel = false;
+    // What changed meanwhile, for rebuildModel() to show at its end.
+    bool m_timelineStale = false;
+    bool m_tracksStale = false;
 };

@@ -49,7 +49,12 @@ exportpipe::Still TitleSource::still(int64_t localMs, int visible, bool make)
     return s;
 }
 
-exportpipe::Still TitleSource::full() { return still(0, -1, true); }
+QSize TitleSource::fullSize() const
+{
+    title::Style style = m_style;
+    style.text = textAt(0);
+    return titlerender::sizeOf(style, m_fontPx, m_fields);
+}
 
 int TitleSource::stateAt(int64_t localMs) const
 {

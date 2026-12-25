@@ -2472,8 +2472,23 @@ void MainWindow::refreshAudioPanel()
     m_audioPanel->setClips(states, scope);
 }
 
+void MainWindow::rebuildModel(const std::function<void()> &change)
+{
+    m_rebindingModel = true;
+    change();
+    m_rebindingModel = false;
+    if (std::exchange(m_timelineStale, false))
+        syncTimeline();
+    if (std::exchange(m_tracksStale, false))
+        onTracksChanged();
+}
+
 void MainWindow::onTracksChanged()
 {
+    if (m_rebindingModel) {
+        m_tracksStale = true;
+        return;
+    }
     if (m_selectedTrackClipId > 0 && !m_timeline->trackClipById(m_selectedTrackClipId))
         m_selectedTrackClipId = -1;
     refreshTrackRows();
@@ -2525,6 +2540,10 @@ void MainWindow::addTitle(int trackId, qint64 atMs, const QString &presetId)
 
 void MainWindow::pushInsetsToController()
 {
+    if (m_rebindingModel) {
+        m_tracksStale = true;
+        return;
+    }
     const OutputSettings &out = m_project->output();
     m_controller->setInsets(renderjobs::insetFeed(*m_timeline, out.width, out.height, m_privacy,
                                                   fieldSources(),
@@ -3919,7 +3938,11 @@ void MainWindow::remapPlayheadAfterEdit()
     // Rebuild the controller's segments, then re-seek so the frame the user was
     // looking at (this clip's source time m_lastPositionMs) stays under the
     // playhead -- clamped into the clip's new [in, out] if the edit cut past it.
-    if (m_rebindingModel || !m_clipId) {
+    if (m_rebindingModel) {
+        m_timelineStale = true;
+        return;
+    }
+    if (!m_clipId) {
         syncTimeline();
         return;
     }
@@ -3944,9 +3967,7 @@ void MainWindow::undo()
     if (!m_project->canUndo())
         return;
     undoRedoKeepingSource([this] {
-        m_rebindingModel = true; // suppress the storm of remapPlayheadAfterEdit calls this triggers
-        m_project->undo();
-        m_rebindingModel = false;
+        rebuildModel([this] { m_project->undo(); });
         afterUndoRedo();
     });
 }
@@ -3956,9 +3977,7 @@ void MainWindow::redo()
     if (!m_project->canRedo())
         return;
     undoRedoKeepingSource([this] {
-        m_rebindingModel = true;
-        m_project->redo();
-        m_rebindingModel = false;
+        rebuildModel([this] { m_project->redo(); });
         afterUndoRedo();
     });
 }

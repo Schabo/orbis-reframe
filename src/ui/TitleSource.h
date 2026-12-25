@@ -5,6 +5,8 @@
 
 #include <StillSource.h> // exportpipe::StillSource
 
+#include <QSize>
+
 #include <cstdint>
 
 // A title clip's pictures over its time, for playback (InsetFeed) and the
@@ -25,9 +27,9 @@ public:
     TitleSource(title::Style style, inset::Motion motion, int64_t spanMs, int fontPx, int outW,
                 int outH, title::Clock clock = {}, int64_t startMs = 0);
 
-    // All of the text as it is at the clip's start, as the title rests
-    // (made now if need be). Empty for blank text.
-    exportpipe::Still full();
+    // How large the picture is of all of the text as it is at the clip's
+    // start, as the title rests; no picture is made. Invalid for blank text.
+    QSize fullSize() const;
 
     exportpipe::Still at(int64_t localMs) override;
     exportpipe::Still ready(int64_t localMs) override;
