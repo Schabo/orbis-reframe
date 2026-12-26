@@ -22,12 +22,12 @@ full path, or what a value means.
 
 | Row | What it shows |
 |---|---|
-| (file name) | The name of the `.insv` file (for a ONE X2 or ONE R 5.7K clip, the front lens's `VID_…_00_…`; for a series of photos, its first photo). Hover over it for the full path. |
+| (file name) | The name of the `.insv` file (for an X3, ONE X2 or ONE R 5.7K clip, the front lens's `VID_…_00_…`; for a series of photos, its first photo). Hover over it for the full path. |
 | **Size** | The file's size on disk. |
 | **Duration** | How long the file is, in minutes, seconds and thousandths, before any trimming. For a recording in several files, the first file's; the whole recording's is under *Recording*. For a series of photos, the whole series'. |
 | **Recorded** | When the recording started, by the camera's clock: the time the camera showed. For a video that isn't from a 360 camera, the time the file says, in your computer's time zone. |
 | **Bitrate** | How much data the file holds per second of video, sound included. Higher means more detail, and larger files. |
-| **Back lens file** | Only for a clip whose back lens is in a file of its own (the Insta360 ONE X2's and ONE R's 5.7K clips): that file's name. Hover over it for the full path. The clip needs it, in the same folder. |
+| **Back lens file** | Only for a clip whose back lens is in a file of its own (the Insta360 X3's, ONE X2's and ONE R's 5.7K clips): that file's name. Hover over it for the full path. The clip needs it, in the same folder. |
 | **Preview file** | Whether the camera's low-resolution preview file (`.lrv`, the ONE X2's and ONE R's `LRV_…_11_….insv`, the Antigravity A1's `PRX_….prx`, or the DJI Avata 360's and Osmo 360 II's `.LRF`) is next to the clip. orbis-reframe needs it only to play from it (**View ▸ Play from preview files**); otherwise *Not found* is fine. |
 | **Re-written** | Only for a file Insta360's software re-wrote with stretches cut out of it or its speed changed: *⚠ With cuts or a speed change*. orbis-reframe lines such a file up with the camera's motion and GPS as if it were simply trimmed, so [stabilization](stabilization.md), highlight marks, and titles or gauges that use the GPS can be off in it. A file only trimmed at its start or end (`…-trim.insv`) is fine and shows no row. Use the camera's own file if you have it. |
 
@@ -58,7 +58,7 @@ Only for a series of Interval photos (see
 
 | Row | What it shows |
 |---|---|
-| **Mode** | The recording mode: **8K**, **5.7K** or **4K** 360° on the X5 and the X4, **8K**, **6K** or **4K** on the X6 and the X4 Air, **5.7K** on the ONE X2 and the ONE R, **8K**, **5.2K** or **4K** on the Antigravity A1, **8K**, **6K** or **4K** on the DJI Avata 360, **8K** or **6K** on the DJI Osmo 360 II, **5.6K** on the GoPro MAX. Read from the size of the lens pictures (on the MAX, of its cube strips). The X5's and the X4's 5.7K+ records pictures the same size as 5.7K, so it shows as 5.7K. **Interval photos** for a series of photos. A picture size orbis-reframe hasn't measured on that camera shows as its size, such as *3200 px a lens* (on the GoPro MAX, a strip's size), with *⚠ Untested* under it: the clip opens with the values measured in the camera's other modes, which may not hold (see [Getting started](getting-started.md)). |
+| **Mode** | The recording mode: **8K**, **5.7K** or **4K** 360° on the X5 and the X4, **8K**, **6K** or **4K** on the X6 and the X4 Air, **5.7K**, **4K** or **3K** on the X3, **5.7K** on the ONE X2 and the ONE R, **8K**, **5.2K** or **4K** on the Antigravity A1, **8K**, **6K** or **4K** on the DJI Avata 360, **8K** or **6K** on the DJI Osmo 360 II, **5.6K** on the GoPro MAX. Read from the size of the lens pictures (on the MAX, of its cube strips). The X5's and the X4's 5.7K+ records pictures the same size as 5.7K, so it shows as 5.7K. **Interval photos** for a series of photos. A picture size orbis-reframe hasn't measured on that camera shows as its size, such as *3200 px a lens* (on the GoPro MAX, a strip's size), with *⚠ Untested* under it: the clip opens with the values measured in the camera's other modes, which may not hold (see [Getting started](getting-started.md)). |
 | **Lenses** | The size of each of the two fisheye pictures, in pixels. In a photo they're side by side. |
 | **Cube strips** | Instead of **Lenses**, for a clip the camera stitched itself (the GoPro MAX's): the size of each of its two video streams, each a strip of three faces of a cube. |
 | **Sphere** | The size of the whole 360° picture once the two are stitched together, as a flat world-map image. For a clip in cube strips, four faces around: 5376×2688 for a GoPro MAX at 5.6K. |
@@ -84,7 +84,7 @@ the data rate.
 
 | Row | What it shows |
 |---|---|
-| **Model** | The camera that recorded the file, such as *Insta360 X5*. *⚠ Untested* under it: a camera orbis-reframe opens but hasn't been tested with, such as an Insta360 X3 or a DJI Osmo 360. Its clips open with general values for the camera's family, so the stitch seam, the horizon and stabilization may not look right (see [Supported cameras](cameras.md#other-cameras)). |
+| **Model** | The camera that recorded the file, such as *Insta360 X5*. *⚠ Untested* under it: a camera orbis-reframe opens but hasn't been tested with, such as a DJI Osmo 360. Its clips open with general values for the camera's family, so the stitch seam, the horizon and stabilization may not look right (see [Supported cameras](cameras.md#other-cameras)). |
 | **Serial** | The camera's serial number. Blur it out if you share a screenshot of this section. |
 | **Firmware** | The camera's software version at the time of recording. |
 | **Motion data** | How often the camera recorded its movement, which [stabilization](stabilization.md) works from: about 1000 times a second on the X5. *Orientation per frame* on an X5 timelapse, which records which way the camera pointed at each frame instead. *Level per photo* on a series of Interval photos, which records which way was up when each was taken, but not which way the camera turned. About 4000 on the DJI Avata 360 and 1000 on the Osmo 360 II, whose record of which way the camera pointed is used instead of a gyroscope's readings. *Not recorded* means stabilization can't work for this clip. |

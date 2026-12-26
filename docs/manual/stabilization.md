@@ -3,8 +3,8 @@
 The X5 records its own movement with a built-in gyroscope and
 accelerometer, and stores it in every `.insv` file. (The X6 does too, and
 its stabilization works, but its support is experimental: see
-[Supported cameras](cameras.md). The X4, the X4 Air, the ONE X2 and the ONE R do too,
-also experimentally. So does the
+[Supported cameras](cameras.md). The X4, the X4 Air, the X3, the ONE X2 and the
+ONE R do too, also experimentally. So does the
 Antigravity A1, whose horizon comes from the drone's
 flight controller: see [On the Antigravity A1](#on-the-antigravity-a1).
 The DJI Avata 360 and Osmo 360 II record which way the camera pointed,

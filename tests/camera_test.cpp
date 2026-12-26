@@ -2,7 +2,8 @@
 // here as small videos named as the camera names them, the lens-0 file
 // carrying a synthetic trailer. The second lens's file is found beside it and
 // checked; the clip's metadata follows a change to either file; every file of
-// the take names the clip. And an Antigravity A1 clip: both lenses in one
+// the take names the clip. And an X3 take of each kind: a lens per file, and
+// both side by side in one stream. And an Antigravity A1 clip: both lenses in one
 // file, a slotted trailer, the proxy named without a lens token; renamed,
 // found again by the names its files hold. And an X5 recording the camera
 // split into two files: one clip, its parts found from either file, its IMU
@@ -262,6 +263,150 @@ void testOneR(const std::filesystem::path &dir)
     CHECK(!camera::ReadClipMetadata(lone, &err));
     CHECK(err.find("the second lens's file is missing (VID_20240301_140000_10_002.insv)") !=
           std::string::npos);
+}
+
+// The X3's trailer, cut down (docs/formats/insta360-x3.md): the 40-token
+// offset_v3, field 19 the recording's picture size (its proxy states the
+// same), the guard setting on auto with nothing found, and an IMU stamped in
+// microseconds. `lens0Right` puts the calibration's lens 0 in the right half;
+// `lensPicture` adds the preview, one keyframe of both lenses.
+std::vector<uint8_t> x3Trailer(int pictureW, int pictureH, bool lens0Right = false,
+                               bool lensPicture = false)
+{
+    Bytes meta;
+    meta.pbString(1, "IAQE0000000001").pbString(2, "Insta360 X3").pbString(3, "v1.1.6_build1");
+    Bytes dimension;
+    dimension.pbVarint(1, uint64_t(pictureW)).pbVarint(2, uint64_t(pictureH));
+    meta.pbBytes(19, dimension.b);
+    meta.pbVarint(24, 33392000);
+    Bytes crop;
+    crop.pbVarint(1, 5952).pbVarint(2, 5952).pbVarint(3, 5760).pbVarint(4, 5760);
+    meta.pbBytes(27, crop.b);
+    const std::string cx[2] = {"2973.5", "8933.5"};
+    meta.pbString(54, "2_1.948_4610.75_4609.75_" + cx[lens0Right ? 1 : 0] +
+                          "_2998.25_0.75_0.0_90.625_0_0_0_0.41_1.17_-3.73_-0.0016_-0.001_"
+                          "11904_5952_71_1.948_4624.25_4624.25_" +
+                          cx[lens0Right ? 0 : 1] +
+                          "_2989.5_-0.625_-0.125_89.75_0_0_-0.0268_0.39_1.32_-4.07_0.0005_"
+                          "0.0005_11904_5952_71_199424");
+    meta.pbVarint(68, 6).pbVarint(104, 3);
+    Bytes imu;
+    for (int i = 0; i < 101; ++i) {
+        imu.u64(33000000 + uint64_t(i) * 1000);
+        for (double v : {0.0, 1.0, 0.0, 0.0, 0.0, 0.0})
+            imu.f64(v);
+    }
+    std::vector<testtrailer::TrailerRecord> records = {{0x300, imu.b}};
+    if (lensPicture)
+        records.push_back({0x200, testmedia::encodeH264Picture(128, 64, kLens0Grey, kLens1Grey)});
+    records.push_back({0x101, meta.b});
+    return testtrailer::insvTrailer(records, false);
+}
+
+// A stream with both lenses side by side, the left half bright.
+bool writeHalves(const std::string &path, int height, int frames)
+{
+    testmedia::VideoSpec spec;
+    spec.width = 2 * height;
+    spec.height = height;
+    spec.fps = kFps;
+    spec.frames = frames;
+    spec.luma = [height](int, int x, int) { return x < height ? kLens0Grey : kLens1Grey; };
+    if (!testmedia::writeVideo(path + ".mp4", spec))
+        return false;
+    std::filesystem::rename(path + ".mp4", path);
+    return true;
+}
+
+void testX3(const std::filesystem::path &parent)
+{
+    std::printf("  X3: a lens per file, or both side by side in one stream\n");
+    const auto dir = parent / "x3";
+    std::filesystem::create_directories(dir);
+    const auto file = [&](const char *name) { return (dir / name).string(); };
+    std::string err;
+
+    // 5.7K: the ONE X2's pair, the proxy `_11_` and .lrv.
+    const std::string lead = file("VID_20261226_144441_00_017.insv");
+    const std::string second = file("VID_20261226_144441_10_017.insv");
+    const std::string proxy = file("LRV_20261226_144441_11_017.lrv");
+    CHECK(writeLens(lead, 64, 50));
+    appendTo(lead, x3Trailer(64, 64));
+    CHECK(writeLens(second, 64, 49));
+    CHECK(writeHalves(proxy, 32, 49));
+    appendTo(proxy, x3Trailer(64, 64));
+    const auto pair = camera::ReadClipMetadata(lead, &err);
+    CHECK(pair && !pair->untestedModel && pair->calibrated && pair->lensWidth == 64);
+    if (pair && pair->lenses.size() == 2) {
+        CHECK(pair->lenses[1].source.path == second && pair->lenses[1].source.rect.w == 1.0);
+        CHECK(pair->proxyPath == proxy);
+        CHECK(pair->telemetryTickUs == 1.0 && pair->imuRateHz > 999.0 && pair->imuRateHz < 1001.0);
+        // Auto, nothing found: filmed bare.
+        CHECK(pair->guardSetting == orbiscore::LensGuardSetting::Bare);
+    }
+    CHECK(camera::ClipFileOf(second) == lead && camera::ClipFileOf(proxy) == lead);
+
+    // 4K: one file, the proxy `_01_`.
+    const std::string one = file("VID_20261226_144819_00_022.insv");
+    const std::string oneProxy = file("LRV_20261226_144819_01_022.lrv");
+    const bool pictures = !testmedia::encodeH264Picture(64, 64, 128).empty();
+    CHECK(writeHalves(one, 64, 50));
+    appendTo(one, x3Trailer(128, 64, false, pictures));
+    CHECK(writeHalves(oneProxy, 32, 50));
+    appendTo(oneProxy, x3Trailer(128, 64));
+    const auto clip = camera::ReadClipMetadata(one, &err);
+    CHECK(clip);
+    if (!clip) {
+        std::printf("  %s\n", err.c_str());
+        return;
+    }
+    CHECK(clip->calibrated && clip->hasMotion && clip->proxyPath == oneProxy);
+    CHECK(clip->lensWidth == 64 && clip->lensHeight == 64); // a lens's, not the stream's
+    CHECK(clip->durationMs == 50 * 1000 / kFps);
+    CHECK(clip->lenses.size() == 2 && clip->parts.size() == 1);
+    for (int i = 0; i < 2; ++i) {
+        const orbiscore::LensSource &s = clip->lenses[size_t(i)].source;
+        CHECK(s.path == one && s.stream == 0 && s.rect.x == 0.5 * i && s.rect.w == 0.5 &&
+              s.rect.h == 1.0);
+    }
+    CHECK(camera::ClipFileOf(oneProxy) == one);
+    {
+        // Each lens reads its own half.
+        orbiscore::FisheyeDemux demux;
+        CHECK(demux.open(clip->parts[0].lenses, err));
+        orbiscore::Image a, b;
+        CHECK(demux.readNextPair(a, b, nullptr, err));
+        CHECK(a.w == 64 && a.h == 64 && b.w == 64 && b.h == 64);
+        if (!a.empty() && !b.empty()) {
+            const size_t mid = (size_t(32) * 64 + 32) * 3;
+            CHECK(a.rgb[mid] > 180 && b.rgb[mid] < 80);
+        }
+    }
+    if (pictures) {
+        const auto thumb = camera::ReadClipThumbnail(one);
+        CHECK(thumb && thumb->width == 1024 && thumb->height == 512);
+        int bright = 0, dark = 0;
+        for (int i = 0; thumb && i < 1024 * 512; ++i) {
+            bright += thumb->nv12[size_t(i)] > 150;
+            dark += thumb->nv12[size_t(i)] < 70;
+        }
+        CHECK(bright > 1024 * 512 / 5 && dark > 1024 * 512 / 5);
+    }
+
+    // The calibration says which half is lens 0's.
+    const std::string swapped = file("VID_20261226_150000_00_030.insv");
+    CHECK(writeHalves(swapped, 64, 10));
+    appendTo(swapped, x3Trailer(128, 64, true));
+    const auto other = camera::ReadClipMetadata(swapped, &err);
+    CHECK(other && other->lenses[0].source.rect.x == 0.5 && other->lenses[1].source.rect.x == 0.0);
+
+    // A proxy looks the same but for the size its metadata states, the
+    // recording's: on its own it isn't a clip, of this model or another.
+    const std::string lone = file("proxy_alone.insv");
+    CHECK(writeHalves(lone, 32, 10));
+    appendTo(lone, x3Trailer(128, 64));
+    CHECK(!camera::ReadClipMetadata(lone, &err));
+    std::filesystem::remove_all(dir);
 }
 
 // A seek of the take that fails for the second lens's file (the first's has
@@ -2259,6 +2404,7 @@ int main(int argc, char **argv)
     testIntervalPhotos(dir);
     testUntestedModel(dir);
     testOneR(dir);
+    testX3(dir);
     testGoproStripSizeMode();
     if (argc > 1) {
         // Found by name: the sample folder is sorted into sub-folders by

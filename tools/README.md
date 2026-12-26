@@ -125,8 +125,9 @@ two lenses:
 - `--baseline` changes the lens spacing, and its sign tests which lens is
   in front.
 - `--lens1 FILE` takes lens 1 from its own file, for a camera that writes a
-  file per lens (the ONE X2's and ONE R's `VID_…_10_…`); the clip is the
-  `_00_` file. A ONE R's calibration is field 5, read as equidistant lenses
+  file per lens (the ONE X2's, ONE R's and X3's `VID_…_10_…`); the clip is
+  the `_00_` file. An X3 take with both lenses in one stream (4K, 3K) needs
+  no option. A ONE R's calibration is field 5, read as equidistant lenses
   as the app reads it.
 - `--lens-profile NAME` stitches with a lens-guard profile from the file's
   table (field 145 in the camera's format document). Without it the tool

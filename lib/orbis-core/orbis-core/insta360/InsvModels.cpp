@@ -93,6 +93,14 @@ const InsvModel::GuardSettingValue kX4GuardDetections[] = {
     {4, LensGuardSetting::Fitted},
 };
 
+// The X3's guard setting (field 68; docs/formats/insta360-x3.md): 6
+// (`ProtectAuto`) on every clip seen, all filmed bare, the detection (field
+// 104) finding nothing. Its files carry no guard profiles and no guarded clip
+// has been seen, so no other value is read.
+const InsvModel::GuardSettingValue kX3GuardSettings[] = {
+    {6, LensGuardSetting::Bare},
+};
+
 const InsvModel kModels[] = {
     {
         .name = "Insta360 X5",
@@ -245,6 +253,37 @@ const InsvModel kModels[] = {
         .proxyLens0Left = true,
         .midExposure = false,
         .captureLagMs = -2.3,
+    },
+    // Measured on nine takes from one camera, bare lenses, every 360 video
+    // mode (docs/formats/insta360-x3.md): the ONE X2's file per lens at 5.7K,
+    // one file with both lenses side by side at 4K and 3K, each kind's proxy
+    // with a token of its own; lens 0 the proxy's left half on all six. IMU
+    // axes: "-z,-x,y", the X5's turned 180 deg about sphere Y, from the clip
+    // report's axis fit on every take (95-100 % of the picture's turns
+    // explained, gyro scale 0.98-1.01); no clip turned about each axis on
+    // purpose yet. Capture time: the X5's, the per-clip sync fine-tune finding
+    // 0.0 to +0.2 ms on all nine. Calibration: the 40-token string, in order
+    // (no field 80), which leaves the lenses 0.06-0.18 deg apart at the seam
+    // at 5.7K and 4K, so no lens correction; at 3K 0.3 deg, on the one take
+    // there is. Timelapses, photos, the file length: none seen yet.
+    {
+        .name = "Insta360 X3",
+        .maker = "Insta360",
+        .imuAxes = "-z,-x,y",
+        .guardSettings = kX3GuardSettings,
+        .focalRefW = 5760.0,
+        .captureModes = {{2880, "5.7K"}, {1920, "4K"}, {1472, "3K"}},
+        .mountDeg = {180.0, 0.0, 0.0},
+        .telemetryTickUs = 1.0,
+        .clipToken = "_00_",
+        .secondLensToken = "_10_",
+        .proxyPrefix = "LRV",
+        .proxyToken = "_11_",
+        .proxyExt = ".lrv",
+        .oneFileProxyToken = "_01_",
+        .proxyLens0Left = true,
+        .midExposure = true,
+        .captureLagMs = -0.5,
     },
     // The Dual-Lens 360 Mod (docs/formats/insta360-one-r.md), measured on 86
     // takes from two cameras (81 and 5), firmware v1.1.43 to v2.0.8. The

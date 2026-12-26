@@ -1,50 +1,175 @@
 # Insta360 X3 file format
 
-**Desk research (2026-10-20), no X3 file examined.** From Insta360's
-shooting specs and file-format tables, Gyroflow's telemetry-parser and an
-owner's forum report. The X3 is the ONE X2's successor and records the same
-way, two files per take at 5.7K, so this is written as differences from the
-ONE X2 ([`insta360-one-x2.md`](insta360-one-x2.md), "ONE X2 §n" below) and
-the X5 ([`insta360-x5.md`](insta360-x5.md), "X5 §n"). Markers as in
-[`README.md`](README.md).
+**Examined on nine takes from one camera (2026-12-26)**, firmware
+`v1.1.6_build1`, every 360 video mode. The X3 is the ONE X2's successor, so
+this is written as differences from the ONE X2
+([`insta360-one-x2.md`](insta360-one-x2.md), "ONE X2 §n" below) and the X5
+([`insta360-x5.md`](insta360-x5.md), "X5 §n"). Markers as in
+[`README.md`](README.md). The facts come from `ffprobe`, `insv_trailer_dump`,
+a trailer and protobuf walk over every take, and the app's clip report; field
+names are telemetry-parser's (X5 §13). The app reads all nine since
+2026-12-26; what's still open is in §8.
 
-## Files and streams
+Reference clips (a contributor's, not in the repository), 22-45 s each,
+hand-held outdoors with far detail all round and the camera turned, bare
+lenses, the Vivid profile:
 
-- 📖 **Two files per take at 5.7K, one below.** Insta360's file-format
-  table: 360 video at 5.7K gives two `VID` files and one `LRV`; at 4K and
-  3K one `VID` file and one `LRV`. No LRV in Bullet Time, TimeShift,
-  Timelapse, or video at 4K 60 / 50, 3K 100 or above 100 fps. The ONE X2
-  works the same (ONE X2 §1); ❓ whether the X3's files are laid out like
-  the ONE X2's (`_00_` / `_10_` per lens, the trailer on `_00_` and the LRV
-  only, `LRV_…_11_….insv`).
-- 📖 ⚠️ An owner reports that the `_00_` file holds the front lens plus the
-  GPS, which matches the ONE X2.
-- 📖 **H.264 only**, up to 120 Mb/s. Filters Standard, Vivid and **LOG**.
-  ❓ Bit depth (presumably 8-bit, like the ONE X2), the matrix and range
-  the streams are tagged with (the ONE X2's say BT.601, ONE X2 §3.1).
-- 📖 Insta360's LOG LUT for the X3 (`Insta360 X3 LUT.zip`,
-  `X3-LUT-V1.0.0.cube`, 65³, exported from Photoshop) is byte-identical to
-  the ONE X2's, so the two cameras' LOG is presumably the same curve.
-- 📖 Audio 48 kHz 16-bit AAC.
-- ❓ Which calibration strings the trailer carries (the ONE X2 has the
-  40-token `offset_v3` but not the X5's 56-token one), the IMU layout, rate
-  and units (the ONE X2's are doubles at 500 Hz, timestamps in ms), lens
-  profiles (field 145), and the IMU axis map: telemetry-parser has no X3
-  entry, so it gets that library's default orientation.
+| Take | Mode | Files |
+|---|---|---|
+| `_017`, `_018`, `_019` | 5.7K at 29.97, 25, 24 fps | `_00_` + `_10_` + LRV |
+| `_022`, `_023`, `_024` | 4K at 29.97, 25, 24 fps | one `VID` + LRV |
+| `_020`, `_021` | 4K at 60000/1001, 50 fps | one `VID` |
+| `_025` | 3K at 100 fps | one `VID` |
+
+## 1. Files ✅
+
+- **5.7K: the ONE X2's three files** (ONE X2 §1): `VID_…_00_NNN.insv` (lens
+  0, with the trailer), `VID_…_10_NNN.insv` (lens 1, no trailer) and the
+  proxy `LRV_…_11_NNN.lrv`. ⚠️ The proxy's extension is `.lrv`, where the ONE
+  X2's is `.insv`.
+- **4K and 3K: one file**, `VID_…_00_NNN.insv`, with **both lenses side by
+  side in one video stream** (§2). Its proxy is `LRV_…_01_NNN.lrv`: lens
+  token `_01_`, not `_11_`.
+- **No proxy at 4K 50, 4K 60 and 3K 100**, as Insta360's file-format table
+  says 📖. It also lists none for Bullet Time, TimeShift and Timelapse.
+- **A one-file take and a proxy look alike**: one stream, both fisheyes side
+  by side. Metadata field 19 (`dimension`) tells them apart: it states the
+  recording's picture size, 3840×1920, 2944×1472 or 2880×2880, in the proxy
+  too, whose own stream is 1024×512. The app takes a single side-by-side
+  stream as a recording only when it is the size field 19 states
+  (`orbiscore::InsvHoldsBothLenses`).
+- Field 26 (`file_group_info`) is `{type 0, index 0, identify ""}`, the
+  proxy's index 1. ❓ How a long recording is split.
+- No field 7: the recording time comes from the file name.
+
+## 2. Streams ✅
+
+| Mode | Video | Rate | Bitrate | Audio |
+|---|---|---|---|---|
+| 5.7K, each file | 2880×2880 | 24, 25, 30000/1001 | 60 Mb/s | AAC-LC 48 kHz stereo, 128 kb/s |
+| 4K | 3840×1920 (1920² a lens) | 24, 25, 30000/1001 | 50 Mb/s | the same |
+| 4K | 3840×1920 | 50, 60000/1001 | 80 Mb/s | the same |
+| 3K | 2944×1472 (1472² a lens) | 100 | 100 Mb/s | the same |
+| Proxy, `_11_` and `_01_` | 1024×512 (512² a lens) | the clip's | 4 Mb/s | the same |
+
+- **H.264 Main**, level 5.2, `yuvj420p`: 8-bit, full range, tagged BT.709
+  (the ONE X2's say BT.601).
+- **Lens 0 is the left half** of every side-by-side picture, one-file takes
+  and proxies alike, and the calibration says so: its centre lies in the left
+  half of the string's frame (§4). The app takes a one-file take's halves
+  from there. Both lenses' pictures are upright.
+- **`_10_` is one frame shorter than `_00_`** on all three takes, and frame n
+  of one is frame n of the other: the frame-to-frame change of the two files
+  correlates at 0.95-0.97 unshifted, at most 0.65 a frame off.
+- **The proxy starts on the clip's first frame** on all six: its picture
+  matches the clip's best unshifted.
+- ✅ **The frame shows the lens's circle past the blend band** at every size:
+  by the calibration to 98.6° off axis or more at 5.7K and 4K, 101.8° at 3K,
+  so the stitch's 90 ± 7.5° isn't cut as on the ONE X2 and the ONE R.
+
+## 3. The `inst` trailer ✅
+
+Framed as on the ONE X2 (ONE X2 §4): footer version 3, no Offsets table.
+
+| hdr id | X3 | the ONE X2's |
+|---|---|---|
+| `0x0101` | metadata, 1.8 kB (below) | the same |
+| `0x0200` / `0x0500` | 5.7K: each lens's first frame, one H.264 keyframe each. **4K and 3K: `0x0200` alone, one keyframe of both lenses side by side** | one each |
+| `0x0300` | IMU: 20-byte raw samples at 1 kHz (§5) | 56-byte doubles, 500 Hz |
+| `0x0400` | exposure, 16 B a frame (§6) | the same |
+| `0x0900`, `0x0a00` | as the ONE X2's ❓ | |
+
+No GPS record on these takes (no remote or phone connected ❓).
+
+Metadata where it differs from the ONE X2's (ONE X2 §6):
+
+| # | name | X3 | notes |
+|---|---|---|---|
+| 2 / 3 | `camera_type`, `fw_version` | `Insta360 X3`, `v1.1.6_build1` | |
+| 19 / 44 | `dimension` / `resolution_size` | the recording's picture size | §1 |
+| 22 | `gamma_mode` | `vivid` | the Vivid filter; ❓ what LOG writes |
+| 24 | `first_frame_timestamp` | **µs** | the ONE X2: ms |
+| 25 | `rolling_shutter_time` | 15.73 ms at 5.7K and 4K whatever the rate, 4.58 at 3K | |
+| 27 | `window_crop_info` | src 5952², dst 5760²; at 3K dst 5888² | the lens picture is dst scaled down 2, 3 or 4 times |
+| 28 | `gyro_timestamp` | +1.6 ms; **+10.0 at 4K 60** | the sync holds with both (§6) |
+| 53-56 | `offset_v2`, `offset_v3` and their originals | present | §4 |
+| 62 / 65 | `is_raw_gyro` / `gyro_cfg_info` | 1 / {32, 2000} | as the X5 |
+| 68 / 104 | `offset_states` / `guard_detected_type` | 6 `ProtectAuto` / 3 `Off` | the camera looks for a guard itself and found none; as the X4's |
+
+**Absent**: 7, 80 (track order), 98, 111 / 112 (the 56-token string), 145
+(lens profiles).
+
+## 4. Calibration ✅
+
+The 40-token `offset_v3` (X5 §5.3), in an **11904 × 5952** side-by-side frame,
+lens type **71**, the same string on all nine takes:
+
+| | xi | fx fy | cx cy | yaw pitch roll | tx ty tz | k1 k2 k3 | p1 p2 |
+|---|---|---|---|---|---|---|---|
+| lens 0 | 1.94817 | 4610.75 4609.74 | 2973.53 2998.14 | 0.770 0.015 **90.642** | 0 0 0 | 0.4112 1.1673 −3.7276 | −0.00159 −0.00101 |
+| lens 1 | 1.94817 | 4624.32 4624.31 | 8933.51 2989.53 | −0.612 −0.084 **89.722** | 0.00004 −0.00003 **−0.0268** | 0.3940 1.3237 −4.0684 | 0.00046 0.00050 |
+
+- Read as the ONE X2's: `cx / cy` scaled by the lens picture's width / 5952,
+  `fx / fy` by its width / field 27's dst. The roll is ~90° on both lenses, as
+  on the X5; lens 1 sits 27 mm behind lens 0.
+- The blocks are in the lenses' order (no field 80 says otherwise).
+- ✅ **The lenses line up with the file's calibration alone at 5.7K and 4K**
+  (`stitch::MeasureClipSeam`, first 10 s): 0.06-0.09° apart at the seam on
+  seven takes, 0.18° on `_017`. The per-clip fit takes them to 0.04-0.07° or
+  finds nothing to gain (three takes), so the model has no lens correction.
+- ⚠️ **At 3K they are 0.3° apart**: 0.29, 0.30 and 0.32° on three separate
+  stretches of the one take, 0.04° after a fit that finds the same thing each
+  time -- lens 1's centre −0.37 to −0.38 % of the width across (5.5 px) and
+  its pitch +0.53 to +0.58°, against about 0 % and −0.3° in the other modes.
+  Presumably lens 1's 5888 window sits elsewhere on the sensor in this mode
+  ❓. One take of one camera, so the model has no correction for it; the
+  per-clip fit, which the depth-aware and the fixed seam use, takes it out,
+  and the new stitcher, which measures nothing per clip, leaves it to its
+  seam flow.
+- No lens profiles (field 145): the stitch takes every clip as bare lenses.
+- 📖 The X3's lens guards are glued on, not twisted on as the X4's and X5's
+  are (the contributor).
+
+## 5. The IMU ✅
+
+- **The X5's 20-byte raw samples** (X5 §6.1), scaled by field 65, at 1 kHz,
+  µs timestamps, exactly 1 ms apart. `_017` has a hole of 837 ms in it 1.4 s
+  after its start, before the first frame.
+- The IMU starts 1.8-3.6 s before the first frame.
+- ✅ **Axes `-z,-x,y`** (sphere X ← −raw z, Y ← −raw x, Z ← raw y): the X5's
+  `z,-x,-y` turned 180° about sphere Y. The clip report's axis fit
+  (`--clip-report --measure`) picks it on all nine takes: 95-100 % of the
+  picture's turns explained, 1.3-11.5° from the free fit, gyro scale
+  0.98-1.01. With it Horizon lock is level (`residual_stab --diagnose`, on a
+  take of each layout: under 0.7° from gravity in roll, 0.4° in pitch).
+  ⚠️ No clip turned deliberately about each axis yet.
+
+## 6. Exposure and sync ✅
+
+- One exposure entry a frame, µs; 4.5-6 ms on these overcast takes. One or
+  two entries at the IMU's start are followed by a gap of 1.4-2.4 s.
+- **Field 24 equals an exposure timestamp exactly**, as on the X5 (the ONE X2:
+  5 ms before one).
+- ✅ **A frame's time is the X5's** (X5 §7.1): field 24 + field 28 − 0.5 ms −
+  half the exposure. The per-clip sync fine-tune (`stitch::MeasureClipSync`)
+  finds 0.0 to +0.2 ms on all nine takes, 4K 60 with its +10 ms of field 28
+  included. ⚠️ The exposures are all alike, so the half-exposure term isn't
+  told apart from a fixed lag here.
 
 ## Modes and sample clips
 
-All the X3's modes 📖 (Insta360's shooting specs, Sources). We have no X3
-clip yet. The status words are the X5's (X5 §3.4).
+All the X3's modes 📖 (Insta360's shooting specs, Sources), with our clips.
+The status words are the X5's (X5 §3.4).
 
 | Mode | Spec | Files | Our clips | Status |
 |---|---|---|---|---|
-| 360 Video 5.7K | 5760×2880, 30 / 25 / 24 | `_00_` + `_10_` + LRV | none | **wanted first** |
-| 360 Video 4K | 3840×1920, 60 / 50 / 30 / 25 / 24 | one `VID` (+ LRV at 30 and below) | none | **wanted**: the one-file layout |
-| 360 Video 3K | 100 | one `VID`, no LRV | none | wanted |
+| 360 Video 5.7K | 5760×2880, 30 / 25 / 24 | `_00_` + `_10_` + LRV | one at each rate | **one clip** each |
+| 360 Video 4K | 3840×1920, 60 / 50 / 30 / 25 / 24 | one `VID` (+ LRV at 30 and below) | one at each rate | **one clip** each |
+| 360 Video 3K | 2944×1472, 100 | one `VID`, no LRV | one | **a second wanted**: the seam (§4) |
 | Active HDR | ❓ | | none | **wanted** |
 | LOG filter | | | none | **wanted**: Insta360 publishes a LUT for it (below) |
-| Vivid filter | | | none | wanted, low: probably baked into the picture |
+| Vivid filter | | | all nine | baked into the picture |
+| Standard filter | | | none | wanted, low |
 | Timelapse, TimeShift | ❓ | no LRV | none | wanted |
 | Bullet Time | ❓ | no LRV | none | wanted |
 | Loop Recording | | | none | wanted, low |
@@ -53,25 +178,55 @@ clip yet. The status words are the X5's (X5 §3.4).
 | Me Mode | listed among the single-lens modes, but its own spec row says not supported ❓ | | none | low |
 | 360 Photo (Interval, Starlapse, Burst, HDR) | 72 MP 11968×5984, 18 MP 5952×2976 | `.insp`; `.dng` with PureShot RAW | none | wanted, low |
 | Single-lens Photo | 36 MP 5984², 9 MP 2976² | `.insp` | none | low |
-| Audio: Wind Reduction, Stereo, 360 Direction Focus | | | none | one clip of each, low |
-| Lens guards | | | none | **one clip with, one without** |
-| IMU axes | | | none | **a moving clip with deliberate turns about each axis** |
+| Audio: Wind Reduction, Stereo, 360 Direction Focus | | | ❓ which ours used | one clip of each, low |
+| Lens guards | | | none fitted | a clip with, low: they are glued on and come off once |
+| IMU axes | | | nine takes with turns (§5) | **a clip with deliberate turns about each axis** |
 
-The most useful first set, 10–30 s each, straight from the card with the
-whole folder (`DCIM` and `MISC`), as in "Sample clips wanted"
-([`README.md`](README.md#sample-clips-wanted)):
+- 📖 The LOG LUT (`Insta360 X3 LUT.zip`, `X3-LUT-V1.0.0.cube`, 65³) is
+  byte-identical to the ONE X2's, so the two cameras' LOG is presumably the
+  same curve.
 
-1. 5.7K 30, Standard, hand-held or on a stick, with slow deliberate turns
-   left-right, up-down and a roll.
-2. 4K 30, to see the one-file layout.
-3. 5.7K in LOG.
-4. Active HDR.
-5. A few seconds each of Timelapse, TimeShift and Bullet Time.
+## 7. What the app reads
 
-With the camera's firmware version, and whether lens guards were on.
+Read (2026-12-26):
+- **Both kinds of take**: the ONE X2's pair, and one file whose halves are the
+  two lenses (`Insta360Reader`, §1); any of a take's files names the clip.
+- **The proxy** by either name, `_11_` or `_01_`
+  (`InsvModel::oneFileProxyToken`).
+- **The calibration** from `offset_v3` (§4), bare lenses.
+- **The guard setting** 6 with nothing found, as bare lenses.
+- **The preview** from the lens pictures, one each or both in one (§3).
+- **The IMU axes and the X5's capture time** (§5, §6).
+
+## 8. Open questions
+
+1. Why the lenses sit apart at 3K, and whether another take and camera show
+   the same (§4).
+2. What LOG and Active HDR write in field 22, and what the other modes'
+   files look like.
+3. What fields 68 and 104 say with a guard on, and how much a guard scales
+   the picture.
+4. How a long recording is split.
+5. Whether a second camera agrees: every value here is from one.
+
+## Before it's supported
+
+How far the X3 is from the checks in [*When a camera is supported*](README.md#when-a-camera-is-supported):
+it stays experimental until all five hold.
+
+| Check | Where it stands |
+|---|---|
+| Run by the maintainer | **open**: a contributor's clips, played, stabilized and exported by the app's scripted run on NVIDIA; not yet looked at by hand |
+| Stitch measured | **open**: the seam measured in every mode, 3K off (§4); a check against Insta360 Studio's stitch |
+| Motion axes | **open**: `-z,-x,y` from nine takes with turns (§5); a clip turned deliberately about each axis wanted |
+| Modes | **open**: every 360 video mode opens, in Vivid; LOG, Active HDR and the others have no clip (*Modes and sample clips*) |
+| Lens guards | **open**: no clip with one |
 
 ## Sources
 
+- Our clips (above), 2026-12-26: `ffprobe`, `insv_trailer_dump`, a trailer and
+  protobuf walk following X5 §4–§5, the app's clip report, `residual_stab`.
+- The clips' contributor, on the lens guards and which LRVs the camera wrote.
 - Insta360 X-series shooting specs (X3 column: modes, resolutions, frame
   rates, codec, bitrate, filters, audio, photo sizes and formats):
   <https://onlinemanual.insta360.com/x5/en-us/specs/shooting-specs>
@@ -80,7 +235,5 @@ With the camera's firmware version, and whether lens guards were on.
   <https://onlinemanual.insta360.com/x5/en-us/operating-tutorials/storage/fileformat>
 - Insta360 LUT downloads (the X3's LOG LUT):
   <https://www.insta360.com/download/i-log>
-- Mapillary forum, an X3 owner on the `_00_` / `_10_` files:
-  <https://forum.mapillary.com/t/insta-360-one-x3/6587>
-- Gyroflow telemetry-parser, `src/insta360/mod.rs` (IMU orientation
-  tables, no X3 entry): <https://github.com/AdrianEddy/telemetry-parser>
+- Gyroflow telemetry-parser, `src/insta360/mod.rs` (field names, IMU
+  orientation tables, no X3 entry): <https://github.com/AdrianEddy/telemetry-parser>

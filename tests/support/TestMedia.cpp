@@ -169,7 +169,7 @@ bool writeVideo(const std::string &path, const VideoSpec &spec)
     return true;
 }
 
-std::vector<uint8_t> encodeH264Picture(int width, int height, uint8_t luma)
+std::vector<uint8_t> encodeH264Picture(int width, int height, uint8_t luma, int right)
 {
     std::vector<uint8_t> out;
     const AVCodec *enc = avcodec_find_encoder(AV_CODEC_ID_H264);
@@ -191,8 +191,12 @@ std::vector<uint8_t> encodeH264Picture(int width, int height, uint8_t luma)
     f->width = width;
     f->height = height;
     av_frame_get_buffer(f, 0);
-    for (int y = 0; y < height; ++y)
+    for (int y = 0; y < height; ++y) {
         std::fill_n(f->data[0] + y * f->linesize[0], width, luma);
+        if (right >= 0)
+            std::fill_n(f->data[0] + y * f->linesize[0] + width / 2, width - width / 2,
+                        uint8_t(right));
+    }
     for (int p = 1; p < 3; ++p)
         for (int y = 0; y < height / 2; ++y)
             std::fill_n(f->data[p] + y * f->linesize[p], width / 2, uint8_t(128));

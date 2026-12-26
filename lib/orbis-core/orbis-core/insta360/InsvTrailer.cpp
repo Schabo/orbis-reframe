@@ -744,6 +744,17 @@ std::optional<InsvMakerNotes> ReadInsvMakerNotes(const std::string &file_path)
                             result.guard_detected = static_cast<int64_t>(v);
                         if (f == 80 && wt == 0)
                             result.multi_track_order = static_cast<int64_t>(v);
+                        if (f == 19 && wt == 2)
+                            WalkProtobuf(b, [&](uint32_t g, int gwt, uint64_t gv,
+                                                const std::vector<uint8_t> &) {
+                                // {1: width, 2: height}
+                                if (gwt == 0 && gv <= 1u << 16) {
+                                    if (g == 1)
+                                        result.picture_w = static_cast<int>(gv);
+                                    else if (g == 2)
+                                        result.picture_h = static_cast<int>(gv);
+                                }
+                            });
                         if (f == 26 && wt == 2)
                             WalkProtobuf(b, [&](uint32_t g, int gwt, uint64_t gv,
                                                 const std::vector<uint8_t> &gb) {
@@ -970,6 +981,12 @@ std::optional<InsvThumbnail> ReadInsvThumbnail(const std::string &file_path)
         },
         [](uint16_t id) { return id == 0x200; });
     return out;
+}
+
+bool InsvHoldsBothLenses(const InsvMakerNotes &notes, int width, int height)
+{
+    return height > 0 && width == 2 * height && width == notes.picture_w &&
+           height == notes.picture_h;
 }
 
 std::optional<InsvTrailerInfo> ListInsvRecords(const std::string &file_path)

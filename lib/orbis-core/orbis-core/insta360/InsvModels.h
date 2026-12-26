@@ -109,6 +109,11 @@ struct InsvModel {
     const char *proxyPrefix = nullptr;
     const char *proxyToken = nullptr;
     const char *proxyExt = nullptr;
+    // The proxy's token beside a clip whose one file holds both lenses, on a
+    // model that also writes a file per lens and names the two kinds' proxies
+    // apart: the X3's `_01_`, where its two-file takes have `_11_`
+    // (proxyToken). Null: proxyToken's for every clip.
+    const char *oneFileProxyToken = nullptr;
     // The proxy holds both fisheyes side by side in one stream; true when
     // lens 0 (the clip's first stream, or its `clipToken` file) is the left
     // half: the ONE X2 and the A1, where the X5 puts it on the right.

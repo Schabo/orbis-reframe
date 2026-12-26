@@ -93,8 +93,8 @@ bool sameTake(const std::filesystem::path &p, const orbiscore::InsvMakerNotes &c
 }
 
 // The camera's proxy beside the clip (the X5's LRV_…_01_….lrv, the ONE X2's
-// LRV_…_11_….insv, the A1's PRX_….prx), "" if it isn't there. Named from
-// the clip's name; for a renamed clip from the name it holds (`heldName`,
+// LRV_…_11_….insv, the X3's either token by its mode, the A1's PRX_….prx), "" if it isn't there.
+// Named from the clip's name; for a renamed clip from the name it holds (`heldName`,
 // orbiscore::ReadInsvHeldName), or the clip's own stem with the proxy's
 // extension (both renamed alike). Those two are taken only when the file is
 // the same take's (sameTake).
@@ -107,14 +107,19 @@ std::string findProxy(const std::filesystem::path &insv, const orbiscore::InsvMo
         return !p.empty() && std::filesystem::exists(p, ec) &&
                !std::filesystem::equivalent(p, insv, ec);
     };
-    const std::filesystem::path lrv =
-        sibling(insv, model, model.proxyToken, model.proxyPrefix, model.proxyExt);
-    if (there(lrv))
-        return lrv.string();
+    std::vector<const char *> tokens = {model.proxyToken};
+    if (model.oneFileProxyToken)
+        tokens.push_back(model.oneFileProxyToken);
+    for (const char *token : tokens)
+        if (const std::filesystem::path lrv =
+                sibling(insv, model, token, model.proxyPrefix, model.proxyExt);
+            there(lrv))
+            return lrv.string();
     std::vector<std::filesystem::path> renamed;
     if (heldName)
-        renamed.push_back(sibling(insv.parent_path() / *heldName, model, model.proxyToken,
-                                  model.proxyPrefix, model.proxyExt));
+        for (const char *token : tokens)
+            renamed.push_back(sibling(insv.parent_path() / *heldName, model, token,
+                                      model.proxyPrefix, model.proxyExt));
     renamed.push_back(std::filesystem::path(insv).replace_extension(model.proxyExt));
     for (const std::filesystem::path &p : renamed)
         if (there(p) && sameTake(p, notes))
@@ -122,19 +127,47 @@ std::string findProxy(const std::filesystem::path &insv, const orbiscore::InsvMo
     return {};
 }
 
-// The lenses in the proxy `proxy` ("" for none): one stream, both fisheyes
-// side by side, lens 0 in the half the model says.
+// The lenses of `path`'s one stream, both fisheyes side by side, lens 0 in
+// its left half or its right.
+std::vector<LensSource> halvesOf(const std::string &path, bool lens0Left)
+{
+    const double lens0 = lens0Left ? 0.0 : 0.5;
+    return {LensSource{path, 0, {lens0, 0.0, 0.5, 1.0}},
+            LensSource{path, 0, {0.5 - lens0, 0.0, 0.5, 1.0}}};
+}
+
+// The lenses in the proxy `proxy` ("" for none), lens 0 in the half the model
+// says.
 std::vector<LensSource> proxyLensesOf(const std::string &proxy, const orbiscore::InsvModel &model)
 {
     if (proxy.empty())
         return {};
-    const double lens0 = model.proxyLens0Left ? 0.0 : 0.5;
-    return {LensSource{proxy, 0, {lens0, 0.0, 0.5, 1.0}},
-            LensSource{proxy, 0, {0.5 - lens0, 0.0, 0.5, 1.0}}};
+    return halvesOf(proxy, model.proxyLens0Left);
+}
+
+// Which half of a side-by-side picture of the camera's own is lens 0's: the
+// calibration's centres are given in that frame (LensCalibExt::cx). The left
+// when `clip` isn't calibrated, or its centres don't say.
+bool lens0InLeftHalf(const ClipMetadata &clip)
+{
+    if (!clip.calibrated)
+        return true;
+    bool left[2];
+    for (int i = 0; i < 2; ++i) {
+        const orbiscore::LensCalibExt &c = clip.lenses[i].calibration;
+        left[i] = c.cx < c.w * 0.5;
+    }
+    if (left[0] == left[1]) {
+        orbiscore::Warn("[camera] both lenses' calibrated centres in one half of %s; "
+                        "taking lens 0 as the left\n",
+                        clip.path.c_str());
+        return true;
+    }
+    return left[0];
 }
 
 // The second lens's file of a clip whose own file holds lens 0 only (the
-// ONE X2 and ONE R at 5.7K, docs/formats/insta360-one-x2.md §1). Found by its name
+// ONE X2, ONE R and X3 at 5.7K, docs/formats/insta360-one-x2.md §1). Found by its name
 // beside the clip; taken only if it is a one-lens file of the same shape and
 // length (it may end one frame early) without a trailer of its own -- a file
 // with one is another clip's. False with `err` set otherwise; else `other`
@@ -177,32 +210,66 @@ bool findSecondLens(const std::string &path, const orbiscore::InsvStreamInfo &le
 }
 
 // A preview for a file whose trailer has no stitched one but each lens's
-// first frame as one keyframe (the ONE X2 and ONE R: records 0x200 and 0x500,
-// docs/formats/insta360-one-x2.md §4, §5): stitched here, small, with the
-// clip's own calibration and the bare lens, as the playback stitch does.
+// first frame as one keyframe (the ONE X2, ONE R and X3 at 5.7K: records
+// 0x200 and 0x500, docs/formats/insta360-one-x2.md §4, §5), or one keyframe of
+// both side by side, as its video has them (the X3's one-file takes: 0x200):
+// stitched here, small, with the clip's own calibration and the bare lens, as
+// the playback stitch does.
 constexpr int kThumbLensSide = 720; // a lens picture, decoded down to this
 constexpr int kThumbWidth = 1024;   // the equirect preview's width
 
 // The keyframe is in the video's codec: H.264, or HEVC on a ONE R take
 // recorded in H.265 (docs/formats/insta360-one-r.md §3).
-bool decodeLensPicture(const std::vector<uint8_t> &rec, orbiscore::Image &out, std::string &err)
+bool decodeLensPicture(const std::vector<uint8_t> &rec, int maxSide, orbiscore::Image &out,
+                       std::string &err)
 {
-    return orbiscore::DecodeStillPicture(rec, "h264", kThumbLensSide, out, err) ||
-           orbiscore::DecodeStillPicture(rec, "hevc", kThumbLensSide, out, err);
+    return orbiscore::DecodeStillPicture(rec, "h264", maxSide, out, err) ||
+           orbiscore::DecodeStillPicture(rec, "hevc", maxSide, out, err);
+}
+
+// The left or the right half of `img`.
+orbiscore::Image halfOf(const orbiscore::Image &img, bool left)
+{
+    orbiscore::Image out;
+    out.allocForWrite(img.w / 2, img.h);
+    const size_t row = static_cast<size_t>(out.w) * 3;
+    const size_t from = left ? 0 : static_cast<size_t>(img.w - out.w) * 3;
+    for (int y = 0; y < img.h; ++y)
+        std::copy_n(img.rgb.data() + static_cast<size_t>(y) * img.w * 3 + from, row,
+                    out.rgb.data() + static_cast<size_t>(y) * row);
+    return out;
 }
 
 std::optional<Thumbnail> stitchedThumbnail(const std::string &path)
 {
     const auto rec0 = orbiscore::ReadInsvRecord(path, 0x200);
-    const auto rec1 = rec0 ? orbiscore::ReadInsvRecord(path, 0x500) : std::nullopt;
-    if (!rec1)
+    if (!rec0)
         return std::nullopt;
     const auto clip = ReadClipMetadata(path);
     if (!clip || !clip->calibrated || clip->lenses.size() != 2)
         return std::nullopt;
+    // One picture holds both lenses where the clip's video does.
+    const bool halves = clip->lenses[0].source.rect.w < 1.0;
+    const auto rec1 = halves ? std::nullopt : orbiscore::ReadInsvRecord(path, 0x500);
+    if (!halves && !rec1)
+        return std::nullopt;
     orbiscore::Image lens[2];
     std::string err;
-    if (!decodeLensPicture(*rec0, lens[0], err) || !decodeLensPicture(*rec1, lens[1], err)) {
+    bool decoded = false;
+    if (halves) {
+        orbiscore::Image both;
+        decoded = decodeLensPicture(*rec0, 2 * kThumbLensSide, both, err);
+        if (decoded && both.w != 2 * both.h) {
+            decoded = false;
+            err = "not both lenses side by side";
+        }
+        for (int i = 0; decoded && i < 2; ++i)
+            lens[i] = halfOf(both, clip->lenses[i].source.rect.x < 0.25);
+    } else {
+        decoded = decodeLensPicture(*rec0, kThumbLensSide, lens[0], err) &&
+                  decodeLensPicture(*rec1, kThumbLensSide, lens[1], err);
+    }
+    if (!decoded) {
         orbiscore::Warn("[camera] no preview from the lens pictures in %s: %s\n", path.c_str(),
                         err.c_str());
         return std::nullopt;
@@ -244,18 +311,25 @@ std::string nameTime(const std::filesystem::path &p)
     return {};
 }
 
-// The lenses of the clip file `path` whose video streams are `streams`:
-// both as streams of it, or lens 0 there and lens 1 in a file of its own
+// The lenses of the clip file `path` (maker notes `notes`) whose video streams
+// are `streams`: both as streams of it, both side by side in one (lens 0 in
+// the half `clip`'s calibration says), or lens 0 there and lens 1 in a file of its own
 // beside it (findSecondLens), whose length then caps the pair's (`durationUs`,
-// `durationMs`). False with `err` set when neither fits.
+// `durationMs`). False with `err` set when none fits.
 bool lensSourcesOf(const std::string &path, const std::vector<orbiscore::InsvStreamInfo> &streams,
-                   const orbiscore::InsvModel &model, std::vector<LensSource> &lenses,
-                   int64_t &durationUs, int64_t &durationMs, std::string &err)
+                   const orbiscore::InsvMakerNotes &notes, const orbiscore::InsvModel &model,
+                   const ClipMetadata &clip, std::vector<LensSource> &lenses, int64_t &durationUs,
+                   int64_t &durationMs, std::string &err)
 {
     durationUs = streams.empty() ? 0 : streams[0].durationUs;
     durationMs = streams.empty() ? 0 : streams[0].durationMs;
     if (streams.size() >= 2) {
         lenses = {LensSource{path, 0}, LensSource{path, 1}};
+        return true;
+    }
+    if (streams.size() == 1 &&
+        orbiscore::InsvHoldsBothLenses(notes, streams[0].width, streams[0].height)) {
+        lenses = halvesOf(path, lens0InLeftHalf(clip));
         return true;
     }
     if (streams.size() == 1 && model.secondLensToken) {
@@ -386,8 +460,10 @@ void findParts(ClipMetadata &out, const orbiscore::InsvModel &model,
         Part part;
         part.path = c.path;
         int64_t durationMs = 0;
+        const auto theirs = orbiscore::ReadInsvMakerNotes(c.path);
         if (!videoStreams(c.path, streams, err) || streams.empty() ||
-            !lensSourcesOf(c.path, streams, model, part.lenses, part.durationUs, durationMs, err)) {
+            !lensSourcesOf(c.path, streams, theirs ? *theirs : orbiscore::InsvMakerNotes{}, model,
+                           out, part.lenses, part.durationUs, durationMs, err)) {
             orbiscore::Warn("[camera] %s continues %s but can't be read (%s); the clip ends "
                             "before it\n",
                             c.path.c_str(), out.path.c_str(), err.c_str());
@@ -400,7 +476,7 @@ void findParts(ClipMetadata &out, const orbiscore::InsvModel &model,
                             c.path.c_str(), out.path.c_str());
             break;
         }
-        if (const auto theirs = orbiscore::ReadInsvMakerNotes(c.path))
+        if (theirs)
             part.proxyLenses = proxyLensesOf(
                 findProxy(c.path, model, *theirs, orbiscore::ReadInsvHeldName(c.path)), model);
         const Part &prev = out.parts.back();
@@ -609,28 +685,7 @@ CameraReader::Result readPhotoSeries(const std::vector<orbiscore::InsvStreamInfo
     out.projection = Projection::DualFisheye;
     out.lenses.resize(2);
     readCalibration(out, notes, model);
-    // The calibration's centres are given in the side-by-side frame
-    // (LensCalibExt::cx): lens 1's in the right half on the X5.
-    bool left[2] = {true, false};
-    if (out.calibrated) {
-        for (int i = 0; i < 2; ++i) {
-            const orbiscore::LensCalibExt &c = out.lenses[i].calibration;
-            left[i] = c.cx < c.w * 0.5;
-        }
-        if (left[0] == left[1]) {
-            orbiscore::Warn("[camera] both lenses' calibrated centres in one half of %s; "
-                            "taking lens 0 as the left\n",
-                            out.path.c_str());
-            left[0] = true;
-            left[1] = false;
-        }
-    }
-    const auto lensesOf = [&](const std::string &path) {
-        std::vector<LensSource> l;
-        for (int i = 0; i < 2; ++i)
-            l.push_back({path, 0, {left[i] ? 0.0 : 0.5, 0.0, 0.5, 1.0}});
-        return l;
-    };
+    const bool lens0Left = lens0InLeftHalf(out); // lens 1's is the right on the X5
 
     // From this photo on: an earlier one opens the series from there.
     std::vector<SeriesPhoto> photos = photoSeries(out.path, notes);
@@ -644,7 +699,7 @@ CameraReader::Result readPhotoSeries(const std::vector<orbiscore::InsvStreamInfo
     for (size_t i = 0; i < photos.size(); ++i) {
         Part part;
         part.path = photos[i].path;
-        part.lenses = lensesOf(part.path);
+        part.lenses = halvesOf(part.path, lens0Left);
         part.startUs = startUs(i);
         part.durationUs = startUs(i + 1) - part.startUs;
         part.still = true;
@@ -727,29 +782,32 @@ CameraReader::Result Insta360Reader::read(const std::vector<orbiscore::InsvStrea
         return Result::Failed;
     }
 
-    // Both lenses as streams of this file, or lens 0 here and lens 1 in a
-    // file of its own beside it.
+    // Both lenses in this file, or lens 0 here and lens 1 in a file of its
+    // own beside it.
     out.projection = Projection::DualFisheye;
+    out.lenses.resize(2);
+    readCalibration(out, *notes, model);
     Part first;
     first.path = out.path;
-    if (!lensSourcesOf(out.path, streams, model, first.lenses, first.durationUs, out.durationMs,
-                       err))
+    if (!lensSourcesOf(out.path, streams, *notes, model, out, first.lenses, first.durationUs,
+                       out.durationMs, err))
         return Result::Failed;
-    out.lenses.resize(2);
     for (int i = 0; i < 2; ++i)
         out.lenses[i].source = first.lenses[i];
+    // A lens's picture is its part of the stream's.
+    out.lensWidth = static_cast<int>(std::lround(streams[0].width * first.lenses[0].rect.w));
+    out.lensHeight = static_cast<int>(std::lround(streams[0].height * first.lenses[0].rect.h));
     out.parts = {std::move(first)};
-    readCalibration(out, *notes, model);
     out.mountYawDeg = model.mountDeg[0];
     out.mountPitchDeg = model.mountDeg[1];
     out.mountRollDeg = model.mountDeg[2];
     out.lensCorrection = model.lensCorrection;
-    if (streams[0].width == streams[0].height)
-        out.captureMode = model.captureMode(streams[0].width);
+    if (out.lensWidth == out.lensHeight)
+        out.captureMode = model.captureMode(out.lensWidth);
     // A model we have measured, filmed at a lens size none of its rows is:
     // its values come from the other modes. Said like an untested model.
     if (known && out.captureMode.empty()) {
-        out.untestedMode = LensSizeMode(streams[0].width, streams[0].height);
+        out.untestedMode = LensSizeMode(out.lensWidth, out.lensHeight);
         orbiscore::Warn("[camera] %s: no %s mode at %s in the table; its values taken from "
                         "the measured modes, untested\n",
                         out.path.c_str(), notes->model.c_str(), out.untestedMode.c_str());

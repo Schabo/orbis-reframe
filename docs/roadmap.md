@@ -84,8 +84,14 @@ each is in its document in [`formats/`](formats/README.md).
   Studio's, a clip turned deliberately about each axis, the 4K and 3K
   modes, the flat mods
   ([`formats/insta360-one-r.md`](formats/insta360-one-r.md)).
-- **Insta360 X3**: two files per take like the ONE X2, so its own row in the
-  Insta360 reader's table; see what calibration it carries.
+- **Insta360 X3**: built, experimental, from a contributor's nine clips
+  (every 360 video mode, one camera, Vivid): the ONE X2's file per lens at
+  5.7K, and one file with both lenses side by side in one stream at 4K and
+  3K, told from a proxy by the picture size its metadata states; its own row
+  in the Insta360 reader's table (IMU axes, the two proxy names). Left: the
+  seam at 3K, 0.3° off on the one take there is; the stitch checked against
+  Insta360 Studio's; a clip turned deliberately about each axis; LOG and
+  Active HDR ([`formats/insta360-x3.md`](formats/insta360-x3.md)).
 - **Antigravity A1**: built and supported, from a contributor's 8K clips:
   the trailer's slotted layout read, its own row in the Insta360 reader's
   table (names, proxy, focal reference, how the camera holds its lenses --

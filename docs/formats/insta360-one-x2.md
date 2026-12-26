@@ -10,7 +10,7 @@ calibration from `offset_v3`, the lens-1 file found beside the `_00_` one,
 telemetry in ms); what's still open is in §11 and §12.
 
 The older, **two-file** generation: one file per lens at 5.7K. The X3
-works the same way and has its own document,
+records 5.7K the same way and has its own document,
 [`insta360-x3.md`](insta360-x3.md).
 
 Reference clips (`sample_footage/insta-one-x2/`, gitignored), one camera,
@@ -58,7 +58,9 @@ frame for the stitch.
 - 📖 **Only 5.7K writes two files.** Insta360's file-format table: on the
   X3, ONE X2 and ONE X, 360 video at 5.7K gives two `VID` files and one
   `LRV`; below 5.7K (4K, 3K) **one** `VID` file and one `LRV`. ❓ How that
-  one file holds the two lenses (two streams like the X5, or one). No LRV
+  one file holds the two lenses; ⚠️ presumably the X3's way, both side by
+  side in one stream ([`insta360-x3.md`](insta360-x3.md) §1), and the app
+  would open such a file, marked untested. No LRV
   at all in Bullet Time, TimeShift, Timelapse, or video at 4K 60 / 50,
   3K 100 or above 100 fps.
 - ✅ **The proxy is `LRV_…_11_NNN.insv`**: extension `.insv`, not `.lrv`,

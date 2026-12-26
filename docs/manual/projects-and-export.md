@@ -184,8 +184,8 @@ are. Your original files are never changed.
   to where the file ends. A clip that ends within its last frame's time
   (a 29.97 fps recording exported at 30 fps can come a frame short) holds
   its last picture to its end.
-- **A clip in two files** (the Insta360 ONE X2 and ONE R write each lens of a 5.7K
-  clip to its own file, `VID_…_00_…` and `VID_…_10_…`) needs both, in the
+- **A clip in two files** (the Insta360 X3, ONE X2 and ONE R write each lens of a
+  5.7K clip to its own file, `VID_…_00_…` and `VID_…_10_…`) needs both, in the
   same folder. The project remembers both; if either is gone, the clip is
   missing, and the messages name the file that is. Moved together, one
   **Locate file…** on the clip finds both.

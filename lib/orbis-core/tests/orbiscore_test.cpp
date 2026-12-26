@@ -3843,6 +3843,41 @@ void testOneX2Trailer()
     std::filesystem::remove(path);
 }
 
+// The X3's row, and field 19: a recording with both lenses in one stream told
+// from a proxy, whose metadata states the recording's size
+// (docs/formats/insta360-x3.md).
+void testX3Trailer()
+{
+    std::printf("  X3 trailer\n");
+    bool known = false;
+    const orbiscore::InsvModel &model = orbiscore::FindInsvModel("Insta360 X3", &known);
+    CHECK(known && std::string(model.imuAxes) == "-z,-x,y" && model.telemetryTickUs == 1.0);
+    CHECK(std::string(model.secondLensToken) == "_10_" && std::string(model.proxyExt) == ".lrv");
+    CHECK(std::string(model.proxyToken) == "_11_" &&
+          std::string(model.oneFileProxyToken) == "_01_");
+    CHECK(std::string(model.captureMode(2880)) == "5.7K" &&
+          std::string(model.captureMode(1920)) == "4K" &&
+          std::string(model.captureMode(1472)) == "3K");
+
+    Bytes meta, dimension;
+    meta.pbString(1, "IAQE0000000001").pbString(2, "Insta360 X3");
+    dimension.pbVarint(1, 3840).pbVarint(2, 1920);
+    meta.pbBytes(19, dimension.b);
+    const std::string path = writeX5Trailer("insv_test_x3.insv", {{0x101, meta.b}});
+    const auto notes = orbiscore::ReadInsvMakerNotes(path);
+    CHECK(notes && notes->picture_w == 3840 && notes->picture_h == 1920);
+    if (notes) {
+        CHECK(orbiscore::InsvHoldsBothLenses(*notes, 3840, 1920));
+        CHECK(!orbiscore::InsvHoldsBothLenses(*notes, 1024, 512)); // its proxy
+        orbiscore::InsvMakerNotes lens = *notes;
+        lens.picture_w = lens.picture_h = 2880; // a lens per file
+        CHECK(!orbiscore::InsvHoldsBothLenses(lens, 2880, 2880));
+        CHECK(!orbiscore::InsvHoldsBothLenses(lens, 1024, 512));
+        CHECK(!orbiscore::InsvHoldsBothLenses(orbiscore::InsvMakerNotes{}, 0, 0));
+    }
+    std::filesystem::remove(path);
+}
+
 // A ONE R-shaped trailer on each side of its firmware's change of clock
 // (docs/formats/insta360-one-r.md): field 5 the only calibration, and the
 // exposure record a frame apart in milliseconds on 1.x, in microseconds on
@@ -5239,6 +5274,7 @@ int main()
     testHighlights();
     testGps();
     testOneX2Trailer();
+    testX3Trailer();
     testOneRTrailer();
     testA1Trailer();
     testCaptureTiming();

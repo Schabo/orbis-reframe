@@ -19,6 +19,7 @@ still open; each camera's section below links to the list.
 | [Insta360 X5](#insta360-x5) | Supported | 8K, 5.7K, 4K 120 |
 | [Insta360 X4 Air](#insta360-x4-air) | Experimental | 8K, 6K, 4K |
 | [Insta360 X4](#insta360-x4) | Experimental | 8K, 5.7K, 4K 100 |
+| [Insta360 X3](#insta360-x3) | Experimental | 5.7K, 4K, 3K 100 |
 | [Insta360 ONE X2](#insta360-one-x2) | Experimental | 5.7K |
 | [Insta360 ONE R](#insta360-one-r) | Experimental | 5.7K |
 | [Antigravity A1](#antigravity-a1) (drone) | Supported | 8K, 5.2K, 4K 100 |
@@ -26,8 +27,7 @@ still open; each camera's section below links to the list.
 | [DJI Osmo 360 II](#dji-osmo-360-ii) | Experimental | 8K, 6K |
 | [GoPro MAX](#gopro-max) | Experimental | 5.6K |
 
-Other cameras, such as the Insta360 X3, the DJI Osmo 360 and the GoPro
-MAX2, aren't supported yet: see [Other cameras](#other-cameras).
+Other cameras, such as the DJI Osmo 360 and the GoPro MAX2, aren't supported yet: see [Other cameras](#other-cameras).
 
 ## Insta360 X6
 
@@ -93,6 +93,31 @@ doubled, please
 short clip and the lens guards you filmed with.
 What's left before it's supported:
 [its format notes](../formats/insta360-x4.md#before-theyre-supported).
+
+## Insta360 X3
+
+Experimental, from one contributor's camera, in every 360° video mode
+(5.7K at 24, 25 and 30 fps, 4K at 24 to 60 fps, 3K at 100 fps, in the Vivid
+filter): its clips open, stitch, [stabilize](stabilization.md) and export. A
+5.7K clip is three files, one per lens (`VID_…_00_…` and `VID_…_10_…`) and
+the camera's preview file (`LRV_…_11_….lrv`): add any of them, or the whole
+folder, and the clip comes in once. Keep them together in one folder. A 4K
+or 3K clip is one file with both lenses, and its preview file
+(`LRV_…_01_….lrv`) if the camera wrote one: it doesn't at 4K 50, 4K 60 and
+3K 100, which always play from the full file.
+
+At 3K the two lenses are about a third of a degree apart along the seam, so
+fine detail there can look slightly bent or doubled. If it shows, set
+**Stitcher** to **Depth-aware seam** or **Fixed seam**: they measure how the
+lenses line up in the clip and correct it (see
+[Stitching](stitching.md#stitcher)).
+
+Not tried yet, for want of clips: LOG (it should need the camera maker's LUT,
+see [Colour](colour.md#luts)), Active HDR, Timelapse, TimeShift, Bullet Time
+and lens guards; clips are stitched with bare lenses. The stitch hasn't been
+compared with Insta360 Studio's yet, and the X3's photos don't open.
+What's left before it's supported:
+[its format notes](../formats/insta360-x3.md#before-its-supported).
 
 ## Insta360 ONE X2
 
@@ -199,8 +224,8 @@ What's left before it's supported:
 
 ## Other cameras
 
-Other Insta360 models, such as the X3, aren't supported yet, and
-orbis-reframe hasn't been tested with them. Their clips may open, with
+Other Insta360 models aren't supported yet, and orbis-reframe hasn't
+been tested with them. Their clips may open, with
 general values for Insta360's cameras instead of ones measured on that
 model, so the stitch seam, the horizon and stabilization may not look
 right. Other DJI 360 cameras, the Osmo 360 and the Osmo 360 Air, are the

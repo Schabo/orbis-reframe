@@ -28,6 +28,12 @@ struct InsvMakerNotes {
     // MEI calibration's fx/fy are given in (5312 on the X5, 7680 on the X6;
     // docs/formats/insta360-x5.md §5.1). 0 when absent.
     double crop_dst_w = 0;
+    // Field 19 `dimension`: the recording's picture size, a video stream's
+    // of the clip's own file (2880x2880 a lens, 3840x1920 for both side by
+    // side on the X3). A proxy carries its clip's here, not its own
+    // (InsvHoldsBothLenses). 0 when absent.
+    int picture_w = 0;
+    int picture_h = 0;
     // Field 54 `offset_v3`: the 40-token MEI calibration
     // (ParseCalibrationV3String), what models without the 56-token string
     // carry (the ONE X2, docs/formats/insta360-one-x2.md §7). Empty when
@@ -77,6 +83,12 @@ struct InsvMakerNotes {
     // Field 26.1, what kind of group: telemetry-parser's `SubMediaType`.
     uint64_t file_group_type = 0;
 };
+
+// Whether a file's one video stream, `width` x `height`, is a recording with
+// both lenses side by side (the X3 at 4K and 3K, docs/formats/insta360-x3.md)
+// rather than a proxy, which looks the same: the recording's stream is the
+// size its metadata states (field 19), a proxy's smaller than that.
+bool InsvHoldsBothLenses(const InsvMakerNotes &notes, int width, int height);
 
 // file_group_type of an Interval series of photos (telemetry-parser's
 // PhotoIntervalshooting; docs/formats/insta360-x5.md §3.6).

@@ -206,9 +206,18 @@ int main(int argc, char **argv)
 
     orbiscore::FisheyeDemux demux;
     std::string err;
-    const std::vector<orbiscore::LensSource> lenses{{clip, 0}, {lens1File, 0}};
+    std::vector<orbiscore::LensSource> lenses{{clip, 0}, {lens1File, 0}};
     if (!(lens1File.empty() ? demux.open(clip, err) : demux.open(lenses, err)))
         die(err);
+    // Both lenses side by side in one stream (the X3 at 4K and 3K): lens 0
+    // the half its calibrated centre lies in, as the app's reader takes it.
+    if (lens1File.empty() && demux.lensCount() == 1 &&
+        orbiscore::InsvHoldsBothLenses(*rawCalib, demux.lens(0).width, demux.lens(0).height)) {
+        const double x0 = calib.lensesExt[0].cx < calib.lensesExt[0].w * 0.5 ? 0.0 : 0.5;
+        lenses = {{clip, 0, {x0, 0.0, 0.5, 1.0}}, {clip, 0, {0.5 - x0, 0.0, 0.5, 1.0}}};
+        if (!demux.open(lenses, err))
+            die(err);
+    }
     if (demux.lensCount() < 2)
         die("expected >= 2 video streams, found " + std::to_string(demux.lensCount()));
 

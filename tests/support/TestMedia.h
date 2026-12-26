@@ -43,9 +43,9 @@ struct VideoSpec {
 bool writeVideo(const std::string &path, const VideoSpec &spec);
 
 // One H.264 keyframe of a flat grey `luma` picture, as an Annex B elementary
-// stream (what a camera keeps as a preview frame). Empty when FFmpeg has no
-// H.264 encoder here.
-std::vector<uint8_t> encodeH264Picture(int width, int height, uint8_t luma);
+// stream (what a camera keeps as a preview frame); its right half of `right`
+// when that isn't -1. Empty when FFmpeg has no H.264 encoder here.
+std::vector<uint8_t> encodeH264Picture(int width, int height, uint8_t luma, int right = -1);
 
 // A baseline JPEG, full-range 4:2:0 (yuvj420p, as cameras write them), of
 // `width` x `height` with pixel (x, y)'s luma `luma(x, y)` and neutral
