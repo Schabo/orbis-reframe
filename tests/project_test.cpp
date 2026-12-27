@@ -13,6 +13,8 @@
 #include "ProjectLock.h"
 
 #include <QCoreApplication>
+#include <atomic>
+#include <thread>
 #include <QProcess>
 #include <QSysInfo>
 #include <QStandardPaths>
@@ -1444,6 +1446,112 @@ void testProjectFolder()
     CHECK(QFileInfo(parent).isDir());
 }
 
+// Renaming takes the recovery file along, and changes nothing when that or
+// any other step can't be done.
+void testRenameWithRecovery()
+{
+    QTemporaryDir tmp;
+    const auto put = [](const QString &path, const QByteArray &text) {
+        QFile f(path);
+        CHECK(f.open(QIODevice::WriteOnly) && f.write(text) == text.size());
+    };
+    const auto text = [](const QString &path) {
+        QFile f(path);
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray("(none)");
+    };
+    int n = 0;
+    for (const bool loose : {false, true}) {
+        const QString parent = tmp.path() + QStringLiteral("/%1").arg(++n);
+        CHECK(QDir().mkpath(parent));
+        const auto at = [&](const char *name) {
+            return loose ? parent + '/' + name + ".orp"
+                         : projectfolder::projectFilePath(parent, name);
+        };
+        const QString file = loose ? at("Trip") : projectfolder::create(parent, "Trip");
+        const QString dir = QFileInfo(file).absolutePath();
+        put(file, "the project");
+        put(Autosave::pathFor(file), "its changes");
+        // Another project's changes under the name it would get.
+        const QString other = Autosave::pathFor(dir + "/Ride.orp");
+        put(other, "someone else's");
+        QString error;
+        CHECK(projectfolder::rename(file, "Ride", &error).isEmpty());
+        CHECK(error.contains("Ride.orp"));
+        CHECK(text(file) == "the project" && text(Autosave::pathFor(file)) == "its changes");
+        CHECK(text(other) == "someone else's");
+        // Also when the project has none of its own to take along.
+        CHECK(QFile::rename(Autosave::pathFor(file), dir + "/aside"));
+        CHECK(projectfolder::rename(file, "Ride", &error).isEmpty());
+        CHECK(text(file) == "the project" && text(other) == "someone else's");
+        CHECK(QFile::rename(dir + "/aside", Autosave::pathFor(file)));
+        QFile::remove(other);
+
+        // The last step fails: the folder's move, in a parent that can't be
+        // written; the files inside have their names back.
+        if (!loose) {
+            CHECK(QFile::setPermissions(parent, QFile::ReadOwner | QFile::ExeOwner));
+            if (!QFileInfo(parent).isWritable()) { // (root's always is)
+                CHECK(projectfolder::rename(file, "Ride", &error).isEmpty());
+                CHECK(text(file) == "the project");
+                CHECK(text(Autosave::pathFor(file)) == "its changes");
+            }
+            CHECK(QFile::setPermissions(parent,
+                                        QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        }
+
+        CHECK(projectfolder::rename(file, "Ride", &error) == at("Ride"));
+        CHECK(text(at("Ride")) == "the project");
+        CHECK(text(Autosave::pathFor(at("Ride"))) == "its changes");
+        CHECK(!QFileInfo::exists(file) && !QFileInfo::exists(Autosave::pathFor(file)));
+    }
+}
+
+// Two windows duplicating a project to one name at once: one gets it, whole;
+// the other is refused and takes nothing of it away.
+void testDuplicateAtOnce()
+{
+    QTemporaryDir tmp;
+    const QString folder = projectfolder::create(tmp.path(), "Trip");
+    const QString loose = tmp.path() + "/Loose.orp";
+    {
+        Project p;
+        CHECK(p.save(folder));
+        CHECK(p.save(loose));
+    }
+    CHECK(QDir().mkpath(projectfolder::cacheDir(folder) + "/plates"));
+    constexpr int kScans = 20;
+    for (int i = 0; i < kScans; ++i)
+        writeFile(projectfolder::cacheDir(folder) + QStringLiteral("/plates/%1.scan").arg(i));
+    int wrong = 0;
+    for (int round = 0; round < 100; ++round)
+        for (const QString &from : {folder, loose}) {
+            const QString name = QStringLiteral("Copy %1").arg(round);
+            std::atomic<int> ready{0};
+            QString made[2];
+            std::thread window[2];
+            for (int w = 0; w < 2; ++w)
+                window[w] = std::thread([&, w] {
+                    ++ready;
+                    while (ready < 2) { }
+                    made[w] = projectfolder::duplicate(from, name);
+                });
+            for (std::thread &t : window)
+                t.join();
+            const QString copy = made[0].isEmpty() ? made[1] : made[0];
+            Project p;
+            bool ok = made[0].isEmpty() != made[1].isEmpty() && p.load(copy);
+            if (from == folder)
+                ok =
+                    ok &&
+                    QDir(projectfolder::cacheDir(copy) + "/plates").entryList(QDir::Files).size() ==
+                        kScans;
+            wrong += !ok;
+        }
+    if (wrong)
+        std::printf("  %d of 200 pairs of duplicates went wrong\n", wrong);
+    CHECK(wrong == 0);
+}
+
 // changeCount(): every change to the document counts, whether it was
 // already modified or not; saving and loading don't.
 void testChangeCount()
@@ -2043,6 +2151,35 @@ void testProjectLibrary()
         lib.load();
         CHECK(lib.projectsFolder() == ProjectLibrary::standardProjectsFolder());
     }
+    // A list that can't be understood is left as it is by every change.
+    for (const QByteArray &bytes :
+         {QByteArray("{\"format\": \"something else\"}"), QByteArray("{\"format\": \"orbis-re"),
+          QByteArray(R"({"format":"orbis-reframe-library","version":2,"projects":[],"new":1})")}) {
+        const auto put = [&](const QByteArray &b) {
+            QFile f(listFile);
+            CHECK(f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write(b) == b.size());
+        };
+        const auto bytesNow = [&] {
+            QFile f(listFile);
+            return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+        };
+        put(bytes);
+        ProjectLibrary lib(listFile);
+        QString error;
+        CHECK(!lib.load(&error) && error.contains("projects.json"));
+        CHECK(error.contains("newer") == bytes.contains("version"));
+        for (int change = 0; change < 5; ++change) {
+            error.clear();
+            CHECK(!(change == 0   ? lib.noteOpened(loose, t0, &error)
+                    : change == 1 ? lib.setProjectsFolder(folder, &error)
+                    : change == 2 ? lib.remove(loose, &error)
+                    : change == 3 ? lib.renamed(loose, a, &error)
+                                  : lib.add(loose, &error)));
+            CHECK(!error.isEmpty() && bytesNow() == bytes);
+        }
+        put(QByteArray()); // nothing in it to lose
+        CHECK(lib.noteOpened(loose, t0) && lib.load());
+    }
 }
 
 void testProjectSummary()
@@ -2077,6 +2214,26 @@ void testProjectSummary()
     QFile::remove(song);
     s = ProjectSummary::read(file);
     CHECK(s.missingMedia == 2);
+
+    // A recording's later file and one that's only in the pool count too, a
+    // file cut in two once.
+    {
+        const QString part = tmp.path() + "/part2.insv", unused = tmp.path() + "/unused.mp4";
+        writeFile(part);
+        writeFile(unused);
+        MediaItem take{clipA, MediaItem::Kind::Clip360, 10000, 3840, 3840, 30.0};
+        take.parts = {{clipA, 0, 5000}, {part, 5000, 5000}};
+        Project p;
+        p.mediaPool()->add(take);
+        p.mediaPool()->add({unused, MediaItem::Kind::Video, 1000, 1920, 1080, 30.0});
+        const int id = p.timeline()->appendClip(clipA, 10000, 30.0);
+        p.timeline()->duplicateClip(id);
+        CHECK(p.save(file));
+        CHECK(ProjectSummary::read(file).missingMedia == 0);
+        QFile::remove(part);
+        QFile::remove(unused);
+        CHECK(ProjectSummary::read(file).missingMedia == 2);
+    }
 
     QFile f(file);
     CHECK(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
@@ -4626,6 +4783,8 @@ int main(int argc, char **argv)
     testResetWithClipTrimmed();
     testRecordingParts();
     testProjectFolder();
+    testRenameWithRecovery();
+    testDuplicateAtOnce();
     testChangeCount();
     testAutosave();
     testMeasurementsWritten();

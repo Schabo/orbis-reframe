@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <utility>
 
 namespace projectfolder {
 
@@ -73,10 +74,20 @@ QString create(const QString &parentDir, const QString &name, QString *error)
     const QString folder = QDir::cleanPath(parentDir + QLatin1Char('/') + name);
     if (QFileInfo::exists(folder))
         return fail(QObject::tr("%1 already exists. Choose another name or location.").arg(folder));
+    // Made by us or not at all: of two windows making the same project at
+    // once, only one gets it, so whoever fails later can take back a folder
+    // that is its own.
     QDir dir;
+    if (!dir.mkpath(parentDir) || !dir.mkdir(folder))
+        return fail(
+            QFileInfo::exists(folder)
+                ? QObject::tr("%1 already exists. Choose another name or location.").arg(folder)
+                : QObject::tr("Can't create the folder %1.").arg(folder));
     for (const char *sub : {"cache", "exports", "screenshots"}) {
-        if (!dir.mkpath(folder + QLatin1Char('/') + QLatin1String(sub)))
+        if (!dir.mkdir(folder + QLatin1Char('/') + QLatin1String(sub))) {
+            QDir(folder).removeRecursively();
             return fail(QObject::tr("Can't create the folder %1.").arg(folder));
+        }
     }
     return projectFilePath(parentDir, name);
 }
@@ -262,6 +273,40 @@ Target targetFor(const QString &projectFile, const QString &name)
     return {file, file};
 }
 
+// Renames done one after the other, taken back in reverse when one fails.
+class Moves {
+public:
+    bool move(const QString &from, const QString &to)
+    {
+        // (QDir's for a folder: QFile's may copy instead, which a folder can't.)
+        if (!(QFileInfo(from).isDir() ? QDir().rename(from, to) : QFile::rename(from, to)))
+            return false;
+        m_done.append({from, to});
+        return true;
+    }
+    // What couldn't be put back, as "where it is now", empty when all was.
+    QStringList undo()
+    {
+        QStringList stuck;
+        for (; !m_done.isEmpty(); m_done.removeLast())
+            if (const auto &[from, to] = m_done.constLast();
+                !(QFileInfo(to).isDir() ? QDir().rename(to, from) : QFile::rename(to, from)))
+                stuck.append(QDir::toNativeSeparators(to));
+        return stuck;
+    }
+
+private:
+    QList<std::pair<QString, QString>> m_done;
+};
+
+// Is there something at `path` that isn't `own` (which a path differing only
+// in case is, on a file system that ignores it)?
+bool takenByOther(const QString &path, const QString &own)
+{
+    return QFileInfo::exists(path) &&
+           QFileInfo(path).canonicalFilePath() != QFileInfo(own).canonicalFilePath();
+}
+
 bool copyTree(const QString &from, const QString &to)
 {
     QDir src(from);
@@ -294,12 +339,9 @@ QString rename(const QString &projectFile, const QString &newName, QString *erro
     if (newName == fi.completeBaseName())
         return fi.absoluteFilePath();
     const Target target = targetFor(projectFile, newName);
-    // A name differing only in case is the same folder on a case-insensitive
-    // file system; there the rename itself is still fine.
-    if (QFileInfo::exists(target.taken) &&
-        QFileInfo(target.taken).canonicalFilePath() !=
-            (isProjectFolder(projectFile) ? QFileInfo(fi.absolutePath()).canonicalFilePath()
-                                          : fi.canonicalFilePath()))
+    const bool inFolder = isProjectFolder(projectFile);
+    const QString folder = fi.absolutePath();
+    if (takenByOther(target.taken, inFolder ? folder : fi.absoluteFilePath()))
         return failWith(error, QObject::tr("%1 already exists. Choose another name.")
                                    .arg(QDir::toNativeSeparators(target.taken)));
 
@@ -310,35 +352,33 @@ QString rename(const QString &projectFile, const QString &newName, QString *erro
                                            "it there first.")
                                    .arg(fi.completeBaseName()));
 
-    // An autosave recovery file goes along (Autosave::pathFor).
+    // The files get their new names where they are, then a project folder
+    // its own. An autosave recovery file goes along (Autosave::pathFor); one
+    // already there under the new name is some other project's, and would be
+    // offered as this one's changes.
+    const QString file = folder + QLatin1Char('/') + newName + QLatin1Char('.') +
+                         QLatin1String(Project::kFileExtension);
     const QString recovery = Autosave::pathFor(fi.absoluteFilePath());
-    if (!isProjectFolder(projectFile)) {
-        if (!QFile::rename(fi.absoluteFilePath(), target.file))
-            return failWith(error, QObject::tr("Can't rename %1.")
-                                       .arg(QDir::toNativeSeparators(fi.absoluteFilePath())));
-        if (QFileInfo::exists(recovery))
-            QFile::rename(recovery, Autosave::pathFor(target.file));
+    const QString newRecovery = Autosave::pathFor(file);
+    if (takenByOther(newRecovery, recovery))
+        return failWith(error, QObject::tr("%1 is in the way: unsaved changes of another project "
+                                           "that had this name. Choose another name.")
+                                   .arg(QDir::toNativeSeparators(newRecovery)));
+    Moves moves;
+    QString failed;
+    if (QFileInfo::exists(recovery) && !moves.move(recovery, newRecovery))
+        failed = QObject::tr("Can't rename %1.").arg(QDir::toNativeSeparators(recovery));
+    else if (!moves.move(fi.absoluteFilePath(), file))
+        failed =
+            QObject::tr("Can't rename %1.").arg(QDir::toNativeSeparators(fi.absoluteFilePath()));
+    else if (inFolder && !moves.move(folder, target.taken))
+        failed = QObject::tr("Can't rename the folder %1.").arg(QDir::toNativeSeparators(folder));
+    if (failed.isEmpty())
         return target.file;
-    }
-    // The file inside first, then the folder; undone if the folder can't move.
-    const QString folder = fi.absolutePath();
-    const QString renamedFile = folder + QLatin1Char('/') + newName + QLatin1Char('.') +
-                                QLatin1String(Project::kFileExtension);
-    if (!QFile::rename(fi.absoluteFilePath(), renamedFile))
-        return failWith(
-            error,
-            QObject::tr("Can't rename %1.").arg(QDir::toNativeSeparators(fi.absoluteFilePath())));
-    if (!QDir().rename(folder, target.taken)) {
-        QFile::rename(renamedFile, fi.absoluteFilePath());
-        return failWith(
-            error,
-            QObject::tr("Can't rename the folder %1.").arg(QDir::toNativeSeparators(folder)));
-    }
-    const QString movedRecovery =
-        Autosave::pathFor(target.taken + QLatin1Char('/') + fi.fileName());
-    if (QFileInfo::exists(movedRecovery))
-        QFile::rename(movedRecovery, Autosave::pathFor(target.file));
-    return target.file;
+    if (const QStringList stuck = moves.undo(); !stuck.isEmpty())
+        failed += QLatin1Char('\n') +
+                  QObject::tr("These kept their new name: %1").arg(stuck.join(QLatin1String(", ")));
+    return failWith(error, failed);
 }
 
 QString duplicate(const QString &projectFile, const QString &newName, QString *error)
@@ -354,9 +394,18 @@ QString duplicate(const QString &projectFile, const QString &newName, QString *e
                                    .arg(QDir::toNativeSeparators(target.taken)));
 
     if (!isProjectFolder(projectFile)) {
+        // Ours before it's written, as create() has it for a folder.
+        QFile reserved(target.file);
+        if (!reserved.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+            return failWith(
+                error, QObject::tr("Can't create %1: %2")
+                           .arg(QDir::toNativeSeparators(target.file), reserved.errorString()));
+        reserved.close();
         QString err;
-        if (!Project::copyFile(fi.absoluteFilePath(), target.file, &err))
+        if (!Project::copyFile(fi.absoluteFilePath(), target.file, &err)) {
+            QFile::remove(target.file);
             return failWith(error, err);
+        }
         return target.file;
     }
     const QString parent = QFileInfo(fi.absolutePath()).absolutePath();

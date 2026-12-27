@@ -329,9 +329,13 @@ void ProjectLibraryPage::refresh()
     const int generation = ++m_generation;
     summaryPool().clear(); // an older refresh's queued reads
     m_list->clear();
-    m_library->load();
-    m_folderLabel->setText(
-        tr("Projects folder: %1").arg(QDir::toNativeSeparators(m_library->projectsFolder())));
+    QString listError;
+    const bool listed = m_library->load(&listError);
+    QString footer =
+        tr("Projects folder: %1").arg(QDir::toNativeSeparators(m_library->projectsFolder()));
+    if (!listed) // the cards are the ones found in the folder
+        footer = listError + QLatin1Char('\n') + footer;
+    m_folderLabel->setText(footer);
 
     const auto entries = m_library->entries();
     const QSize thumbSize = m_list->thumbnailSize() * devicePixelRatio();

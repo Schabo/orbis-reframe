@@ -1,5 +1,6 @@
 #include "ProjectLibrary.h"
 
+#include "MediaPool.h"
 #include "Project.h"
 #include "ProjectFolder.h"
 #include "Timeline.h"
@@ -10,6 +11,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QObject>
 #include <QSaveFile>
 #include <QSet>
 #include <QStandardPaths>
@@ -48,17 +50,33 @@ QString ProjectLibrary::standardProjectsFolder()
     return videos + QStringLiteral("/orbis-reframe");
 }
 
-void ProjectLibrary::load()
+bool ProjectLibrary::load(QString *error)
 {
     m_listed.clear();
     m_hidden.clear();
     m_projectsFolder = standardProjectsFolder();
+    const auto fail = [&](const QString &why) {
+        if (error)
+            *error = QObject::tr("The list of projects, %1, %2. It is left as it is; move it "
+                                 "away to start a new one.")
+                         .arg(QDir::toNativeSeparators(m_listFile), why);
+        return false;
+    };
     QFile f(m_listFile);
+    if (!f.exists())
+        return true;
     if (!f.open(QIODevice::ReadOnly))
-        return;
-    const QJsonObject root = QJsonDocument::fromJson(f.readAll()).object();
+        return fail(QObject::tr("can't be read (%1)").arg(f.errorString()));
+    const QByteArray bytes = f.readAll();
+    if (f.error() != QFileDevice::NoError)
+        return fail(QObject::tr("can't be read (%1)").arg(f.errorString()));
+    if (bytes.isEmpty())
+        return true;
+    const QJsonObject root = QJsonDocument::fromJson(bytes).object();
     if (root.value(QLatin1String("format")).toString() != QLatin1String(kFormatTag))
-        return;
+        return fail(QObject::tr("is damaged"));
+    if (root.value(QLatin1String("version")).toDouble() > kFormatVersion)
+        return fail(QObject::tr("is from a newer orbis-reframe"));
     if (const QString folder = root.value(QLatin1String("projectsFolder")).toString();
         !folder.isEmpty())
         m_projectsFolder = folder;
@@ -76,6 +94,7 @@ void ProjectLibrary::load()
             m_hidden.push_back(p);
     std::stable_sort(m_listed.begin(), m_listed.end(),
                      [](const Entry &a, const Entry &b) { return a.lastOpened > b.lastOpened; });
+    return true;
 }
 
 bool ProjectLibrary::save(QString *error) const
@@ -105,7 +124,8 @@ bool ProjectLibrary::save(QString *error) const
 
 bool ProjectLibrary::setProjectsFolder(const QString &folder, QString *error)
 {
-    load(); // what's on disk now (another window may have changed it)
+    if (!load(error)) // what's on disk now (another window may have changed it)
+        return false;
     m_projectsFolder = folder.isEmpty() ? standardProjectsFolder() : clean(folder);
     return save(error);
 }
@@ -149,7 +169,8 @@ bool ProjectLibrary::noteOpened(const QString &path, const QDateTime &when, QStr
     const QString p = clean(path);
     if (p.isEmpty())
         return true;
-    load();
+    if (!load(error))
+        return false;
     m_listed.removeIf([&](const Entry &e) { return e.path == p; });
     m_hidden.removeAll(p);
     m_listed.push_front({p, when, when});
@@ -159,7 +180,8 @@ bool ProjectLibrary::noteOpened(const QString &path, const QDateTime &when, QStr
 bool ProjectLibrary::remove(const QString &path, QString *error)
 {
     const QString p = clean(path);
-    load();
+    if (!load(error))
+        return false;
     m_listed.removeIf([&](const Entry &e) { return e.path == p; });
     if (scanProjectsFolder().contains(p) && !m_hidden.contains(p))
         m_hidden.push_back(p);
@@ -171,7 +193,8 @@ bool ProjectLibrary::renamed(const QString &from, const QString &to, QString *er
     const QString f = clean(from), t = clean(to);
     if (f.isEmpty() || t.isEmpty() || f == t)
         return true;
-    load();
+    if (!load(error))
+        return false;
     for (Entry &e : m_listed)
         if (e.path == f)
             e.path = t;
@@ -186,7 +209,8 @@ bool ProjectLibrary::add(const QString &path, QString *error)
     const QString p = clean(path);
     if (p.isEmpty())
         return true;
-    load();
+    if (!load(error))
+        return false;
     m_hidden.removeAll(p);
     if (std::none_of(m_listed.begin(), m_listed.end(), [&](const Entry &e) { return e.path == p; }))
         m_listed.push_back({p, {}, {}});
@@ -212,14 +236,12 @@ ProjectSummary ProjectSummary::read(const QString &path)
         s.firstClip = t->clipAt(0).sourcePath;
         s.firstClipFlat = t->clipAt(0).flat;
     }
+    // The pool has every file the timeline uses, and a recording's others.
     QSet<QString> missing;
-    for (int i = 0; i < t->count(); ++i)
-        if (t->clipAt(i).mediaMissing)
-            missing.insert(t->clipAt(i).sourcePath);
-    for (int i = 0; i < t->trackCount(); ++i)
-        for (const TrackClip &c : t->trackAt(i).clips)
-            if (c.mediaMissing)
-                missing.insert(c.sourcePath);
+    for (const MediaItem &m : project.mediaPool()->items())
+        for (const QString &f : m.files() + m.partFiles())
+            if (!QFileInfo::exists(f))
+                missing.insert(f);
     s.missingMedia = int(missing.size());
     return s;
 }

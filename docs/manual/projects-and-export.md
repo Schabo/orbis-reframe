@@ -20,7 +20,8 @@ When orbis-reframe starts without a file to open, it shows the **project
 library**: every project as a card with a picture from its first clip, its
 name, when it was last opened, and how many clips it has and how long it
 is. A card says so in red when the project's file is gone, can't be read,
-or some of its media files are missing.
+or some of its media files are missing (also ones that are only in the
+**Media** tab, and the later files of a recording the camera split).
 
 ![The project library with three projects](images/project-library.jpg)
 
@@ -29,7 +30,7 @@ or some of its media files are missing.
 | Open a project | Double-click its card, or select it and press `Enter`. |
 | Start a new project | **New project…** (`Ctrl+N`). |
 | Open a project file that isn't listed | **Open other…** (`Ctrl+O`). |
-| Rename a project | Right-click its card ▸ **Rename…**, or select it and press `F2`. Both the project's folder and its project file get the new name. Not while the project is open in another orbis-reframe window. |
+| Rename a project | Right-click its card ▸ **Rename…**, or select it and press `F2`. Both the project's folder and its project file get the new name. Not while the project is open in another orbis-reframe window, and not to a name that another project's unsaved changes (an `.orp.autosave` file) still have. |
 | Copy a project | Right-click its card ▸ **Duplicate…** and give the copy a name (`<name> copy` is suggested). The copy gets its own folder beside the original, with the project file, its `cache/` (privacy-blur scans and waveforms), its `luts/` and its `looks/`, but not its exports or screenshots. The media files aren't copied: both projects use the same clips. |
 | See a project's files | Right-click its card ▸ **Show in file manager**. |
 | Take a project off the list | Right-click its card ▸ **Remove from list**, or select it and press `Delete`. Its files are not deleted. |
@@ -39,6 +40,13 @@ The library lists the projects you've opened or saved, and every project
 folder in the **projects folder**, `~/Videos/orbis-reframe` unless you pick
 another with **Change…** at the bottom of the library. New projects go
 there by default.
+
+The list itself is a small file, `~/.local/share/orbis-reframe/projects.json`.
+If it is damaged or was written by a newer orbis-reframe, the library says so
+at the bottom and shows only the projects in the projects folder; the file is
+left as it is, and projects you open aren't added to it. Update orbis-reframe,
+or move the file away to start a new list. The projects themselves aren't
+affected.
 
 ### One folder per project
 

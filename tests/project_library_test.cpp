@@ -149,6 +149,20 @@ void testLibraryPage()
     }
     auto *folderLabel = find<QLabel>(&page, "projectsFolderLabel");
     CHECK(folderLabel && folderLabel->text().contains("Projects"));
+    {
+        // A list that can't be read: said, and what's in the folder shown.
+        QTemporaryDir other;
+        const QString damaged = other.path() + "/projects.json";
+        QFile f(damaged);
+        CHECK(f.open(QIODevice::WriteOnly) && f.write("{") == 1);
+        f.close();
+        ProjectLibrary broken(damaged);
+        ProjectLibraryPage brokenPage(&broken);
+        brokenPage.refresh();
+        const auto *label = find<QLabel>(&brokenPage, "projectsFolderLabel");
+        CHECK(label && label->text().contains("is damaged") &&
+              label->text().contains("Projects folder: "));
+    }
 
     // Ctrl + wheel: the cards grow and shrink, and the zoom is reported.
     QSignalSpy scaleSpy(&page, &ProjectLibraryPage::cardScaleChanged);

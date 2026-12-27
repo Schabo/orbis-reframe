@@ -29,8 +29,11 @@ public:
     static QString defaultListFile();
     static QString standardProjectsFolder();
 
-    // Read the list file; a missing or unreadable one is an empty list.
-    void load();
+    // Read the list file; none (or an empty one) is an empty list. False,
+    // with *error set and an empty list, when it can't be read or understood:
+    // damaged, or a newer version's. The changes below then fail the same way
+    // and leave the file alone, which may still hold what's in it.
+    bool load(QString *error = nullptr);
 
     // Where new projects go and which folder is scanned.
     QString projectsFolder() const { return m_projectsFolder; }
@@ -72,7 +75,7 @@ struct ProjectSummary {
     QString error;              // the file exists but can't be read
     int clipCount = 0;          // clips on the main track
     qint64 durationMs = 0;      // the main track's length
-    int missingMedia = 0;       // source files (any track) not found
+    int missingMedia = 0;       // files not found: used or only in the pool, each lens' and part's
     QString firstClip;          // the main track's first source, for the thumbnail
     bool firstClipFlat = false; // ... a flat video (ClipItem::flat), not an .insv
 
