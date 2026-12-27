@@ -31,6 +31,8 @@ QString gpuDecodeMissingText();
 // card was reset while decoding and isn't used for it until a restart.
 QString gpuFallbackNotice(const QString &what, bool decode, bool stitch, const QString &codec,
                           bool reset);
+// The same for a clip whose GPU decode did start and failed part-way.
+QString gpuDecodeFailedNotice(const QString &what);
 
 // Empty when Track subject / the plate scan can run; else why not (not in
 // this build, or the model file is missing).

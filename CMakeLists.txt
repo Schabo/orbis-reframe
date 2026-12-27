@@ -1098,9 +1098,11 @@ if(TARGET orbis_app)
     # frame of rounding, the export failed past that -- also for a part
     # of the timeline, which a part ending before the file does doesn't
     # set off. And one that starts between two frames: each source frame
-    # shown once. Needs a hardware encoder (77, skipped, without).
+    # shown once. And one whose GPU decoder fails part-way (FfmpegFaults).
+    # Needs a hardware encoder (77, skipped, without).
     add_executable(export_end_test tests/export_end_test.cpp)
     target_link_libraries(export_end_test PRIVATE orbis_app test_media PkgConfig::FFMPEG)
+    orbis_wrap_ffmpeg_faults(export_end_test)
     target_include_directories(export_end_test PRIVATE lib/orbis-core/tests)
     add_test(NAME export_end_test COMMAND export_end_test)
     set_tests_properties(export_end_test PROPERTIES SKIP_RETURN_CODE 77)

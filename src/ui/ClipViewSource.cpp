@@ -108,7 +108,10 @@ bool ClipViewSource::readFrom(stitch::NativeStitchSource &src, exportpipe::Video
     if (src.GpuViewAvailable()) {
         ReframeExportController::applyPanes(src, job, m_w, m_h); // at this size
         f = src.ReadViewFrame(m_w, m_h, poseAt, &grade);         // poseAt sets its frame
-    } else {
+    }
+    // Without the fused view, or no longer with it (the GPU's decoder failed
+    // just now, and the clip went on without the all-GPU path).
+    if (!src.GpuViewAvailable()) {
         const stitch::Frame eq = src.ReadFrame();
         if (!eq.rgba.empty()) {
             exportpipe::ReframeView view;

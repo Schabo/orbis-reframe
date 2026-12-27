@@ -422,6 +422,9 @@ bool NativeStitchSource::Open(const std::string &clip_path, const PreviewStitchC
     info_ = ClipInfo{};
     last_error_.clear();
     gpu_fallback_ = {};
+    gpu_decoder_failed_ = false;
+    upload_failed_ = false;
+    decode_failures_ = 0;
     gpu_released_ = false;
     has_proxy_ = false;
 
@@ -668,6 +671,7 @@ bool NativeStitchSource::DecodesOnCpu() const
 bool NativeStitchSource::openDecode()
 {
     gpu_fallback_ = {};
+    gpu_fallback_.failures = decode_failures_;
     // Where each lens is in the frame the stitch samples: the decoder's
     // whole frame, or its half of a proxy's (the CPU decode cuts the halves
     // out itself, so its lenses are whole frames).
@@ -693,14 +697,15 @@ bool NativeStitchSource::openDecode()
     // otherwise (graphics memory) goes to the CPU as before, from where
     // playback tries the GPU again.
     const core::DecoderChoice choice = core::decoderChoice();
-    bool tryVaapi = choice == core::DecoderChoice::Vaapi;
+    // Nor, once the GPU's decoder has failed part-way, either of them.
+    bool tryVaapi = choice == core::DecoderChoice::Vaapi && !gpu_decoder_failed_;
     vaapi_decode_ = false;
 
     // --- Stage 2: all-GPU (Vulkan video decode -> GPU stitch on one device) ---
     // Set when the GPU should have decoded and didn't (GetGpuFallback), or
     // decodes video but not this codec: a GPU without any video decode is
     // said once at startup instead, not per clip.
-    bool decodeFailed = false;
+    bool decodeFailed = gpu_decoder_failed_;
     // Set when Vulkan video should have decoded and the decoder or the
     // stitch on its device didn't start -- most often the graphics memory is
     // full. The clip then decodes to memory as before, from where playback
@@ -711,11 +716,11 @@ bool NativeStitchSource::openDecode()
     const bool tryVulkan =
         (choice == core::DecoderChoice::Any || choice == core::DecoderChoice::Vulkan) &&
         !noGpuStitch;
-    if (choice == core::DecoderChoice::Any && !tryVulkan)
+    if (choice == core::DecoderChoice::Any && !tryVulkan && !gpu_decoder_failed_)
         tryVaapi = true;
     // Vulkan video, if it's its turn now: true when the clip is open on it.
     const auto openVulkanVideo = [&](core::VulkanDecodeOrder turn) {
-        if (cpu_decode_ || !tryVulkan || core::vulkanDecodeOrder() != turn)
+        if (cpu_decode_ || gpu_decoder_failed_ || !tryVulkan || core::vulkanDecodeOrder() != turn)
             return false;
         auto vdec = std::make_unique<orbiscore::VulkanVideoDecoder>();
         std::string derr;
@@ -764,7 +769,8 @@ bool NativeStitchSource::openDecode()
     const auto vulkanOff = [] { return core::vulkanDecodeOrder() == core::VulkanDecodeOrder::Off; };
     if (openVulkanVideo(core::VulkanDecodeOrder::First))
         return true;
-    if (!cpu_decode_ && tryVulkan && core::vulkanDecodeOrder() != core::VulkanDecodeOrder::First) {
+    if (!cpu_decode_ && !gpu_decoder_failed_ && tryVulkan &&
+        core::vulkanDecodeOrder() != core::VulkanDecodeOrder::First) {
         decodeFailed = true; // until VA-API takes the clip
         if (choice == core::DecoderChoice::Any)
             tryVaapi = true;
@@ -774,8 +780,8 @@ bool NativeStitchSource::openDecode()
     // Vulkan frames on the same device: the all-GPU path from there on. Not
     // for a series of stills (their pictures needn't be 4:2:0), nor where
     // the clip is to stay off the graphics card's memory (SetCpuDecode, or
-    // Vulkan video failing for want of it).
-    if (!cpu_decode_ && !stills_ && !vulkanBroke && !noGpuStitch) {
+    // Vulkan video failing for want of it), or an upload has failed.
+    if (!cpu_decode_ && !stills_ && !vulkanBroke && !upload_failed_ && !noGpuStitch) {
         const auto tryUpload = [&](orbiscore::VulkanVideoDecoder::Decode kind,
                                    AVBufferRef *va) -> int {
             const char *name =
@@ -821,7 +827,7 @@ bool NativeStitchSource::openDecode()
             // back if Vulkan video should have decoded it.
             gpu_fallback_.decode = decodeFailed && !vaapi_decode_;
             gpu_fallback_.codec = vaapi_decode_ ? std::string() : decodeCodec;
-            gpu_fallback_.reset = gpu_fallback_.decode && vulkanOff();
+            gpu_fallback_.reset = gpu_fallback_.decode && !gpu_decoder_failed_ && vulkanOff();
             return true;
         }
     }
@@ -865,7 +871,7 @@ bool NativeStitchSource::openDecode()
     // A clip VA-API decodes is on the GPU's decoder, if not its fastest path.
     gpu_fallback_.decode = decodeFailed && !vaapi_decode_;
     gpu_fallback_.codec = vaapi_decode_ ? std::string() : decodeCodec;
-    gpu_fallback_.reset = gpu_fallback_.decode && vulkanOff();
+    gpu_fallback_.reset = gpu_fallback_.decode && !gpu_decoder_failed_ && vulkanOff();
     gpu_fallback_.stitch = !gpu_ && !std::getenv("ORBIS_NO_GPU_STITCH");
     demux_ = std::move(demux);
     settleSeamFlow();
@@ -888,9 +894,54 @@ void NativeStitchSource::settleSeamFlow()
     }
 }
 
+bool NativeStitchSource::decodeAnotherWay()
+{
+    const bool upload = vdec_ && vdec_->uploadFailed();
+    const bool decoder =
+        !DecodesOnCpu() && (vdec_ ? vdec_->decoderFailed() : demux_ && demux_->decoderFailed());
+    if ((!upload && !decoder) || !kept_.empty() ||
+        (vdec_ && device_gen_ != core::sharedVulkanGeneration()))
+        return false;
+    if (upload) {
+        upload_failed_ = true;
+    } else {
+        gpu_decoder_failed_ = true;
+        ++decode_failures_;
+    }
+    std::fprintf(stderr, "[NativeStitchSource] %s (%s); going on with %s\n",
+                 upload ? "a picture didn't go into the graphics memory"
+                        : "the graphics card's decoder failed",
+                 last_error_.c_str(), upload ? "the pictures in memory" : "CPU decode");
+    dropDecode();
+    return true;
+}
+
+template <class Op> bool NativeStitchSource::orOnCpu(const Op &op)
+{
+    if (op())
+        return true;
+    std::string first;
+    // Twice at most: the decoder, then the upload of the processor's pictures.
+    while (decodeAnotherWay()) {
+        if (first.empty())
+            first = last_error_;
+        if (op())
+            return true;
+        if (last_error_.empty() || blur_refused_)
+            return false; // the clip's end, or the frame was read and refused
+    }
+    if (!first.empty())
+        last_error_ = first;
+    return false;
+}
+
 bool NativeStitchSource::SeekTo(int64_t timestamp_ms)
 {
-    return seekFromUs(orbiscore::FirstUsOfMs(timestamp_ms < 0 ? 0 : timestamp_ms));
+    const bool quick = quick_seek_;
+    return orOnCpu([&] {
+        quick_seek_ = quick;
+        return seekFromUs(orbiscore::FirstUsOfMs(timestamp_ms < 0 ? 0 : timestamp_ms));
+    });
 }
 
 bool NativeStitchSource::seekFromUs(int64_t from_us)
@@ -1151,6 +1202,11 @@ void NativeStitchSource::ConfigureSeamWindow(orbiscore::SeamWindow &w) const
 }
 
 bool NativeStitchSource::MeasureNextSeamFrame(orbiscore::SeamWindow &w, int64_t &pts_ms)
+{
+    return orOnCpu([&] { return measureNextSeamFrame(w, pts_ms); });
+}
+
+bool NativeStitchSource::measureNextSeamFrame(orbiscore::SeamWindow &w, int64_t &pts_ms)
 {
     last_error_.clear();
     blur_refused_ = false;
@@ -1558,18 +1614,26 @@ FlatFrame NativeStitchSource::ReadFlatFrame(int outW, int outH, const view::Pose
 FlatFrame NativeStitchSource::ReadFlatFrame(int outW, int outH, const FramePoseFn &perFrame,
                                             const color::Grade *colorGrade)
 {
+    FlatFrame frame;
+    if (!orOnCpu([&] { return readFlatFrame(outW, outH, perFrame, colorGrade, frame); }))
+        return FlatFrame{};
+    return frame;
+}
+
+bool NativeStitchSource::readFlatFrame(int outW, int outH, const FramePoseFn &perFrame,
+                                       const color::Grade *colorGrade, FlatFrame &frame)
+{
     blur_refused_ = false;
     if (!resumeForRead())
-        return FlatFrame{};
+        return false;
     if (!GpuReframeAvailable()) {
         last_error_ = "ReadFlatFrame without the all-GPU reproject path";
-        return FlatFrame{};
+        return false;
     }
     // The fused pass unless it's missing or ORBIS_FLAT_VIA_EQUIRECT asks for
     // the stitch to an equirect and a reproject from it (for comparisons).
     const bool fused =
         GpuViewAvailable() && (!gpu_->reframeReady() || !std::getenv("ORBIS_FLAT_VIA_EQUIRECT"));
-    FlatFrame frame;
     orbiscore::FramePts pts;
     frame.p010 = fused && flat_ten_bit_;
     if (!readView(outW, outH, perFrame, colorGrade,
@@ -1577,33 +1641,41 @@ FlatFrame NativeStitchSource::ReadFlatFrame(int outW, int outH, const FramePoseF
                   : frame.p010 ? FlatPath::FusedP010
                                : FlatPath::FusedNv12,
                   frame.data, pts))
-        return FlatFrame{};
+        return false;
     frame.timestamp_ms = pts.ms;
     frame.timestamp_us = pts.us;
     frame.width = outW;
     frame.height = outH;
-    return frame;
+    return true;
 }
 
 Frame NativeStitchSource::ReadViewFrame(int outW, int outH, const FramePoseFn &perFrame,
                                         const color::Grade *colorGrade)
 {
+    Frame frame;
+    if (!orOnCpu([&] { return readViewFrame(outW, outH, perFrame, colorGrade, frame); }))
+        return Frame{};
+    return frame;
+}
+
+bool NativeStitchSource::readViewFrame(int outW, int outH, const FramePoseFn &perFrame,
+                                       const color::Grade *colorGrade, Frame &frame)
+{
     blur_refused_ = false;
     if (!resumeForRead())
-        return Frame{};
+        return false;
     if (!GpuViewAvailable()) {
         last_error_ = "ReadViewFrame without the fused GPU view path";
-        return Frame{};
+        return false;
     }
-    Frame frame;
     orbiscore::FramePts pts;
     if (!readView(outW, outH, perFrame, colorGrade, FlatPath::FusedRgba, frame.rgba, pts))
-        return Frame{};
+        return false;
     frame.timestamp_ms = pts.ms;
     frame.timestamp_us = pts.us;
     frame.width = outW;
     frame.height = outH;
-    return frame;
+    return true;
 }
 
 void NativeStitchSource::SetViewPanes(std::vector<ViewPane> panes, PanePoseFn poseAt,
@@ -1704,6 +1776,13 @@ struct NativeStitchSource::HeldPair {
 };
 
 int NativeStitchSource::KeepNextPair(orbiscore::FramePts &pts)
+{
+    int handle = 0;
+    orOnCpu([&] { return (handle = keepNextPair(pts)) != 0; });
+    return handle;
+}
+
+int NativeStitchSource::keepNextPair(orbiscore::FramePts &pts)
 {
     blur_refused_ = false;
     if (!resumeForRead())
@@ -1836,6 +1915,9 @@ bool NativeStitchSource::ReleaseGpu()
     // too: ResumeGpu tries the GPU again.
     if (gpu_released_ || !kept_.empty() || (!vdec_ && !gpu_ && !gpu_fallback_.any()))
         return false; // nothing there, or frames kept on it
+    // The next try is afresh, whatever failed before.
+    gpu_decoder_failed_ = false;
+    upload_failed_ = false;
     dropDecode();
     return true;
 }
@@ -1903,6 +1985,11 @@ bool NativeStitchSource::resumeForRead()
 }
 
 bool NativeStitchSource::ReadLensFrame(render::LensFrame &out)
+{
+    return orOnCpu([&] { return readLensFrame(out); });
+}
+
+bool NativeStitchSource::readLensFrame(render::LensFrame &out)
 {
     blur_refused_ = false;
     ReleaseHeldPair(); // a held frame goes before the decoder moves on
@@ -2100,6 +2187,14 @@ Frame NativeStitchSource::ReadFrame()
 }
 
 void NativeStitchSource::ReadFrameInto(Frame &into)
+{
+    orOnCpu([&] {
+        readFrameInto(into);
+        return !into.rgba.empty();
+    });
+}
+
+void NativeStitchSource::readFrameInto(Frame &into)
 {
     blur_refused_ = false;
     if (!resumeForRead()) {

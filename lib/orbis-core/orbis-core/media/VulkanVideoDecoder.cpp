@@ -605,6 +605,7 @@ bool VulkanVideoDecoder::seekToUs(int64_t fromUs, std::string &err)
 bool VulkanVideoDecoder::readNextPair(AVFrame *&out0, AVFrame *&out1, FramePts *pts,
                                       std::string &err)
 {
+    m_uploadFailed = false;
     if (m_decode == Decode::Vulkan)
         return m_demux.readNextPair(out0, out1, pts, err);
     AVFrame *in0 = nullptr;
@@ -646,6 +647,7 @@ bool VulkanVideoDecoder::readNextPair(AVFrame *&out0, AVFrame *&out1, FramePts *
     av_frame_free(&in0);
     av_frame_free(&in1);
     if (!ok) {
+        m_uploadFailed = true;
         av_frame_free(&out0);
         av_frame_free(&out1);
     }

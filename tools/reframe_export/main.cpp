@@ -613,7 +613,7 @@ int run(int argc, char **argv)
     // straight to the encoder -- no CPU equirect->rectilinear pass, no
     // RGBA->YUV swscale. Needs outW % 4 == 0 and outH % 2 == 0 (the shader's
     // packing).
-    const bool gpuFlat = src->GpuReframeAvailable() && (a.outW % 4) == 0 && (a.outH % 2) == 0;
+    bool gpuFlat = src->GpuReframeAvailable() && (a.outW % 4) == 0 && (a.outH % 2) == 0;
     const char *encName = exportpipe::hwEncoderName(a.h265);
     std::printf("reproject: %s, encoder: %s, %s\n",
                 gpuFlat ? "GPU (straight to the encoder)" : "CPU (multithreaded scanlines)",
@@ -644,6 +644,11 @@ int run(int argc, char **argv)
         if (gpuFlat) {
             stitch::FlatFrame ff = src->ReadFlatFrame(a.outW, a.outH, pose, nullptr, colorGrade);
             if (ff.data.empty()) {
+                if (!src->GpuReframeAvailable()) {
+                    // The GPU's decoder failed: on without the all-GPU path.
+                    gpuFlat = false;
+                    continue;
+                }
                 if (!src->GetLastError().empty())
                     die(src->GetLastError());
                 break; // clean end-of-clip

@@ -340,12 +340,15 @@ signals:
     // Part of the playing source's stitch runs on the CPU because the GPU
     // part didn't start (IStitchSource::GetGpuFallback): it plays, slowly.
     // `codec` is set when the GPU can't decode the clip's codec at all,
-    // `reset` when it isn't used to decode it since the card was reset.
+    // `reset` when it isn't used to decode it since the card was reset,
+    // `partWay` when it did decode it and failed at a frame just now: the
+    // processor goes on from there, and the card is tried again soon.
     // May come again for the same file when it's opened again. `fromProxy`:
     // the picture comes from the camera's preview file; `proxyAvailable`:
     // it doesn't, but could (IStitchSource::HasProxy).
     void gpuFallback(const QString &path, int clipId, bool decode, bool stitch,
-                     const QString &codec, bool reset, bool fromProxy, bool proxyAvailable);
+                     const QString &codec, bool reset, bool partWay, bool fromProxy,
+                     bool proxyAvailable);
     // The graphics card was reset since the last frame read
     // (core::sharedDeviceLost), and playback reads again. Before the
     // gpuFallback that may come of it.
@@ -493,6 +496,9 @@ private:
     // The active source fell back to the CPU (its open found the graphics
     // memory full) and the card has room for it now: back onto the GPU.
     void retryGpuFallback();
+    // The idle clip played longest ago that holds graphics memory gives it
+    // back (releaseSourceGpu).
+    void releaseColdestIdle();
     // After a read of the active source that failed with `err` (not its
     // end): true while the frame is to be tried again -- the decoder holds
     // there, behind "Buffering…" when playing -- false once playing has
@@ -605,6 +611,7 @@ private:
     std::map<QString, uint64_t> m_srcGpuBytes;
     std::chrono::steady_clock::time_point m_lastGpuCheck;
     bool m_gpuShortSaid = false;
+    int m_decodeFailuresSeen = 0; // of m_fallbackSource (GpuFallback::failures)
     std::chrono::steady_clock::time_point m_gpuRetryAt; // retryGpuFallback's next try
     std::shared_ptr<stitch::IStitchSource> m_activeSource;
     QString m_activePath;

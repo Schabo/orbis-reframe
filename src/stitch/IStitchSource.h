@@ -250,6 +250,10 @@ struct GpuFallback {
     // so it isn't used again until a restart (core::vulkanDecodeOrder), and
     // VA-API can't decode the clip. Not memory running out either.
     bool reset = false;
+    // How often, since Open(), the GPU's decoder failed after it had started
+    // (IStitchSource::ReadFrame): one that keeps failing is worth
+    // trying again only now and then. Kept when the clip is back on the GPU.
+    int failures = 0;
     bool any() const { return decode || stitch; }
     // Whether trying the GPU again can help once there is room: not for a
     // codec the card doesn't decode, nor after a reset -- both stay so until a
@@ -339,6 +343,13 @@ public:
     // decoding strictly forward -- no seek, no decoder flush. Returns an empty
     // Frame (rgba.empty()) at end-of-clip; also on error, with GetLastError()
     // set. Not safe to call concurrently with itself, GetFrame, or SeekTo.
+    //
+    // A GPU decoder that fails part-way (the graphics memory is full, the
+    // driver gives up) isn't an error of the clip: this and every other read
+    // or seek goes on from the same frame on the CPU (GetGpuFallback says
+    // so), until ReleaseGpu / ResumeGpu try the GPU again. That can take away
+    // what the all-GPU path offers (LensFramesAvailable() and the like); a
+    // read that needs it then fails, and one that doesn't gives that frame.
     virtual Frame ReadFrame() = 0;
 
     // ReadFrame into `into`, keeping its buffer: for a loop that reads frame
@@ -372,8 +383,9 @@ public:
 
     // After a successful Open(): what of this clip runs on the CPU although
     // the GPU should do it -- the GPU part failed to start, most often
-    // because the graphics memory is full. Can grow on a read (the GPU
-    // stitch gives up at a frame it can't allocate for); call from the
+    // because the graphics memory is full. Can grow on a read or a seek (the
+    // GPU stitch gives up at a frame it can't allocate for, or the GPU's
+    // decoder fails part-way); call from the
     // reading thread. A GPU that can't decode video at
     // all is said once at startup, so it isn't a fallback here; nor is a GPU
     // path turned off on purpose (ORBIS_NO_GPU_*). Default: none.

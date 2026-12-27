@@ -198,6 +198,7 @@ bool FisheyeDemux::download(const AVFrame *frm, std::string &err)
     if (const int r = av_hwframe_transfer_data(m_download, frm, 0); r < 0) {
         char why[AV_ERROR_MAX_STRING_SIZE] = {0};
         av_strerror(r, why, sizeof(why));
+        m_copyFailed = true;
         err = std::string("copying the frame from the GPU failed: ") + why;
         return false;
     }
@@ -418,6 +419,7 @@ bool FisheyeDemux::readNextPair(Image &out0, Image &out1, FramePts *pts, std::st
 bool FisheyeDemux::readNextPair(Image &out0, Image &out1, FramePts &pts, bool &taken,
                                 std::string &err, const std::function<bool(const FramePts &)> &want)
 {
+    m_copyFailed = false;
     taken = false;
     AVFrame *f0 = nullptr;
     AVFrame *f1 = nullptr;

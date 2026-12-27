@@ -865,6 +865,7 @@ private:
     // playback path; see AudioPlayer's own comment.
     AudioPlayer *m_audioPlayer = nullptr;
     bool m_noSoundNoticeShown = false;  // "No sound output found", once a session
+    QSet<QString> m_gpuFailureNoticed;  // files whose GPU decode failed part-way, likewise
     QSet<QString> m_gpuFallbackNoticed; // files said to play slowly, once a session each
     QAction *m_exportAction = nullptr;
     // The clip under the playhead, remembered so the export can re-open it

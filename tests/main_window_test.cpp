@@ -156,6 +156,9 @@ std::atomic<int> g_framesServed{0};
 const QString kH264Mark = QStringLiteral("_h264_");
 // ... decoded on the processor since the graphics card was reset.
 const QString kResetMark = QStringLiteral("_reset_");
+// ... decoded on the graphics card until its decoder fails at the tenth frame
+// read.
+const QString kFailsMark = QStringLiteral("_fails_");
 // One whose name contains "_proxy_" has a camera preview file, and plays from
 // it when the config asks (View ▸ Play from preview files).
 const QString kProxyMark = QStringLiteral("_proxy_");
@@ -210,6 +213,7 @@ public:
             m_fallback = {true, false, "H.264"};
         if (QString::fromStdString(path).contains(kResetMark))
             m_fallback = {true, false, {}, true};
+        m_fails = QString::fromStdString(path).contains(kFailsMark);
         m_hasProxy = QString::fromStdString(path).contains(kProxyMark);
         m_proxy = m_hasProxy && config.proxy;
         m_busy = QString::fromStdString(path).contains(kBusyMark);
@@ -258,6 +262,10 @@ public:
         f.timestamp_us = std::llround(m_frame * 1e6 / kFps);
         ++m_frame;
         ++g_framesServed;
+        if (m_fails && ++m_read == 10) {
+            m_fallback = {true};
+            m_fallback.failures = 1;
+        }
         return f;
     }
     const std::string &GetLastError() const override { return m_error; }
@@ -272,6 +280,8 @@ public:
 private:
     stitch::ClipInfo m_info;
     stitch::GpuFallback m_fallback;
+    bool m_fails = false; // kFailsMark
+    int m_read = 0;
     bool m_hasProxy = false;
     bool m_proxy = false;
     bool m_busy = false;    // kBusyMark
@@ -5403,6 +5413,34 @@ void testUndecodableCodec(const Ctx &c)
     }
 }
 
+// A clip whose GPU decode fails while it plays: the toolbar says so and that
+// the processor took over, and the preview files aren't offered for it.
+void testDecodeFailsPartWay(const Ctx &c)
+{
+    auto *notice = find<QLabel>(c.w, "editNotice");
+    auto *bar = find<QWidget>(c.w, "proxyOfferBar");
+    auto *play = find<QAbstractButton>(c.w, "playerPlayButton");
+    if (!notice || !bar || !play)
+        return;
+    const QString path = QDir(c.dir).filePath(QStringLiteral("VID_20260101_135000") + kFailsMark +
+                                              kProxyMark + QStringLiteral("003.insv"));
+    writeFile(path);
+    const int id = c.timeline->appendClip(path, kClipMs, kFps);
+    qint64 start = 0;
+    for (int i = 0; i < c.timeline->count() && c.timeline->clipAt(i).id != id; ++i)
+        start += c.timeline->clipAt(i).timelineDurationMs();
+    notice->clear();
+    CHECK(seekTo(c, start + 100));
+    CHECK(!notice->text().contains(QLatin1String("processor")));
+    play->click();
+    CHECK(
+        waitFor([&] { return notice->text().contains(QLatin1String("the processor took over")); }));
+    CHECK(notice->text().contains(QLatin1String("failed while decoding")));
+    CHECK(bar->isHidden());
+    play->click();
+    c.timeline->removeClip(id);
+}
+
 // A clip the graphics card can't decode that has a camera preview file: the
 // bar under the viewport offers the preview files instead of the toolbar's
 // notice. Accepting sets View ▸ Play from preview files to Always and plays
@@ -6061,6 +6099,7 @@ int main(int argc, char **argv)
             testAddClipByMenu(c);
             testPlayAcrossCut(c);
             testUndecodableCodec(c);
+            testDecodeFailsPartWay(c);
             testBlurRefused(c);
             testProxyOffer(c);
             testNavigationKeys(c);

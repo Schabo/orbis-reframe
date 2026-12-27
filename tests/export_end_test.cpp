@@ -10,7 +10,11 @@
 // And its start: an in-point between two frames, or a split there, shows each
 // source frame once, from the one nearest the in-point; with the privacy blur,
 // none from before its plates were looked for. And the cuts: each clip shows
-// its own frames only, all of them. Needs a hardware encoder (77, skipped,
+// its own frames only, all of them.
+//
+// And a GPU decoder that fails part-way: the export goes on on the processor,
+// every frame shown once, also where that means going over to the equirect
+// path in the middle of the clip. Needs a hardware encoder (77, skipped,
 // without).
 
 #include "PrivacyBlur.h"
@@ -21,6 +25,7 @@
 #include <NativeStitchSource.h>
 #include <ProbeClip.h>
 #include <ReframeFlatten.h> // exportpipe::hwEncoderAvailable
+#include <support/FfmpegFaults.h>
 #include <support/TestMedia.h>
 #include <support/TestTrailer.h>
 #include <QApplication>
@@ -258,6 +263,38 @@ int64_t planned(int64_t ms, double fps)
     return k;
 }
 
+// The take exported with the GPU's decoder failing in its middle. `upload`:
+// whether the processor's pictures can go into the graphics memory (the
+// all-GPU path stays), or not (on from there with equirects).
+void testDecoderFailure(const std::string &take, qint64 durationMs, const QString &out)
+{
+    using ffmpegfaults::Call;
+    ffmpegfaults::reset();
+    CHECK(exportTake(take, durationMs, kFps, 320, out).ok);
+    const std::vector<double> lumas = frameLumas(out);
+    // The buffers an export asks for by itself: the ones after them are the
+    // upload's.
+    int own = 0;
+    for (;; ++own) {
+        ffmpegfaults::arm(Call::FrameBuffer, own, AVERROR(ENOMEM), -1);
+        if (exportTake(take, durationMs, kFps, 320, out).ok || own == 20)
+            break;
+    }
+    for (const bool upload : {true, false}) {
+        ffmpegfaults::reset();
+        if (!upload)
+            ffmpegfaults::arm(Call::FrameBuffer, own, AVERROR(ENOMEM), -1);
+        ffmpegfaults::arm(Call::SendPacket, 60, AVERROR(ENOMEM)); // both lenses': frame 28 or so
+        const std::vector<int> shown = shownFrames(take, lumas, {{0, durationMs}}, 320, out);
+        CHECK(ffmpegfaults::failed(Call::SendPacket) == 1);
+        CHECK((ffmpegfaults::failed(Call::FrameBuffer) > 0) == !upload);
+        ffmpegfaults::reset();
+        std::printf("export_end_test: the GPU's decoder failed part-way (%s): %d frames\n",
+                    upload ? "on with uploads" : "on with equirects", int(shown.size()));
+        CHECK(shown == run(0, 49));
+    }
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -280,6 +317,7 @@ int main(int argc, char **argv)
     // 49 pairs at 25 fps: the last at 1920 ms, shown until 1960.
     CHECK(probe.duration_ms == 1960);
 
+    bool gpuDecodes = false;
     {
         stitch::NativeStitchSource s;
         stitch::PreviewStitchConfig sc;
@@ -288,7 +326,10 @@ int main(int argc, char **argv)
         CHECK(s.Open(take, sc));
         std::printf("export_end_test: the all-GPU path %s here\n",
                     s.GpuReframeAvailable() ? "runs" : "doesn't run");
+        gpuDecodes = s.GpuReframeAvailable() && !s.DecodesOnCpu();
     }
+    if (gpuDecodes)
+        testDecoderFailure(take, probe.duration_ms, tmp.path() + QStringLiteral("/failed.mp4"));
     for (const int width : {320, 322}) {
         const QString out = tmp.path() + QStringLiteral("/out%1.mp4").arg(width);
         // Into 60 fps the conform comes a frame short (1950 ms is past the

@@ -7,6 +7,7 @@
 #include <QtGlobal>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 
 namespace playbacktuning {
@@ -83,5 +84,9 @@ constexpr qint64 kLayerReseekMs = 1000;
 constexpr int kReadRetryPlayingMs = 100;
 constexpr int kReadRetryPausedMs = 1000;
 constexpr int kReadRetries = 50;
+// How long a clip whose decoder failed part-way stays on the processor before
+// the graphics card is tried again: soon the first time (an idle clip has just
+// made room there), four times as long after each failure since, up to 512 s.
+constexpr std::chrono::seconds kDecodeRetry{2};
 
 } // namespace playbacktuning

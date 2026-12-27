@@ -103,6 +103,13 @@ QString gpuFallbackNotice(const QString &what, bool decode, bool stitch, const Q
     return text.arg(what);
 }
 
+QString gpuDecodeFailedNotice(const QString &what)
+{
+    return tr("%1: the graphics card failed while decoding it (its memory may be full), so the "
+              "processor took over. The graphics card is tried again shortly")
+        .arg(what);
+}
+
 QString trackUnavailableReason()
 {
 #ifdef ORBIS_REFRAME_HAVE_TRACKING

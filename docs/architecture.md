@@ -111,6 +111,18 @@ and Vulkan video gets one more try where VA-API can't; after a second loss it
 isn't used until a restart (`core::vulkanDecodeOrder`), since a stream the
 driver hangs on would hang it again. The viewport's own device isn't covered.
 
+A GPU decoder that fails part-way with the device still good (no graphics
+memory for a frame, the driver refusing one) doesn't fail the read:
+`NativeStitchSource` opens the clip on the processor at that very frame and
+reads on (`orOnCpu`), so playback and an export carry on, more slowly. Only
+when the processor can't decode the frame either, or the file doesn't read,
+is it an error. The pictures are uploaded as before where they can be, so the
+stitch and its output don't change; where they can't, the all-GPU path is gone
+from one read to the next, and whoever reads (the exporter, a layer) asks what
+the source offers again after a read that failed. Playback has an idle
+clip give its graphics memory back and tries the card again after 2 s, then
+less and less often.
+
 ## The picture's path
 
 1. **Demux and decode** (`orbis-core/media/FisheyeDemux`, `orbis-core/media/VulkanVideoDecoder`): the

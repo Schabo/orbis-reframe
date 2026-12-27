@@ -477,6 +477,7 @@ void LensDemuxer::close()
     m_seekFailed.clear();
     m_shared = false;
     m_unpairedLogged = false;
+    m_decoderFailed = false;
     m_partFormat = nullptr;
 }
 
@@ -884,6 +885,7 @@ bool LensDemuxer::drainDecoder(int lens, std::string &err)
             if (r == AVERROR_EOF)
                 m_streamEof[lens] = 1;
             else if (r != AVERROR(EAGAIN)) {
+                m_decoderFailed = true;
                 err =
                     AvError("decoding lens " + std::to_string(lens) + where(m_lensInput[lens]), r);
                 return false;
@@ -915,6 +917,7 @@ bool LensDemuxer::sendPacket(int lens, const AVPacket *pkt, std::string &err)
     if (!pkt && s == AVERROR_EOF) // flushing already (a read retried after an error)
         return true;
     if (s < 0) {
+        m_decoderFailed = true;
         err = AvError("decoding lens " + std::to_string(lens) + where(m_lensInput[lens]), s);
         return false;
     }
@@ -957,6 +960,7 @@ bool LensDemuxer::pumpOnce(int input, std::string &err)
         // that still wants input would leave the read waiting for ever.
         for (size_t l = 0; l < m_dec.size(); ++l)
             if (m_lensInput[l] == input && !m_streamEof[l]) {
+                m_decoderFailed = true;
                 err = "lens " + std::to_string(l) + "'s decoder stalled at the end" + where(input);
                 return false;
             }
@@ -1268,6 +1272,7 @@ bool LensDemuxer::nextStill(AVFrame *&out, std::string &err)
 
 bool LensDemuxer::readNextPair(AVFrame *&out0, AVFrame *&out1, FramePts *pts, std::string &err)
 {
+    m_decoderFailed = false;
     if (lensCount() < 2) {
         err = "readNextPair requires 2 lens streams, have " + std::to_string(m_dec.size());
         return false;

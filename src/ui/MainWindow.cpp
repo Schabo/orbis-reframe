@@ -1485,21 +1485,30 @@ void MainWindow::connectController()
     };
     // A clip with a camera preview file it isn't playing from offers it
     // instead, in the bar under the viewport, with the same reason.
-    connect(
-        m_controller, &PlaybackController::gpuFallback, this,
-        [this, clipName](const QString &path, int clipId, bool decode, bool stitch,
-                         const QString &codec, bool reset, bool fromProxy, bool proxyAvailable) {
-            // The preview file is small enough to decode on the CPU.
-            if (fromProxy && !stitch)
-                return;
-            if (m_gpuFallbackNoticed.contains(path))
-                return;
-            m_gpuFallbackNoticed.insert(path);
-            const QString text =
-                syscheck::gpuFallbackNotice(clipName(path, clipId), decode, stitch, codec, reset);
-            if (!(proxyAvailable && offerProxies(text)))
-                m_editToolbar->showNotice(text);
-        });
+    connect(m_controller, &PlaybackController::gpuFallback, this,
+            [this, clipName](const QString &path, int clipId, bool decode, bool stitch,
+                             const QString &codec, bool reset, bool partWay, bool fromProxy,
+                             bool proxyAvailable) {
+                // The preview file is small enough to decode on the CPU.
+                if (fromProxy && !stitch)
+                    return;
+                // Often back on the card in a moment, so no offer to change to the
+                // preview files; a clip that then plays too slowly makes its own.
+                if (partWay) {
+                    if (!m_gpuFailureNoticed.contains(path))
+                        m_editToolbar->showNotice(
+                            syscheck::gpuDecodeFailedNotice(clipName(path, clipId)));
+                    m_gpuFailureNoticed.insert(path);
+                    return;
+                }
+                if (m_gpuFallbackNoticed.contains(path))
+                    return;
+                m_gpuFallbackNoticed.insert(path);
+                const QString text = syscheck::gpuFallbackNotice(clipName(path, clipId), decode,
+                                                                 stitch, codec, reset);
+                if (!(proxyAvailable && offerProxies(text)))
+                    m_editToolbar->showNotice(text);
+            });
     connect(m_controller, &PlaybackController::gpuReset, this, [this] {
         m_editToolbar->showNotice(tr("The graphics card stopped responding and was reset. "
                                      "Playback goes on."));

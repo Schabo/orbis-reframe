@@ -170,6 +170,11 @@ public:
     // AVVkFrame). The caller owns them -- av_frame_free() both when done, after
     // unlockFrame(). Returns false with `err` empty at EOS, `err` set on error.
     bool readNextPair(AVFrame *&out0, AVFrame *&out1, FramePts *pts, std::string &err);
+    // Whether the last readNextPair() failed in a decoder
+    // (LensDemuxer::decoderFailed), or putting its pictures into Vulkan
+    // frames (Decode::Vaapi, Decode::Cpu).
+    bool decoderFailed() const { return m_demux.decoderFailed(); }
+    bool uploadFailed() const { return m_uploadFailed; }
 
     // Take the frame lock and read its current Vulkan state into `lf`. Must be
     // paired with unlockFrame(). Call just before command submission.
@@ -218,6 +223,7 @@ private:
     std::string m_unsupportedCodec;
     Decode m_decode = Decode::Vulkan;
     bool m_uploadRefused = false;
+    bool m_uploadFailed = false; // uploadFailed()
     // Per stream (one when both lenses share a picture): the Vulkan frames
     // the pictures are uploaded into, and the picture in memory in the pool's
     // format on its way there (a VA-API frame copied down, or a software

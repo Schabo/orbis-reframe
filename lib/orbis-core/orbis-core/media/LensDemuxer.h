@@ -163,6 +163,9 @@ public:
     // (the file and time in it); a read after an error carries on from
     // where it failed. Needs 2 lenses.
     bool readNextPair(AVFrame *&out0, AVFrame *&out1, FramePts *pts, std::string &err);
+    // Whether the last readNextPair() failed in a decoder, not reading the
+    // file: another decoder may take what this one didn't.
+    bool decoderFailed() const { return m_decoderFailed; }
     // The next frame of `lens` alone, for a single-stream file; the caller
     // owns it. False as readNextPair.
     bool readNextFrame(int lens, AVFrame *&out, std::string &err);
@@ -294,6 +297,7 @@ private:
     static constexpr int64_t kNoTime = INT64_MIN;
     int64_t m_seekFromUs = kNoTime; // drop frames earlier than this
     int64_t m_lastReadUs = kNoTime; // time of the last frame (pair) read; none after open / a seek
+    bool m_decoderFailed = false;   // decoderFailed()
     std::string m_seekFailed;       // the failed seek's error, until a seek works (seekTo)
     bool m_shared = false;          // two lenses, one stream: one decoder (decoderOf)
     bool m_unpairedLogged = false;  // a frame without a partner was logged (dropUnpaired)

@@ -476,7 +476,16 @@ SeamAnalysisResult AnalyseClipSeam(const SeamAnalysisKey &key, int64_t inMs, int
                 break;
             }
             int64_t pts = 0;
-            if (src.MeasureNextSeamFrame(w, pts)) {
+            const bool measured = src.MeasureNextSeamFrame(w, pts);
+            if (gpuOnly && src.DecodesOnCpu()) {
+                // The GPU's decoder failed part-way: as above.
+                res.noGpu = true;
+                res.message = "the GPU's decoder failed: measured as it plays";
+                if (lastSolved >= a)
+                    analysis->markDone(a, lastSolved);
+                return res;
+            }
+            if (measured) {
                 if (pts >= a && (pts <= b || !afterTaken)) {
                     afterTaken = pts > b;
                     pending.push_back(pts);

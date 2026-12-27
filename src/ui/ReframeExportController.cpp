@@ -205,7 +205,8 @@ QImage ReframeExportController::renderStill(const ClipJob &c, qint64 sourceMs,
 
     // The fused GPU pass (straight from the fisheyes, one resample)
     // when there is one -- needs outW % 4 == 0, as every preset is.
-    if (src.GpuViewAvailable() && outW % 4 == 0 && outH % 2 == 0) {
+    const bool fused = outW % 4 == 0 && outH % 2 == 0;
+    if (src.GpuViewAvailable() && fused) {
         const stitch::Frame f = src.ReadViewFrame(
             outW, outH,
             [&](const orbiscore::FramePts &pts, view::Pose &p, float stab[9]) {
@@ -213,13 +214,17 @@ QImage ReframeExportController::renderStill(const ClipJob &c, qint64 sourceMs,
                 stabAt(pts.us, stab);
             },
             &c.colorGrade);
-        if (f.rgba.empty()) {
+        if (!f.rgba.empty()) {
+            const QImage view(f.rgba.data(), outW, outH, outW * 4, QImage::Format_RGBA8888);
+            return view.convertToFormat(QImage::Format_RGB888); // deep copy; alpha is 255
+        }
+        // (The pass is gone when the GPU's decoder failed at this frame and
+        // the clip went on without the all-GPU path.)
+        if (src.GpuViewAvailable()) {
             error = src.GetLastError().empty() ? tr("No frame at the playhead.")
                                                : QString::fromStdString(src.GetLastError());
             return {};
         }
-        const QImage view(f.rgba.data(), outW, outH, outW * 4, QImage::Format_RGBA8888);
-        return view.convertToFormat(QImage::Format_RGB888); // deep copy; alpha is 255
     }
 
     // Else: the equirect, reprojected on the CPU.
@@ -619,7 +624,7 @@ void ReframeExportController::run(const Request &req)
         // all-GPU stitch path is active (no CPU equirect->rectilinear pass,
         // no RGBA->YUV swscale).
         // Needs outW % 4 == 0 and outH % 2 == 0.
-        const bool gpuFlat =
+        bool gpuFlat =
             src->GpuReframeAvailable() && (req.outWidth % 4) == 0 && (req.outHeight % 2) == 0;
 
         // Pose + stab for a decoded frame, at that frame's source time (the
@@ -656,6 +661,7 @@ void ReframeExportController::run(const Request &req)
         // end of the clip can be held (below).
         stitch::FlatFrame lastFlat;
         stitch::Frame lastEq;
+        bool lastIsFlat = false; // which of the two it is
         // The equirect being read; it and lastEq trade buffers, so an 8K
         // frame isn't a fresh allocation every time (ReadFrameInto).
         stitch::Frame nextEq;
@@ -665,7 +671,7 @@ void ReframeExportController::run(const Request &req)
         std::vector<exportpipe::PaneView> lastPanes;
         bool lastPosed = false; // lastPose / lastStab / lastPanes are lastEq's
         auto putLast = [&](int64_t reps) {
-            if (!gpuFlat && !lastPosed && reps > 0) {
+            if (!lastIsFlat && !lastPosed && reps > 0) {
                 checkDepth(false);
                 static constexpr float kIdentity[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
                 std::copy(std::begin(kIdentity), std::end(kIdentity), lastStab);
@@ -678,7 +684,7 @@ void ReframeExportController::run(const Request &req)
             for (int64_t r = 0; r < reps; ++r) {
                 ++outFrames;
                 bool added;
-                if (gpuFlat)
+                if (lastIsFlat)
                     added = lastFlat.p010
                                 ? writer->addP010Frame(lastFlat.data.data(), lastFlat.width,
                                                        lastFlat.height, err)
@@ -711,6 +717,13 @@ void ReframeExportController::run(const Request &req)
                 stitch::FlatFrame ff =
                     src->ReadFlatFrame(req.outWidth, req.outHeight, poseAt, gradeNext());
                 if (ff.data.empty()) { // clean end-of-clip, or error
+                    // The GPU's decoder failed, and the clip goes on without
+                    // the all-GPU path: this frame and those after it as an
+                    // equirect. (Noted after the frames, as any fallback.)
+                    if (!src->GpuReframeAvailable()) {
+                        gpuFlat = false;
+                        continue;
+                    }
                     const std::string &e = src->GetLastError();
                     if (!e.empty()) {
                         failClip(QString::fromStdString(e));
@@ -722,6 +735,7 @@ void ReframeExportController::run(const Request &req)
                     continue; // straggler ahead of where reading starts
                 checkDepth(ff.p010);
                 lastFlat = std::move(ff);
+                lastIsFlat = true;
                 lastPtsUs = lastFlat.timestamp_us;
             } else {
                 src->ReadFrameInto(nextEq);
@@ -738,6 +752,7 @@ void ReframeExportController::run(const Request &req)
                 if (nextEq.timestamp_ms + srcHalfMs < readFromMs)
                     continue;
                 std::swap(lastEq, nextEq);
+                lastIsFlat = false;
                 lastPtsUs = lastEq.timestamp_us;
                 lastPosed =
                     false; // posed only when written: a dropped frame skips the CPU reproject

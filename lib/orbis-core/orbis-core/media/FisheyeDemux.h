@@ -111,6 +111,9 @@ public:
     // `out1` as they were. `pts` is set either way.
     bool readNextPair(Image &out0, Image &out1, FramePts &pts, bool &taken, std::string &err,
                       const std::function<bool(const FramePts &)> &want);
+    // LensDemuxer::decoderFailed, or the hardware decoder's frame couldn't be
+    // copied to memory.
+    bool decoderFailed() const { return m_demux.decoderFailed() || m_copyFailed; }
 
 private:
     void close();
@@ -139,7 +142,8 @@ private:
     // kept from frame to frame.
     AVFrame *m_download = nullptr;
     AVFrame *m_planar = nullptr;
-    Image m_frame; // both lenses' frame converted, kept for the next (readNextPair)
+    bool m_copyFailed = false; // decoderFailed()
+    Image m_frame;             // both lenses' frame converted, kept for the next (readNextPair)
     SwsContext *m_sws = nullptr;
     AVFrame *m_swsSrc = nullptr; // convert()'s frames for swscale, kept from call to call
     AVFrame *m_swsDst = nullptr;

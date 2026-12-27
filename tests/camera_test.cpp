@@ -523,6 +523,177 @@ void testExactFrameTimes(const std::filesystem::path &dir)
     }
 }
 
+// The GPU's decoder failing part-way: the read or seek it fails in goes on
+// from that very frame on the processor, the picture as before; given back
+// and taken up again the clip is on the GPU's decoder again. A file that
+// doesn't read, or a frame the processor can't decode either, is an error as
+// before.
+void testDecoderFailure(const std::filesystem::path &dir)
+{
+    using ffmpegfaults::Call;
+    std::printf("  the GPU's decoder fails part-way: on from there on the processor\n");
+    std::filesystem::create_directories(dir / "decoder");
+    const Take t = writeTake(dir / "decoder", "20250816_103808", 0, 30);
+    // As H.264, which GPUs decode, each frame's picture its own.
+    for (const std::string &lens : {t.lead, t.second}) {
+        testmedia::VideoSpec spec;
+        spec.width = spec.height = 256;
+        spec.fps = 30;
+        spec.frames = 50;
+        spec.h264 = true;
+        spec.luma = [&](int frame, int x, int y) {
+            return uint8_t(40 + (x + y + 5 * frame + (lens == t.second ? 60 : 0)) % 160);
+        };
+        const std::string mp4 = lens + ".mp4";
+        if (!testmedia::writeVideo(mp4, spec)) {
+            std::printf("  (no H.264 encoder in this FFmpeg: skipped)\n");
+            return;
+        }
+        std::filesystem::rename(mp4, lens);
+    }
+    appendTo(t.lead, oneX2Trailer(false, 0));
+    stitch::PreviewStitchConfig sc;
+    sc.width = 512;
+    sc.height = 256;
+    constexpr int kFrames = 24;
+    std::vector<stitch::Frame> want;
+    bool onGpu = false, allGpu = false;
+    {
+        stitch::NativeStitchSource s;
+        CHECK(s.Open(t.lead, sc));
+        onGpu = !s.DecodesOnCpu();
+        allGpu = s.AllGpu();
+        for (int n = 0; n < kFrames; ++n) {
+            want.push_back(s.ReadFrame());
+            CHECK(!want.back().rgba.empty());
+        }
+    }
+    const auto same = [&](const stitch::Frame &f, int n) {
+        return f.timestamp_ms == want[n].timestamp_ms && f.rgba == want[n].rgba;
+    };
+    const auto armed = [](int after, int times) {
+        ffmpegfaults::reset();
+        ffmpegfaults::arm(Call::SendPacket, after, AVERROR(ENOMEM), times);
+    };
+
+    // Reading the file fails: not the decoder's doing, on any machine.
+    {
+        stitch::NativeStitchSource s;
+        CHECK(s.Open(t.lead, sc));
+        CHECK(same(s.ReadFrame(), 0));
+        const bool cpu = s.DecodesOnCpu();
+        ffmpegfaults::reset();
+        ffmpegfaults::arm(Call::ReadFrame, 0, AVERROR(EIO));
+        bool failed = false;
+        for (int n = 1; n < kFrames && !failed; ++n)
+            failed = s.ReadFrame().rgba.empty();
+        CHECK(failed && !s.GetLastError().empty());
+        CHECK(s.DecodesOnCpu() == cpu && s.GetGpuFallback().failures == 0);
+        ffmpegfaults::reset();
+    }
+    // The processor's decoder fails: nowhere else to go, an error as before.
+    {
+        orbiscore::env::set("ORBIS_DECODER", "cpu");
+        stitch::NativeStitchSource s;
+        CHECK(s.Open(t.lead, sc));
+        CHECK(same(s.ReadFrame(), 0));
+        armed(0, 1);
+        bool failed = false;
+        for (int n = 1; n < kFrames && !failed; ++n)
+            failed = s.ReadFrame().rgba.empty();
+        CHECK(failed && s.GetLastError().find("decoding lens") != std::string::npos);
+        CHECK(s.GetGpuFallback().failures == 0);
+        ffmpegfaults::reset();
+        orbiscore::env::unset("ORBIS_DECODER");
+    }
+    if (!onGpu) {
+        std::printf("  (no GPU decoder for the clip: the rest skipped)\n");
+        return;
+    }
+
+    stitch::NativeStitchSource s;
+    CHECK(s.Open(t.lead, sc));
+    for (int n = 0; n < 4; ++n)
+        CHECK(same(s.ReadFrame(), n));
+    CHECK(!s.GetGpuFallback().any());
+    armed(0, 1);
+    for (int n = 4; n < 16; ++n)
+        CHECK(same(s.ReadFrame(), n)); // none left out, none failed
+    CHECK(ffmpegfaults::failed(Call::SendPacket) == 1);
+    CHECK(s.DecodesOnCpu() && s.AllGpu() == allGpu);
+    CHECK(s.GetGpuFallback().decode && s.GetGpuFallback().mayPass());
+    CHECK(s.GetGpuFallback().failures == 1);
+    // The GPU tried again.
+    CHECK(s.ReleaseGpu());
+    CHECK(same(s.ReadFrame(), 16));
+    CHECK(!s.DecodesOnCpu() && !s.GetGpuFallback().any() && s.GetGpuFallback().failures == 1);
+
+    // In the frames a seek measures the seam from, and in a seek's frame.
+    for (const int after : {0, 3, 8}) {
+        CHECK(s.SeekTo(want[2].timestamp_ms) && same(s.ReadFrame(), 2));
+        const int before = s.GetGpuFallback().failures;
+        armed(after, 1);
+        CHECK(s.SeekTo(want[20].timestamp_ms));
+        CHECK(same(s.ReadFrame(), 20) && same(s.ReadFrame(), 21));
+        while (s.GetGpuFallback().failures == before && !s.ReadFrame().rgba.empty()) { }
+        CHECK(s.GetGpuFallback().failures == before + 1);
+        ffmpegfaults::reset();
+        CHECK(s.ReleaseGpu());
+    }
+
+    // At the clip's end, where the decoders are emptied: every frame comes,
+    // then a clean end.
+    CHECK(s.SeekTo(0));
+    int frames = 0;
+    while (!s.ReadFrame().rgba.empty())
+        ++frames;
+    CHECK(s.GetLastError().empty());
+    CHECK(s.SeekTo(0));
+    ffmpegfaults::reset();
+    ffmpegfaults::arm(Call::SendFlush, 0, AVERROR(ENOMEM));
+    int again = 0;
+    while (!s.ReadFrame().rgba.empty())
+        ++again;
+    CHECK(ffmpegfaults::failed(Call::SendFlush) == 1);
+    CHECK(s.GetLastError().empty() && again == frames);
+    ffmpegfaults::reset();
+
+    // The processor can't either (a damaged file): the first error, and the
+    // next read goes on past it, as it would have without the GPU.
+    CHECK(s.ReleaseGpu());
+    CHECK(s.SeekTo(0));
+    for (int n = 0; n < 4; ++n)
+        CHECK(same(s.ReadFrame(), n));
+    armed(0, -1);
+    CHECK(s.ReadFrame().rgba.empty());
+    CHECK(s.GetLastError().find("decoding lens") != std::string::npos);
+    ffmpegfaults::reset();
+    CHECK(!s.ReadFrame().rgba.empty());
+    // (Opened while every decode failed, it is on the way through memory now,
+    // whose stitch rounds differently: the same picture again on the GPU.)
+    CHECK(s.SeekTo(want[4].timestamp_ms));
+    CHECK(s.ReadFrame().timestamp_ms == want[4].timestamp_ms);
+    CHECK(s.ReleaseGpu());
+    CHECK(s.SeekTo(want[4].timestamp_ms) && same(s.ReadFrame(), 4));
+
+    // Frames kept are on the decoder: it stays, and the read fails.
+    if (s.ReleaseGpu() && s.SeekTo(0) && s.GpuViewAvailable()) {
+        orbiscore::FramePts pts;
+        const int kept = s.KeepNextPair(pts);
+        CHECK(kept != 0);
+        armed(0, 1);
+        int more = 1;
+        std::vector<int> all;
+        while ((more = s.KeepNextPair(pts)) != 0)
+            all.push_back(more);
+        CHECK(!s.GetLastError().empty() && !s.DecodesOnCpu());
+        ffmpegfaults::reset();
+        for (const int h : all)
+            s.ReleaseKeptPair(h);
+        s.ReleaseKeptPair(kept);
+    }
+}
+
 // The graphics card reset under a stitch source (the shared Vulkan device
 // lost): the read that finds out fails and says so, the next one gives that
 // very frame from a new device, the picture as before; a source that was idle
@@ -2394,6 +2565,7 @@ int main(int argc, char **argv)
     testStitchedThumbnail(t);
     testFailedSeek(t);
     testExactFrameTimes(dir);
+    testDecoderFailure(dir);
     testGps(dir);
     testHighlights(dir);
     testAntigravityA1(dir);

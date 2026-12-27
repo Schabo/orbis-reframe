@@ -320,6 +320,30 @@ private:
     // The shared Vulkan device vdec_ is on, by its number
     // (core::sharedVulkanDevice).
     uint64_t device_gen_ = 0;
+    // `op` (a read or a seek: false when it failed, or at the clip's end)
+    // done, and where the GPU's decoder fails it part-way done again with
+    // the clip decoded on the processor from that frame on. When the
+    // processor can't either, the first error is the one reported.
+    template <class Op> bool orOnCpu(const Op &op);
+    // After a read or seek that failed: whether it was the GPU's decoder, or
+    // putting the pictures into Vulkan frames, and there is another way left.
+    // The decoders are then let go, for the next read to open the clip that
+    // way. Not for a file that doesn't read, a lost device (gpuError), nor
+    // with frames kept, which are on the decoder.
+    bool decodeAnotherWay();
+    // openDecode's limits since then, until ReleaseGpu or Open.
+    bool gpu_decoder_failed_ = false; // the processor decodes
+    bool upload_failed_ = false;      // not into Vulkan frames
+    int decode_failures_ = 0;         // GpuFallback::failures
+    // The reads themselves, for orOnCpu.
+    bool readFlatFrame(int outW, int outH, const FramePoseFn &perFrame,
+                       const color::Grade *colorGrade, FlatFrame &frame);
+    bool readViewFrame(int outW, int outH, const FramePoseFn &perFrame,
+                       const color::Grade *colorGrade, Frame &frame);
+    int keepNextPair(orbiscore::FramePts &pts);
+    bool measureNextSeamFrame(orbiscore::SeamWindow &w, int64_t &pts_ms);
+    bool readLensFrame(render::LensFrame &out);
+    void readFrameInto(Frame &into);
     // `err` of a decode or stitch that failed on that device, saying so when
     // the device is lost: the next read or seek opens on the new one, from
     // the frame that failed -- with `pairRead`, the last pair decoded, whose

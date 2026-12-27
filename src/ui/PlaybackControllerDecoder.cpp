@@ -462,13 +462,35 @@ void PlaybackController::switchToSegment(int index)
     balanceGpuMemory(0, false);
 }
 
+void PlaybackController::releaseColdestIdle()
+{
+    for (const QString &path : std::as_const(m_srcLru)) {
+        if (path == m_activePath)
+            continue;
+        const auto it = m_srcCache.find(path);
+        if (it != m_srcCache.end() && releaseSourceGpu(path, *it->second))
+            return;
+    }
+}
+
 void PlaybackController::noteGpuFallback(int clipId)
 {
     if (m_fallbackSource.lock() != m_activeSource) {
         m_fallbackSource = m_activeSource;
         m_fallbackSeen = {};
+        m_decodeFailuresSeen = 0;
     }
     const stitch::GpuFallback fb = m_activeSource->GetGpuFallback();
+    // Its decoder failed part-way, most often for want of graphics memory:
+    // room is made there, and the card tried again soon, but less often each
+    // time -- each try that fails again costs two short stalls.
+    const bool partWay = fb.decode && fb.failures > m_decodeFailuresSeen;
+    if (fb.failures > m_decodeFailuresSeen) {
+        releaseColdestIdle();
+        m_gpuRetryAt = std::chrono::steady_clock::now() +
+                       kDecodeRetry * (1 << 2 * std::min(fb.failures - 1, 4));
+    }
+    m_decodeFailuresSeen = fb.failures;
     if (fb.decode == m_fallbackSeen.decode && fb.stitch == m_fallbackSeen.stitch &&
         fb.codec == m_fallbackSeen.codec && fb.reset == m_fallbackSeen.reset)
         return;
@@ -476,7 +498,7 @@ void PlaybackController::noteGpuFallback(int clipId)
     const bool proxy = m_activeSource->UsingProxy();
     if (fb.any())
         emit gpuFallback(m_activePath, clipId, fb.decode, fb.stitch,
-                         QString::fromStdString(fb.codec), fb.reset, proxy,
+                         QString::fromStdString(fb.codec), fb.reset, partWay, proxy,
                          !proxy && m_activeSource->HasProxy());
 }
 
@@ -558,14 +580,8 @@ bool PlaybackController::holdFailedRead(const std::string &err, bool playing)
         return false;
     }
     // The card is fuller than its budget says (the read failed with room to
-    // spare by it): the coldest idle clip lets go, one per try.
-    for (const QString &path : std::as_const(m_srcLru)) {
-        if (path == m_activePath)
-            continue;
-        const auto it = m_srcCache.find(path);
-        if (it != m_srcCache.end() && releaseSourceGpu(path, *it->second))
-            break;
-    }
+    // spare by it): one per try.
+    releaseColdestIdle();
     setHardStall(true); // cleared by the next read
     std::lock_guard<std::mutex> lk(m_mx);
     m_readFailed = true;
