@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <exception>
 #include <functional>
+#include <stdexcept>
 #include <vector>
 
 using nlohmann::json;
@@ -51,6 +52,41 @@ const char *lensGuardName(stitch::PreviewStitchConfig::LensGuard g)
     return g == stitch::PreviewStitchConfig::LensGuard::None       ? "none"
            : g == stitch::PreviewStitchConfig::LensGuard::Standard ? "standard"
                                                                    : "premium";
+}
+
+// The list `key` of `j`, empty when there's none. Anything else in its place
+// is a damaged file, not an empty list: thrown, so the project isn't opened
+// with what the list held left out, and saved like that.
+const json &listAt(const json &j, const char *key)
+{
+    static const json kNone = json::array();
+    const auto it = j.find(key);
+    if (it == j.end())
+        return kNone;
+    if (!it->is_array())
+        throw std::runtime_error(std::string("\"") + key + "\" is not a list");
+    return *it;
+}
+
+// The place in a list that `v` names, -1 when it can't be one.
+int placeFromJson(const json &v)
+{
+    constexpr int kMost = 1'000'000;
+    if (!v.is_number_integer() || v < 0 || v > kMost)
+        return -1;
+    return v.get<int>();
+}
+
+// The audio stream `key` of `j`; -1: none given.
+int audioStreamFromJson(const json &j, const char *key, int fallback)
+{
+    constexpr int kMost = 255; // far more than any file has
+    const auto it = j.find(key);
+    if (it == j.end())
+        return fallback;
+    if (!it->is_number_integer() || *it < -1 || *it > kMost)
+        throw std::runtime_error(std::string("\"") + key + "\" is not an audio stream");
+    return it->get<int>();
 }
 
 // An unknown or missing name leaves `g` as it is.
@@ -582,15 +618,17 @@ json blurAdditionsToJson(const std::vector<privacy::BlurAddition> &additions)
     return arr;
 }
 
-// Malformed frames / entries are skipped.
-std::vector<privacy::BlurAddition> blurAdditionsFromJson(const json &j)
+// Each is a region the user wants hidden, and nothing else in the project
+// says it's gone: one that can't be read is an error, never left out.
+std::vector<privacy::BlurAddition> blurAdditionsFromJson(const json &list)
 {
+    const auto damaged = [] {
+        return std::runtime_error("a privacy blur put on by hand is damaged (\"added\")");
+    };
     std::vector<privacy::BlurAddition> out;
-    if (!j.is_array())
-        return out;
-    for (const json &ja : j) {
+    for (const json &ja : list) {
         if (!ja.is_object() || !ja.contains("frames") || !ja.at("frames").is_array())
-            continue;
+            throw damaged();
         privacy::BlurAddition a;
         if (const auto t = ja.find("timing"); t != ja.end() && t->is_string())
             a.timing = *t == "uncorrected" ? privacy::StitchTiming::Uncorrected
@@ -599,7 +637,7 @@ std::vector<privacy::BlurAddition> blurAdditionsFromJson(const json &j)
         for (const json &jf : ja.at("frames")) {
             if (!jf.is_array() || jf.size() != 14 ||
                 !std::all_of(jf.begin(), jf.end(), [](const json &v) { return v.is_number(); }))
-                continue;
+                throw damaged();
             privacy::BlurAddition::Frame f;
             f.tMs = jf[0].get<int64_t>();
             f.kind = static_cast<uint8_t>(std::clamp(jf[1].get<int>(), 0, 3));
@@ -735,7 +773,7 @@ TrackClip trackClipFromJson(const json &j, const QDir *projectDir)
     TrackClip c;
     const QString stored = QString::fromStdString(j.value("source", std::string()));
     c.sourcePath = projectDir ? resolvedPath(stored, *projectDir) : stored;
-    c.stream = j.value("stream", -1);
+    c.stream = audioStreamFromJson(j, "stream", -1);
     c.sourceDurationMs = j.value("sourceDurationMs", qint64(0));
     c.startMs = j.value("startMs", qint64(0));
     c.trimInMs = j.value("trimInMs", qint64(0));
@@ -750,7 +788,7 @@ TrackClip trackClipFromJson(const json &j, const QDir *projectDir)
     c.mediaMissing = !QFileInfo::exists(c.sourcePath);
     // The linked main-track clip's index + 1 for now (0 = none); applyDocument
     // maps it to that clip's new id.
-    c.linkedClipId = j.value("linkedClip", -1) + 1;
+    c.linkedClipId = placeFromJson(j.value("linkedClip", json())) + 1;
     c.syncOffsetMs = j.value("syncOffsetMs", qint64(0));
     return c;
 }
@@ -2216,12 +2254,17 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
                 *error = QStringLiteral("not an orbis-reframe project");
             return false;
         }
-        const int version = doc.value("version", 0);
-        if (version < kOldestFormatVersion || version > kFormatVersion) {
+        // Compared as it's written: as an int, 23.5 or a number too large for
+        // one could pass for a version this build knows.
+        const json storedVersion = doc.value("version", json());
+        if (!storedVersion.is_number_integer() || storedVersion < kOldestFormatVersion ||
+            storedVersion > kFormatVersion) {
             if (error)
-                *error = QStringLiteral("unsupported project version %1").arg(version);
+                *error = QStringLiteral("unsupported project version %1")
+                             .arg(QString::fromStdString(storedVersion.dump()));
             return false;
         }
+        const int version = storedVersion.get<int>();
 
         parsedVersion = version;
         if (doc.contains("previewStitch"))
@@ -2233,8 +2276,9 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
         if (doc.contains("output"))
             parsedOutput = outputFromJson(doc.at("output"));
 
-        const json &clips = doc.at("timeline").at("clips");
-        for (const json &jc : clips) {
+        const json &jtl = doc.at("timeline");
+        jtl.at("clips"); // never left out, not even with no clips
+        for (const json &jc : listAt(jtl, "clips")) {
             ParsedClip pc;
             const QString stored = QString::fromStdString(jc.value("source", std::string()));
             pc.sourcePath = projectDir ? resolvedPath(stored, *projectDir) : stored;
@@ -2251,7 +2295,7 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
             pc.trimOutMs = jc.value("trimOutMs", pc.sourceDurationMs);
             pc.audioGainDb = jc.value("audioGainDb", 0.0);
             pc.audioMuted = jc.value("audioMuted", false);
-            pc.audioTrack = jc.value("audioTrack", 0);
+            pc.audioTrack = audioStreamFromJson(jc, "audioTrack", 0);
             if (jc.contains("noise"))
                 pc.noise = noiseFromJson(jc.at("noise"));
             if (jc.contains("color"))
@@ -2269,14 +2313,15 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
             pc.stabilization = projectStab;
             if (version >= 9 && jc.contains("stabilization"))
                 pc.stabilization = stabilizationFromJson(jc.at("stabilization"));
-            if (jc.contains("privacy") && jc.at("privacy").is_object()) {
+            if (jc.contains("privacy")) {
+                if (!jc.at("privacy").is_object())
+                    throw std::runtime_error("a clip's privacy blur is damaged (\"privacy\")");
                 pc.blurPlates = jc.at("privacy").value("plates", false);
                 pc.plateScan =
                     QString::fromStdString(jc.at("privacy").value("scan", std::string()));
                 if (jc.at("privacy").contains("removed"))
                     pc.blurRemovals = blurRemovalsFromJson(jc.at("privacy").at("removed"));
-                if (jc.at("privacy").contains("added"))
-                    pc.blurAdditions = blurAdditionsFromJson(jc.at("privacy").at("added"));
+                pc.blurAdditions = blurAdditionsFromJson(listAt(jc.at("privacy"), "added"));
             }
             // Before per-clip stitch settings: the project's, for every clip.
             pc.stitch.lensGuard = parsedStitch.lensGuard;
@@ -2326,121 +2371,127 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
         }
 
         // Extra tracks. An unknown track kind is skipped rather than failing
-        // the load.
-        const json &jtl = doc.at("timeline");
+        // the load; the others then aren't at their place in the file any
+        // more, which is what owners and links go by.
         parsedMainMuted = jtl.value("mainMuted", false);
-        if (jtl.contains("transitions") && jtl.at("transitions").is_array())
-            for (const json &jt : jtl.at("transitions")) {
-                ParsedTransition pt;
-                pt.cut = jt.value("cut", -1);
-                pt.type = Transition::typeFromName(jt.value("type", std::string()).c_str());
-                pt.durationMs = jt.value("durationMs", Transition::kDefaultMs);
-                parsedTransitions.push_back(pt);
-            }
-        if (jtl.contains("tracks") && jtl.at("tracks").is_array()) {
-            for (const json &jt : jtl.at("tracks")) {
-                const std::string kind = jt.value("kind", std::string());
-                if (kind != "audio" && kind != "video")
-                    continue;
-                Track t;
-                t.kind = kind == "video" ? Track::Kind::Video : Track::Kind::Audio;
-                t.name = QString::fromStdString(jt.value("name", std::string()));
-                t.gainDb = jt.value("gainDb", 0.0);
-                t.muted = jt.value("muted", false);
-                t.id = projectDir ? 0 : jt.value("id", 0); // see buildDocument
-                const std::string role = jt.value("role", std::string());
-                if (t.kind == Track::Kind::Audio && role == "cameraMic")
-                    t.role = Track::Role::CameraMic;
-                else if (t.kind == Track::Kind::Audio && role == "externalMic")
-                    t.role = Track::Role::ExternalMic;
-                else if (t.kind == Track::Kind::Audio && role == "overlayAudio") {
-                    t.role = Track::Role::OverlayAudio;
-                    t.ownerTrackId = jt.value("owner", -1) + 1; // the owner's index + 1 for now
-                }
-                std::vector<std::pair<int, int>> links;
-                if (jt.contains("clips"))
-                    for (const json &jc : jt.at("clips")) {
-                        t.clips.push_back(t.kind == Track::Kind::Video
-                                              ? videoClipFromJson(jc, projectDir, version)
-                                              : trackClipFromJson(jc, projectDir));
-                        std::pair<int, int> link{-1, -1};
-                        if (t.kind == Track::Kind::Audio && jc.contains("linkedOverlay")) {
-                            const json &jl = jc.at("linkedOverlay");
-                            if (jl.is_array() && jl.size() == 2)
-                                link = {jl[0].get<int>(), jl[1].get<int>()};
-                        }
-                        links.push_back(link);
-                    }
-                parsedTracks.push_back(std::move(t));
-                overlayLinks.push_back(std::move(links));
-            }
+        for (const json &jt : listAt(jtl, "transitions")) {
+            ParsedTransition pt;
+            pt.cut = jt.value("cut", -1);
+            pt.type = Transition::typeFromName(jt.value("type", std::string()).c_str());
+            pt.durationMs = jt.value("durationMs", Transition::kDefaultMs);
+            parsedTransitions.push_back(pt);
         }
+        std::vector<int> trackAt; // place in the file -> in parsedTracks, -1 for a skipped one
+        for (const json &jt : listAt(jtl, "tracks")) {
+            const std::string kind = jt.value("kind", std::string());
+            const bool known = kind == "audio" || kind == "video";
+            trackAt.push_back(known ? static_cast<int>(parsedTracks.size()) : -1);
+            if (!known)
+                continue;
+            Track t;
+            t.kind = kind == "video" ? Track::Kind::Video : Track::Kind::Audio;
+            t.name = QString::fromStdString(jt.value("name", std::string()));
+            t.gainDb = jt.value("gainDb", 0.0);
+            t.muted = jt.value("muted", false);
+            t.id = projectDir ? 0 : jt.value("id", 0); // see buildDocument
+            const std::string role = jt.value("role", std::string());
+            if (t.kind == Track::Kind::Audio && role == "cameraMic")
+                t.role = Track::Role::CameraMic;
+            else if (t.kind == Track::Kind::Audio && role == "externalMic")
+                t.role = Track::Role::ExternalMic;
+            else if (t.kind == Track::Kind::Audio && role == "overlayAudio") {
+                t.role = Track::Role::OverlayAudio;
+                // The owner's place in the file + 1 for now.
+                t.ownerTrackId = placeFromJson(jt.value("owner", json())) + 1;
+            }
+            std::vector<std::pair<int, int>> links;
+            for (const json &jc : listAt(jt, "clips")) {
+                t.clips.push_back(t.kind == Track::Kind::Video
+                                      ? videoClipFromJson(jc, projectDir, version)
+                                      : trackClipFromJson(jc, projectDir));
+                std::pair<int, int> link{-1, -1};
+                if (t.kind == Track::Kind::Audio && jc.contains("linkedOverlay")) {
+                    const json &jl = jc.at("linkedOverlay");
+                    if (jl.is_array() && jl.size() == 2)
+                        link = {placeFromJson(jl[0]), placeFromJson(jl[1])};
+                }
+                links.push_back(link);
+            }
+            parsedTracks.push_back(std::move(t));
+            overlayLinks.push_back(std::move(links));
+        }
+        const auto parsedPlace = [&trackAt](int place) {
+            return place >= 0 && place < static_cast<int>(trackAt.size()) ? trackAt[place] : -1;
+        };
+        for (Track &t : parsedTracks)
+            t.ownerTrackId = parsedPlace(t.ownerTrackId - 1) + 1;
+        for (std::vector<std::pair<int, int>> &links : overlayLinks)
+            for (std::pair<int, int> &link : links)
+                link.first = parsedPlace(link.first);
 
         // The media pool. An unknown kind is skipped like an unknown track.
-        if (doc.contains("media") && doc.at("media").is_array()) {
-            for (const json &jm : doc.at("media")) {
-                const std::string kind = jm.value("kind", std::string());
-                MediaItem m;
-                if (kind == "360")
-                    m.kind = MediaItem::Kind::Clip360;
-                else if (kind == "video")
-                    m.kind = MediaItem::Kind::Video;
-                else if (kind == "audio")
-                    m.kind = MediaItem::Kind::Audio;
-                else
-                    continue;
-                const QString stored = QString::fromStdString(jm.value("source", std::string()));
-                if (stored.isEmpty())
-                    continue;
-                m.path = projectDir ? resolvedPath(stored, *projectDir) : stored;
-                m.durationMs = jm.value("durationMs", qint64(0));
-                m.width = jm.value("width", 0);
-                m.height = jm.value("height", 0);
-                m.fps = jm.value("fps", 0.0);
-                if (jm.contains("files") && jm.at("files").is_array())
-                    for (const json &jf : jm.at("files"))
-                        if (jf.is_string() && !jf.get<std::string>().empty()) {
-                            const QString f = QString::fromStdString(jf.get<std::string>());
-                            m.companions << (projectDir ? resolvedPath(f, *projectDir) : f);
-                        }
-                if (jm.contains("parts") && jm.at("parts").is_array())
-                    for (const json &jp : jm.at("parts")) {
-                        if (!jp.is_object())
-                            continue;
-                        const QString f = QString::fromStdString(jp.value("source", std::string()));
-                        if (f.isEmpty())
-                            continue;
-                        MediaItem::Part p;
-                        p.path = projectDir ? resolvedPath(f, *projectDir) : f;
-                        p.startMs = jp.value("startMs", qint64(0));
-                        p.durationMs = jp.value("durationMs", qint64(0));
-                        m.parts.append(p);
+        for (const json &jm : listAt(doc, "media")) {
+            const std::string kind = jm.value("kind", std::string());
+            MediaItem m;
+            if (kind == "360")
+                m.kind = MediaItem::Kind::Clip360;
+            else if (kind == "video")
+                m.kind = MediaItem::Kind::Video;
+            else if (kind == "audio")
+                m.kind = MediaItem::Kind::Audio;
+            else
+                continue;
+            const QString stored = QString::fromStdString(jm.value("source", std::string()));
+            if (stored.isEmpty())
+                continue;
+            m.path = projectDir ? resolvedPath(stored, *projectDir) : stored;
+            m.durationMs = jm.value("durationMs", qint64(0));
+            m.width = jm.value("width", 0);
+            m.height = jm.value("height", 0);
+            m.fps = jm.value("fps", 0.0);
+            if (jm.contains("files") && jm.at("files").is_array())
+                for (const json &jf : jm.at("files"))
+                    if (jf.is_string() && !jf.get<std::string>().empty()) {
+                        const QString f = QString::fromStdString(jf.get<std::string>());
+                        m.companions << (projectDir ? resolvedPath(f, *projectDir) : f);
                     }
-                if (m.parts.size() < 2 || m.parts.front().path != m.path)
-                    m.parts.clear(); // not a recording in parts after all
-                if (m.kind != MediaItem::Kind::Audio && jm.contains("marks"))
-                    m.marks = marksFromJson(jm.at("marks"));
-                if (m.kind == MediaItem::Kind::Clip360 && jm.contains("hiddenMarks"))
-                    m.hiddenMarks = marksFromJson(jm.at("hiddenMarks"));
-                // A file whose clips are on the timeline takes theirs after
-                // (takeTimelineStitch).
-                if (m.kind == MediaItem::Kind::Clip360 && jm.contains("stitch") &&
-                    jm.at("stitch").is_object()) {
-                    SourceStitch s;
-                    sourceStitchFromJson(jm.at("stitch"), s);
-                    m.stitch = s;
+            if (jm.contains("parts") && jm.at("parts").is_array())
+                for (const json &jp : jm.at("parts")) {
+                    if (!jp.is_object())
+                        continue;
+                    const QString f = QString::fromStdString(jp.value("source", std::string()));
+                    if (f.isEmpty())
+                        continue;
+                    MediaItem::Part p;
+                    p.path = projectDir ? resolvedPath(f, *projectDir) : f;
+                    p.startMs = jp.value("startMs", qint64(0));
+                    p.durationMs = jp.value("durationMs", qint64(0));
+                    m.parts.append(p);
                 }
-                if (m.kind == MediaItem::Kind::Clip360 && jm.contains("stabilization")) {
-                    MediaItem::Settings st;
-                    st.stabilization = stabilizationFromJson(jm.at("stabilization"));
-                    st.color = colorGradeFromJson(jm.value("color", json::object()), projectDir);
-                    st.color.clamp();
-                    m.settings = st;
-                }
-                m.missing = !media::firstMissingFile(m).isEmpty();
-                media::checkParts(m);
-                parsedMedia.append(m);
+            if (m.parts.size() < 2 || m.parts.front().path != m.path)
+                m.parts.clear(); // not a recording in parts after all
+            if (m.kind != MediaItem::Kind::Audio && jm.contains("marks"))
+                m.marks = marksFromJson(jm.at("marks"));
+            if (m.kind == MediaItem::Kind::Clip360 && jm.contains("hiddenMarks"))
+                m.hiddenMarks = marksFromJson(jm.at("hiddenMarks"));
+            // A file whose clips are on the timeline takes theirs after
+            // (takeTimelineStitch).
+            if (m.kind == MediaItem::Kind::Clip360 && jm.contains("stitch") &&
+                jm.at("stitch").is_object()) {
+                SourceStitch s;
+                sourceStitchFromJson(jm.at("stitch"), s);
+                m.stitch = s;
             }
+            if (m.kind == MediaItem::Kind::Clip360 && jm.contains("stabilization")) {
+                MediaItem::Settings st;
+                st.stabilization = stabilizationFromJson(jm.at("stabilization"));
+                st.color = colorGradeFromJson(jm.value("color", json::object()), projectDir);
+                st.color.clamp();
+                m.settings = st;
+            }
+            m.missing = !media::firstMissingFile(m).isEmpty();
+            media::checkParts(m);
+            parsedMedia.append(m);
         }
     } catch (const std::exception &e) {
         if (error)

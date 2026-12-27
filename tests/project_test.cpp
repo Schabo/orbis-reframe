@@ -349,6 +349,129 @@ void testProjectJson()
     }
 }
 
+// A damaged file is refused, with what's wrong in it, by opening and by
+// recovering; the project that's open stays as it was, its undo steps too.
+void testDamagedProjectRefused()
+{
+    QTemporaryDir tmp;
+    const QString projDir = tmp.path();
+    const QString file = projDir + "/damaged.orp";
+    Project p;
+    p.timeline()->appendClip("keepme.insv", 1000, 30.0);
+    CHECK(p.save(projDir + "/open.orp"));
+    p.undo();
+    p.redo(); // settled: there is something to undo
+    const QString open = p.filePath();
+    p.timeline()->setClipSpeed(p.timeline()->clipAt(0).id, 2.0);
+    CHECK(p.modified());
+    const auto refused = [&](const QByteArray &rest, const char *says) {
+        writeFile(file, R"({"format":"orbis-reframe-project",)" + rest + "}");
+        for (const bool recover : {false, true}) {
+            QString err;
+            const bool ok = recover ? p.recover(file, open, &err) : p.load(file, &err);
+            const bool kept = p.timeline()->count() == 1 && p.timeline()->clipAt(0).speed == 2.0 &&
+                              p.filePath() == open && p.modified() && p.canUndo();
+            if (ok || !kept || !err.contains(says))
+                std::printf("  %s: %s\n", rest.constData(), qPrintable(err));
+            CHECK(!ok && kept && err.contains(says));
+        }
+    };
+    const auto clip = [](const QByteArray &fields) {
+        return R"("version":26,"timeline":{"clips":[{"source":"a.insv","sourceDurationMs":1000,"fps":30,)" +
+               fields + "}]}";
+    };
+
+    refused(R"("version":26,"timeline":null)", "");
+    refused(R"("version":26,"timeline":{})", "clips");
+    refused(R"("version":26,"timeline":{"clips":null})", "\"clips\" is not a list");
+    refused(R"("version":26,"timeline":{"clips":{}})", "\"clips\" is not a list");
+    refused(R"("version":26,"timeline":{"clips":[],"tracks":{}})", "\"tracks\"");
+    refused(R"("version":26,"timeline":{"clips":[],"tracks":[{"kind":"audio","clips":{}}]})",
+            "\"clips\"");
+    refused(R"("version":26,"timeline":{"clips":[],"transitions":1})", "\"transitions\"");
+    refused(R"("version":26,"timeline":{"clips":[]},"media":{})", "\"media\"");
+
+    // The version as it's written, not what it would be as an int.
+    for (const char *v :
+         {"7", "23.5", "27", "4294967320", "18446744073709551615", "\"26\"", "null"})
+        refused(QByteArray("\"version\":") + v + R"(,"timeline":{"clips":[]})",
+                qPrintable(QStringLiteral("version %1").arg(v)));
+
+    // A plate blurred by hand is never left out.
+    refused(clip(R"("privacy":[])"), "privacy");
+    refused(clip(R"("privacy":{"added":{}})"), "\"added\"");
+    refused(clip(R"("privacy":{"added":[{}]})"), "\"added\"");
+    refused(clip(R"("privacy":{"added":[{"frames":[[0,1,"x",0,0,0,0,0,0,0,0,0,0,0]]}]})"),
+            "\"added\"");
+    refused(clip(R"("privacy":{"added":[{"frames":[[0,1,0]]}]})"), "\"added\"");
+
+    // A stream no file has: a version 8 or 9 project's sound is made from it.
+    for (const char *version : {"8", "9"})
+        for (const char *stream : {"2147483647", "256", "4294967296", "-2", "0.5"}) {
+            const QByteArray v = QByteArray("\"version\":") + version;
+            refused(
+                v + R"(,"timeline":{"clips":[{"source":"a.insv","sourceDurationMs":1000,"fps":30,)" +
+                    R"("audioTrack":)" + stream + "}]}",
+                "\"audioTrack\"");
+            refused(v + R"(,"timeline":{"clips":[],"tracks":[{"kind":"audio","clips":[{"source":)" +
+                        R"("a.wav","stream":)" + stream + "}]}]}",
+                    "\"stream\"");
+        }
+
+    // A project with no clips opens.
+    writeFile(file, R"({"format":"orbis-reframe-project","version":26,"timeline":{"clips":[]}})");
+    CHECK(p.load(file));
+    CHECK(p.timeline()->count() == 0);
+}
+
+// A track of a kind this build doesn't know is left out; sound that belongs
+// to an overlay after it stays with that overlay.
+void testUnknownTrackKeepsLinks()
+{
+    Project p;
+    QTemporaryDir tmp;
+    const QString file = tmp.path() + "/unknown_track.orp";
+    const auto load = [&](const QByteArray &owner) {
+        const QByteArray overlay =
+            R"({"kind":"video","name":"%","clips":[{"source":"%.mp4","sourceDurationMs":1000,)"
+            R"("trimOutMs":1000}]},)";
+        writeFile(file, R"({"format":"orbis-reframe-project","version":26,"timeline":{"clips":[],)"
+                        R"("tracks":[{"kind":"hologram"},)" +
+                            QByteArray(overlay).replace('%', 'A') +
+                            QByteArray(overlay).replace('%', 'B') +
+                            R"({"kind":"audio","role":"overlayAudio","owner":)" + owner +
+                            R"(,"clips":[{"source":"A.mp4","stream":0,"sourceDurationMs":1000,)"
+                            R"("trimOutMs":1000,"linkedOverlay":[)" +
+                            owner + ",0]}]}]}}");
+        QString err;
+        CHECK(p.load(file, &err));
+        CHECK(p.timeline()->trackCount() == 3);
+    };
+    const auto named = [&](const char *name) -> const Track * {
+        for (int i = 0; i < p.timeline()->trackCount(); ++i)
+            if (p.timeline()->trackAt(i).name == name)
+                return &p.timeline()->trackAt(i);
+        return nullptr;
+    };
+    const auto sound = [&]() -> const Track * {
+        for (int i = 0; i < p.timeline()->trackCount(); ++i)
+            if (p.timeline()->trackAt(i).kind == Track::Kind::Audio)
+                return &p.timeline()->trackAt(i);
+        return nullptr;
+    };
+    for (const char *name : {"A", "B"}) {
+        load(name[0] == 'A' ? "1" : "2");
+        const Track *overlay = named(name), *audio = sound();
+        CHECK(overlay && audio && overlay->clips.size() == 1 && audio->clips.size() == 1);
+        if (!overlay || !audio || overlay->clips.isEmpty() || audio->clips.isEmpty())
+            return;
+        CHECK(audio->role == Track::Role::OverlayAudio && audio->ownerTrackId == overlay->id);
+        CHECK(audio->clips[0].linkedClipId == overlay->clips[0].id);
+    }
+    load("0"); // the unknown track's own sound: on a track of its own
+    CHECK(sound() && sound()->role == Track::Role::Free);
+}
+
 void testProjectUndoRedo()
 {
     // No QCoreApplication in this binary, so Project's coalescing QTimer
@@ -4490,6 +4613,8 @@ int main(int argc, char **argv)
 {
     QCoreApplication app(argc, argv); // Project's timers want one (never run here)
     testProjectJson();
+    testDamagedProjectRefused();
+    testUnknownTrackKeepsLinks();
     testProjectUndoRedo();
     testExportBitrate();
     testProjectConvertSound();
