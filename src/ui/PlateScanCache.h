@@ -40,6 +40,12 @@ public:
     // not: then the clip is scanned again). True if one was carried over.
     bool carryOver(const QString &from, const QString &to, const QString &key);
 
+    // Give folder `dir` (as setDirectory's) scan `key` of `source`, also one
+    // that couldn't be written to this cache's; true as well when `dir` has
+    // it or there is none. False with *error when it can't be written there.
+    bool copyTo(const QString &dir, const QString &source, const QString &key,
+                QString *error = nullptr) const;
+
     // Remove the scans in folder `dir` (as setDirectory's; not the user
     // cache, which other projects share) whose key isn't in `keep`: those of
     // earlier scans no clip or undo step names any more. The scans of the
@@ -77,4 +83,5 @@ private:
 
     QString m_dir;
     QHash<QString, Scan> m_scans; // by memoryKey; a null value = looked, there is none
+    QSet<QString> m_unwritten;    // memoryKeys of those the disk hasn't (store() failed)
 };

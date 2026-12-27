@@ -74,7 +74,7 @@ and audio files you add stay where they are (see
 | To | Do |
 |---|---|
 | Save the project | **File ▸ Save project** (`Ctrl+S`). |
-| Save a copy in a new project folder | **File ▸ Save project as…** (`Ctrl+Shift+S`): give the copy a name and location. From then on, `Ctrl+S` saves to the copy. Its privacy-blur scans and the clips' LUTs are copied along. |
+| Save a copy in a new project folder | **File ▸ Save project as…** (`Ctrl+Shift+S`): give the copy a name and location. From then on, `Ctrl+S` saves to the copy. Its privacy-blur scans and the clips' LUTs and looks are copied along, also those only an undo would bring back. If one of them can't be copied, orbis-reframe says which, makes no copy and stays with the project as it was. |
 | Open a project file from anywhere | **File ▸ Open project…** (`Ctrl+O`), or give the `.orp` file on the command line: `orbis-reframe my-ride.orp`. |
 
 The window's title shows the project's file name, with a `*` while there

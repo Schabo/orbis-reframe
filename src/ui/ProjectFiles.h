@@ -10,6 +10,7 @@
 #include "../core/OutputSettings.h"
 
 class Autosave;
+class PlateScanCache;
 class Project;
 class ProjectLock;
 class ProjectLibrary;
@@ -26,8 +27,9 @@ class ProjectFiles {
     Q_DECLARE_TR_FUNCTIONS(ProjectFiles)
 
 public:
-    // `window`: the dialogs' parent.
-    ProjectFiles(Project *project, ProjectLibrary *library, Autosave *autosave, QWidget *window);
+    // `scans`: the project's plate scans. `window`: the dialogs' parent.
+    ProjectFiles(Project *project, ProjectLibrary *library, Autosave *autosave,
+                 const PlateScanCache *scans, QWidget *window);
     ~ProjectFiles();
 
     // Save in place; an untitled project goes to saveAs(). False when it
@@ -72,17 +74,14 @@ public:
     // Saved or opened: to the top of the library.
     void noteOpened();
 
-    // Copy the plate scans of the timeline's clips from the cache of
-    // project `fromFile` into that of `toFile` (a project folder's), where
-    // it has none: scans take minutes, waveforms are quick to redo.
-    static void copyPlateScans(const Project &project, const QString &fromFile,
-                               const QString &toFile);
-
-    // Copy the clips' LUTs and looks into the luts/ and looks/ folders of
-    // project `toFile` (a project folder's), pointing the clips at the
-    // copies: a project saved into a new folder takes them along. One that
-    // can't be copied stays where it is.
-    static void copyLuts(Project &project, const QString &toFile);
+    // Save `project` as `toFile`, in its new project folder, with what it
+    // names beside its media: the clips' plate scans (they take minutes to
+    // redo; waveforms are quick) and copies of their LUTs and looks, those
+    // of the undo steps included. A file that is gone already is left out.
+    // False with *error when any can't be copied or the project can't be
+    // written; `project` is as it was then.
+    static bool saveInto(Project &project, const PlateScanCache &scans, const QString &toFile,
+                         QString *error);
 
 private:
     // `projectFile` made absolute; empty stays empty.
@@ -94,6 +93,7 @@ private:
     Project *m_project;
     ProjectLibrary *m_library;
     Autosave *m_autosave;
+    const PlateScanCache *m_scans;
     std::unique_ptr<ProjectLock> m_lock; // the project file's, while it's open here
     QMetaObject::Connection m_pathWatch;
     quint64 m_answeredAt = 0; // the changeCount() confirmDiscard() last answered for

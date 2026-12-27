@@ -1,5 +1,6 @@
 #include "PlateScanCache.h"
 
+#include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
@@ -15,6 +16,7 @@ void PlateScanCache::setDirectory(const QString &dir)
         return;
     m_dir = dir;
     m_scans.clear();
+    m_unwritten.clear();
 }
 
 QString PlateScanCache::newKey() { return QUuid::createUuid().toString(QUuid::Id128).left(12); }
@@ -142,9 +144,34 @@ bool PlateScanCache::store(const QString &source, const QString &key,
     QDir().mkpath(QFileInfo(path).absolutePath());
     std::string err;
     if (!privacy::savePlateScan(*merged, path.toStdString(), err)) {
+        m_unwritten.insert(memoryKey(source, key));
         if (error)
             *error = QString::fromStdString(err);
         return false;
     }
+    m_unwritten.remove(memoryKey(source, key));
     return true;
+}
+
+bool PlateScanCache::copyTo(const QString &dir, const QString &source, const QString &key,
+                            QString *error) const
+{
+    const QString to = diskPathIn(dir, source, key);
+    if (QFileInfo::exists(to))
+        return true;
+    const QString id = memoryKey(source, key);
+    const Scan unwritten = m_unwritten.contains(id) ? m_scans.value(id) : nullptr;
+    const QString from = findIn(m_dir, source, key);
+    if (!unwritten && !QFileInfo::exists(from))
+        return true;
+    QDir().mkpath(QFileInfo(to).absolutePath());
+    std::string err;
+    if (unwritten ? privacy::savePlateScan(*unwritten, to.toStdString(), err)
+                  : QFile::copy(from, to))
+        return true;
+    if (error)
+        *error = QCoreApplication::translate(
+                     "PlateScanCache", "Can't copy the privacy blur's plate scan of %1 to %2.")
+                     .arg(QFileInfo(source).fileName(), QDir::toNativeSeparators(to));
+    return false;
 }

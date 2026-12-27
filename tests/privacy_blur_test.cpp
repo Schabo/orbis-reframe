@@ -320,12 +320,61 @@ void testScansFollowSaveAs(const QString &dir)
     old.setDirectory(projectfolder::cacheDir(oldFile));
     CHECK(old.store(source, "k1", makeScan(0, 1000)));
 
+    for (const char *key : {"undone", "redone"})
+        CHECK(old.store(source, key, makeScan(0, 1000)));
+    // One the disk had no room for: a folder stands where it would go.
+    const QString blocked =
+        PlateScanCache::diskPathIn(projectfolder::cacheDir(oldFile), source, "unwritten") + ".part";
+    CHECK(QDir().mkpath(blocked));
+    CHECK(!old.store(source, "unwritten", makeScan(0, 1000)));
+
     Project p;
-    p.timeline()->setClipPlateScan(p.timeline()->appendClip(source, 10000, 30.0), "k1");
-    ProjectFiles::copyPlateScans(p, oldFile, newFile);
+    Timeline *t = p.timeline();
+    const auto step = [&p] { p.commitPendingUndoPoint(); };
+    const int gone = t->appendClip(source, 10000, 30.0);
+    t->setClipPlateScan(gone, "undone");
+    step();
+    t->removeClip(gone);
+    t->setClipPlateScan(t->appendClip(source, 10000, 30.0), "k1");
+    t->setClipPlateScan(t->appendClip(source, 10000, 30.0), "unwritten");
+    step();
+    t->setClipPlateScan(t->appendClip(source, 10000, 30.0), "redone");
+    step();
+    p.undo();
+    CHECK(p.canUndo() && p.canRedo() && p.modified());
+    CHECK(p.save(oldFile));
+    t->setClipSpeed(t->clipAt(0).id, 2.0);
+    step(); // (drops the redo step: made again below)
+    t->setClipPlateScan(t->appendClip(source, 10000, 30.0), "redone");
+    step();
+    p.undo();
+    const auto keys = [&] {
+        QStringList k;
+        for (int i = 0; i < t->count(); ++i)
+            k << t->clipAt(i).plateScan;
+        return k;
+    };
+    const QStringList now = keys();
+
+    // No room for a scan there: refused, the project where it was.
+    QString error;
+    const QString plates = projectfolder::cacheDir(newFile) + "/plates";
+    {
+        QFile f(plates);
+        CHECK(f.open(QIODevice::WriteOnly));
+    }
+    CHECK(!ProjectFiles::saveInto(p, old, newFile, &error));
+    CHECK(error.contains("c.insv"));
+    CHECK(!QFile::exists(newFile) && p.filePath() == oldFile && p.modified());
+    CHECK(keys() == now && p.canUndo() && p.canRedo());
+    CHECK(QFile::remove(plates));
+
+    CHECK(ProjectFiles::saveInto(p, old, newFile, &error));
+    CHECK(p.filePath() == newFile && !p.modified() && keys() == now);
     PlateScanCache copied;
     copied.setDirectory(projectfolder::cacheDir(newFile));
-    CHECK(copied.get(source, "k1") && copied.get(source, "k1")->covers(0, 1000));
+    for (const char *key : {"k1", "unwritten", "undone", "redone"})
+        CHECK(copied.get(source, key) && copied.get(source, key)->covers(0, 1000));
     CHECK(!copied.get(source, "k2"));
 }
 

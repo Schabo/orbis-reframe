@@ -23,10 +23,11 @@
 #include "../core/Timeline.h"
 
 ProjectFiles::ProjectFiles(Project *project, ProjectLibrary *library, Autosave *autosave,
-                           QWidget *window)
+                           const PlateScanCache *scans, QWidget *window)
     : m_project(project)
     , m_library(library)
     , m_autosave(autosave)
+    , m_scans(scans)
     , m_window(window)
 {
     // Another project opened, the project saved as another file, or closed:
@@ -70,12 +71,16 @@ bool ProjectFiles::saveAs(const QString &untitledName)
     std::unique_ptr<ProjectLock> lock = claimLock(dlg.projectFile());
     if (!lock)
         return false;
-    copyPlateScans(*m_project, m_project->filePath(), dlg.projectFile());
-    copyLuts(*m_project, dlg.projectFile());
     QString error;
-    const bool saved = m_project->save(dlg.projectFile(), &error);
+    const bool saved = saveInto(*m_project, *m_scans, dlg.projectFile(), &error);
     settleLock(std::move(lock));
     if (!saved) {
+        // The dialog made the folder, so what's in it is what was copied.
+        for (const QString &made :
+             {projectfolder::cacheDir(dlg.projectFile()), projectfolder::lutsDir(dlg.projectFile()),
+              projectfolder::lutsDir(dlg.projectFile(), projectfolder::LutUse::Look)})
+            QDir(made).removeRecursively();
+        projectfolder::removeUnused(dlg.projectFile());
         QMessageBox::warning(m_window, tr("Could not save project"), error);
         return false;
     }
@@ -84,69 +89,26 @@ bool ProjectFiles::saveAs(const QString &untitledName)
     return true;
 }
 
-void ProjectFiles::copyPlateScans(const Project &project, const QString &fromFile,
-                                  const QString &toFile)
+bool ProjectFiles::saveInto(Project &project, const PlateScanCache &scans, const QString &toFile,
+                            QString *error)
 {
-    const QString newCache = projectfolder::cacheDir(toFile);
-    const QString oldCache = projectfolder::cacheDir(fromFile);
-    if (newCache.isEmpty())
-        return;
-    const Timeline *timeline = project.timeline();
-    for (int i = 0; i < timeline->count(); ++i) {
-        const ClipItem &c = timeline->clipAt(i);
-        const QString from = PlateScanCache::findIn(oldCache, c.sourcePath, c.plateScan);
-        const QString to = PlateScanCache::diskPathIn(newCache, c.sourcePath, c.plateScan);
-        if (QFileInfo::exists(from) && !QFileInfo::exists(to)) {
-            QDir().mkpath(QFileInfo(to).absolutePath());
-            QFile::copy(from, to);
+    const Project::Assets assets = project.assetsInUse();
+    for (const auto &[source, key] : assets.plateScans)
+        if (!scans.copyTo(projectfolder::cacheDir(toFile), source, key, error))
+            return false;
+    QHash<QString, QString> luts, looks;
+    for (const auto use : {projectfolder::LutUse::Clip, projectfolder::LutUse::Look}) {
+        const bool look = use == projectfolder::LutUse::Look;
+        for (const QString &file : look ? assets.looks : assets.luts) {
+            if (!QFileInfo::exists(file))
+                continue;
+            const QString copy = projectfolder::importLut(toFile, file, error, use);
+            if (copy.isEmpty())
+                return false;
+            (look ? looks : luts).insert(file, copy);
         }
     }
-}
-
-void ProjectFiles::copyLuts(Project &project, const QString &toFile)
-{
-    if (projectfolder::lutsDir(toFile).isEmpty())
-        return;
-    Timeline *timeline = project.timeline();
-    const auto copyOf = [&](const QString &lut, projectfolder::LutUse use) {
-        if (lut.isEmpty() || !QFileInfo::exists(lut))
-            return QString();
-        QString error;
-        const QString copy = projectfolder::importLut(toFile, lut, &error, use);
-        if (copy.isEmpty())
-            std::fprintf(stderr, "[lut] %s\n", qPrintable(error));
-        return copy;
-    };
-    for (int i = 0; i < timeline->count(); ++i) {
-        const ClipItem c = timeline->clipAt(i);
-        if (const QString copy = copyOf(c.color.lut, projectfolder::LutUse::Clip);
-            !copy.isEmpty()) {
-            ColorGrade g = c.color;
-            g.lut = copy;
-            timeline->setClipColor(c.id, g);
-        }
-        if (!c.effects.look)
-            continue;
-        if (const QString copy =
-                copyOf(QString::fromStdString(c.effects.look->lut), projectfolder::LutUse::Look);
-            !copy.isEmpty()) {
-            fx::ClipEffects e = c.effects;
-            e.look->lut = copy.toStdString();
-            timeline->setClipEffects(c.id, e);
-        }
-    }
-    // A 360 video's own grade (MediaItem::settings), likewise.
-    MediaPool *pool = project.mediaPool();
-    for (const MediaItem &m : QList<MediaItem>(pool->items())) {
-        if (!m.settings)
-            continue;
-        if (const QString copy = copyOf(m.settings->color.lut, projectfolder::LutUse::Clip);
-            !copy.isEmpty()) {
-            MediaItem::Settings s = *m.settings;
-            s.color.lut = copy;
-            pool->setSettings(m.path, s);
-        }
-    }
+    return project.saveAs(toFile, luts, looks, error);
 }
 
 void ProjectFiles::prunePlateScans()

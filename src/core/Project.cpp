@@ -2639,10 +2639,10 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
     return true;
 }
 
-bool Project::save(const QString &path, QString *error)
-{
-    const QByteArray text = fileContents(path);
+namespace {
 
+bool writeProject(const QString &path, const QByteArray &text, QString *error)
+{
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         if (error)
@@ -2654,6 +2654,97 @@ bool Project::save(const QString &path, QString *error)
             *error = QStringLiteral("Failed to write %1: %2").arg(path, file.errorString());
         return false;
     }
+    return true;
+}
+
+// Calls `f(json &lut, bool look)` for every .cube file a document names: a
+// clip's or media file's grade's, or a clip's look's.
+template <typename Json, typename F> void eachLut(Json &doc, const F &f)
+{
+    if (!doc.is_object() && !doc.is_array())
+        return;
+    for (auto it = doc.begin(); it != doc.end(); ++it) {
+        if (doc.is_object() && it->is_object() && it->contains("lut") && it->at("lut").is_string())
+            if (const bool look = it.key() == fx::kLook; look || it.key() == "color")
+                f(it->at("lut"), look);
+        eachLut(*it, f);
+    }
+}
+
+// `document` with its LUTs and looks at their new paths.
+QByteArray withLutsAt(const QByteArray &document, const QHash<QString, QString> &luts,
+                      const QHash<QString, QString> &looks)
+{
+    if (luts.isEmpty() && looks.isEmpty())
+        return document;
+    json doc = json::parse(document.begin(), document.end()); // ours
+    eachLut(doc, [&](json &lut, bool look) {
+        const QHash<QString, QString> &to = look ? looks : luts;
+        if (const auto it = to.constFind(QString::fromStdString(lut.get<std::string>()));
+            it != to.cend())
+            lut = it->toStdString();
+    });
+    return QByteArray::fromStdString(doc.dump());
+}
+
+} // namespace
+
+bool Project::save(const QString &path, QString *error)
+{
+    const QByteArray text = fileContents(path);
+    if (!writeProject(path, text, error))
+        return false;
+    m_savedEdit = savedEditHash(text);
+    setFilePath(path);
+    setModified(false);
+    return true;
+}
+
+bool Project::saveAs(const QString &path, const QHash<QString, QString> &luts,
+                     const QHash<QString, QString> &looks, QString *error)
+{
+    commitPendingUndoPoint();
+    // The file names them as seen from its folder.
+    const QDir dir = QFileInfo(path).absoluteDir();
+    const auto stored = [&dir](const QHash<QString, QString> &paths) {
+        QHash<QString, QString> out;
+        for (auto it = paths.cbegin(); it != paths.cend(); ++it)
+            out.insert(storedPath(it.key(), dir), storedPath(it.value(), dir));
+        return out;
+    };
+    const QByteArray text = withLutsAt(buildDocument(&dir), stored(luts), stored(looks)) + "\n";
+    if (!writeProject(path, text, error))
+        return false;
+
+    m_rebuilding = true; // not an edit
+    for (int i = 0; i < m_timeline->count(); ++i) {
+        const ClipItem c = m_timeline->clipAt(i);
+        if (const auto it = luts.constFind(c.color.lut); it != luts.cend()) {
+            ColorGrade g = c.color;
+            g.lut = *it;
+            m_timeline->setClipColor(c.id, g);
+        }
+        if (!c.effects.look)
+            continue;
+        if (const auto it = looks.constFind(QString::fromStdString(c.effects.look->lut));
+            it != looks.cend()) {
+            fx::ClipEffects e = c.effects;
+            e.look->lut = it->toStdString();
+            m_timeline->setClipEffects(c.id, e);
+        }
+    }
+    for (const MediaItem &m : QList<MediaItem>(m_mediaPool->items()))
+        if (m.settings)
+            if (const auto it = luts.constFind(m.settings->color.lut); it != luts.cend()) {
+                MediaItem::Settings s = *m.settings;
+                s.color.lut = *it;
+                m_mediaPool->setSettings(m.path, s);
+            }
+    m_rebuilding = false;
+    for (QList<QByteArray> *steps : {&m_undoStack, &m_redoStack})
+        for (QByteArray &step : *steps)
+            step = withLutsAt(step, luts, looks);
+    m_lastSettledSnapshot = snapshot();
 
     m_savedEdit = savedEditHash(text);
     setFilePath(path);
@@ -2823,21 +2914,33 @@ bool Project::load(const QString &path, QString *error)
 QSet<QString> Project::plateScansInUse() const
 {
     QSet<QString> keys;
-    for (int i = 0; i < m_timeline->count(); ++i)
-        if (!m_timeline->clipAt(i).plateScan.isEmpty())
-            keys.insert(m_timeline->clipAt(i).plateScan);
+    for (const auto &[source, key] : assetsInUse().plateScans)
+        if (!key.isEmpty())
+            keys.insert(key);
+    return keys;
+}
+
+Project::Assets Project::assetsInUse() const
+{
+    Assets a;
     QList<QByteArray> steps = m_undoStack + m_redoStack;
     steps.append(m_lastSettledSnapshot); // a burst not settled yet undoes to it
+    steps.append(snapshot());
     for (const QByteArray &bytes : steps) {
-        const json doc = json::parse(bytes.toStdString(), nullptr, false);
-        if (!doc.is_object() || !doc.contains("timeline") || !doc.at("timeline").contains("clips"))
+        const json doc = json::parse(bytes.begin(), bytes.end(), nullptr, false);
+        if (!doc.is_object()) // (none is damaged: they're ours)
             continue;
+        eachLut(doc, [&](const json &lut, bool look) {
+            (look ? a.looks : a.luts).insert(QString::fromStdString(lut.get<std::string>()));
+        });
         for (const json &jc : doc.at("timeline").at("clips"))
-            if (jc.contains("privacy") && jc.at("privacy").is_object())
-                if (const std::string k = jc.at("privacy").value("scan", std::string()); !k.empty())
-                    keys.insert(QString::fromStdString(k));
+            if (!jc.value("flat", false))
+                a.plateScans.insert(
+                    {QString::fromStdString(jc.value("source", std::string())),
+                     QString::fromStdString(
+                         jc.value("privacy", json::object()).value("scan", std::string()))});
     }
-    return keys;
+    return a;
 }
 
 QByteArray Project::snapshot() const { return buildDocument(nullptr); }

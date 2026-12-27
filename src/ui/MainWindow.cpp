@@ -518,7 +518,8 @@ void MainWindow::setupPages()
 {
     // The start screen (no project open) and the editor share the window.
     m_library = std::make_unique<ProjectLibrary>();
-    m_files = std::make_unique<ProjectFiles>(m_project, m_library.get(), m_autosave, this);
+    m_files = std::make_unique<ProjectFiles>(m_project, m_library.get(), m_autosave,
+                                             &m_privacy.scans(), this);
     m_trackFiles = std::make_unique<TrackFiles>(
         m_project, [this](int clipId) { addOverlayAudio(clipId); }, this);
     m_libraryPage = new ProjectLibraryPage(m_library.get(), this);

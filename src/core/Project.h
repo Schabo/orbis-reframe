@@ -295,6 +295,22 @@ public:
     // undo / redo step: the ones a project's cache must keep.
     QSet<QString> plateScansInUse() const;
 
+    // The files beside its media that the project names, now and in every
+    // undo / redo step: what a copy of it needs.
+    struct Assets {
+        QSet<std::pair<QString, QString>> plateScans; // a 360 clip's source and scan key ("": none)
+        QSet<QString> luts;                           // the clips' and media files' .cube LUTs
+        QSet<QString> looks;                          // the clips' colour looks' .cube files
+    };
+    Assets assetsInUse() const;
+    // Save as `path`, the project's file from then on, with the LUTs and
+    // looks named by the paths `luts` / `looks` give for them (their copies
+    // in the new project's folder); one not in there stays as it is. The
+    // undo steps name the copies too, and it isn't an edit. When the file
+    // can't be written, nothing changes.
+    bool saveAs(const QString &path, const QHash<QString, QString> &luts,
+                const QHash<QString, QString> &looks, QString *error = nullptr);
+
     // How many audio streams a source file has (AudioDemux::
     // countAudioStreams; the model has no FFmpeg). Used to convert a project
     // from before version 10, whose clips' sound has to be put on the stream

@@ -29,6 +29,7 @@
 #include "MediaPoolPanel.h"
 #include "EffectsPanel.h"
 #include "PlayerBar.h"
+#include "PlateScanCache.h"
 #include "ProjectFiles.h"
 #include "Theme.h"
 #include "TimelineWidget.h"
@@ -4557,6 +4558,37 @@ void fillProjectDialog(const Ctx &c, const QString &name)
 
 void testSaveAs(const Ctx &c)
 {
+    // One that fails says why and leaves no folder, so the name is free.
+    const QString lut = c.dir + "/unreadable.cube";
+    {
+        QFile f(lut);
+        CHECK(f.open(QIODevice::WriteOnly) && f.write("LUT_3D_SIZE 2\n") > 0);
+    }
+    const ColorGrade before = c.timeline->clipAt(0).color;
+    ColorGrade g = before;
+    g.lut = lut;
+    c.timeline->setClipColor(c.timeline->clipAt(0).id, g);
+    CHECK(QFile::setPermissions(lut, QFile::Permissions()));
+    if (!QFileInfo(lut).isReadable()) { // (root can read anything)
+        const QString was = c.project->filePath();
+        QString message;
+        whenDialog([&c, &message](QWidget *w) {
+            auto *nameEdit = w->findChild<QLineEdit *>(QStringLiteral("projectName"));
+            auto *location = w->findChild<QLineEdit *>(QStringLiteral("projectLocation"));
+            CHECK(nameEdit && location);
+            nameEdit->setText(QStringLiteral("Ride"));
+            location->setText(c.dir);
+            answerMessageBox(QStringLiteral("OK"), {}, nullptr, &message);
+            qobject_cast<QDialog *>(w)->accept();
+        });
+        trigger(c, "saveProjectAsAction");
+        CHECK(message.contains("unreadable.cube"));
+        CHECK(c.project->filePath() == was && c.project->modified());
+        CHECK(!QFileInfo::exists(QDir(c.dir).filePath(QStringLiteral("Ride"))));
+    }
+    c.timeline->setClipColor(c.timeline->clipAt(0).id, before);
+    CHECK(QFile::remove(lut));
+
     fillProjectDialog(c, QStringLiteral("Ride"));
     trigger(c, "saveProjectAsAction");
     const QString expected = QDir(c.dir).filePath(QStringLiteral("Ride/Ride.orp"));
@@ -5286,12 +5318,75 @@ void testSaveAsTakesLuts()
     QString err;
     const QString file = projectfolder::create(tmp.path(), "Saved", &err);
     CHECK(!file.isEmpty());
-    ProjectFiles::copyLuts(p, file);
-    const ClipItem &c = p.timeline()->clipAt(0);
-    CHECK(c.color.lut == tmp.path() + "/Saved/luts/Log.cube" && QFile::exists(c.color.lut));
-    CHECK(c.effects.look &&
-          c.effects.look->lut == (tmp.path() + "/Saved/looks/Film.cube").toStdString());
-    CHECK(QFile::exists(tmp.path() + "/Saved/looks/Film.cube"));
+    // One only a step back has, and a media file's own.
+    MediaItem::Settings own;
+    own.color.lut = lut;
+    p.mediaPool()->setSettings(video, own);
+    p.commitPendingUndoPoint();
+    const QString later = tmp.path() + "/Later.cube";
+    CHECK(QFile::copy(lut, later));
+    g.lut = later;
+    p.timeline()->setClipColor(id, g);
+    p.commitPendingUndoPoint();
+    const QString original = tmp.path() + "/original.orp";
+    CHECK(p.save(original));
+    p.timeline()->setClipSpeed(id, 2.0);
+    p.commitPendingUndoPoint();
+
+    const PlateScanCache scans;
+    const quint64 changes = p.changeCount();
+    const auto untouched = [&] {
+        const ClipItem &c = p.timeline()->clipAt(0);
+        return c.color.lut == later && c.effects.look &&
+               c.effects.look->lut == look.toStdString() &&
+               p.mediaPool()->item(video)->settings->color.lut == lut && p.filePath() == original &&
+               p.modified() && p.changeCount() == changes && p.canUndo() && !p.canRedo();
+    };
+    // A LUT, a look or the project itself that can't be written: refused, and
+    // the open project still names its own files.
+    for (const char *blocked : {"/Saved/luts", "/Saved/looks"}) {
+        QFile f(tmp.path() + blocked);
+        CHECK(f.open(QIODevice::WriteOnly));
+        f.close();
+        err.clear();
+        CHECK(!ProjectFiles::saveInto(p, scans, file, &err));
+        CHECK(!err.isEmpty() && untouched() && !QFile::exists(file));
+        CHECK(f.remove());
+    }
+    CHECK(QDir().mkpath(file));
+    CHECK(!ProjectFiles::saveInto(p, scans, file, &err));
+    CHECK(untouched());
+    CHECK(QDir().rmdir(file));
+
+    CHECK(ProjectFiles::saveInto(p, scans, file, &err));
+    CHECK(p.filePath() == file && !p.modified() && p.changeCount() == changes);
+    const QString luts = tmp.path() + "/Saved/luts/", looks = tmp.path() + "/Saved/looks/";
+    const auto named = [&](const Project &project, const char *clipLut) {
+        const ClipItem &c = project.timeline()->clipAt(0);
+        return c.color.lut == luts + clipLut && c.effects.look &&
+               c.effects.look->lut == (looks + "Film.cube").toStdString() &&
+               project.mediaPool()->item(video)->settings->color.lut == luts + "Log.cube";
+    };
+    CHECK(named(p, "Later.cube"));
+    for (const QString &copy : {luts + "Log.cube", luts + "Later.cube", looks + "Film.cube"})
+        CHECK(QFile::exists(copy));
+    // The copy stands on its own: opened after the folder has moved and the
+    // originals are gone, and the steps back in this session too.
+    p.undo(); // the speed
+    CHECK(named(p, "Later.cube"));
+    p.undo(); // the other LUT
+    CHECK(named(p, "Log.cube"));
+    p.redo();
+    CHECK(named(p, "Later.cube"));
+    for (const QString &from : {lut, later, look})
+        CHECK(QFile::remove(from));
+    CHECK(QDir().rename(tmp.path() + "/Saved", tmp.path() + "/Moved"));
+    Project moved;
+    CHECK(moved.load(tmp.path() + "/Moved/Saved.orp", &err));
+    CHECK(moved.timeline()->clipAt(0).color.lut == tmp.path() + "/Moved/luts/Later.cube");
+    CHECK(QFile::exists(moved.timeline()->clipAt(0).color.lut));
+    CHECK(moved.timeline()->clipAt(0).effects.look->lut ==
+          (tmp.path() + "/Moved/looks/Film.cube").toStdString());
 }
 
 // Changes autosaved but never saved are offered when the project opens.
