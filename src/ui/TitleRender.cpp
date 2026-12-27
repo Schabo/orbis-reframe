@@ -6,6 +6,7 @@
 #include <QFont>
 #include <QFontMetricsF>
 #include <QGlyphRun>
+#include <QHash>
 #include <QImage>
 #include <QPainter>
 #include <QPainterPath>
@@ -16,6 +17,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <mutex>
+#include <optional>
 
 namespace titlerender {
 
@@ -39,11 +42,44 @@ PictureCache<CacheKey, Picture> &cache()
     static PictureCache<CacheKey, Picture> c(64, size_t(256) << 20);
     return c;
 }
-// Sizes without their pixels, for many more: every title of a project is asked
-// for its own on each edit, and a song's words alone can be hundreds.
-PictureCache<CacheKey, Picture> &sizes()
+size_t qHash(const CacheKey &k, size_t seed = 0)
 {
-    static PictureCache<CacheKey, Picture> c(4096, 1);
+    const title::Style &s = k.style;
+    return qHashMulti(seed, k.fontPx, k.visible, k.tabular, s.text, s.font, s.bold, s.italic, s.rgb,
+                      int(s.align), s.lineSpacing, s.letterSpacing, s.outline.on, s.outline.width,
+                      s.shadow.on, s.shadow.distance, s.shadow.blur, s.box.on, s.box.padding);
+}
+
+// Sizes without their pixels, for many more: every title of a project is asked
+// for its own on each edit, and a song's words alone can be hundreds. Found by
+// hash: the titles are asked for in turn, the worst order for a list with the
+// latest first. Thread-safe.
+class SizeCache {
+public:
+    std::optional<QSize> find(const CacheKey &key)
+    {
+        std::lock_guard<std::mutex> lk(m_mx);
+        const auto it = m_sizes.constFind(key);
+        return it != m_sizes.cend() ? std::optional(*it) : std::nullopt;
+    }
+    void insert(const CacheKey &key, QSize size)
+    {
+        std::lock_guard<std::mutex> lk(m_mx);
+        // All at once when full: far more than a project's titles, so what
+        // fills it is mostly old edits, and the titles are soon measured again.
+        if (m_sizes.size() >= kMaxCount)
+            m_sizes.clear();
+        m_sizes.insert(key, size);
+    }
+
+private:
+    static constexpr qsizetype kMaxCount = 16384;
+    std::mutex m_mx;
+    QHash<CacheKey, QSize> m_sizes;
+};
+SizeCache &sizes()
+{
+    static SizeCache c;
     return c;
 }
 
@@ -355,13 +391,13 @@ Picture render(const title::Style &style, int fontPx, int visible, bool tabularD
 QSize sizeOf(const title::Style &style, int fontPx, bool tabularDigits)
 {
     const CacheKey key{style, fontPx, -1, tabularDigits};
-    Picture pic = sizes().find(key);
-    if (pic.width <= 0) {
-        pic =
-            overlaytext::onTextThread([&] { return draw(style, fontPx, -1, tabularDigits, true); });
-        sizes().insert(key, pic);
-    }
-    return pic.width > 0 ? QSize(pic.width, pic.height) : QSize();
+    if (const std::optional<QSize> hit = sizes().find(key))
+        return *hit;
+    const Picture pic =
+        overlaytext::onTextThread([&] { return draw(style, fontPx, -1, tabularDigits, true); });
+    const QSize size = pic.width > 0 ? QSize(pic.width, pic.height) : QSize();
+    sizes().insert(key, size);
+    return size;
 }
 
 int fontPxFor(float maxSize, int outH, int capPx)

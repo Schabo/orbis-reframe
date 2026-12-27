@@ -2452,6 +2452,27 @@ void testManyTitles()
     CHECK(feed.size() == 150);
     for (const InsetFeed::Clip &f : feed)
         CHECK(f.still && f.still->ready(0).empty());
+
+    // More sizes than are kept, asked for twice: each still its own title's,
+    // and the same text in another style has another size.
+    title::Style wide = style;
+    wide.letterSpacing = 0.5f;
+    title::Style boxed = style;
+    boxed.box.on = true;
+    for (int round = 0; round < 2; ++round) {
+        for (int px = 20; px < 24; ++px)
+            for (int i = 0; i < 4200; ++i) {
+                style.text = QString::number(i);
+                titlerender::sizeOf(style, px);
+            }
+        for (const title::Style &s : {wide, boxed, style}) {
+            const titlerender::Picture pic = titlerender::render(s, 40);
+            CHECK(titlerender::sizeOf(s, 40) == QSize(pic.width, pic.height));
+        }
+    }
+    style.text = wide.text;
+    CHECK(titlerender::sizeOf(wide, 40) != titlerender::sizeOf(style, 40));
+    CHECK(titlerender::sizeOf(boxed, 40) != titlerender::sizeOf(style, 40));
 }
 
 void testMissingSources()
