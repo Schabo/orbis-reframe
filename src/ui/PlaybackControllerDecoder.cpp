@@ -146,12 +146,9 @@ void PlaybackController::balanceGpuMemory(uint64_t need, bool includeActive, con
 void PlaybackController::retryGpuFallback()
 {
     const auto now = std::chrono::steady_clock::now();
-    if (!m_activeSource || !m_activeSource->GetGpuFallback().any() ||
+    if (!m_activeSource || !m_activeSource->GetGpuFallback().mayPass() ||
         m_activeSource->GpuReleased() || now < m_gpuRetryAt || core::gpuJobRunning())
         return; // a job's room isn't for taking
-    const stitch::GpuFallback fallback = m_activeSource->GetGpuFallback();
-    if (fallback.reset && !fallback.stitch)
-        return; // not for want of room: the same until a restart
     const core::GpuMemory mem = core::sharedDeviceMemory();
     if (!mem.known || mem.headroom() < gpuMargin(mem) + sourceGpuNeed(m_activePath))
         return;

@@ -3,7 +3,8 @@
 // carry one, that the set-up applies it only when asked (the new stitcher)
 // and only over the file's calibration, not a chart calibration, and that
 // the stitch applies it as it does the seam correction, the two composing;
-// and where the per-clip measurements read their frames (MeasureFrameMs).
+// where the per-clip measurements read their frames (MeasureFrameMs); and
+// which fallbacks to the CPU can pass (GpuFallback).
 // No GPU, no clip. Exit code is the failure count.
 
 #include "ClipMeasure.h"
@@ -221,12 +222,27 @@ void testMeasureFrameMs()
     CHECK(stitch::MeasureFrameMs(series, 156, 30.0) == 156);
 }
 
+// Playback tries the GPU again for a clip that fell back for want of graphics
+// memory, not for one the card can't decode or has been reset on.
+void testGpuFallbackMayPass()
+{
+    CHECK(!stitch::GpuFallback{}.mayPass());
+    CHECK((stitch::GpuFallback{true, false, {}, false}.mayPass()));
+    CHECK((stitch::GpuFallback{false, true, {}, false}.mayPass()));
+    CHECK(!(stitch::GpuFallback{true, false, "H.264", false}.mayPass()));
+    CHECK(!(stitch::GpuFallback{true, false, {}, true}.mayPass()));
+    // The stitch fell back too: that can come back.
+    CHECK((stitch::GpuFallback{true, true, "H.264", false}.mayPass()));
+    CHECK((stitch::GpuFallback{true, true, {}, true}.mayPass()));
+}
+
 int main()
 {
     testModels();
     testSetup();
     testStitchCorrection();
     testMeasureFrameMs();
+    testGpuFallbackMayPass();
     if (g_failures == 0)
         std::printf("stitch_setup_test: all checks passed\n");
     return g_failures;

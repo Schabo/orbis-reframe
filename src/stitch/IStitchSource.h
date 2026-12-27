@@ -251,6 +251,10 @@ struct GpuFallback {
     // VA-API can't decode the clip. Not memory running out either.
     bool reset = false;
     bool any() const { return decode || stitch; }
+    // Whether trying the GPU again can help once there is room: not for a
+    // codec the card doesn't decode, nor after a reset -- both stay so until a
+    // restart.
+    bool mayPass() const { return stitch || (decode && codec.empty() && !reset); }
 };
 
 // Describes the source clip itself (native resolution/fps/duration) — not
