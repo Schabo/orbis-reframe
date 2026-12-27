@@ -303,6 +303,11 @@ private:
     bool m_unpairedLogged = false;  // a frame without a partner was logged (dropUnpaired)
 };
 
+// Frees a decoded frame nobody has read or will read, where av_frame_free()
+// isn't enough: a VA-API driver may still have to finish its picture before
+// the next is decoded into the same surface. `f` null is fine, and null after.
+void DropUnread(AVFrame *&f);
+
 // The software decoders' set-up: FFmpeg picks the threads.
 LensDemuxer::DecoderSetup CpuDecoderSetup();
 // The set-up for decoding on `hwDevice`, a VA-API or Vulkan hw device (the

@@ -6,8 +6,8 @@
 #
 # Built from the app's CMakeLists.txt with add_subdirectory(); it relies on
 # what the app finds there: Threads, Vulkan, FFmpeg (FFMPEG_FOUND,
-# PkgConfig::FFMPEG) and OpenCV (OpenCV_FOUND, ORBIS_OPENCV_HAS_FEATURES,
-# ORBIS_OPENCV_FEATURES). It
+# PkgConfig::FFMPEG), libva (PkgConfig::LIBVA, not on Windows) and OpenCV
+# (OpenCV_FOUND, ORBIS_OPENCV_HAS_FEATURES, ORBIS_OPENCV_FEATURES). It
 # links none of the app's targets.
 #
 # Users link the orbis-core:: aliases (orbis-core::orbiscore, ::metadata,
@@ -177,6 +177,10 @@ if(FFMPEG_FOUND)
     )
     target_include_directories(orbiscore_media PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
     target_link_libraries(orbiscore_media PUBLIC orbiscore Vulkan::Vulkan PRIVATE PkgConfig::FFMPEG)
+    if(NOT WIN32)
+        # Waiting for a VA-API picture (LensDemuxer's DropUnread).
+        target_link_libraries(orbiscore_media PRIVATE PkgConfig::LIBVA)
+    endif()
     add_library(orbis-core::media ALIAS orbiscore_media)
 
     # The "Voice only" / "Voice + ambience" noise modes: DeepFilterNet 3

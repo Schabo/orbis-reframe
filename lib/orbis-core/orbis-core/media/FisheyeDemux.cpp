@@ -426,8 +426,8 @@ bool FisheyeDemux::readNextPair(Image &out0, Image &out1, FramePts &pts, bool &t
     if (!m_demux.readNextPair(f0, f1, &pts, err))
         return false;
     if (want && !want(pts)) {
-        av_frame_free(&f0);
-        av_frame_free(&f1);
+        DropUnread(f0);
+        DropUnread(f1);
         return true;
     }
     taken = true;

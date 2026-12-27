@@ -1122,6 +1122,40 @@ void testHwDecode(const std::string &dir, AVHWDeviceType type)
     CHECK(hw.seekTo(400, err) && sw.seekTo(400, err));
     CHECK(samePairs(hw, sw, 5) == 5);
 
+    // The pictures skipped, on the way to a seek's target or turned down by
+    // `want`, don't show up in place of the next one. Many times over: where
+    // they do, it's in some of the seeks only.
+    std::vector<std::pair<orbiscore::Image, orbiscore::Image>> all(spec.frames);
+    CHECK(sw.seekTo(0, err));
+    for (auto &[a, b] : all)
+        CHECK(sw.readNextPair(a, b, nullptr, err));
+    int wrongSeeks = 0;
+    int wrongWanted = 0;
+    orbiscore::Image a, b;
+    for (int i = 0; i < 100; ++i) {
+        const int frame = (i * 7 + 3) % spec.frames;
+        CHECK(hw.seekTo(int64_t(frame) * 1000 / spec.fps, err));
+        CHECK(hw.readNextPair(a, b, nullptr, err));
+        wrongSeeks += a.rgb != all[frame].first.rgb || b.rgb != all[frame].second.rgb;
+    }
+    for (int i = 0; i < 10; ++i) {
+        CHECK(hw.seekTo(0, err));
+        for (int frame = 0; frame < spec.frames; ++frame) {
+            orbiscore::FramePts pts;
+            bool taken = false;
+            const bool wanted = frame % 3 == 2;
+            CHECK(hw.readNextPair(a, b, pts, taken, err,
+                                  [&](const orbiscore::FramePts &) { return wanted; }));
+            CHECK(taken == wanted);
+            wrongWanted +=
+                taken && (a.rgb != all[frame].first.rgb || b.rgb != all[frame].second.rgb);
+        }
+    }
+    if (wrongSeeks || wrongWanted)
+        std::printf("  wrong pictures: %d of 100 after a seek, %d of 100 after ones not wanted\n",
+                    wrongSeeks, wrongWanted);
+    CHECK(wrongSeeks == 0 && wrongWanted == 0);
+
     // One stream, both lenses: one picture copied from the GPU, each lens
     // its half.
     testmedia::VideoSpec side = spec;
@@ -1152,7 +1186,7 @@ void testHwDecode(const std::string &dir, AVHWDeviceType type)
 // file's own bitrate limits there): read through, and seeked back and forth
 // between them, each part's pictures are the ones its file gives alone. Here
 // the headers differ in the entropy coding, so a part read with the other's
-// comes out broken. With every decoder there is, but for the seeks on VA-API.
+// comes out broken. With every decoder there is.
 void testPartHeaders(const std::string &dir)
 {
     std::printf("parts with a codec header each\n");
@@ -1223,11 +1257,6 @@ void testPartHeaders(const std::string &dir)
         }
         std::printf("  %s\n", name);
         CHECK(read(d, 3 * spec.frames) == want);
-        // On VA-API the first pair after a seek is now and then an older
-        // picture, parts or not (seen with NVIDIA's NVDEC-backed driver), so
-        // comparing it would fail at random and say nothing about the headers.
-        if (device && device == va)
-            continue;
         const int n = spec.frames;
         for (const int frame : {n + 12, 3, 2 * n - 3, n - 2, n, 0, n + 1}) {
             CHECK(d.seekTo(int64_t(frame) * 1000 / spec.fps, err));

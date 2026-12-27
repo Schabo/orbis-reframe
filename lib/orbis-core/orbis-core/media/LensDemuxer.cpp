@@ -20,13 +20,42 @@ extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
 #include <libavutil/hwcontext.h>
+#ifndef _WIN32
+#include <libavutil/hwcontext_vaapi.h>
+#endif
 #include <libavutil/imgutils.h>
 #include <libavutil/pixdesc.h>
 #include <libavutil/mathematics.h>
 #include <libavutil/rational.h>
 }
 
+#ifndef _WIN32
+#include <va/va.h>
+#endif
+
 namespace orbiscore {
+
+void DropUnread(AVFrame *&f)
+{
+#ifndef _WIN32
+    if (f && f->format == AV_PIX_FMT_VAAPI && f->hw_frames_ctx) {
+        // nvidia-vaapi-driver (0.0.19 and older at least) copies a decoded
+        // picture into its surface on a thread of its own. Decoding into a
+        // surface whose copy is still to come, it lets that copy mark the
+        // new picture finished, and the reader gets the old one. Reading a
+        // picture waits for its copy; this one nobody reads, and FFmpeg
+        // decodes into its surface again as soon as it's freed. Not on other
+        // drivers: a seek waiting for each picture it skips is slower (8 %
+        // on 4K H.265 with a keyframe every two seconds).
+        const auto *fc = reinterpret_cast<const AVHWFramesContext *>(f->hw_frames_ctx->data);
+        VADisplay dpy = static_cast<const AVVAAPIDeviceContext *>(fc->device_ctx->hwctx)->display;
+        const char *driver = vaQueryVendorString(dpy);
+        if (driver && std::strstr(driver, "NVDEC"))
+            vaSyncSurface(dpy, static_cast<VASurfaceID>(reinterpret_cast<uintptr_t>(f->data[3])));
+    }
+#endif
+    av_frame_free(&f);
+}
 
 int NalLengthSize(const AVCodecParameters *par)
 {
@@ -442,8 +471,7 @@ void LensDemuxer::clearFifos()
 {
     for (auto &q : m_fifo) {
         while (!q.empty()) {
-            AVFrame *f = q.front();
-            av_frame_free(&f);
+            DropUnread(q.front());
             q.pop_front();
         }
     }
@@ -1214,7 +1242,7 @@ void LensDemuxer::dropStale(int lens)
     while (!m_fifo[lens].empty() && m_seekFromUs != kNoTime &&
            ptsUs(m_fifo[lens].front(), tb) < m_seekFromUs) {
         AVFrame *f = popFront(lens);
-        av_frame_free(&f);
+        DropUnread(f);
     }
 }
 
@@ -1230,7 +1258,7 @@ void LensDemuxer::dropUnpaired(int lens, int64_t otherUs)
                      1 - lens, static_cast<long long>(MsOfUs(otherUs)),
                      where(m_lensInput[lens]).c_str());
     }
-    av_frame_free(&f);
+    DropUnread(f);
 }
 
 AVFrame *LensDemuxer::popFront(int lens)

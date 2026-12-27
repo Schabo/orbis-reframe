@@ -5,8 +5,8 @@
 #   that folder: the core is camera-agnostic, the formats fill its types,
 #   and one format doesn't build on another;
 # - the library includes only itself, the C++, POSIX and Windows headers
-#   and its dependencies (FFmpeg, Vulkan, OpenCV, ONNX Runtime) -- no Qt, nothing of
-#   the app's -- so it builds on its own.
+#   and its dependencies (FFmpeg, libva, Vulkan, OpenCV, ONNX Runtime) -- no
+#   Qt, nothing of the app's -- so it builds on its own.
 
 if(NOT SOURCE_DIR)
     message(FATAL_ERROR "usage: cmake -DSOURCE_DIR=<dir> -P check_layering.cmake")
@@ -19,6 +19,7 @@ set(allowed
     "^<(unistd|fcntl|dlfcn)\\.h>$"   # POSIX
     "^<(windows|io)\\.h>$"           # Windows
     "^<lib(av|sw)[a-z]*/"            # FFmpeg
+    "^<va/va\\.h>$"                 # libva, which FFmpeg's VA-API frames need
     "^<vulkan/"
     "^<opencv2/"
     "^<onnxruntime_[a-z_]+\\.h>$")
