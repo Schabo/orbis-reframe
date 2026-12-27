@@ -36,6 +36,7 @@
 #include "FlatVideoReader.h" // exportpipe::FlatVideoReader::probe (--inset)
 #include "InsetCompositor.h" // exportpipe::InsetCompositor (--inset)
 #include "PaneLayout.h"      // pane::rects (--split)
+#include "../ToolError.h"    // tools::die, runTool
 #include "ReframeFlatten.h"  // exportpipe::FlattenWriter
 #include "ReframeRenderer.h" // exportpipe::PaneView (--split on the CPU path)
 #include "ReframeTrack.h"
@@ -44,11 +45,7 @@ namespace {
 
 constexpr double kDegToRad = std::numbers::pi / 180.0;
 
-[[noreturn]] void die(const std::string &what)
-{
-    std::fprintf(stderr, "error: %s\n", what.c_str());
-    std::exit(1);
-}
+using tools::die;
 
 struct Args {
     std::string input;
@@ -403,9 +400,7 @@ ReframeTrack loadKeys(const std::string &path, qint64 frameDurMs)
     return track;
 }
 
-} // namespace
-
-int main(int argc, char **argv)
+int run(int argc, char **argv)
 {
     // First, so that the GPU device goes as main ends (VulkanHwDevice.h).
     core::SharedVulkanDeviceScope gpuDevice;
@@ -710,3 +705,7 @@ int main(int argc, char **argv)
     std::printf("done: %lld frames -> %s\n", static_cast<long long>(total), a.output.c_str());
     return 0;
 }
+
+} // namespace
+
+int main(int argc, char **argv) { return tools::runTool(run, argc, argv); }

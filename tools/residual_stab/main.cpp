@@ -44,6 +44,7 @@
 #include <VulkanHwDevice.h>                  // core::SharedVulkanDeviceScope
 #include <orbis-core/stab/ResidualPanEstimator.h> // orbiscore::ResidualPanEstimator, ResidualTrack
 
+#include "../ToolError.h"   // tools::die, runTool
 #include "ReframeFlatten.h" // exportpipe::FlattenWriter
 #include "spectrum.h"       // diag:: FFT + spectral helpers (header-only)
 
@@ -53,11 +54,7 @@ constexpr double kPi = std::numbers::pi;
 constexpr double kDegToRad = kPi / 180.0;
 constexpr double kRadToDeg = 180.0 / kPi;
 
-[[noreturn]] void die(const std::string &what)
-{
-    std::fprintf(stderr, "error: %s\n", what.c_str());
-    std::exit(1);
-}
+using tools::die;
 
 struct Args {
     std::string input;
@@ -1196,9 +1193,7 @@ void diagVideoImuSync(const orbiscore::ResidualPanEstimator &estRaw,
                     "   below the resonance; trust the exposure-record number above.)\n");
 }
 
-} // namespace
-
-int main(int argc, char **argv)
+int run(int argc, char **argv)
 {
     // First, so that the GPU device goes as main ends (VulkanHwDevice.h).
     core::SharedVulkanDeviceScope gpuDevice;
@@ -1648,3 +1643,7 @@ int main(int argc, char **argv)
     std::printf("wrote %lld frames -> %s\n", static_cast<long long>(total), a.output.c_str());
     return 0;
 }
+
+} // namespace
+
+int main(int argc, char **argv) { return tools::runTool(run, argc, argv); }
