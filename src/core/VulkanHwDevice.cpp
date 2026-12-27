@@ -29,6 +29,9 @@ namespace {
 
 std::mutex g_mx;
 AVBufferRef *g_device = nullptr; // guarded by g_mx
+// g_device's pipelines' (sharedPipelineCache), guarded by g_mx; goes when
+// g_device does.
+std::shared_ptr<VkPipelineCache_T> g_pipelineCache;
 // g_device's number; written under g_mx.
 std::atomic<uint64_t> g_generation{1};
 // Guarded by g_mx: whether g_device was given out to decode video on, and how
@@ -113,11 +116,13 @@ bool DecodesVideo(AVBufferRef *hw)
 void Retire(uint64_t generation)
 {
     AVBufferRef *old = nullptr;
+    std::shared_ptr<VkPipelineCache_T> oldCache;
     {
         std::lock_guard<std::mutex> lk(g_mx);
         if (!g_device || generation != g_generation)
             return;
         old = std::exchange(g_device, nullptr);
+        oldCache = std::exchange(g_pipelineCache, nullptr);
         ++g_generation;
         if (std::exchange(g_decodedOn, false))
             ++g_decodeLosses;
@@ -128,6 +133,7 @@ void Retire(uint64_t generation)
                      : g_decodeLosses == 1 ? ", decoding with VA-API before Vulkan video"
                                            : ", without Vulkan video decode until a restart");
     }
+    oldCache.reset();
     av_buffer_unref(&old); // destroys the device when nobody else has it
 }
 
@@ -257,6 +263,34 @@ AVBufferRef *vulkanDecodeDevice(VulkanDecodeOrder turn, uint64_t *generation)
     }
 }
 
+std::shared_ptr<VkPipelineCache_T> sharedPipelineCache(VkDevice device)
+{
+    std::lock_guard<std::mutex> lk(g_mx);
+    if (!g_device || !device)
+        return nullptr;
+    const auto *dctx = reinterpret_cast<const AVHWDeviceContext *>(g_device->data);
+    if (static_cast<const AVVulkanDeviceContext *>(dctx->hwctx)->act_dev != device)
+        return nullptr;
+    if (!g_pipelineCache) {
+        VkPipelineCacheCreateInfo ci{};
+        ci.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO;
+        VkPipelineCache cache = VK_NULL_HANDLE;
+        if (vkCreatePipelineCache(device, &ci, nullptr, &cache) != VK_SUCCESS)
+            return nullptr;
+        AVBufferRef *hw = av_buffer_ref(g_device);
+        if (!hw) {
+            vkDestroyPipelineCache(device, cache, nullptr);
+            return nullptr;
+        }
+        g_pipelineCache = {cache, [hw, device](VkPipelineCache c) {
+                               vkDestroyPipelineCache(device, c, nullptr);
+                               AVBufferRef *ref = hw;
+                               av_buffer_unref(&ref);
+                           }};
+    }
+    return g_pipelineCache;
+}
+
 SharedVulkanDeviceScope::SharedVulkanDeviceScope()
 {
     std::lock_guard<std::mutex> lk(g_mx);
@@ -270,6 +304,7 @@ SharedVulkanDeviceScope::~SharedVulkanDeviceScope()
     g_ended = true;
     if (!g_device)
         return;
+    g_pipelineCache.reset(); // holds a reference
     // Whoever still holds a reference keeps the device until they let go;
     // at this point that's a leak, left to the process's end.
     if (av_buffer_get_ref_count(g_device) > 1)

@@ -645,8 +645,9 @@ bool NativeStitchSource::adoptLensDecoder(std::unique_ptr<orbiscore::VulkanVideo
     const VkFormat lensFormat = vdec->frameFormat();
     auto ql = vdec->queueLock(qf, 0);
     if (!gpu->initAdopt(inst, phys, dev, qf, qflags,
-                        {std::move(ql.lock), std::move(ql.unlock), vdec->deviceKeepAlive()}, err,
-                        lensFormat, vdec->lens(0).ycbcr))
+                        {std::move(ql.lock), std::move(ql.unlock), vdec->deviceKeepAlive(),
+                         core::sharedPipelineCache(dev)},
+                        err, lensFormat, vdec->lens(0).ycbcr))
         return false;
     vdec_ = std::move(vdec);
     gpu_ = std::move(gpu);

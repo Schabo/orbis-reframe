@@ -84,6 +84,9 @@ struct AdoptedQueue {
     // last reference goes, which can be after the stitcher is gone): the
     // decoder's hw device reference.
     std::shared_ptr<void> keepAlive;
+    // The device's pipeline cache (core::sharedPipelineCache), or none: the
+    // next stitcher on the device then doesn't compile the shaders again.
+    std::shared_ptr<VkPipelineCache_T> pipelineCache;
 };
 
 class VulkanFisheyeStitcher {

@@ -24,6 +24,7 @@ public:
     struct Device {
         VkPhysicalDevice phys = VK_NULL_HANDLE;
         VkDevice device = VK_NULL_HANDLE;
+        VkPipelineCache pipelineCache = VK_NULL_HANDLE; // may be none
     };
     // sharpen.comp's `fmt`.
     enum class Format {

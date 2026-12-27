@@ -83,7 +83,7 @@ bool VulkanSharpen::init(const Device &dev, VkDescriptorSetLayout lutLayout,
     ci.stage.pName = "main";
     ci.layout = m_pipeLayout;
     const VkResult made =
-        vkCreateComputePipelines(dev.device, VK_NULL_HANDLE, 1, &ci, nullptr, &m_pipeline);
+        vkCreateComputePipelines(dev.device, dev.pipelineCache, 1, &ci, nullptr, &m_pipeline);
     vkDestroyShaderModule(dev.device, module, nullptr);
     if (made != VK_SUCCESS) {
         m_pipeline = VK_NULL_HANDLE;

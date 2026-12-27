@@ -172,7 +172,7 @@ bool VulkanFisheyeStitcher::Impl::buildSeamFlowPipeline(std::string &err)
     cpi.stage.pName = "main";
     cpi.layout = sf.layout;
     const VkResult r =
-        vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &cpi, nullptr, &sf.pipeline);
+        vkCreateComputePipelines(device, pipelineCache.get(), 1, &cpi, nullptr, &sf.pipeline);
     vkDestroyShaderModule(device, module, nullptr);
     if (r != VK_SUCCESS) {
         err = "vkCreateComputePipelines (seam flow) failed";

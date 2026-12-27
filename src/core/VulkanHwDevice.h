@@ -9,8 +9,12 @@
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
 
 struct AVBufferRef;
+// Vulkan's handles (vulkan.h), for callers that don't build with it.
+struct VkDevice_T;
+struct VkPipelineCache_T;
 
 namespace core {
 
@@ -50,6 +54,16 @@ VulkanDecodeOrder vulkanDecodeOrder(); // thread-safe
 // turn for it is `turn`: nullptr also when vulkanDecodeOrder() isn't (or no
 // longer) that. Thread-safe.
 AVBufferRef *vulkanDecodeDevice(VulkanDecodeOrder turn, uint64_t *generation = nullptr);
+
+// The shared device's pipeline cache if `device` is that device, made on
+// first use and kept as long as the device is the current one; nullptr for
+// another device or when it can't be made (pipelines are then made without).
+// Whoever makes pipelines on the device passes it, so that one made again --
+// a clip's stitcher is, at every open and clip change -- isn't compiled
+// again: without it the driver forgets a shader when the last pipeline of it
+// goes. The pointer is the handle and holds a reference to the device, so
+// let go of it before that. Thread-safe, making pipelines with it too.
+std::shared_ptr<VkPipelineCache_T> sharedPipelineCache(VkDevice_T *device);
 
 // The shared device's lifetime: declare one first thing in main() of every
 // program that may use the device (directly, or through a stitch source or

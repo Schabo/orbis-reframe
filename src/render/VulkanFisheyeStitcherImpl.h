@@ -220,6 +220,8 @@ struct VulkanFisheyeStitcher::Impl {
     uint32_t queueFamily = 0;
     VkQueue queue = VK_NULL_HANDLE;
     VkPhysicalDeviceMemoryProperties memProps{};
+    // The adopted device's (AdoptedQueue), for every pipeline made here.
+    std::shared_ptr<VkPipelineCache_T> pipelineCache;
 
     VkCommandPool cmdPool = VK_NULL_HANDLE;
     VkCommandBuffer cmd = VK_NULL_HANDLE;

@@ -36,6 +36,8 @@
 extern "C" {
 #include <libavutil/buffer.h>
 #include <libavutil/error.h>
+#include <libavutil/hwcontext.h>
+#include <libavutil/hwcontext_vulkan.h>
 }
 
 #include <vulkan/vulkan.h>
@@ -734,6 +736,21 @@ void testLostDevice(const Take &t)
         CHECK(same(s.ReadFrame(), n));
     CHECK(same(idle.ReadFrame(), 0));
     const uint64_t first = core::sharedVulkanGeneration();
+    // One pipeline cache per device, the stitchers' too: it's still there
+    // with none open, and goes with the device.
+    const auto handle = [] {
+        AVBufferRef *hw = core::sharedVulkanDevice();
+        const VkDevice dev = static_cast<const AVVulkanDeviceContext *>(
+                                 reinterpret_cast<const AVHWDeviceContext *>(hw->data)->hwctx)
+                                 ->act_dev;
+        av_buffer_unref(&hw);
+        return dev;
+    };
+    const VkDevice firstDevice = handle();
+    const std::shared_ptr<VkPipelineCache_T> pipelines = core::sharedPipelineCache(firstDevice);
+    CHECK(pipelines && pipelines == core::sharedPipelineCache(firstDevice));
+    CHECK(pipelines.use_count() >= 4); // here, the device's own, both sources' stitchers
+    CHECK(!core::sharedPipelineCache(VK_NULL_HANDLE));
     CHECK(core::vulkanDecodeOrder() == Order::First);
     CHECK(!core::sharedDeviceLost(first));
     lose();
@@ -744,6 +761,10 @@ void testLostDevice(const Take &t)
     CHECK(same(s.ReadFrame(), 3));
     CHECK(s.AllGpu());
     CHECK(same(idle.ReadFrame(), 1)); // no read of its own had to fail
+    CHECK(!core::sharedPipelineCache(firstDevice));
+    CHECK(pipelines.use_count() == 1); // nobody else is on the lost device
+    const auto next = core::sharedPipelineCache(handle());
+    CHECK(next && next != pipelines);
     CHECK(same(s.ReadFrame(), 4));
     // The clip's codec isn't one Vulkan video decodes: what counts is that
     // the device was asked for to decode on, where it can decode video.

@@ -991,6 +991,7 @@ bool VulkanFisheyeStitcher::initAdopt(VkInstance inst, VkPhysicalDevice phys, Vk
     d->lockQueue = std::move(queue.lock);
     d->unlockQueue = std::move(queue.unlock);
     d->keepAlive = std::move(queue.keepAlive);
+    d->pipelineCache = std::move(queue.pipelineCache);
     if (lensFormat != VK_FORMAT_G8_B8R8_2PLANE_420_UNORM &&
         lensFormat != VK_FORMAT_G10X6_B10X6R10X6_2PLANE_420_UNORM_3PACK16) {
         err = "unsupported lens picture format " + std::to_string(int(lensFormat));
@@ -1252,7 +1253,7 @@ bool VulkanFisheyeStitcher::bringUp(bool nv12Mode, std::string &err)
     cpi.stage.pName = "main";
     cpi.layout = d->pipeLayout;
     const VkResult pr =
-        vkCreateComputePipelines(d->device, VK_NULL_HANDLE, 1, &cpi, nullptr, &d->pipeline);
+        vkCreateComputePipelines(d->device, d->pipelineCache.get(), 1, &cpi, nullptr, &d->pipeline);
     vkDestroyShaderModule(d->device, module, nullptr);
     if (pr != VK_SUCCESS) {
         err = "vkCreateComputePipelines failed";
@@ -1283,7 +1284,8 @@ bool VulkanFisheyeStitcher::bringUp(bool nv12Mode, std::string &err)
                      "[VulkanFisheyeStitcher] %s; clips are exported without their "
                      "effects\n",
                      fxErr.c_str());
-    else if (!d->sharpen.init({d->phys, d->device}, d->luts.layout(), d->effects.layout(), fxErr))
+    else if (!d->sharpen.init({d->phys, d->device, d->pipelineCache.get()}, d->luts.layout(),
+                              d->effects.layout(), fxErr))
         std::fprintf(stderr,
                      "[VulkanFisheyeStitcher] %s; clips are exported without their "
                      "sharpen\n",
@@ -1369,8 +1371,8 @@ bool VulkanFisheyeStitcher::buildReframePipeline(std::string &err)
     cpi.stage.module = module;
     cpi.stage.pName = "main";
     cpi.layout = d->rfPipeLayout;
-    const VkResult pr =
-        vkCreateComputePipelines(d->device, VK_NULL_HANDLE, 1, &cpi, nullptr, &d->rfPipeline);
+    const VkResult pr = vkCreateComputePipelines(d->device, d->pipelineCache.get(), 1, &cpi,
+                                                 nullptr, &d->rfPipeline);
     vkDestroyShaderModule(d->device, module, nullptr);
     if (pr != VK_SUCCESS) {
         err = "vkCreateComputePipelines (reframe) failed";
@@ -1420,8 +1422,8 @@ bool VulkanFisheyeStitcher::buildViewPipeline(std::string &err)
     cpi.stage.module = module;
     cpi.stage.pName = "main";
     cpi.layout = d->vwPipeLayout;
-    const VkResult pr =
-        vkCreateComputePipelines(d->device, VK_NULL_HANDLE, 1, &cpi, nullptr, &d->vwPipeline);
+    const VkResult pr = vkCreateComputePipelines(d->device, d->pipelineCache.get(), 1, &cpi,
+                                                 nullptr, &d->vwPipeline);
     vkDestroyShaderModule(d->device, module, nullptr);
     if (pr != VK_SUCCESS) {
         err = "vkCreateComputePipelines (view) failed";
@@ -1460,7 +1462,7 @@ VkPipeline VulkanFisheyeStitcher::Impl::viewPassPipeline(bool reframe, bool shap
             cpi.stage.module = module;
             cpi.stage.pName = "main";
             cpi.layout = reframe ? rfPipeLayout : vwPipeLayout;
-            r = vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &cpi, nullptr, &p);
+            r = vkCreateComputePipelines(device, pipelineCache.get(), 1, &cpi, nullptr, &p);
             vkDestroyShaderModule(device, module, nullptr);
         }
         if (r != VK_SUCCESS) {

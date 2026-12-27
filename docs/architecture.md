@@ -98,7 +98,9 @@ app, a tool, a test that opens a stitch source or exports) declares a
 `core::SharedVulkanDeviceScope` first thing in `main()`, so the device is
 destroyed as `main` ends. Destroying it later, inside `exit()`, can hang or
 crash in NVIDIA's driver while it still compiles a shader in the background.
-A device made without the scope says so in the log.
+A device made without the scope says so in the log. Whoever makes pipelines
+on it passes `core::sharedPipelineCache`, so that a stitcher made again (every
+open and clip change) doesn't compile its shaders again.
 
 When the graphics card is reset (a GPU hang), that device is lost for good.
 Whoever has a call fail on it asks `core::sharedDeviceLost`, which lets go of
