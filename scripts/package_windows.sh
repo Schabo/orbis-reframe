@@ -40,6 +40,7 @@ DIST_DIR="$REPO_ROOT/dist/windows"
 TP="$REPO_ROOT/third_party"
 # shellcheck source=package_checks.sh
 . "$REPO_ROOT/scripts/package_checks.sh"
+lock_target windows
 
 project_version=$(sed -nE 's/^project\(orbis-reframe VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)
 version_header=$(mktemp)

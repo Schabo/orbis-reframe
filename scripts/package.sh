@@ -25,6 +25,8 @@
 # Windows zip (scripts/package_windows.sh, cross-compiled on this machine)
 # into dist/windows/.
 #
+# One run per target at a time; different targets can be built side by side.
+#
 # The .deb's Maintainer is CPACK_PACKAGE_CONTACT in cmake/Packaging.cmake;
 # ORBIS_MAINTAINER="Name <email>" overrides it for one run.
 set -euo pipefail
@@ -83,9 +85,12 @@ if [[ -n "$extra" ]]; then
     fi
     echo "Packaged too (--allow-dirty)" >&2
 fi
+lock_target "$TARGET"
 
 if [[ "$TARGET" == windows ]]; then
-    exec "$REPO_ROOT/scripts/package_windows.sh"
+    # Not handed the lock's descriptor: Wine's server outlives the script.
+    "$REPO_ROOT/scripts/package_windows.sh" 9>&-
+    exit
 fi
 
 if [[ "$TARGET" == appimage ]]; then
@@ -102,6 +107,7 @@ if [[ "$TARGET" == appimage ]]; then
     echo "== $TARGET: building in $(target_image "$TARGET")"
     podman run --rm -v "$REPO_ROOT:$REPO_ROOT" -v "$apt_cache:/var/cache/apt/archives" \
         -w "$REPO_ROOT" -e DEBIAN_FRONTEND=noninteractive -e HOME="$HOME" \
+        -e ORBIS_PACKAGE_LOCKED="$TARGET" \
         ${NCNN_ROOT:+-e NCNN_ROOT="$NCNN_ROOT"} \
         "$(target_image "$TARGET")" bash -c "
             set -e
@@ -131,6 +137,7 @@ if [[ "$TARGET" != "$HOST_TARGET" ]]; then
     echo "== $TARGET: building in $(target_image "$TARGET")"
     podman run --rm -v "$REPO_ROOT:$REPO_ROOT" -v "$apt_cache:/var/cache/apt/archives" \
         -w "$REPO_ROOT" -e DEBIAN_FRONTEND=noninteractive -e HOME="$HOME" \
+        -e ORBIS_PACKAGE_LOCKED="$TARGET" \
         ${ORBIS_MAINTAINER:+-e ORBIS_MAINTAINER="$ORBIS_MAINTAINER"} \
         "$(target_image "$TARGET")" bash -c "
             set -e

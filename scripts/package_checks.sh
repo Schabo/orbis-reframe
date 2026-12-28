@@ -2,7 +2,20 @@
 # scripts/package_appimage.sh and scripts/package_windows.sh: the checks on
 # an installed tree (the unpacked tarball, the unpacked AppImage's usr/; both
 # hold the install layout of docs/dev-environment.md under the folder given)
-# and the archive of the sources a release hosts.
+# and the archive of the sources a release hosts, and the lock on a target.
+
+# lock_target TARGET: one packaging run per target at a time: each starts by
+# deleting the target's build and dist/ folders. Exits when another run is at
+# it. The lock goes with the process that took it, however that ends. A script
+# this one starts, in a container too, is told by ORBIS_PACKAGE_LOCKED that
+# it's taken. Needs REPO_ROOT; uses file descriptor 9.
+lock_target() {
+    [[ "${ORBIS_PACKAGE_LOCKED:-}" != "$1" ]] || return 0
+    mkdir -p "$REPO_ROOT/build-package"
+    exec 9> "$REPO_ROOT/build-package/.$1.lock"
+    flock -n 9 || { echo "$1 is already being packaged in $REPO_ROOT (another run of package.sh)" >&2; exit 1; }
+    export ORBIS_PACKAGE_LOCKED=$1
+}
 
 # make_sources_tar NAME LIST FILE...: DIST_DIR/NAME.tar, one folder NAME/
 # holding the sources list LIST and the source archives FILE it names: one

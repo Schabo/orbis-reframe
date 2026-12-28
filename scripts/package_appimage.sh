@@ -77,6 +77,7 @@ esac
 # shellcheck source=/dev/null
 [[ "$(. /etc/os-release && echo "$ID-${VERSION_ID:-}")" == debian-13 ]] \
     || die "The AppImage is built on Debian 13 (scripts/package.sh --target appimage builds it in a container)"
+lock_target appimage
 # Reused when built (and its hash checked); otherwise this needs podman,
 # which package.sh's container doesn't have, so package.sh builds it first.
 "$REPO_ROOT/scripts/build_appimage_runtime.sh"

@@ -5,6 +5,7 @@
 #   - scripts/targets.sh, package.sh: which system is which target, and when
 #     a target is built in its container;
 #   - package.sh: files git doesn't have aren't packaged;
+#   - package.sh: one run per target at a time;
 #   - fetch_ncnn.sh: an unpacking cut short isn't taken for a finished one;
 #   - build_ffmpeg.sh: a build kept from another folder is used where it is;
 #   - fetch_release.sh: dist/ is replaced as a whole or not at all.
@@ -32,7 +33,8 @@ stand_in() {
 export SCRIPTS_TEST=$WORK PATH="$WORK/bin:$PATH"
 # Neither the user's git settings nor a hook's repository.
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE NCNN_ROOT
+# Nor the settings of a package.sh that runs this as part of ctest.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE NCNN_ROOT ORBIS_PACKAGE_LOCKED
 
 # --- targets and package.sh
 declare -A OS=(
@@ -61,6 +63,7 @@ for a in "$@"; do
     [[ $a != -DOUT=* ]] || { echo '#define ORBIS_VERSION_STRING "1.2.3"' > "${a#-DOUT=}"; exit 0; }
 done
 echo "native build: $*"
+for ((i = 0; i < 100; i++)); do [[ -e $SCRIPTS_TEST/hold ]] && sleep 0.1; done
 exit 9
 SH
 
@@ -107,6 +110,25 @@ done
 echo x > "$tree/notes.txt" # not in the packages
 package debian-testing
 check "an untracked file elsewhere is no matter" has "$WORK/out" "native build"
+
+# A second run while one is building. (package() writes $WORK/out.)
+touch "$WORK/hold"
+"$tree/scripts/package.sh" > "$WORK/first" 2>&1 &
+for ((i = 0; i < 100; i++)); do grep -q "native build" "$WORK/first" && break; sleep 0.1; done
+touch "$tree/dist/debian-testing/the first's"
+package debian-testing
+check "a second run for the target: refused" test $? -eq 1
+check "a second run for the target: says why" has "$WORK/out" "already being packaged"
+check "a second run for the target: the first's files stay" test -e "$tree/dist/debian-testing/the first's"
+package debian-testing --target debian-13
+check "another target beside it" has "$WORK/out" "container: run"
+check "the container's run knows the target is locked" has "$WORK/out" "ORBIS_PACKAGE_LOCKED=debian-13"
+rm "$WORK/hold"
+ORBIS_PACKAGE_LOCKED=debian-testing package debian-testing
+check "as package.sh in the container, under the first's lock" has "$WORK/out" "native build"
+wait
+package debian-testing
+check "after the first run has ended" has "$WORK/out" "native build"
 
 # --- fetch_ncnn.sh
 ncnn="$WORK/ncnn"

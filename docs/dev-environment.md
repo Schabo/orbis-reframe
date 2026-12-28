@@ -140,7 +140,8 @@ release test's GUI run (the dev test passes without them):
 
 - first the tree: no uncommitted changes, and nothing in `resources/` or
   `docs/manual/` that git doesn't have, ignored files included -- the install
-  takes those folders whole (`--allow-dirty` packages both);
+  takes those folders whole (`--allow-dirty` packages both). A second run for
+  the same target while one is going stops; other targets can run beside it;
 - a clean Release build in `build-package/<target>/` with every feature
   (`-DORBIS_REQUIRE_ALL_FEATURES=ON` fails the configure if a dependency is
   missing -- run `scripts/fetch_ncnn.sh` first: the packages carry that
@@ -178,7 +179,7 @@ image is `tests/release/Containerfile`; it runs the smoke test below on the
 installed package.
 
 `tests/release/scripts_test.sh` (ctest's `release_scripts_test`) tests what
-these scripts decide -- the target, what isn't packaged, a download or an
+these scripts decide -- the target, what isn't packaged, one run at a time, a download or an
 unpacking cut short, a moved FFmpeg build -- on scratch copies, with stand-ins for the tools that
 build and download.
 
