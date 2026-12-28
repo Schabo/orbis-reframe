@@ -236,6 +236,15 @@ the **Media** tab) and pick them. orbis-reframe says how many files there are
 and how large they are together; **Copy** copies them into the `media` folder
 in the project's folder and adds the copies to the project.
 
+To move or archive a project as one folder, choose **Copy all media into
+project…** in the same menus: every file in the **Media** tab that is
+outside the project's folder is copied into `media`, wherever it is now,
+and the project uses the copies from then on. Clips, trims, keyframes and
+privacy-blur scans stay as they are. A clip with a missing file isn't
+copied; it's named at the end, so you can put the file back or use
+**Locate file…**, and choose the command again -- what's in the folder
+already isn't copied twice.
+
 - **The originals are only read.** Nothing on the card is moved, changed or
   deleted. When you delete them yourself, the project's copy is the only one
   left -- make a backup first.
@@ -252,15 +261,19 @@ in the project's folder and adds the copies to the project.
 - **A copy takes time**, and the window waits for it behind a progress bar.
   **Cancel** keeps the clips that were copied whole and removes the one it
   was at. It doesn't start when the disk hasn't enough room.
-- **Edit ▸ Undo** takes the clips out of the project again. The copies stay
-  in `media`; delete them in the file manager, or with **Move to trash** in
-  the Media tab before you undo.
+- **Edit ▸ Undo** takes the clips out of the project again; after **Copy all
+  media into project…** it goes back to the original files, all in one
+  step. The copies stay in `media`: delete them in the file manager if you
+  don't want them.
+- Picking a file that the project already uses from another place copies it
+  too, and the project uses the copy from then on.
 - A project that isn't saved yet, or whose `.orp` file isn't in a project
   folder of its own, has nowhere to copy to: orbis-reframe offers to save it
   as one first.
 - A project made with **Duplicate…** or **Save project as…** doesn't get
   copies of its own: it uses the files in the first project's `media`
-  folder. Keep that project as long as you need the second.
+  folder. Keep that project as long as you need the second, or choose
+  **Copy all media into project…** in the second.
 
 Measurements orbis-reframe makes for each clip (gyro sync and seam
 alignment) are saved in the project file, and privacy-blur scans in the

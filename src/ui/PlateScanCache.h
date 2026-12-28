@@ -35,10 +35,11 @@ public:
     bool store(const QString &source, const QString &key, const privacy::PlateScan &scan,
                QString *error = nullptr);
 
-    // `from` was moved or renamed to `to`: give `to` scan `key` `from` had,
-    // if there is one on disk and `to` has none. Found by `from`'s path with
-    // `to`'s size and modification time, which a move keeps (a copy may
-    // not: then the clip is scanned again). True if one was carried over.
+    // `from` was moved, renamed or copied to `to`: give `to` scan `key`
+    // `from` had, if there is one on disk and `to` has none. Found by
+    // `from`'s path, size and modification time -- once it's gone, by `to`'s,
+    // which a move keeps (a copy may not: then the clip is scanned again).
+    // True if one was carried over.
     bool carryOver(const QString &from, const QString &to, const QString &key);
 
     // Give folder `dir` (as setDirectory's) scan `key` of `source`, also one

@@ -5767,6 +5767,10 @@ void testCopyIntoProject(const Ctx &c)
             const QString file = projectfolder::create(root.path(), QStringLiteral("Trip"));
             return p.save(file);
         },
+        [&](const MediaCopier::Relinks &relinks) {
+            for (const auto &[from, to] : relinks)
+                p.relinkMedia(from, to);
+        },
         &window);
     const auto done = [&] { return waitFor([&] { return !copier.busy(); }); };
     const QString media = at("Trip/media");
@@ -5834,6 +5838,21 @@ void testCopyIntoProject(const Ctx &c)
     CHECK(p.mediaPool()->contains(
         media + QStringLiteral("/VID_20260101_160000_00_001 2/VID_20260101_160000_00_001.insv")));
 
+    // One the project uses from where it is: the copy takes its place.
+    const QString used = at("cardA/used.insv");
+    writeFile(used);
+    MediaItem m;
+    m.path = used;
+    m.durationMs = kClipMs;
+    m.marks = {500};
+    CHECK(p.mediaPool()->add(m));
+    answerBoxes({QStringLiteral("Copy")});
+    copier.copyIn({used});
+    CHECK(done());
+    CHECK(p.mediaPool()->count() == 4 && !p.mediaPool()->contains(used));
+    const MediaItem *copied = p.mediaPool()->item(media + QStringLiteral("/used.insv"));
+    CHECK(copied && copied->marks == QList<qint64>{500});
+
     // The project folder moved: its media with it.
     QString error;
     CHECK(p.save(p.filePath(), &error));
@@ -5841,9 +5860,113 @@ void testCopyIntoProject(const Ctx &c)
           QFile::rename(at("Moved/Trip.orp"), at("Moved/Moved.orp")));
     Project moved;
     CHECK(moved.load(at("Moved/Moved.orp"), &error));
-    CHECK(moved.mediaPool()->count() == 3);
+    CHECK(moved.mediaPool()->count() == 4);
     for (const MediaItem &m : moved.mediaPool()->items())
         CHECK(!m.missing && m.path.startsWith(at("Moved/media/")));
+}
+
+// Copy all media into project…, in the window: the clips on the timeline and
+// their plate scans go over to the copies, playback opens them, one undo goes
+// back to the originals; a missing file's clip is left, and named.
+void testCopyAllIntoProject(const Ctx &c)
+{
+    std::printf("  copy all media into project\n");
+    const QDir root(QDir(c.dir).filePath(QStringLiteral("copyAll")));
+    const auto at = [&](const char *path) { return root.filePath(QLatin1String(path)); };
+    QDir().mkpath(at("card"));
+    const QString lens0 = at("card/VID_20260101_170000_00_001.insv");
+    const QString lens1 = at("card/VID_20260101_170000_10_001.insv");
+    const QString second = at("card/second.insv"), away = at("card/away.insv");
+    const QString unused = at("card/unused.insv");
+    for (const QString &f : {lens0, lens1, second, away, unused})
+        writeFile(f);
+
+    const QString orp = projectfolder::create(root.path(), QStringLiteral("All"));
+    const QString media = projectfolder::mediaDir(orp);
+    const QString own = media + QStringLiteral("/own.insv");
+    QDir().mkpath(media);
+    writeFile(own);
+    const QString cache = projectfolder::cacheDir(orp);
+    const QString key = PlateScanCache::newKey();
+    {
+        Project p;
+        for (const QString &path : {lens0, second, lens0, away, own})
+            p.timeline()->appendClip(path, kClipMs, kFps);
+        p.timeline()->setClipPlateScan(p.timeline()->clipAt(0).id, key);
+        MediaItem m;
+        m.path = unused;
+        m.durationMs = kClipMs;
+        p.mediaPool()->add(m);
+        CHECK(p.save(orp));
+    }
+    const QString scan = PlateScanCache::diskPathIn(cache, lens0, key);
+    QDir().mkpath(QFileInfo(scan).absolutePath());
+    writeFile(scan);
+    QFile::rename(away, away + QStringLiteral(".off"));
+
+    MainWindow w(nullptr, standIns());
+    answerMessageBox(QStringLiteral("OK")); // the missing-media warning
+    w.openProject(orp);
+    auto *project = w.findChild<Project *>();
+    QAction *copyAll = find<QAction>(&w, "copyAllAction");
+    CHECK(project && copyAll);
+    if (!project || !copyAll)
+        return;
+    const Timeline *timeline = project->timeline();
+    const auto sources = [&] {
+        QStringList out;
+        for (int i = 0; i < timeline->count(); ++i)
+            out << timeline->clipAt(i).sourcePath;
+        return out;
+    };
+    const QStringList before = sources();
+    CHECK((before == QStringList{lens0, second, lens0, away, own}));
+    QStringList said;
+    answerBoxes({QStringLiteral("Copy"), QStringLiteral("OK")}, &said);
+    copyAll->trigger();
+    CHECK(waitFor([&] { return said.size() == 2 && !QApplication::activeModalWidget(); }));
+    CHECK(said.size() == 2 && said[0].contains(QLatin1String("Copy 4 files")));
+    CHECK(said.size() == 2 && said[1].contains(QLatin1String("away.insv")));
+
+    const QString copy0 = media + QStringLiteral("/VID_20260101_170000_00_001.insv");
+    const QString copy2 = media + QStringLiteral("/second.insv");
+    const QStringList after{copy0, copy2, copy0, away, own};
+    CHECK(sources() == after);
+    CHECK(QFileInfo::exists(media + QStringLiteral("/VID_20260101_170000_10_001.insv")));
+    CHECK(project->mediaPool()->contains(media + QStringLiteral("/unused.insv")));
+    CHECK(project->mediaPool()->count() == 5 && !project->mediaPool()->contains(lens0));
+    CHECK(timeline->clipAt(0).plateScan == key);
+    CHECK(QFileInfo::exists(PlateScanCache::diskPathIn(cache, copy0, key)));
+    CHECK(QFileInfo::exists(scan)); // for an undo
+    CHECK(waitFor([&] { return wasOpened(copy0); }));
+    CHECK(!timeline->clipAt(0).mediaMissing && timeline->clipAt(3).mediaMissing);
+
+    // One step, both ways.
+    CHECK(project->canUndo());
+    project->undo();
+    CHECK(sources() == before && !project->canUndo());
+    CHECK(project->mediaPool()->contains(lens0) && project->mediaPool()->contains(unused));
+    project->redo();
+    CHECK(sources() == after);
+
+    // Again, with the missing one back: it alone, into media/ too. Then all
+    // is there.
+    QFile::rename(away + QStringLiteral(".off"), away);
+    answerBoxes({QStringLiteral("Copy")}, &said);
+    copyAll->trigger();
+    CHECK(waitFor([&] { return sources().at(3) != away; }));
+    CHECK(said.size() == 1 && said[0].contains(QLatin1String("Copy 1 file ")));
+    CHECK(sources().at(3) == media + QStringLiteral("/away.insv"));
+    answerBoxes({QStringLiteral("OK")}, &said);
+    copyAll->trigger();
+    CHECK(waitFor([&] { return said.size() == 1; }));
+    CHECK(said.size() == 1 && said[0].contains(QLatin1String("in its folder already")));
+
+    // Without the originals, from another place: all there.
+    QString error;
+    CHECK(project->save(project->filePath(), &error));
+    CHECK(QDir(at("card")).removeRecursively());
+    CHECK(project->recheckMissingMedia().gone.isEmpty());
 }
 
 // Saved in place, then reopened in a second window.
@@ -6479,6 +6602,7 @@ int main(int argc, char **argv)
             testLocateMovedFile(c);
             testLocateOtherFiles(c);
             testCopyIntoProject(c);
+            testCopyAllIntoProject(c);
             testSaveAndReopen(c);
             testCloseWithChanges(c);
             testNewProject(c);

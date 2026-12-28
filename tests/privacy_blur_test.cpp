@@ -378,6 +378,33 @@ void testScansFollowSaveAs(const QString &dir)
     CHECK(!copied.get(source, "k2"));
 }
 
+// A scan goes along to a file moved, and to a copy whose time isn't the
+// original's (a disk that keeps it to the two seconds).
+void testScanCarriedOver(const QString &dir)
+{
+    const auto at = [&](const char *name) { return dir + "/carry/" + name; };
+    QDir().mkpath(dir + "/carry");
+    {
+        QFile f(at("a.insv"));
+        CHECK(f.open(QIODevice::WriteOnly) && f.write("a clip") > 0);
+    }
+    PlateScanCache scans;
+    scans.setDirectory(dir + "/carry/cache");
+    CHECK(scans.store(at("a.insv"), "k", makeScan(0, 1000)));
+    CHECK(QFile::copy(at("a.insv"), at("copy.insv")));
+    {
+        QFile f(at("copy.insv"));
+        CHECK(f.open(QIODevice::ReadWrite) &&
+              f.setFileTime(QFileInfo(at("a.insv")).lastModified().addSecs(-1),
+                            QFileDevice::FileModificationTime));
+    }
+    CHECK(scans.carryOver(at("a.insv"), at("copy.insv"), "k"));
+    CHECK(scans.get(at("copy.insv"), "k") && scans.get(at("a.insv"), "k"));
+    CHECK(QFile::rename(at("a.insv"), at("moved.insv")));
+    CHECK(scans.carryOver(at("a.insv"), at("moved.insv"), "k"));
+    CHECK(scans.get(at("moved.insv"), "k"));
+}
+
 // Saved as another project, or duplicated, while the media is away (a drive
 // not plugged in): the scans go along and are found once it's back, without
 // opening the project again -- also of media inside the first project's own
@@ -555,6 +582,7 @@ int main(int argc, char **argv)
     testHandBlurs(tmp.path());
     testScansFollowSaveAs(tmp.path());
     testScansOfMediaAway(tmp.path());
+    testScanCarriedOver(tmp.path());
     testScansFollowRename(tmp.path());
     testPerClip(tmp.path());
     testPrune(tmp.path());

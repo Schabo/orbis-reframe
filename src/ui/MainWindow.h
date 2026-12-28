@@ -61,6 +61,7 @@ class ProxyOfferBar;
 class PlateJobController;
 class ClipMeasurements;
 class ExportRunner;
+struct MediaItem;
 class MediaImporter;
 class MediaCopier;
 class SubjectTrackController;
@@ -677,6 +678,10 @@ private:
     // (and others found with it) replaces the old path in the pool and on
     // the timeline.
     void locateMedia(const QString &path);
+    // Each of these files is where its item says now -- moved, or copied
+    // into the project: the pool, the timeline, the plate scans and what
+    // else goes by the path follow.
+    void relinkMedia(const QList<std::pair<QString, MediaItem>> &relinks);
     // A clip report on `paths` (ClipReportDialog); File > Clip report… asks
     // for the files first.
     void showClipReport(const QStringList &paths);
@@ -751,7 +756,7 @@ private:
     TransitionsPanel *m_transitionsPanel = nullptr;
     EffectsPanel *m_effectsPanel = nullptr;
     MediaImporter *m_mediaImport = nullptr; // Import files… / folder…, drops, Locate file…
-    MediaCopier *m_mediaCopy = nullptr;     // Copy files / folder into project…
+    MediaCopier *m_mediaCopy = nullptr;     // Copy files / folder / all media into project…
     QList<QShortcut *> m_editorShortcuts;
     QActionGroup *m_previewSize = nullptr;
     bool m_playFromProxies = false; // View ▸ Play from preview files (QSettings player/proxies)

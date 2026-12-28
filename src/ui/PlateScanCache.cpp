@@ -91,10 +91,10 @@ QString PlateScanCache::findIn(const QString &dir, const QString &absPath, qint6
 
 bool PlateScanCache::carryOver(const QString &from, const QString &to, const QString &key)
 {
-    const QFileInfo fi(to);
     const QString target = diskPath(to, key);
-    if (!fi.exists() || QFileInfo::exists(target))
+    if (!QFileInfo::exists(to) || QFileInfo::exists(target))
         return false;
+    const QFileInfo fi(QFileInfo::exists(from) ? from : to);
     const QString old = findIn(m_dir, QFileInfo(from).absoluteFilePath(), fi.size(),
                                fi.lastModified().toMSecsSinceEpoch(), key);
     if (!QFileInfo::exists(old))

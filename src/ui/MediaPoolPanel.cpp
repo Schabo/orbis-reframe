@@ -772,6 +772,9 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent)
     copyMenu->addAction(tr("Copy &files into project…"), this, &MediaPoolPanel::copyFilesRequested);
     copyMenu->addAction(tr("Copy f&older into project…"), this,
                         &MediaPoolPanel::copyFolderRequested);
+    copyMenu->addSeparator();
+    copyMenu->addAction(tr("Copy &all media into project…"), this,
+                        &MediaPoolPanel::copyAllRequested);
     copyIn->setMenu(copyMenu);
     // The two views; the checked one is the shown one.
     m_viewList = new QToolButton(this);

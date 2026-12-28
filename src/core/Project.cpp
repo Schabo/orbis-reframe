@@ -1307,11 +1307,13 @@ int Project::relinkMedia(const QString &from, const MediaItem &to)
     // it, and `to` is there by then.
     m_mediaPool->relink(from, to);
     const int changed = m_timeline->relinkSource(from, to.path);
-    // What was measured from it is the file's, wherever it is now.
+    // What was measured from it is the file's, wherever it is now -- and
+    // where it was too while it's still there: an undo goes back to it.
     if (const auto it = m_measured.find(from); it != m_measured.end() && to.path != from) {
         if (!m_measured.contains(to.path))
-            m_measured.insert(to.path, *it);
-        m_measured.erase(it);
+            m_measured.insert(to.path, Measured(*it));
+        if (!QFileInfo::exists(from))
+            m_measured.remove(from);
     }
     // Clips of the two files, now one, stitch alike: the file's.
     if (const MediaItem *m = m_mediaPool->item(to.path); m && m->stitch)

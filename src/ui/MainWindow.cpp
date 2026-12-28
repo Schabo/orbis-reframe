@@ -376,11 +376,13 @@ void MainWindow::setupSourcesSidebar()
     connect(m_mediaPanel, &MediaPoolPanel::filesDropped, m_mediaImport, &MediaImporter::import);
     m_mediaCopy = new MediaCopier(
         m_project, m_mediaPanel, m_sourcesSidebar, m_clipBackend.probe,
-        [this] { return m_files->saveAs(m_clipPath); }, this);
+        [this] { return m_files->saveAs(m_clipPath); },
+        [this](const MediaCopier::Relinks &relinks) { relinkMedia(relinks); }, this);
     connect(m_mediaPanel, &MediaPoolPanel::copyFilesRequested, m_mediaCopy,
             &MediaCopier::copyFiles);
     connect(m_mediaPanel, &MediaPoolPanel::copyFolderRequested, m_mediaCopy,
             &MediaCopier::copyFolder);
+    connect(m_mediaPanel, &MediaPoolPanel::copyAllRequested, m_mediaCopy, &MediaCopier::copyAll);
     connect(m_mediaPanel, &MediaPoolPanel::addToTimelineRequested, this,
             &MainWindow::addMediaToTimeline);
     connect(m_mediaPanel, &MediaPoolPanel::previewRequested, this, &MainWindow::previewMedia);
@@ -1404,6 +1406,9 @@ void MainWindow::setupMenus()
     QAction *copyFolderAction = mediaMenu->addAction(tr("Copy fol&der into project…"), m_mediaCopy,
                                                      &MediaCopier::copyFolder);
     copyFolderAction->setObjectName(QStringLiteral("copyFolderAction"));
+    QAction *copyAllAction = mediaMenu->addAction(tr("Copy all &media into project…"), m_mediaCopy,
+                                                  &MediaCopier::copyAll);
+    copyAllAction->setObjectName(QStringLiteral("copyAllAction"));
     mediaMenu->addSeparator();
     QAction *addClipAction =
         mediaMenu->addAction(tr("&Add clip to timeline…"), this, [this] { addClipToTimeline(); });
@@ -1427,9 +1432,9 @@ void MainWindow::setupMenus()
     QAction *addOverlayTrackAction = mediaMenu->addAction(
         tr("Add &overlay track"), this, [this] { m_timeline->addTrack(Track::Kind::Video); });
     addOverlayTrackAction->setObjectName(QStringLiteral("addOverlayTrackAction"));
-    m_editorActions += {importFilesAction, importFolderAction,  copyFilesAction,
-                        copyFolderAction,  addClipAction,       addAudioAction,
-                        addVideoAction,    addAudioTrackAction, addOverlayTrackAction};
+    m_editorActions += {importFilesAction,   importFolderAction,   copyFilesAction, copyAllAction,
+                        copyFolderAction,    addClipAction,        addAudioAction,  addVideoAction,
+                        addAudioTrackAction, addOverlayTrackAction};
     // About the camera, not a project: there in the project library too.
     mediaMenu->addSeparator();
     QAction *calibrateAction = mediaMenu->addAction(tr("&Calibrate camera lenses…"), this,
@@ -4156,6 +4161,12 @@ void MainWindow::locateMedia(const QString &path)
     const MediaImporter::Relinks relinks = m_mediaImport->locate(path);
     if (relinks.isEmpty())
         return;
+    relinkMedia(relinks);
+    m_mediaImport->showRelinked(relinks);
+}
+
+void MainWindow::relinkMedia(const QList<std::pair<QString, MediaItem>> &relinks)
+{
     for (const auto &[from, to] : relinks) {
         QSet<QString> keys;
         for (int i = 0; i < m_timeline->count(); ++i)
@@ -4166,10 +4177,11 @@ void MainWindow::locateMedia(const QString &path)
         m_project->relinkMedia(from, to);
         if (m_clipPath == from)
             m_clipPath = to.path;
+        if (m_plateJobSource == from) // a scan going on is the file's, there too
+            m_plateJobSource = to.path;
     }
     refreshClipPanels();
     m_measurements->schedule(); // sync / seam for a clip that had no file until now
-    m_mediaImport->showRelinked(relinks);
 }
 
 namespace {

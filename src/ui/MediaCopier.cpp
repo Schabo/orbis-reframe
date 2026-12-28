@@ -3,6 +3,7 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QHash>
 #include <QLocale>
 #include <QMessageBox>
 #include <QProgressDialog>
@@ -25,13 +26,17 @@
 struct MediaCopier::Job {
     QString projectFile;
     QStringList sources; // what to read
+    bool all = false;    // copyAll(): the pool's files
+    QStringList missing; // of those, the ones that aren't there
 
+    // The sources each clip was read from, by its item's path.
+    QHash<QString, QStringList> readFrom;
     QList<mediacopy::Take> takes;
     QList<MediaItem> inPlace; // inside the project folder: not copied
     mediacopy::Plan plan;
-    QList<MediaItem> copied; // the copies, as read
-    QStringList failures;    // "name: why"
-    int notTried = 0;        // clips left when writing failed
+    Relinks copied;       // (the original's path, the copy as read)
+    QStringList failures; // "name: why"
+    int notTried = 0;     // clips left when writing failed
     QList<untestedcamera::Untested> untested;
 };
 
@@ -68,13 +73,15 @@ bool readsAs(const MediaItem &copy, const mediacopy::TakePlan &take)
 } // namespace
 
 MediaCopier::MediaCopier(Project *project, MediaPoolPanel *panel, TabSidebar *sidebar,
-                         ClipProbeFn probe, std::function<bool()> saveAs, QWidget *window)
+                         ClipProbeFn probe, std::function<bool()> saveAs,
+                         std::function<void(const Relinks &)> relink, QWidget *window)
     : QObject(window)
     , m_project(project)
     , m_panel(panel)
     , m_sidebar(sidebar)
     , m_probe(std::move(probe))
     , m_saveAs(std::move(saveAs))
+    , m_relink(std::move(relink))
     , m_window(window)
 {
 }
@@ -151,7 +158,9 @@ void MediaCopier::copyIn(const QStringList &paths)
             emptyFolders << QDir::toNativeSeparators(fi.absoluteFilePath());
         for (const QString &f : found) {
             const QString abs = QFileInfo(f).absoluteFilePath();
-            QStringList &list = m_project->mediaPool()->contains(abs) ? present : job->sources;
+            const bool own = projectfolder::contains(job->projectFile, abs) &&
+                             m_project->mediaPool()->contains(abs);
+            QStringList &list = own ? present : job->sources;
             if (!list.contains(abs))
                 list << abs;
         }
@@ -162,6 +171,36 @@ void MediaCopier::copyIn(const QStringList &paths)
             tr("No video or audio files in:\n%1").arg(emptyFolders.join(QLatin1Char('\n'))));
     if (job->sources.isEmpty()) {
         m_panel->selectPaths(present);
+        return;
+    }
+    m_busy = true;
+    read(job);
+}
+
+void MediaCopier::copyAll()
+{
+    if (m_busy || !haveFolder())
+        return;
+    auto job = std::make_shared<Job>();
+    job->projectFile = m_project->filePath();
+    job->all = true;
+    m_stop = false;
+    for (const MediaItem &item : m_project->mediaPool()->items()) {
+        if (projectfolder::contains(job->projectFile, item.path))
+            continue;
+        // A clip with a file gone isn't copied in part: the copy would take
+        // the place of the clip that is whole again once the file is back.
+        QString gone = media::firstMissingFile(item);
+        for (const QString &part : item.partFiles())
+            if (gone.isEmpty() && !QFileInfo::exists(part))
+                gone = part;
+        if (gone.isEmpty())
+            job->sources << item.path;
+        else
+            job->missing << QDir::toNativeSeparators(gone);
+    }
+    if (job->sources.isEmpty()) {
+        finish(job);
         return;
     }
     m_busy = true;
@@ -249,6 +288,7 @@ void MediaCopier::read(const std::shared_ptr<Job> &job)
                     job->failures << QFileInfo(file).fileName() + QStringLiteral(": ") + error;
                     continue;
                 }
+                job->readFrom[item->path] << file;
                 if (seen.contains(item->path))
                     continue;
                 seen.insert(item->path);
@@ -310,8 +350,11 @@ void MediaCopier::confirm(const std::shared_ptr<Job> &job)
                   .arg(job->plan.files)
                   .arg(sizeText(job->plan.bytes)),
         QMessageBox::Cancel, m_window);
-    box.setInformativeText(tr("They go into %1. The originals stay where they are.")
-                               .arg(QDir::toNativeSeparators(dir)));
+    box.setInformativeText(
+        (job->all ? tr("They go into %1, and the project uses the copies from then on. The "
+                       "originals stay where they are.")
+                  : tr("They go into %1. The originals stay where they are."))
+            .arg(QDir::toNativeSeparators(dir)));
     QStringList lines;
     for (const mediacopy::TakePlan &take : std::as_const(job->plan.takes))
         for (const mediacopy::File &f : take.files)
@@ -361,7 +404,7 @@ void MediaCopier::copy(const std::shared_ptr<Job> &job)
                 if (result == mediacopy::Result::Done) {
                     const std::optional<MediaItem> copy = probeMedia(take.clip, &error, m_probe);
                     if (copy && readsAs(*copy, take)) {
-                        job->copied << *copy;
+                        job->copied.append({take.item.path, *copy});
                         continue;
                     }
                     mediacopy::removeCopies(take);
@@ -386,10 +429,27 @@ void MediaCopier::finish(const std::shared_ptr<Job> &job)
     // One step to undo, apart from what was edited right before.
     m_project->commitPendingUndoPoint();
     QStringList shown;
-    for (const MediaItem &item : job->inPlace + job->copied) {
+    for (const MediaItem &item : std::as_const(job->inPlace)) {
         m_project->mediaPool()->add(item);
         shown << item.path;
     }
+    Relinks relinks;
+    for (const auto &[original, copy] : std::as_const(job->copied)) {
+        QStringList from = job->readFrom.value(original);
+        if (!from.contains(original))
+            from << original;
+        bool used = false;
+        for (const QString &path : std::as_const(from))
+            if (m_project->mediaPool()->contains(path)) {
+                relinks.append({path, copy});
+                used = true;
+            }
+        if (!used)
+            m_project->mediaPool()->add(copy);
+        shown << copy.path;
+    }
+    if (!relinks.isEmpty())
+        m_relink(relinks);
     m_project->commitPendingUndoPoint();
     if (!shown.isEmpty()) {
         m_sidebar->setOpen(true);
@@ -404,6 +464,16 @@ void MediaCopier::finish(const std::shared_ptr<Job> &job)
                                         : tr("%1 more clips weren't tried.").arg(job->notTried));
         QMessageBox::warning(m_window, tr("Copy into project"), text);
     }
-    if (!shown.isEmpty())
+    if (!job->missing.isEmpty())
+        QMessageBox::warning(
+            m_window, tr("Copy into project"),
+            tr("These files aren't on the disk, so their clips weren't copied:\n%1\n\nPut them "
+               "back, or find them with Locate file… in the Media tab, and copy again.")
+                .arg(job->missing.join(QLatin1Char('\n'))));
+    else if (job->all && shown.isEmpty() && job->failures.isEmpty() && !m_stop)
+        QMessageBox::information(m_window, tr("Copy into project"),
+                                 tr("All of the project's media is in its folder already."));
+    // (Told when they were added, for those the project had.)
+    if (!shown.isEmpty() && !job->all)
         untestedcamera::tell(m_window, job->untested);
 }
