@@ -33,13 +33,13 @@ void MainWindow::connectPrivacy()
     // re-sends playback's blur regions and re-stitches the paused frame.
     connect(m_privacyPanel, &PrivacyPanel::blurToggled, this, [this](bool on) {
         if (const int id = editClipId())
-            m_timeline->setClipBlurPlates(id, on);
+            editTimeline()->setClipBlurPlates(id, on);
     });
     connect(m_privacyPanel, &PrivacyPanel::scanRequested, this, &MainWindow::startPlateScan);
     connect(m_privacyPanel, &PrivacyPanel::plateButtonClicked, this, &MainWindow::togglePlateBlur);
     connect(m_privacyPanel, &PrivacyPanel::restoreRemovedRequested, this, [this] {
         if (const int id = editClipId())
-            m_timeline->setClipBlurRemovals(id, {});
+            editTimeline()->setClipBlurRemovals(id, {});
     });
     connect(m_viewport, &EquirectViewportWindow::pictureContextMenu, this,
             &MainWindow::showPictureMenu);
@@ -106,18 +106,19 @@ void MainWindow::pushBlur() { m_privacy.pushTo(*m_controller, *m_timeline, m_sho
 void MainWindow::showPictureMenu(const QPoint &globalPos, const std::array<float, 3> &dir)
 {
     // The clip on screen and the frame shown (paused: the playhead's).
-    const ClipItem *c = m_timeline->clipById(m_clipId);
+    const ClipItem *c = playheadClip();
     if (!c)
         return;
-    const qint64 t = m_lastPositionMs;
+    const qint64 t = playheadSourceMs();
     const int clipId = c->id;
     const PrivacyBlur::Hit hit = m_privacy.hitAt(*c, t, dir.data(), m_showPlateRegions);
     if (hit.added >= 0) {
         QMenu menu;
         auto edit = [this, clipId, ai = hit.added](qint64 fromMs) {
-            const ClipItem *c = m_timeline->clipById(clipId);
+            const ClipItem *c = editTimeline()->clipById(clipId);
             if (c && ai < int(c->blurAdditions.size()))
-                m_timeline->setClipBlurAdditions(clipId, PrivacyBlur::cutAddition(*c, ai, fromMs));
+                editTimeline()->setClipBlurAdditions(clipId,
+                                                     PrivacyBlur::cutAddition(*c, ai, fromMs));
         };
         menu.addAction(tr("Remove this blur"), this, [edit] { edit(INT64_MIN); })
             ->setToolTip(tr("A plate blurred by hand: drop it in every frame."));
@@ -131,17 +132,17 @@ void MainWindow::showPictureMenu(const QPoint &globalPos, const std::array<float
     QMenu menu;
     if (hit.removed) {
         menu.addAction(tr("Restore this blur"), this, [this, clipId, track, t] {
-            const ClipItem *c = m_timeline->clipById(clipId);
+            const ClipItem *c = editTimeline()->clipById(clipId);
             if (const auto keep = c ? m_privacy.withRestored(*c, track, t) : std::nullopt)
-                m_timeline->setClipBlurRemovals(clipId, *keep);
+                editTimeline()->setClipBlurRemovals(clipId, *keep);
         });
     } else {
         auto remove = [this, clipId, track](qint64 fromMs) {
-            const ClipItem *c = m_timeline->clipById(clipId);
+            const ClipItem *c = editTimeline()->clipById(clipId);
             const auto all = c ? m_privacy.withRemoved(*c, track, fromMs) : std::nullopt;
             if (!all)
                 return;
-            m_timeline->setClipBlurRemovals(clipId, *all);
+            editTimeline()->setClipBlurRemovals(clipId, *all);
             m_editToolbar->showNotice(tr("Blur removed. Right-click it with Show regions on to "
                                          "restore it, or undo."));
         };
@@ -154,7 +155,7 @@ void MainWindow::showPictureMenu(const QPoint &globalPos, const std::array<float
 
 void MainWindow::syncPrivacyPanel()
 {
-    const ClipItem *c = m_timeline->clipById(editClipId());
+    const ClipItem *c = editClip();
     m_privacyPanel->setNotApplicable(
         c && c->flat ? tr("The number-plate blur works on 360° clips only for now.") : QString());
     if (!c || c->flat) {
@@ -169,7 +170,7 @@ void MainWindow::syncPrivacyPanel()
 #endif
     // What shows of it: the trim, and past it where a transition plays on.
     qint64 from = c->trimInMs, to = c->trimOutMs;
-    m_timeline->shownSourceRange(c->id, from, to);
+    editTimeline()->shownSourceRange(c->id, from, to);
     QString status = m_privacy.status(*c, from, to);
     if (!cantScan.isEmpty())
         status += QLatin1Char(' ') + cantScan;
@@ -185,7 +186,7 @@ platescan::Request MainWindow::plateRequestFor(const ClipItem &c)
     platescan::Request req;
     req.clipPath = c.sourcePath.toStdString();
     qint64 from = c.trimInMs, to = c.trimOutMs;
-    m_timeline->shownSourceRange(c.id, from, to); // with a transition's footage past the trims
+    editTimeline()->shownSourceRange(c.id, from, to); // with a transition's footage past the trims
     req.fromMs = PrivacyBlur::lookFromMs(c, from);
     req.toMs = to;
     req.fps = c.fps;
@@ -207,7 +208,7 @@ void MainWindow::setPlateSelecting(bool on)
 #ifdef ORBIS_REFRAME_HAVE_PLATE_SCAN
     if (on)
         leaveSource(); // the box goes on the timeline's picture
-    const ClipItem *c = m_timeline->clipById(m_clipId);
+    const ClipItem *c = playheadClip();
     if (on && (!c || c->flat || c->mediaMissing || plateJobRunning() || trackingRunning() ||
                m_exports->exporting()))
         on = false;
@@ -247,12 +248,12 @@ void MainWindow::startPlateFollow(const QRectF &box)
 #ifdef ORBIS_REFRAME_HAVE_PLATE_SCAN
     m_plateSelecting = false;
     m_privacyPanel->setPlateState(PrivacyPanel::PlateState::Idle);
-    const ClipItem *c = m_timeline->clipById(m_clipId);
+    const ClipItem *c = playheadClip();
     if (!c || c->mediaMissing || plateJobRunning() || trackingRunning() || m_exports->exporting()) {
         m_viewport->ClearMarker();
         return;
     }
-    const qint64 from = m_lastPositionMs, to = c->trimOutMs;
+    const qint64 from = playheadSourceMs(), to = c->trimOutMs;
     const qint64 back = PrivacyBlur::lookFromMs(*c, c->trimInMs);
     if (to - from < 100 && from - back < 100) {
         m_viewport->ClearMarker();
@@ -343,7 +344,7 @@ void MainWindow::finishPlateFollow(const platescan::FollowResult &r)
 void MainWindow::startPlateScan()
 {
 #ifdef ORBIS_REFRAME_HAVE_PLATE_SCAN
-    const ClipItem *c = m_timeline->clipById(editClipId());
+    const ClipItem *c = editClip();
     if (plateJobRunning() || !c || c->mediaMissing)
         return;
     if (m_plateSelecting)

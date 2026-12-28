@@ -975,14 +975,17 @@ void MainWindow::connectOverlaysAndAudio()
             [this](int id, double gainDb, bool muted, qint64 fadeInMs, qint64 fadeOutMs,
                    qint64 startMs) {
                 int trackId = 0;
-                if (!m_timeline->trackClipById(id, &trackId))
+                if (!editTimeline()->trackClipById(id, &trackId))
                     return;
-                m_timeline->setAudioClipLevel(id, gainDb, muted);
-                m_timeline->setTrackClipFades(id, fadeInMs, fadeOutMs);
-                m_timeline->moveTrackClip(id, trackId, startMs);
+                editTimeline()->setAudioClipLevel(id, gainDb, muted);
+                editTimeline()->setTrackClipFades(id, fadeInMs, fadeOutMs);
+                editTimeline()->moveTrackClip(id, trackId, startMs);
             });
     connect(m_audioPanel, &AudioPanel::trackLevelEdited, m_timeline, &Timeline::setTrackAudio);
-    connect(m_audioPanel, &AudioPanel::noiseEdited, m_timeline, &Timeline::setAudioClipNoise);
+    connect(m_audioPanel, &AudioPanel::noiseEdited, this,
+            [this](int id, const orbiscore::NoiseReduction &noise) {
+                editTimeline()->setAudioClipNoise(id, noise);
+            });
     connect(m_project, &Project::projectReset, this, [this] {
         selectTrackClip(-1);
         m_selectedClipId = 0; // ids don't survive a load / undo
@@ -1038,51 +1041,52 @@ void MainWindow::connectReframe()
             return;
         // With a keyframe group selected the drag offsets the whole group, so
         // armed authoring keys an offset keyframe rather than a view one.
-        if (m_reframeArmed && m_clipId && !keyGroupOffsetFromView(m_viewport->Pose()))
-            m_timeline->upsertClipReframeKey(m_clipId, m_lastPositionMs, m_viewport->Pose(),
-                                             playingPane());
+        if (m_reframeArmed && playheadClipId() && !keyGroupOffsetFromView(m_viewport->Pose()))
+            editTimeline()->upsertClipReframeKey(playheadClipId(), playheadSourceMs(),
+                                                 m_viewport->Pose(), playingPane());
         syncReframePanel(); // the drag / zoom moved the pose
     });
     // Split screen: a click on another pane steers it from now on.
     connect(m_viewport, &EquirectViewportWindow::activePaneChanged, this,
             &MainWindow::setActivePane);
     connect(m_reframePanel, &ReframePanel::activePaneEdited, this, &MainWindow::setActivePane);
-    connect(m_splitScreenPanel, &SplitScreenPanel::splitEdited, this,
-            [this](const pane::Split &split) {
-                const ClipItem *c = m_timeline->clipById(editClipId());
-                if (!c || c->flat)
-                    return;
-                // Panes a layout brings in without a camera of their own yet look
-                // the way Fill panes points them, from pane 1's view at the playhead.
-                std::vector<Timeline::PanePose> keys;
-                const qint64 at = c->id == m_clipId ? m_lastPositionMs : c->trimInMs;
-                view::Pose poses[pane::kMaxPanes];
-                m_viewport->PanePoses(poses);
-                const ReframePose base = c->id == m_clipId ? poses[0] : c->reframe.sample(at);
-                for (const Timeline::PanePose &k : fillPoses(split, base))
-                    if (c->paneTrack(k.first).isEmpty())
-                        keys.push_back(k);
-                // A clip without keys has pane 1's view only as a free look,
-                // which the next pane click or seek drops to straight ahead
-                // -- away from the view the other panes were turned from.
-                if (split.isSplit() && c->reframe.isEmpty())
-                    keys.insert(keys.begin(), {0, base});
-                m_timeline->setClipSplit(c->id, split, at, &keys);
-            });
+    connect(
+        m_splitScreenPanel, &SplitScreenPanel::splitEdited, this, [this](const pane::Split &split) {
+            const ClipItem *c = editClip();
+            if (!c || c->flat)
+                return;
+            // Panes a layout brings in without a camera of their own yet look
+            // the way Fill panes points them, from pane 1's view at the playhead.
+            std::vector<Timeline::PanePose> keys;
+            const qint64 at = c->id == playheadClipId() ? playheadSourceMs() : c->trimInMs;
+            view::Pose poses[pane::kMaxPanes];
+            m_viewport->PanePoses(poses);
+            const ReframePose base = c->id == playheadClipId() ? poses[0] : c->reframe.sample(at);
+            for (const Timeline::PanePose &k : fillPoses(split, base))
+                if (c->paneTrack(k.first).isEmpty())
+                    keys.push_back(k);
+            // A clip without keys has pane 1's view only as a free look,
+            // which the next pane click or seek drops to straight ahead
+            // -- away from the view the other panes were turned from.
+            if (split.isSplit() && c->reframe.isEmpty())
+                keys.insert(keys.begin(), {0, base});
+            editTimeline()->setClipSplit(c->id, split, at, &keys);
+        });
     connect(m_splitScreenPanel, &SplitScreenPanel::fillPanesRequested, this,
             &MainWindow::fillPanes);
 
     // Reframe panel: a numeric edit sets the live viewport pose and, when
     // authoring is armed, keyframes it at the playhead -- same as a drag.
     connect(m_reframePanel, &ReframePanel::fitEdited, this, [this](bool fill) {
-        m_timeline->setClipFit(editClipId(), fill ? ClipItem::Fit::Fill : ClipItem::Fit::Bars);
+        editTimeline()->setClipFit(editClipId(), fill ? ClipItem::Fit::Fill : ClipItem::Fit::Bars);
     });
     connect(m_reframePanel, &ReframePanel::poseEdited, this, [this](const ReframePose &p) {
         m_viewport->SetPose(p);
-        if (!m_reframeArmed || !m_clipId || previewing()) // a preview's look sets no key
+        if (!m_reframeArmed || !playheadClipId() || previewing()) // a preview's look sets no key
             return;
         if (!keyGroupOffsetFromView(p))
-            m_timeline->upsertClipReframeKey(m_clipId, m_lastPositionMs, p, playingPane());
+            editTimeline()->upsertClipReframeKey(playheadClipId(), playheadSourceMs(), p,
+                                                 playingPane());
     });
     // Easing needs no arming: it changes keys already there, not the path's
     // points. With a group's offset key picked, its move.
@@ -1092,12 +1096,13 @@ void MainWindow::connectReframe()
         int clipId = 0, group = 0;
         qint64 at = 0;
         if (m_timelineWidget->selectedOffsetGroup() && selectedKeyGroup(&clipId, &group, &at)) {
-            const ClipItem *c = m_timeline->clipById(clipId);
-            m_timeline->setClipReframeGroupOffsetEase(clipId, group, at, e, paneOf(*c));
+            const ClipItem *c = editTimeline()->clipById(clipId);
+            editTimeline()->setClipReframeGroupOffsetEase(clipId, group, at, e, paneOf(*c));
             return;
         }
-        if (m_clipId)
-            m_timeline->setClipReframeEase(m_clipId, m_lastPositionMs, e, playingPane());
+        if (playheadClipId())
+            editTimeline()->setClipReframeEase(playheadClipId(), playheadSourceMs(), e,
+                                               playingPane());
     });
     // A group's offset goes in like a view keyframe: while reframe authoring
     // is armed a change keys the offset at the playhead at once; otherwise it
@@ -1107,7 +1112,7 @@ void MainWindow::connectReframe()
         qint64 at = 0;
         if (!selectedKeyGroup(&clipId, &group, &at) || refuseKeysInPreview())
             return;
-        const ClipItem *c = m_timeline->clipById(clipId);
+        const ClipItem *c = editTimeline()->clipById(clipId);
         if (!c)
             return;
         if (m_reframeArmed) {
@@ -1117,12 +1122,12 @@ void MainWindow::connectReframe()
                        "playhead there."));
                 return;
             }
-            m_timeline->setClipReframeGroupOffset(clipId, group, at, o, paneOf(*c));
+            editTimeline()->setClipReframeGroupOffset(clipId, group, at, o, paneOf(*c));
             return;
         }
-        if (clipId == m_clipId && !m_viewportDragging) {
+        if (clipId == playheadClipId() && !m_viewportDragging) {
             const ReframePose shown =
-                c->paneTrack(paneOf(*c)).sampleWithGroupOffset(m_lastPositionMs, group, o);
+                c->paneTrack(paneOf(*c)).sampleWithGroupOffset(playheadSourceMs(), group, o);
             m_viewport->SetPose(shown);
             m_reframePanel->setPose(shown);
         }
@@ -1137,16 +1142,17 @@ void MainWindow::connectReframe()
             [this](int, int) { ungroupSelectedKeyframes(); });
     connect(m_timelineWidget, &TimelineWidget::groupOffsetKeyDeleteRequested, this,
             [this](int clipId, int group, qint64 sourceMs) {
-                const ClipItem *c = m_timeline->clipById(clipId);
+                const ClipItem *c = editTimeline()->clipById(clipId);
                 if (!c || !group || refuseKeysInPreview())
                     return;
-                m_timeline->removeClipReframeGroupOffsetKey(clipId, group, sourceMs, paneOf(*c));
+                editTimeline()->removeClipReframeGroupOffsetKey(clipId, group, sourceMs,
+                                                                paneOf(*c));
             });
     // Copy / paste keyframes: the panel acts at the playhead, a diamond's
     // menu copies its key, a clip menu copies the selection. The clipboard is
     // session state, like a grade's.
     const auto copyKey = [this](int clipId, qint64 sourceMs) {
-        const ClipItem *c = m_timeline->clipById(clipId);
+        const ClipItem *c = editTimeline()->clipById(clipId);
         if (!c || c->flat)
             return;
         const ReframeTrack &track = c->paneTrack(paneOf(*c));
@@ -1160,7 +1166,7 @@ void MainWindow::connectReframe()
         syncReframePanel(); // Paste keyframe is live now
     };
     const auto copyKeys = [this](int clipId, const QVector<qint64> &sourceMs) {
-        const ClipItem *c = m_timeline->clipById(clipId);
+        const ClipItem *c = editTimeline()->clipById(clipId);
         if (!c || c->flat)
             return;
         const ReframeTrack &track = c->paneTrack(paneOf(*c));
@@ -1181,11 +1187,11 @@ void MainWindow::connectReframe()
         syncReframePanel(); // Paste keyframe is live now
     };
     const auto pasteKey = [this](int clipId, qint64 sourceMs) {
-        const ClipItem *c = m_timeline->clipById(clipId);
+        const ClipItem *c = editTimeline()->clipById(clipId);
         if (m_copiedReframeKeys.isEmpty() || !c || c->flat)
             return;
         const int dropped =
-            m_timeline->pasteClipReframeKeys(clipId, sourceMs, m_copiedReframeKeys, paneOf(*c));
+            editTimeline()->pasteClipReframeKeys(clipId, sourceMs, m_copiedReframeKeys, paneOf(*c));
         if (dropped > 0)
             m_editToolbar->showNotice(
                 dropped == 1
@@ -1194,10 +1200,10 @@ void MainWindow::connectReframe()
                 false);
     };
     connect(m_reframePanel, &ReframePanel::copyKeyframeRequested, this,
-            [this, copyKey] { copyKey(m_clipId, m_lastPositionMs); });
+            [this, copyKey] { copyKey(playheadClipId(), playheadSourceMs()); });
     connect(m_reframePanel, &ReframePanel::pasteKeyframeRequested, this, [this, pasteKey] {
         if (!refuseKeysInPreview())
-            pasteKey(m_clipId, m_lastPositionMs);
+            pasteKey(playheadClipId(), playheadSourceMs());
     });
     connect(m_timelineWidget, &TimelineWidget::reframeKeyCopyRequested, this, copyKey);
     connect(m_timelineWidget, &TimelineWidget::keysCopyRequested, this, copyKeys);
@@ -1253,14 +1259,15 @@ void MainWindow::connectReframe()
     connect(m_editToolbar, &EditToolbar::zoomInRequested, m_timelineWidget,
             &TimelineWidget::zoomIn);
     connect(m_editToolbar, &EditToolbar::deleteKeyRequested, this, [this] {
-        if (!refuseKeysInPreview() && m_clipId)
-            m_timeline->removeClipReframeKeyNear(m_clipId, m_lastPositionMs, playingPane());
+        if (!refuseKeysInPreview() && playheadClipId())
+            editTimeline()->removeClipReframeKeyNear(playheadClipId(), playheadSourceMs(),
+                                                     playingPane());
     });
     connect(m_timelineWidget, &TimelineWidget::keysDeleteRequested, this,
             [this](int clipId, const QVector<qint64> &keys) {
                 // The keys the lane shows: that clip's active pane's.
-                if (const ClipItem *c = m_timeline->clipById(clipId))
-                    m_timeline->removeClipReframeKeys(clipId, keys, paneOf(*c));
+                if (const ClipItem *c = editTimeline()->clipById(clipId))
+                    editTimeline()->removeClipReframeKeys(clipId, keys, paneOf(*c));
             });
     connect(m_timelineWidget, &TimelineWidget::trackClipKeysDeleteRequested, this,
             [this](int clipId, const QVector<qint64> &keys) {
@@ -1273,14 +1280,14 @@ void MainWindow::connectReframe()
                                                               c->timelineDurationMs())));
             });
     connect(m_editToolbar, &EditToolbar::clearReframeRequested, this, [this] {
-        if (!refuseKeysInPreview() && m_clipId)
-            m_timeline->clearClipReframe(m_clipId, playingPane());
+        if (!refuseKeysInPreview() && playheadClipId())
+            editTimeline()->clearClipReframe(playheadClipId(), playingPane());
     });
     connect(m_timeline, &Timeline::clipReframeChanged, this, [this](int id) {
         refreshTimelineWidget(); // re-draw the keyframe diamonds
-        if (id == m_clipId) {
+        if (id == playheadClipId()) {
             if (!m_viewportDragging)
-                applySampledPose(m_lastPositionMs); // reflect an edit/delete at once
+                applySampledPose(playheadSourceMs()); // reflect an edit/delete at once
             syncReframePanel();
         }
         if (id == editClipId())
@@ -1935,7 +1942,7 @@ void MainWindow::noteNormalGeometry()
 
 void MainWindow::applySampledPose(qint64 sourceMs, bool clipChanged)
 {
-    const ClipItem *c = m_timeline->clipById(m_clipId);
+    const ClipItem *c = playheadClip();
     if (!c)
         return;
     // Every pane's view as it exports, the split first: the active pane is
@@ -1964,7 +1971,7 @@ int MainWindow::paneOf(const ClipItem &c) const
 
 int MainWindow::playingPane() const
 {
-    const ClipItem *c = m_timeline->clipById(m_clipId);
+    const ClipItem *c = playheadClip();
     return c ? paneOf(*c) : 0;
 }
 
@@ -1975,7 +1982,7 @@ void MainWindow::setActivePane(int pane)
     m_reframePanel->setActivePane(m_viewport->ActivePane());
     refreshTimelineWidget(); // that pane's keyframe diamonds
     if (!m_playing)
-        applySampledPose(m_lastPositionMs);
+        applySampledPose(playheadSourceMs());
     syncReframePanel();
 }
 
@@ -1999,7 +2006,7 @@ std::vector<Timeline::PanePose> MainWindow::fillPoses(const pane::Split &split,
 
 void MainWindow::fillPanes()
 {
-    const ClipItem *c = m_timeline->clipById(m_clipId);
+    const ClipItem *c = playheadClip();
     if (!c || c->flat || !c->split.isSplit())
         return;
     view::Pose poses[pane::kMaxPanes];
@@ -2007,13 +2014,13 @@ void MainWindow::fillPanes()
     const ReframePose base = poses[0];
     std::vector<Timeline::PanePose> keys = fillPoses(c->split, base);
     keys.insert(keys.begin(), {0, base}); // pane 1 keeps its view, keyed too
-    m_timeline->setClipSplit(c->id, c->split, m_lastPositionMs, &keys);
+    editTimeline()->setClipSplit(c->id, c->split, playheadSourceMs(), &keys);
 }
 
 void MainWindow::syncReframePanel()
 {
     m_reframePanel->setPose(m_viewport->Pose());
-    const ClipItem *c = m_timeline->clipById(m_clipId);
+    const ClipItem *c = playheadClip();
     const ReframeTrack *t = c ? &c->paneTrack(paneOf(*c)) : nullptr;
     // The Easing combo: with a group's offset key picked, its move; else the
     // view key's move at the playhead.
@@ -2022,18 +2029,18 @@ void MainWindow::syncReframePanel()
     qint64 selAt = 0;
     if (m_timelineWidget->selectedOffsetGroup() && selectedKeyGroup(&selClip, &selGroup, &selAt)) {
         static const QList<OffsetKey> none;
-        const ClipItem *sc = m_timeline->clipById(selClip);
+        const ClipItem *sc = editTimeline()->clipById(selClip);
         const QList<OffsetKey> &keys =
             sc ? sc->paneTrack(paneOf(*sc)).groupOffsetKeys(selGroup) : none;
         const int i = keytrack::segmentAt(keys, selAt, ClipItem::kReframeDeleteSnapMs);
         m_reframePanel->setEase(i >= 0, i >= 0 ? keys[i].ease : keytrack::Ease::Linear);
     } else if (t) {
         const int seg =
-            keytrack::segmentAt(t->keys(), m_lastPositionMs, ClipItem::kReframeDeleteSnapMs);
+            keytrack::segmentAt(t->keys(), playheadSourceMs(), ClipItem::kReframeDeleteSnapMs);
         m_reframePanel->setEase(seg >= 0, seg >= 0 ? t->keys()[seg].ease : keytrack::Ease::Linear);
     }
-    const bool atKey =
-        t && keytrack::indexNear(t->keys(), m_lastPositionMs, ClipItem::kReframeDeleteSnapMs) >= 0;
+    const bool atKey = t && keytrack::indexNear(t->keys(), playheadSourceMs(),
+                                                ClipItem::kReframeDeleteSnapMs) >= 0;
     m_reframePanel->setKeyframeActions(atKey, m_copiedReframeKeys.size());
     m_timelineWidget->setReframeKeysCopied(m_copiedReframeKeys.size());
     syncGroupControls();
@@ -2042,7 +2049,7 @@ void MainWindow::syncReframePanel()
 bool MainWindow::selectedKeyGroup(int *clipId, int *group, qint64 *sourceMs) const
 {
     const int id = m_timelineWidget->keySelectionClipId();
-    const ClipItem *c = id ? m_timeline->clipById(id) : nullptr;
+    const ClipItem *c = id ? editTimeline()->clipById(id) : nullptr;
     if (!c)
         return false;
     const int offsetGroup = m_timelineWidget->selectedOffsetGroup();
@@ -2052,7 +2059,7 @@ bool MainWindow::selectedKeyGroup(int *clipId, int *group, qint64 *sourceMs) con
     *clipId = id;
     *group = g;
     // The offset is edited at the playhead, like a view keyframe.
-    *sourceMs = id == m_clipId ? m_lastPositionMs : c->trimInMs;
+    *sourceMs = id == playheadClipId() ? playheadSourceMs() : c->trimInMs;
     return true;
 }
 
@@ -2061,7 +2068,7 @@ void MainWindow::syncGroupControls()
     int clipId = 0, group = 0;
     qint64 at = 0;
     const ClipItem *c =
-        selectedKeyGroup(&clipId, &group, &at) ? m_timeline->clipById(clipId) : nullptr;
+        selectedKeyGroup(&clipId, &group, &at) ? editTimeline()->clipById(clipId) : nullptr;
     if (!c) {
         m_reframePanel->setGroupOffset(false, GroupOffset{});
         return;
@@ -2071,7 +2078,7 @@ void MainWindow::syncGroupControls()
     // While the viewport shows a change not yet keyed (a drag or a field with
     // the group selected) the fields show the offset that view stands for;
     // otherwise the group's own offset at the playhead.
-    if (clipId == m_clipId && !m_playing) {
+    if (clipId == playheadClipId() && !m_playing) {
         const ReframePose pose = m_viewport->Pose();
         GroupOffset derived;
         if (pose != track.sample(at) && track.offsetForView(at, group, pose, &derived))
@@ -2086,7 +2093,7 @@ void MainWindow::groupSelectedKeyframes()
         return;
     // A main-track clip's view keys; an overlay clip's keys have no groups.
     const int clipId = m_timelineWidget->keySelectionClipId();
-    const ClipItem *c = clipId ? m_timeline->clipById(clipId) : nullptr;
+    const ClipItem *c = clipId ? editTimeline()->clipById(clipId) : nullptr;
     const QVector<qint64> keys = m_timelineWidget->selectedKeys();
     if (!c || c->flat || keys.isEmpty() || m_timelineWidget->selectedOffsetGroup() > 0)
         return;
@@ -2115,7 +2122,7 @@ void MainWindow::groupSelectedKeyframes()
                 tr("Select every keyframe between the first and the last to group them."));
             return;
         }
-    m_timeline->addClipReframeGroup(clipId, keys, paneOf(*c));
+    editTimeline()->addClipReframeGroup(clipId, keys, paneOf(*c));
 }
 
 void MainWindow::ungroupSelectedKeyframes()
@@ -2123,12 +2130,12 @@ void MainWindow::ungroupSelectedKeyframes()
     if (refuseKeysInPreview())
         return;
     const int clipId = m_timelineWidget->keySelectionClipId();
-    const ClipItem *c = clipId ? m_timeline->clipById(clipId) : nullptr;
+    const ClipItem *c = clipId ? editTimeline()->clipById(clipId) : nullptr;
     if (!c || c->flat || m_timelineWidget->selectedOffsetGroup() > 0)
         return;
     const int group = m_timelineWidget->selectedKeyGroup();
     if (group > 0) {
-        m_timeline->ungroupClipReframeGroup(clipId, group, paneOf(*c));
+        editTimeline()->ungroupClipReframeGroup(clipId, group, paneOf(*c));
         return;
     }
     // Keys of a group picked, but not the whole of it.
@@ -2143,13 +2150,13 @@ void MainWindow::ungroupSelectedKeyframes()
 
 bool MainWindow::keyGroupOffsetFromView(const ReframePose &view)
 {
-    if (!m_clipId)
+    if (!playheadClipId())
         return false;
     int clipId = 0, group = 0;
     qint64 at = 0;
-    if (!selectedKeyGroup(&clipId, &group, &at) || clipId != m_clipId)
+    if (!selectedKeyGroup(&clipId, &group, &at) || clipId != playheadClipId())
         return false;
-    const ClipItem *c = m_timeline->clipById(clipId);
+    const ClipItem *c = editTimeline()->clipById(clipId);
     if (!c)
         return false;
     const ReframeTrack &track = c->paneTrack(paneOf(*c));
@@ -2171,7 +2178,7 @@ bool MainWindow::keyGroupOffsetFromView(const ReframePose &view)
     GroupOffset o;
     if (!track.offsetForView(at, group, view, &o))
         return false; // a gap in an old file's group: no place for an offset
-    m_timeline->setClipReframeGroupOffset(clipId, group, at, o, paneOf(*c));
+    editTimeline()->setClipReframeGroupOffset(clipId, group, at, o, paneOf(*c));
     return true;
 }
 
@@ -2235,6 +2242,13 @@ int MainWindow::editClipId() const
     return m_clipId;
 }
 
+const ClipItem *MainWindow::editClip() const { return editTimeline()->clipById(editClipId()); }
+
+const ClipItem *MainWindow::playheadClip() const
+{
+    return editTimeline()->clipById(playheadClipId());
+}
+
 void MainWindow::selectVideoClip(int clipId)
 {
     if (clipId > 0 && !m_timeline->clipById(clipId))
@@ -2274,7 +2288,7 @@ void MainWindow::selectVideoClip(int clipId)
 void MainWindow::refreshClipPanels()
 {
     m_timelineWidget->setActiveClip(editClipId());
-    const ClipItem *c = m_timeline->clipById(editClipId());
+    const ClipItem *c = editClip();
     if (!c) {
         m_privacyPanel->setNotApplicable(QString());
         m_privacyPanel->setNoClip();
@@ -2301,7 +2315,7 @@ void MainWindow::refreshClipPanels()
     syncStitchingPanel();
     syncPrivacyPanel();
     refreshAudioPanel(); // the selected audio clip, if any, else this clip
-    const ClipItem *playing = m_timeline->clipById(m_clipId);
+    const ClipItem *playing = playheadClip();
     const bool keyed = playing && !playing->paneTrack(paneOf(*playing)).isEmpty();
     m_editToolbar->setHasReframeKeys(keyed);
     m_reframePanel->setClipUnkeyed(playing && !keyed);
@@ -2443,15 +2457,16 @@ QList<int> MainWindow::audioPanelClipIds(QString *scope) const
     // camera mic and external mic, an overlay's sound.
     const auto linkedTo = [this](int clipId) {
         QList<int> ids;
-        for (int i = 0; i < m_timeline->trackCount(); ++i)
-            for (const TrackClip &a : m_timeline->trackAt(i).clips)
+        for (int i = 0; i < editTimeline()->trackCount(); ++i)
+            for (const TrackClip &a : editTimeline()->trackAt(i).clips)
                 if (a.linkedClipId == clipId)
                     ids.append(a.id);
         return ids;
     };
     int trackId = 0;
-    if (m_selectedTrackClipId > 0 && m_timeline->trackClipById(m_selectedTrackClipId, &trackId)) {
-        if (m_timeline->trackById(trackId)->kind == Track::Kind::Video) {
+    if (m_selectedTrackClipId > 0 &&
+        editTimeline()->trackClipById(m_selectedTrackClipId, &trackId)) {
+        if (editTimeline()->trackById(trackId)->kind == Track::Kind::Video) {
             if (scope)
                 *scope = tr("Selected PiP clip");
             return linkedTo(m_selectedTrackClipId);
@@ -2475,8 +2490,8 @@ void MainWindow::refreshAudioPanel()
     QList<AudioClipState> states;
     for (int id : audioPanelClipIds(&scope)) {
         int trackId = 0;
-        const TrackClip *a = m_timeline->trackClipById(id, &trackId);
-        const Track *t = a ? m_timeline->trackById(trackId) : nullptr;
+        const TrackClip *a = editTimeline()->trackClipById(id, &trackId);
+        const Track *t = a ? editTimeline()->trackById(trackId) : nullptr;
         if (!t)
             continue;
         AudioClipState st;
@@ -2969,17 +2984,17 @@ void MainWindow::trimAtPlayhead(bool in)
         return;
     }
     // A selected video clip only if the playhead is over it (the playhead's
-    // source time, m_lastPositionMs, is m_clipId's).
-    if (!m_clipId)
+    // source time, playheadSourceMs(), is playheadClipId()'s).
+    if (!playheadClipId())
         return;
-    if (editClipId() != m_clipId) {
+    if (editClipId() != playheadClipId()) {
         m_editToolbar->showNotice(tr("Move the playhead into the selected clip to trim it"), false);
         return;
     }
     if (in)
-        m_timeline->setClipTrimIn(m_clipId, m_lastPositionMs);
+        editTimeline()->setClipTrimIn(playheadClipId(), playheadSourceMs());
     else
-        m_timeline->setClipTrimOut(m_clipId, m_lastPositionMs);
+        editTimeline()->setClipTrimOut(playheadClipId(), playheadSourceMs());
 }
 
 void MainWindow::addMarkAtPlayhead()
@@ -2987,16 +3002,16 @@ void MainWindow::addMarkAtPlayhead()
     // In a Media tab file previewed, on the file (an audio file takes none).
     if (previewing())
         m_project->mediaPool()->addMark(m_sourcePath, m_sourcePositionMs, m_sourceMarks);
-    else if (const ClipItem *c = m_timeline->clipById(m_clipId))
-        m_timeline->addClipMark(c->id, m_lastPositionMs, cameraMarks(*c));
+    else if (const ClipItem *c = playheadClip())
+        editTimeline()->addClipMark(c->id, playheadSourceMs(), cameraMarks(*c));
 }
 
 void MainWindow::deleteMarkAtPlayhead()
 {
     if (previewing())
         m_project->mediaPool()->removeMarkNear(m_sourcePath, m_sourcePositionMs, m_sourceMarks);
-    else if (const ClipItem *c = m_timeline->clipById(m_clipId))
-        m_timeline->removeClipMarkNear(c->id, m_lastPositionMs, cameraMarks(*c));
+    else if (const ClipItem *c = playheadClip())
+        editTimeline()->removeClipMarkNear(c->id, playheadSourceMs(), cameraMarks(*c));
 }
 
 QList<qint64> MainWindow::cameraMarks(const ClipItem &c) const
@@ -3548,11 +3563,11 @@ void MainWindow::setupKeyboardShortcuts()
                    setOverlayKeyAtPlayhead();
                    return;
                }
-               if (m_clipId && keyGroupOffsetFromView(m_viewport->Pose()))
+               if (playheadClipId() && keyGroupOffsetFromView(m_viewport->Pose()))
                    return;
-               if (m_clipId) {
-                   m_timeline->upsertClipReframeKey(m_clipId, m_lastPositionMs, m_viewport->Pose(),
-                                                    playingPane());
+               if (playheadClipId()) {
+                   editTimeline()->upsertClipReframeKey(playheadClipId(), playheadSourceMs(),
+                                                        m_viewport->Pose(), playingPane());
                } else {
                    m_editToolbar->showNotice(tr("A keyframe goes on a clip: put one on the "
                                                 "timeline first"));
@@ -3566,8 +3581,9 @@ void MainWindow::setupKeyboardShortcuts()
                    return;
                if (selectedOverlayClip())
                    deleteOverlayKeyAtPlayhead();
-               else if (m_clipId)
-                   m_timeline->removeClipReframeKeyNear(m_clipId, m_lastPositionMs, playingPane());
+               else if (playheadClipId())
+                   editTimeline()->removeClipReframeKeyNear(playheadClipId(), playheadSourceMs(),
+                                                            playingPane());
            });
     addKey(reframe,
            tr("Delete all keyframes: the selected overlay's, else the video clip's reframe ones"),
@@ -3576,8 +3592,8 @@ void MainWindow::setupKeyboardShortcuts()
                    return;
                if (selectedOverlayClip())
                    clearOverlayKeys();
-               else if (m_clipId)
-                   m_timeline->clearClipReframe(m_clipId, playingPane());
+               else if (playheadClipId())
+                   editTimeline()->clearClipReframe(playheadClipId(), playingPane());
            });
     addKey(reframe, tr("Group the keyframes selected in a clip's keyframe lane"),
            {QKeySequence(Qt::Key_G)}, [this] { groupSelectedKeyframes(); });
@@ -3789,8 +3805,9 @@ void MainWindow::deleteAtPlayhead()
         m_timeline->removeClip(m_selectedClipId);
         return;
     }
-    if (!refuseKeysInPreview() && m_clipId)
-        m_timeline->removeClipReframeKeyNear(m_clipId, m_lastPositionMs, playingPane());
+    if (!refuseKeysInPreview() && playheadClipId())
+        editTimeline()->removeClipReframeKeyNear(playheadClipId(), playheadSourceMs(),
+                                                 playingPane());
 }
 
 void MainWindow::removeTimelineClips(const QVector<int> &mainClipIds,
@@ -3818,7 +3835,7 @@ void MainWindow::clearTrim()
         return;
     }
     if (const int id = editClipId())
-        m_timeline->clearClipTrim(id);
+        editTimeline()->clearClipTrim(id);
 }
 
 void MainWindow::putOverlayAudioOnTrack(int clipId)

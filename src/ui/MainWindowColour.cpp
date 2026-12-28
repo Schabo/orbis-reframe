@@ -44,13 +44,13 @@ void MainWindow::connectColour()
             syncColourPanel();
             return;
         }
-        m_timeline->setClipColor(id, g);
+        editTimeline()->setClipColor(id, g);
     });
     // Copy / paste a grade between clips: the panel's buttons act on its clip,
     // the timeline's right-click menu on the clicked one (or every clip --
     // one undo step, the edits land in one burst).
     const auto copyGrade = [this](int clipId) {
-        const ClipItem *c = m_timeline->clipById(clipId);
+        const ClipItem *c = editTimeline()->clipById(clipId);
         if (!c)
             return;
         m_copiedGrade = c->color;
@@ -61,7 +61,7 @@ void MainWindow::connectColour()
     // one): its LUT is copied into this one first.
     const auto pasteGrade = [this](int clipId) {
         if (m_copiedGrade && clipId && lutIntoProject(*m_copiedGrade))
-            m_timeline->setClipColor(clipId, *m_copiedGrade);
+            editTimeline()->setClipColor(clipId, *m_copiedGrade);
     };
     // The panel's buttons act on what it shows: a file previewed, too.
     connect(m_colourPanel, &ColourPanel::copyRequested, this, [this, copyGrade] {
@@ -89,7 +89,8 @@ void MainWindow::connectColour()
         if (const ClipItem *c = m_timeline->clipById(id); c && c->flat)
             pushInsetsToController(); // its picture is a layer, graded there
         // On screen; a file previewed shows its own grade instead.
-        if (const ClipItem *c = m_timeline->clipById(id); c && id == m_clipId && !previewing())
+        if (const ClipItem *c = m_timeline->clipById(id);
+            c && id == playheadClipId() && !previewing())
             applyColorGrade(*c);
         if (id == editClipId() && !editingSourceSettings()) // in the panel
             syncColourPanel();
@@ -220,15 +221,15 @@ void MainWindow::loadLut()
         return;
     }
     const int id = editClipId();
-    if (!m_timeline->clipById(id))
+    if (!editTimeline()->clipById(id))
         return;
     const QString lut = pickLut(projectfolder::LutUse::Clip);
-    const ClipItem *c = m_timeline->clipById(id);
+    const ClipItem *c = editTimeline()->clipById(id);
     if (lut.isEmpty() || !c)
         return;
     ColorGrade g = c->color;
     g.lut = lut;
-    m_timeline->setClipColor(id, g);
+    editTimeline()->setClipColor(id, g);
     syncColourPanel(); // the new LUT in the list
 }
 

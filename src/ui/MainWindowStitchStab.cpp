@@ -176,7 +176,7 @@ void MainWindow::connectStitchAndStabilization()
     });
     // Copy / paste a clip's stabilization, as the colour grade.
     const auto copyStab = [this](int clipId) {
-        const ClipItem *c = m_timeline->clipById(clipId);
+        const ClipItem *c = editTimeline()->clipById(clipId);
         if (!c)
             return;
         m_copiedStab = c->stabilization;
@@ -185,9 +185,9 @@ void MainWindow::connectStitchAndStabilization()
         m_timelineWidget->setCanPasteStabilization(true);
     };
     const auto pasteStab = [this](int clipId) {
-        const ClipItem *c = m_timeline->clipById(clipId);
+        const ClipItem *c = editTimeline()->clipById(clipId);
         if (m_copiedStab && c)
-            m_timeline->setClipStabilization(
+            editTimeline()->setClipStabilization(
                 clipId, pastedStabilization(*m_copiedStab, m_copiedStabSource, *c));
     };
     // The panel's buttons act on what it shows: a file previewed, too.
@@ -256,8 +256,8 @@ void MainWindow::connectStitchAndStabilization()
                 m_captureTimingOn[id] = rsOn;
                 // A stabilizer still to come re-stitches the frame when it's in.
                 const bool coming = ensureStabilizers();
-                if (id == m_clipId) {
-                    applyStabilization(m_lastPositionMs);
+                if (id == playheadClipId()) {
+                    applyStabilization(playheadSourceMs());
                     updateSyncStatus();
                 }
                 if (rsToggled) {
@@ -367,7 +367,7 @@ const ClipItem *MainWindow::measuredClip() const
 {
     if (previewing())
         return m_sourceClip ? &*m_sourceClip : nullptr;
-    return m_timeline->clipById(m_clipId);
+    return playheadClip();
 }
 
 void MainWindow::updateSeamStatus()
@@ -455,14 +455,14 @@ void MainWindow::syncStabilizationPanel()
     QString where;
     if (s.lockDirection) {
         const qint64 sourceMs = std::llround(double(s.directionSec) * 1000.0);
-        const int index = m_timeline->indexOfId(c->id);
+        const int index = editTimeline()->indexOfId(c->id);
         if (editingSourceSettings()) // the file previewed: its own time
             where = tr("Holds the direction the camera faced at %1.")
                         .arg(PlayerBar::formatTime(sourceMs, m_sourceFps));
         else if (sourceMs >= c->trimInMs && sourceMs <= c->trimOutMs && index >= 0)
             where = tr("Holds the direction the camera faced at %1.")
                         .arg(PlayerBar::formatTime(
-                            m_timeline->clipToTimeline(index, c->localAtSourceMs(sourceMs)),
+                            editTimeline()->clipToTimeline(index, c->localAtSourceMs(sourceMs)),
                             m_playerBar->frameRate()));
         else
             where = tr("Holds the direction the camera faced %1 into the clip's file, outside "
@@ -476,8 +476,8 @@ float MainWindow::directionSecAtPlayhead(const ClipItem &c) const
 {
     if (editingSourceSettings() && &c == &*m_sourceClip)
         return float(m_sourcePositionMs) / 1000.0f;
-    const Timeline::Point p = m_timeline->timelineToClip(m_lastTimelineMs);
-    if (p.clipIndex >= 0 && m_timeline->clipAt(p.clipIndex).id == c.id)
+    const Timeline::Point p = editTimeline()->timelineToClip(playheadMs());
+    if (p.clipIndex >= 0 && editTimeline()->clipAt(p.clipIndex).id == c.id)
         return float(c.sourceAtLocalMs(p.clipLocalMs)) / 1000.0f;
     return float(c.trimInMs) / 1000.0f;
 }
@@ -487,7 +487,7 @@ void MainWindow::setPanelStabilization(const ClipItem &c, const orbiscore::StabC
     if (editingSourceSettings() && &c == &*m_sourceClip)
         setSourceStabilization(cfg);
     else
-        m_timeline->setClipStabilization(c.id, cfg);
+        editTimeline()->setClipStabilization(c.id, cfg);
 }
 
 orbiscore::StabConfig MainWindow::pastedStabilization(orbiscore::StabConfig cfg,
@@ -503,7 +503,7 @@ QString MainWindow::stitchingPath() const
 {
     if (previewing())
         return m_sourceClip ? m_sourcePath : QString();
-    const ClipItem *c = m_timeline->clipById(editClipId());
+    const ClipItem *c = editClip();
     return c && !c->flat ? c->sourcePath : QString();
 }
 
@@ -524,7 +524,7 @@ void MainWindow::syncStitchingPanel()
     if (previewing()) {
         const MediaItem *m = m_project->mediaPool()->item(m_sourcePath);
         flat = m && m->kind == MediaItem::Kind::Video;
-    } else if (const ClipItem *c = m_timeline->clipById(editClipId())) {
+    } else if (const ClipItem *c = editClip()) {
         flat = c->flat;
     }
     m_stitchingPanel->setNotApplicable(

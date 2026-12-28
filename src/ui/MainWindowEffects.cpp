@@ -27,7 +27,7 @@ void MainWindow::connectEffects()
     connect(m_clipEffectsPanel, &ClipEffectsPanel::effectsEdited, this,
             [this](const fx::ClipEffects &e) {
                 if (const int id = editClipId())
-                    m_timeline->setClipEffects(id, e);
+                    editTimeline()->setClipEffects(id, e);
             });
     connect(m_clipEffectsPanel, &ClipEffectsPanel::loadLookRequested, this,
             [this] { loadLook(editClipId()); });
@@ -38,7 +38,7 @@ void MainWindow::connectEffects()
                     return;
                 if (c->flat)
                     pushInsetsToController(); // its picture is a layer, graded there
-                if (id == m_clipId)           // on screen
+                if (id == playheadClipId())   // on screen
                     applyColorGrade(*c);
                 if (id == editClipId()) // in the panel
                     syncEffectsPanel(*c);
@@ -49,7 +49,7 @@ void MainWindow::connectEffects()
 
 void MainWindow::addEffect(int clipId, const QString &name)
 {
-    const ClipItem *c = m_timeline->clipById(clipId);
+    const ClipItem *c = editTimeline()->clipById(clipId);
     if (!c)
         return;
     if (name == QLatin1String(EffectsPanel::kCustomLook)) {
@@ -65,7 +65,7 @@ void MainWindow::addEffect(int clipId, const QString &name)
     } else {
         e.add(name.toLatin1().constData());
     }
-    m_timeline->setClipEffects(clipId, e);
+    editTimeline()->setClipEffects(clipId, e);
     // Its settings in view: the clip selected, the Video tab's Effects
     // section open.
     selectVideoClip(clipId);
@@ -104,10 +104,10 @@ QStringList MainWindow::availableLooks() const
 
 void MainWindow::loadLook(int clipId)
 {
-    if (!m_timeline->clipById(clipId))
+    if (!editTimeline()->clipById(clipId))
         return;
     const QString lut = pickLut(projectfolder::LutUse::Look);
-    const ClipItem *c = m_timeline->clipById(clipId);
+    const ClipItem *c = editTimeline()->clipById(clipId);
     if (lut.isEmpty() || !c)
         return;
     fx::ClipEffects e = c->effects;
@@ -116,7 +116,7 @@ void MainWindow::loadLook(int clipId)
     e.look->preset.clear();
     e.look->lut = lut.toStdString();
     e.look->strength = strength; // a file picked in the section keeps its strength
-    m_timeline->setClipEffects(clipId, e);
+    editTimeline()->setClipEffects(clipId, e);
     selectVideoClip(clipId);
     m_sidebar->setCurrentIndex(SettingsSidebar::VideoTab);
     m_clipEffectsPanel->setExpanded(true);

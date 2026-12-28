@@ -38,7 +38,7 @@ void MainWindow::setTrackSelecting(bool on)
         leaveSource(); // the box goes on the timeline's picture
     if (on && m_plateSelecting)
         setPlateSelecting(false);
-    const ClipItem *playing = m_timeline->clipById(m_clipId);
+    const ClipItem *playing = playheadClip();
     if (on && (!playing || playing->flat || trackingRunning() || m_exports->exporting()))
         on = false; // a flat clip isn't reframed: nothing to track with
     m_trackSelecting = on;
@@ -66,12 +66,12 @@ void MainWindow::startSubjectTracking(const QRectF &box)
 #ifdef ORBIS_REFRAME_HAVE_TRACKING
     m_trackSelecting = false;
     m_reframePanel->setTrackSelecting(false);
-    const ClipItem *c = m_timeline->clipById(m_clipId);
+    const ClipItem *c = playheadClip();
     if (!c || trackingRunning() || m_exports->exporting()) {
         m_viewport->ClearMarker();
         return;
     }
-    const qint64 from = m_lastPositionMs, to = c->trimOutMs;
+    const qint64 from = playheadSourceMs(), to = c->trimOutMs;
     if (to - from < 500) {
         m_viewport->ClearMarker();
         m_editToolbar->showNotice(tr("Too close to the end of the clip to track."));

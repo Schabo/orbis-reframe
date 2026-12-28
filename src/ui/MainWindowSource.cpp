@@ -182,7 +182,7 @@ void MainWindow::leaveSource()
     m_playerBar->setMarks({}, 0);
     updatePlayerBar();
     m_mediaPanel->setPreview(QString(), false);
-    if (const ClipItem *c = m_timeline->clipById(editClipId()))
+    if (const ClipItem *c = editClip())
         syncMediaInfoPanel(*c);
     else
         m_mediaInfoPanel->setNoClip();
@@ -293,7 +293,7 @@ const ClipItem *MainWindow::settingsClip() const
 {
     if (editingSourceSettings())
         return &*m_sourceClip;
-    return m_timeline->clipById(editClipId());
+    return editClip();
 }
 
 void MainWindow::setSourceStabilization(const orbiscore::StabConfig &stab)

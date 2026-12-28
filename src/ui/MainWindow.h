@@ -430,10 +430,23 @@ private:
     // panels then follow the playhead). The panels (Audio, Colour, Media
     // info) and the trim buttons edit editClipId(): the selected clip, else
     // the one under the playhead. Reframe keys and the viewport stay with the
-    // clip under the playhead (m_clipId).
+    // clip under the playhead (playheadClipId()).
     void selectVideoClip(int clipId);
     const ClipItem *selectedVideoClip() const;
+    // The timeline whose clips the sidebar's clip sections, the look in the
+    // viewport and the editing keys edit: they look up and change a clip
+    // only through it. What is about the timeline itself (tracks, overlays,
+    // transitions, the clips' order, export), what plays it, and what a
+    // finished job writes back use m_timeline.
+    Timeline *editTimeline() const { return m_timeline; }
     int editClipId() const;
+    const ClipItem *editClip() const; // null without one
+    // The clip under editTimeline()'s playhead (0 / null without one), the
+    // playhead's time in that clip's source, and on the timeline.
+    int playheadClipId() const { return m_clipId; }
+    const ClipItem *playheadClip() const;
+    qint64 playheadSourceMs() const { return m_lastPositionMs; }
+    qint64 playheadMs() const { return m_lastTimelineMs; }
     void refreshClipPanels();
     // Reflect the panel's clip's (editClipId()) stabilization in the
     // Stabilization panel; greyed out without one.
