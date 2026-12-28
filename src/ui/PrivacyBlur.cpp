@@ -78,7 +78,7 @@ qint64 PrivacyBlur::blurredFromMs(const ClipItem &c) const
 }
 
 void PrivacyBlur::pushTo(PlaybackController &controller, const Timeline &timeline,
-                         bool showRegions) const
+                         const QList<ClipItem> &others, bool showRegions) const
 {
     // Per clip, as two clips of one file -- a split, a duplicate -- may
     // differ; the export takes the same blurFor.
@@ -93,8 +93,9 @@ void PrivacyBlur::pushTo(PlaybackController &controller, const Timeline &timelin
         double fps = 30.0;
     };
     QHash<int, Outlined> outlined;
-    for (int i = 0; i < timeline.count(); ++i) {
-        const ClipItem &c = timeline.clipAt(i);
+    for (int i = 0; i < timeline.count() + others.size(); ++i) {
+        const ClipItem &c =
+            i < timeline.count() ? timeline.clipAt(i) : others[i - timeline.count()];
         if (stitch::BlurQuadsFn fn = blurFor(c))
             blurs.emplace(c.id, std::move(fn));
         if (!showRegions)

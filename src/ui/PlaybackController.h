@@ -188,22 +188,29 @@ public:
     // While a source is shown (showSource) the timeline is kept, not played:
     // it plays again, from where it was, at showTimeline().
     void setTimeline(const QList<Segment> &segments);
-    // A file from the media pool played on its own, not on the timeline
-    // (the Media tab's preview): `segment` (its whole length; its clipId is
-    // replaced by kSourceClipId) and `insets` (a flat video's full-frame
-    // layer) take the timeline's place, paused at the start, until
-    // showTimeline(). The timeline's segments, position and insets are kept
-    // meanwhile: setTimeline(), setInsets(), seek() and scrub() go on
-    // changing them, and seekSource() / scrubSource() move in the source.
-    // A source has the stabilization the stab provider gives kSourceClipId
-    // (none without) and the grade the view provider gives it (neutral
-    // without), but no reframe path, split screen or region outlines: its
-    // view is the viewport's own, looking forward when it starts. Invoked
-    // like setTimeline (worker thread).
-    // sourceShownChanged comes before the durationChanged / positionChanged
-    // of the program switched to.
+    // A file from the media pool, or a clip cut from one, played on its own,
+    // not on the timeline (the Media tab's preview, clip mode): `segments`
+    // and `insets` (a flat video's full-frame layer) take the timeline's
+    // place, paused at `positionMs`, until showTimeline(). The timeline's
+    // segments, position and insets are kept meanwhile: setTimeline(),
+    // setInsets(), seek() and scrub() go on changing them, and seekSource() /
+    // scrubSource() move in what's shown.
+    // A whole file's segment has the clip id kSourceClipId: the stabilization
+    // and the grade the providers give that id (none / neutral without), but
+    // no reframe path, split screen or region outlines -- its view is the
+    // viewport's own, looking forward when it starts. A clip's segments have
+    // the clip's id and show as a timeline's do.
+    // `epoch` says which program the positions sent from then on are of:
+    // sourceShownChanged carries it, before the durationChanged /
+    // positionChanged of the program switched to.
+    // Invoked like setTimeline (worker thread).
     static constexpr int kSourceClipId = -1;
-    void showSource(Segment segment, std::vector<InsetFeed::Clip> insets);
+    void showSource(const QList<Segment> &segments, std::vector<InsetFeed::Clip> insets,
+                    qint64 positionMs, int epoch);
+    // Other segments in the place of the ones shown (showSource), at
+    // `positionMs`: a clip trimmed, selected or left for its video. Playing
+    // goes on, and so does the view. Nothing while the timeline is shown.
+    void setSource(const QList<Segment> &segments, qint64 positionMs, int epoch);
     void showTimeline();
     // Open these files afresh from the next setTimeline() on, not from the
     // sources cached for them: a file that was gone and is back (a drive
@@ -308,8 +315,8 @@ public slots:
     // change baked into stitched frames (the capture-time correction, the
     // seam, the privacy blur). The position is this object's own, not one
     // sent with the call: a seek still queued from the GUI would otherwise
-    // be undone by a request made before it arrived. Nothing while a source
-    // is shown.
+    // be undone by a request made before it arrived. Nothing while a whole
+    // file is shown (showSource).
     void seekInPlace();
     // seek() / scrub() in the source shown (showSource); nothing otherwise.
     void seekSource(qint64 sourceMs);
@@ -387,7 +394,7 @@ signals:
     // showSource() / showTimeline() switched what plays: the position,
     // duration and seek signals after this one are the source's (in source
     // ms) / the timeline's.
-    void sourceShownChanged(bool shown);
+    void sourceShownChanged(bool shown, int epoch);
     // A scrub started (the first scrub() of a drag) or ended (no scrub() for
     // kScrubSettleMs, or playback started): background work that competes
     // for the GPU holds off meanwhile.
@@ -713,6 +720,8 @@ private:
     std::mutex m_programMx;
     std::vector<InsetFeed::Clip> m_timelineInsets;
     std::atomic<bool> m_sourceShown{false};
+    bool m_wholeFileShown = false;    // ... and it's a file, not a clip (kSourceClipId)
+    int m_sourceEpoch = 0;            // showSource's / setSource's last
     bool m_sourceLookForward = false; // the source's next frame shown looks forward
     std::vector<EquirectViewportWindow::InsetDraw> m_lastInsets;
 

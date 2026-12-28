@@ -166,6 +166,12 @@ void EditToolbar::setHasReframeKeys(bool hasKeys)
     m_clearReframeButton->setEnabled(hasKeys);
 }
 
+void EditToolbar::setClipMode(bool on)
+{
+    m_splitButton->setEnabled(!on);
+    m_rangeSelectButton->setEnabled(!on);
+}
+
 void EditToolbar::setRangeSelecting(bool on)
 {
     const QSignalBlocker block(m_rangeSelectButton);

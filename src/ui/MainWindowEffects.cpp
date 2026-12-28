@@ -32,27 +32,29 @@ void MainWindow::connectEffects()
             });
     connect(m_clipEffectsPanel, &ClipEffectsPanel::loadLookRequested, this,
             [this] { loadLook(editClipId()); });
-    connect(m_timeline, &Timeline::clipEffectsChanged, this,
-            [this](int id, const fx::ClipEffects &effects) {
-                const ClipItem *c = m_timeline->clipById(id);
-                if (!c)
-                    return;
-                if (c->flat)
-                    pushInsetsToController(); // its picture is a layer, graded there
-                if (id == playheadClipId())   // on screen
-                    applyColorGrade(*c);
-                if (id == editClipId()) // in the panel
-                    syncEffectsPanel(*c);
+    for (Timeline *t : {m_timeline, m_clipTimeline})
+        connect(t, &Timeline::clipEffectsChanged, this, [this, t](int id) {
+            const ClipItem *c = t->clipById(id);
+            if (!c)
+                return;
+            if (c->flat)
+                pushInsetsToController(); // its picture is a layer, graded there
+            if (id == playheadClipId())   // on screen
+                applyColorGrade(*c);
+            if (id == editClipId()) // in the panel
+                syncEffectsPanel(*c);
+            if (t == m_timeline)
                 refreshTimelineWidget(); // its ✦
-                Q_UNUSED(effects);
-            });
+        });
 }
 
 void MainWindow::addEffect(int clipId, const QString &name)
 {
     const ClipItem *c = editTimeline()->clipById(clipId);
-    if (!c)
+    if (!c) {
+        refuseInClipMode(tr("An effect goes on a clip: select one, or start one with I"));
         return;
+    }
     if (name == QLatin1String(EffectsPanel::kCustomLook)) {
         loadLook(clipId);
         return;
@@ -69,7 +71,8 @@ void MainWindow::addEffect(int clipId, const QString &name)
     editTimeline()->setClipEffects(clipId, e);
     // Its settings in view: the clip selected, the Video tab's Effects
     // section open.
-    selectVideoClip(clipId);
+    if (!inClipMode()) // selected already
+        selectVideoClip(clipId);
     m_sidebar->setCurrentIndex(SettingsSidebar::VideoTab);
     m_clipEffectsPanel->setExpanded(true);
 }
@@ -122,7 +125,8 @@ void MainWindow::loadLook(int clipId)
     e.look->lut = lut.toStdString();
     e.look->strength = strength; // a file picked in the section keeps its strength
     editTimeline()->setClipEffects(clipId, e);
-    selectVideoClip(clipId);
+    if (!inClipMode()) // selected already
+        selectVideoClip(clipId);
     m_sidebar->setCurrentIndex(SettingsSidebar::VideoTab);
     m_clipEffectsPanel->setExpanded(true);
 }

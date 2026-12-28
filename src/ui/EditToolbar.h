@@ -32,6 +32,8 @@ public slots:
     // The Export range toggle follows the timeline's select mode (it ends by
     // itself once a part is picked); no signal.
     void setRangeSelecting(bool on);
+    // Clip mode: Split and Export range, which are the timeline's, are off.
+    void setClipMode(bool on);
     // A short status line beside the buttons ("Saved …"), cleared after a
     // few seconds; `sticky` keeps it until the next notice.
     void showNotice(const QString &text, bool sticky = false);

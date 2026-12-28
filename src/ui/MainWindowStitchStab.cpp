@@ -99,9 +99,12 @@ void MainWindow::connectStitchAndStabilization()
     // A value measured for the file previewed: its picture and stabilizer
     // take it, as a timeline clip's do (clipSyncChanged / clipSeamChanged).
     connect(m_project, &Project::sourceMeasured, this, [this](const QString &path) {
-        if (!previewing() || path != m_sourcePath || !m_sourceClip)
+        if (!inClipMode() || path != m_sourcePath)
             return;
-        m_sourceClip->measured = m_project->fileMeasured(path);
+        if (clipSelected())
+            putMediaClip(*m_clipTimeline, m_mediaClipId);
+        else
+            m_sourceClip->measured = m_project->fileMeasured(path);
         pushSeamCorrection();
         const bool coming = ensureStabilizers(); // re-stitches when it's in
         applyStabilization(m_sourcePositionMs);
@@ -241,8 +244,10 @@ void MainWindow::connectStitchAndStabilization()
         if (id == editClipId())
             syncStitchingPanel();
     });
-    connect(m_timeline, &Timeline::clipStabilizationChanged, this,
-            [this](int id, const orbiscore::StabConfig &) {
+    for (Timeline *t : {m_timeline, m_clipTimeline})
+        connect(
+            t, &Timeline::clipStabilizationChanged, this,
+            [this, t](int id, const orbiscore::StabConfig &) {
                 if (m_rebindingModel)
                     return; // a load / undo: the rebind after it covers this
                 if (id == editClipId())
@@ -250,7 +255,7 @@ void MainWindow::connectStitchAndStabilization()
                 // The stab matrix is applied at present time, but the per-lens
                 // capture-time correction is baked into stitched frames, so
                 // re-decode in place when it toggles with stabilization.
-                const ClipItem *c = m_timeline->clipById(id);
+                const ClipItem *c = t->clipById(id);
                 const bool rsOn = c && StabilizerCache::captureTimingOn(*c);
                 const bool rsToggled = m_captureTimingOn.value(id, false) != rsOn;
                 m_captureTimingOn[id] = rsOn;
@@ -267,7 +272,7 @@ void MainWindow::connectStitchAndStabilization()
                     // The privacy blur was found in one of the two stitches.
                     syncPrivacyPanel();
                     qint64 from = 0, to = 0;
-                    if (c && m_timeline->shownSourceRange(c->id, from, to) &&
+                    if (c && t->shownSourceRange(c->id, from, to) &&
                         !m_privacy.staleness(*c, from, to, false).isEmpty())
                         m_editToolbar->showNotice(
                             tr("The privacy blur was found with the stabilization %1; it may sit "
@@ -332,7 +337,7 @@ bool MainWindow::ensureStabilizers()
     // A Media tab file previewed is what's on screen: last, so it's kept.
     // (Started before its first frame: showSource calls this first.)
     if (previewing())
-        coming = m_sourceClip && ensure(*m_sourceClip);
+        coming = shownClip() && ensure(*shownClip());
     // The clip on screen's motion data before any other file's.
     m_telemetry->readFirst(shownFilePath());
     updateReadProgress();
@@ -352,7 +357,7 @@ void MainWindow::pushSeamCorrection()
     QStringList paths;
     for (int i = 0; i < m_timeline->count(); ++i)
         paths << m_timeline->clipAt(i).sourcePath;
-    if (previewing() && m_sourceClip)
+    if (inClipMode())
         paths << m_sourcePath; // measured in its preview, maybe not on the timeline
     paths.removeDuplicates();
     for (const QString &path : std::as_const(paths)) {
@@ -363,52 +368,44 @@ void MainWindow::pushSeamCorrection()
     }
 }
 
-const ClipItem *MainWindow::measuredClip() const
-{
-    if (previewing())
-        return m_sourceClip ? &*m_sourceClip : nullptr;
-    return playheadClip();
-}
-
 void MainWindow::updateSeamStatus()
 {
     QString details;
-    const QString text = m_measurements->stitchStatus(measuredClip(), &details);
+    const QString text = m_measurements->stitchStatus(shownClip(), &details);
     m_stitchingPanel->setSeamStatus(text, details);
 }
 
 void MainWindow::updateSyncStatus()
 {
-    m_stabilizationPanel->setSyncStatus(m_measurements->syncStatus(measuredClip()));
+    m_stabilizationPanel->setSyncStatus(m_measurements->syncStatus(shownClip()));
 }
 
 void MainWindow::publishStabilizer()
 {
-    m_controller->setCaptureTimings(m_stabilizers.publish(
-        *m_timeline, previewing() && m_sourceClip ? &*m_sourceClip : nullptr));
+    QList<ClipItem> others = clipsBesideTimeline();
+    if (editingSourceSettings())
+        others << *m_sourceClip;
+    m_controller->setCaptureTimings(m_stabilizers.publish(*m_timeline, others));
 }
 
 bool MainWindow::applyStabilization(qint64 sourceMs)
 {
-    // A Media tab file previewed: a 360 one with its stabilization
-    // (showSource), at the frame on screen; anything else as recorded.
-    if (previewing() && !m_sourceClip)
-        return false;
-    float m[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    // A Media tab file previewed: a 360 one (or a clip of it) with its
+    // stabilization, at the frame on screen; anything else as recorded.
+    const ClipItem *c = shownClip();
     if (previewing()) {
-        qint64 sourceUs = m_sourcePositionMs * 1000;
-        m_controller->shownSourceUs(m_sourceClip->id, sourceUs);
-        if (!m_stabilizers.correctionFor(
-                *m_sourceClip, m_project->fileMeasured(m_sourcePath).syncAdjustMs, sourceUs, m))
-            return false; // the current matrix until it's built
-    } else if (const ClipItem *c = m_timeline->clipById(m_clipId)) {
+        if (!c)
+            return false;
+        sourceMs = m_sourcePositionMs;
+    }
+    float m[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    if (c) {
         // At the frame on screen's own time, as playback took it; the
         // playhead's time only before that clip has shown a frame.
         qint64 sourceUs = sourceMs * 1000;
         m_controller->shownSourceUs(c->id, sourceUs);
-        if (!m_stabilizers.correctionFor(*c, m_timeline->sourceSyncAdjust(c->sourcePath), sourceUs,
-                                         m))
-            return false;
+        if (!m_stabilizers.correctionFor(*c, c->measured.syncAdjustMs, sourceUs, m))
+            return false; // the current matrix until it's built
     }
     m_viewport->SetStabilization(&m[0][0]);
     return true;
@@ -465,8 +462,11 @@ void MainWindow::syncStabilizationPanel()
                             editTimeline()->clipToTimeline(index, c->localAtSourceMs(sourceMs)),
                             m_playerBar->frameRate()));
         else
-            where = tr("Holds the direction the camera faced %1 into the clip's file, outside "
-                       "the part on the timeline.")
+            where = (clipSelected()
+                         ? tr("Holds the direction the camera faced %1 into the video, outside "
+                              "the clip.")
+                         : tr("Holds the direction the camera faced %1 into the clip's file, "
+                              "outside the part on the timeline."))
                         .arg(PlayerBar::formatTime(sourceMs, 0.0));
     }
     m_stabilizationPanel->setDirectionStatus(where);
@@ -502,7 +502,7 @@ orbiscore::StabConfig MainWindow::pastedStabilization(orbiscore::StabConfig cfg,
 QString MainWindow::stitchingPath() const
 {
     if (previewing())
-        return m_sourceClip ? m_sourcePath : QString();
+        return inClipMode() ? m_sourcePath : QString();
     const ClipItem *c = editClip();
     return c && !c->flat ? c->sourcePath : QString();
 }

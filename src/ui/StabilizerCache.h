@@ -83,11 +83,11 @@ public:
     bool ensure(const ClipItem &c, double syncMs);
     // Hand every timeline clip's built stabilizer to provider(); returns
     // their capture-time corrections for PlaybackController::setCaptureTimings.
-    // `extra` (by its own id) too: a file previewed from the Media tab, as
-    // the clip it would be on the timeline. Call after the cache or the
-    // clips change.
+    // `others` (by their own ids) too: what plays beside the timeline -- a
+    // file previewed from the Media tab, as the clip it would be on the
+    // timeline, or a clip of it. Call after the cache or the clips change.
     std::map<int, stitch::CaptureTiming> publish(const Timeline &timeline,
-                                                 const ClipItem *extra = nullptr);
+                                                 const QList<ClipItem> &others = {});
     // Clip `c`'s correction at `sourceUs` (its exact source time, us) into
     // `m`; identity when its stabilization is Off or its file has no IMU
     // track. False, `m` untouched, while its stabilizer isn't built.

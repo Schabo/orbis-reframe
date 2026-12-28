@@ -1,0 +1,447 @@
+// MainWindow's clip mode: a 360 video previewed from the Media tab, and the
+// clips cut from it (MediaClip, in the media pool). The strip in the
+// timeline's place shows them (ClipModeWidget). With none selected the
+// preview is the video (MainWindowSource.cpp).
+//
+// The clip selected is put on a timeline of its own, m_clipTimeline, which
+// plays in the main one's place and is what the sidebar and the editing keys
+// edit (editTimeline()): every section works on it as on a timeline clip, and
+// the picture is the clip as it exports. The pool's clip is the one that
+// counts. Every edit goes back into it at once (keepShownClip), which makes
+// it saved and undoable, and the timeline is made again from it when it
+// changes some other way: an undo, its file's stitch settings, a measurement.
+
+#include "MainWindow.h"
+
+#include <QFileInfo>
+#include <QInputDialog>
+#include <QMenu>
+#include <QScopedValueRollback>
+#include <QSignalBlocker>
+
+#include <algorithm>
+
+#include "AudioPlayer.h"
+#include "ClipFactsCache.h"
+#include "ClipMeasurements.h"
+#include "ClipModeWidget.h"
+#include "EditToolbar.h"
+#include "PlayerBar.h"
+#include "RenderJobs.h"
+#include "SettingsSidebar.h"
+#include "TimelineWidget.h"
+#include "panels/ReframePanel.h"
+#include "../core/MediaPool.h"
+#include "../core/Project.h"
+#include "../core/Timeline.h"
+#include "../render/EquirectViewportWindow.h"
+
+namespace {
+
+// The ids on m_clipTimeline: a block per clip, far above any the project's
+// timeline gives. What's looked up per clip while it plays (view,
+// stabilization, blur) holds both timelines' clips together, so a frame still
+// on its way when another is shown can't get that one's; and a job started on
+// a clip finds it by its id later, shown or not.
+constexpr int kFirstId = 1 << 30;
+constexpr int kIdsPerClip = 16; // the clip and its sound
+
+int mediaClipIdOf(int clipId) { return clipId >= kFirstId ? (clipId - kFirstId) / kIdsPerClip : 0; }
+
+} // namespace
+
+int MainWindow::shownIdOf(int mediaClipId) { return kFirstId + mediaClipId * kIdsPerClip; }
+
+void MainWindow::setupClipMode()
+{
+    m_clipTimeline = new Timeline(this);
+    // First of all that listens: the others may read the pool's clip.
+    const auto keep = [this] { keepShownClip(); };
+    connect(m_clipTimeline, &Timeline::clipTrimChanged, this, keep);
+    connect(m_clipTimeline, &Timeline::clipSpeedChanged, this, keep);
+    connect(m_clipTimeline, &Timeline::clipReframeChanged, this, keep);
+    connect(m_clipTimeline, &Timeline::clipColorChanged, this, keep);
+    connect(m_clipTimeline, &Timeline::clipEffectsChanged, this, keep);
+    connect(m_clipTimeline, &Timeline::clipStabilizationChanged, this, keep);
+    connect(m_clipTimeline, &Timeline::clipPrivacyChanged, this, keep);
+    connect(m_clipTimeline, &Timeline::clipMarksChanged, this, keep);
+    connect(m_clipTimeline, &Timeline::tracksChanged, this, keep);
+}
+
+void MainWindow::connectClipMode()
+{
+    connect(m_clipModeWidget, &ClipModeWidget::selectRequested, this,
+            [this](int id) { selectMediaClip(id); });
+    connect(m_clipModeWidget, &ClipModeWidget::seekRequested, this,
+            [this](qint64 ms) { seekSource(ms, false); });
+    connect(m_clipModeWidget, &ClipModeWidget::scrubRequested, this, &MainWindow::scrubSource);
+    // An edge dragged, maybe out of the clip as it is: the whole video plays
+    // as the clip meanwhile, and the trim is one edit, once it's let go.
+    connect(m_clipModeWidget, &ClipModeWidget::edgeDragged, this, [this](int id, qint64 ms) {
+        if (!clipSelected() || id != m_mediaClipId)
+            return;
+        if (!m_edgeDrag) {
+            m_edgeDrag = true;
+            if (m_playing)
+                QMetaObject::invokeMethod(m_controller, "pause", Qt::QueuedConnection);
+            pushShownClip(m_sourcePositionMs);
+        }
+        scrubSource(ms);
+    });
+    connect(m_clipModeWidget, &ClipModeWidget::edgeReleased, this,
+            [this](int id, bool in, qint64 ms) {
+                if (!clipSelected() || id != m_mediaClipId)
+                    return;
+                m_edgeDrag = false;
+                m_sourcePositionMs = ms; // the frame at the edge stays
+                const int clipId = playheadClipId();
+                const ClipItem before = *editClip();
+                if (in)
+                    m_clipTimeline->setClipTrimIn(clipId, ms);
+                else
+                    m_clipTimeline->setClipTrimOut(clipId, ms);
+                if (editClip()->trimInMs == before.trimInMs &&
+                    editClip()->trimOutMs == before.trimOutMs)
+                    pushShownClip(ms); // nothing trimmed: the clip as it was
+            });
+    connect(m_clipModeWidget, &ClipModeWidget::menuRequested, this, &MainWindow::showMediaClipMenu);
+
+    // The clip shown, edited: where it plays, and what shows it. (Its
+    // picture and panels follow as a timeline clip's do: the handlers of
+    // those take both timelines.)
+    const auto cut = [this] {
+        pushShownClip(m_sourcePositionMs);
+        refreshClipStrip();
+        showSourceMarks();
+        syncPrivacyPanel();
+        m_measurements->schedule(); // the stretch whose seam is analysed
+    };
+    connect(m_clipTimeline, &Timeline::clipTrimChanged, this, cut);
+    connect(m_clipTimeline, &Timeline::clipSpeedChanged, this, cut);
+    connect(m_clipTimeline, &Timeline::clipMarksChanged, this, &MainWindow::showSourceMarks);
+    connect(m_clipTimeline, &Timeline::tracksChanged, this, [this] {
+        refreshAudioPanel();
+        m_audioPlayer->setSourceMix(renderjobs::mixClips(*m_clipTimeline));
+    });
+
+    // The pool's clips changed otherwise: a clip made, renamed or gone, or
+    // the one shown edited from elsewhere (a scan that finished).
+    MediaPool *pool = m_project->mediaPool();
+    connect(pool, &MediaPool::changed, this, [this, pool] {
+        if (m_rebindingModel)
+            return; // a load / undo: the rebind after it covers this
+        updateMediaInUse();
+        if (clipSelected() && !pool->clip(m_mediaClipId))
+            selectMediaClip(0);
+        refreshClipStrip();
+    });
+    connect(pool, &MediaPool::clipEdited, this, [this](int id) {
+        if (!m_keepingClip && clipSelected() && id == m_mediaClipId)
+            reshowClip();
+        else if (!m_keepingClip)
+            refreshClipStrip();
+    });
+}
+
+bool MainWindow::inClipMode() const
+{
+    return previewing() && (clipSelected() || m_sourceClip.has_value());
+}
+
+const ClipItem *MainWindow::shownClip() const
+{
+    if (clipSelected())
+        return m_clipTimeline->isEmpty() ? nullptr : &m_clipTimeline->clipAt(0);
+    if (previewing())
+        return m_sourceClip ? &*m_sourceClip : nullptr;
+    return m_timeline->clipById(m_clipId);
+}
+
+QList<ClipItem> MainWindow::clipsBesideTimeline() const
+{
+    QList<ClipItem> out;
+    if (clipSelected() && !m_clipTimeline->isEmpty())
+        out << m_clipTimeline->clipAt(0);
+    if (m_leavingClip && (out.isEmpty() || out.first().id != m_leavingClip->id))
+        out << *m_leavingClip;
+    return out;
+}
+
+bool MainWindow::putMediaClip(Timeline &timeline, int mediaClipId)
+{
+    const std::optional<MediaClip> c = m_project->mediaClip(mediaClipId);
+    if (!c)
+        return false;
+    const QSignalBlocker quiet(timeline); // not an edit
+    timeline.clear();
+    timeline.startIdsAt(shownIdOf(mediaClipId));
+    timeline.insertClipItem(0, c->clip, audioStreamCount(c->clip.sourcePath), c->sound);
+    return true;
+}
+
+void MainWindow::keepShownClip()
+{
+    if (!clipSelected() || m_clipTimeline->isEmpty())
+        return;
+    const ClipItem &c = m_clipTimeline->clipAt(0);
+    const QScopedValueRollback<bool> own(m_keepingClip, true);
+    m_project->mediaPool()->setClip(m_mediaClipId, c, m_clipTimeline->soundOf(c.id));
+}
+
+void MainWindow::selectMediaClip(int mediaClipId, bool playOn)
+{
+    if (!inClipMode())
+        return;
+    const MediaClip *clip = m_project->mediaPool()->clip(mediaClipId);
+    if (clip && clip->clip.sourcePath != m_sourcePath)
+        clip = nullptr;
+    const int to = clip ? clip->id : 0;
+    if (to == m_mediaClipId)
+        return;
+    // A box being drawn was for the picture shown until now.
+    if (m_trackSelecting)
+        setTrackSelecting(false);
+    if (m_plateSelecting)
+        setPlateSelecting(false);
+    if (m_playing && !playOn)
+        QMetaObject::invokeMethod(m_controller, "pause", Qt::QueuedConnection);
+    if (clipSelected())
+        m_leavingClip = *shownClip(); // its frames may still be on their way
+    m_edgeDrag = false;
+    m_mediaClipId = to;
+    qint64 at = m_sourcePositionMs;
+    if (to) {
+        putMediaClip(*m_clipTimeline, to);
+        m_sourceClip.reset();
+        const ClipItem &c = *shownClip();
+        if (at < c.trimInMs || at > c.trimOutMs)
+            at = c.trimInMs;
+    } else {
+        m_sourceClip = videoAsClip(m_sourcePath);
+    }
+    showClipShown(at);
+}
+
+void MainWindow::reshowClip()
+{
+    if (!clipSelected() || !putMediaClip(*m_clipTimeline, m_mediaClipId))
+        return;
+    pushSeamCorrection(); // of its file, as it's measured or set now
+    showClipShown(m_sourcePositionMs);
+}
+
+void MainWindow::showClipShown(qint64 sourceMs)
+{
+    // What its frames are looked up in, before the first one comes.
+    pushBlur();
+    updateFrameViews();
+    ensureStabilizers();
+    pushShownClip(sourceMs);
+    refreshClipPanels();
+    refreshClipStrip();
+    showSourceMarks();
+    syncReframePanel();
+    updateSeamStatus();
+    updateSyncStatus();
+}
+
+void MainWindow::pushShownClip(qint64 sourceMs)
+{
+    const ClipItem *c = inClipMode() ? shownClip() : nullptr;
+    if (!c)
+        return;
+    m_shownAs = *c;
+    if (m_edgeDrag) {
+        m_shownAs->trimInMs = 0;
+        m_shownAs->trimOutMs = c->sourceDurationMs;
+    }
+    m_sourcePositionMs = std::clamp(sourceMs, m_shownAs->trimInMs, m_shownAs->trimOutMs);
+    m_shownPositionMs = m_shownAs->localAtSourceMs(m_sourcePositionMs);
+    m_captureTimingOn[c->id] = StabilizerCache::captureTimingOn(*c);
+    const QList<PlaybackController::Segment> segments = segmentsOf(*m_shownAs);
+    QMetaObject::invokeMethod(m_controller,
+                              [ctrl = m_controller, segments, at = m_shownPositionMs,
+                               epoch = ++m_sourceEpoch] { ctrl->setSource(segments, at, epoch); });
+    m_audioPlayer->showSource(segments,
+                              clipSelected() ? renderjobs::mixClips(*m_clipTimeline) : m_sourceMix);
+}
+
+void MainWindow::refreshClipStrip()
+{
+    if (!inClipMode())
+        return;
+    QList<ClipModeWidget::Clip> clips;
+    for (const MediaClip &c : m_project->mediaPool()->clipsOf(m_sourcePath))
+        clips.append({c.id, c.name, c.clip.trimInMs, c.clip.trimOutMs, c.clip.reframe.isEmpty()});
+    m_clipModeWidget->setClips(clips);
+    m_clipModeWidget->setSelected(m_mediaClipId);
+    const ClipItem *c = clipSelected() ? shownClip() : nullptr;
+    const QList<qint64> keys = c ? c->paneTrack(paneOf(*c)).keyTimes() : QList<qint64>();
+    m_clipModeWidget->setKeys(keys);
+    m_clipModeWidget->setPosition(m_sourcePositionMs);
+    m_editToolbar->setHasReframeKeys(!keys.isEmpty());
+    m_reframePanel->setClipUnkeyed(c && keys.isEmpty());
+
+    const QString file = QFileInfo(m_sourcePath).fileName();
+    const MediaClip *kept = m_project->mediaPool()->clip(m_mediaClipId);
+    m_playerBar->setSource(kept ? tr("%1 of %2").arg(kept->name, file) : file);
+}
+
+void MainWindow::showClipModeUi(bool on)
+{
+    m_clipModeWidget->setVisible(on);
+    m_timelineWidget->setVisible(!on);
+    m_editToolbar->setClipMode(on);
+    const QString why = tr("only on the timeline");
+    for (const int tab :
+         {SettingsSidebar::OverlayTab, SettingsSidebar::TitleTab, SettingsSidebar::TransitionTab})
+        m_sidebar->setTabEnabled(tab, !on, why);
+}
+
+void MainWindow::startMediaClip()
+{
+    if (!inClipMode()) {
+        m_editToolbar->showNotice(
+            tr("I starts a clip in a 360° video: preview one from the Media tab first"));
+        return;
+    }
+    const qint64 at = m_sourcePositionMs;
+    if (m_sourceDurationMs - at < ClipItem::kMinTrimMs) {
+        m_editToolbar->showNotice(tr("Too close to the end of the video to start a clip"));
+        return;
+    }
+    // From here to the video's end, with the video's own stabilization,
+    // colour and marks: a copy, the clip's own from now on. No keyframe.
+    ClipItem c = videoAsClip(m_sourcePath);
+    if (const MediaItem *m = m_project->mediaPool()->item(m_sourcePath)) {
+        c.marks = m->marks;
+        c.hiddenMarks = m->hiddenMarks;
+    }
+    Timeline own;
+    const int id = own.insertClipItem(0, c, audioStreamCount(m_sourcePath));
+    own.setClipTrimIn(id, at); // on a frame, as every trim
+    const int made = m_project->mediaPool()->addClip(own.clipAt(0), own.soundOf(id));
+    if (!made)
+        return;
+    m_frameViews.keepView(shownIdOf(made));
+    selectMediaClip(made, true); // playing goes on
+}
+
+void MainWindow::endMediaClip()
+{
+    if (!clipSelected()) {
+        m_editToolbar->showNotice(
+            inClipMode() ? tr("O ends the selected clip: click one, or start one with I")
+                         : tr("O ends a clip of a 360° video: preview one from the Media tab "
+                              "first"));
+        return;
+    }
+    const qint64 at = m_sourcePositionMs;
+    if (at - editClip()->trimInMs < ClipItem::kMinTrimMs) {
+        m_editToolbar->showNotice(tr("Too close to the start of the clip to end it"));
+        return;
+    }
+    if (m_playing)
+        QMetaObject::invokeMethod(m_controller, "pause", Qt::QueuedConnection);
+    m_clipTimeline->setClipTrimOut(playheadClipId(), at);
+}
+
+void MainWindow::showMediaClipMenu(int mediaClipId, const QPoint &globalPos)
+{
+    MediaPool *pool = m_project->mediaPool();
+    if (!pool->clip(mediaClipId))
+        return;
+    QMenu menu;
+    menu.setObjectName(QStringLiteral("mediaClipMenu"));
+    menu.addAction(tr("&Rename…"), this, [this, pool, mediaClipId] {
+        const MediaClip *c = pool->clip(mediaClipId);
+        bool ok = false;
+        const QString name = c ? QInputDialog::getText(this, tr("Rename clip"), tr("Name:"),
+                                                       QLineEdit::Normal, c->name, &ok)
+                               : QString();
+        if (ok)
+            pool->renameClip(mediaClipId, name);
+    });
+    menu.addAction(tr("D&uplicate"), this, [this, pool, mediaClipId] {
+        if (const int copy = pool->duplicateClip(mediaClipId))
+            selectMediaClip(copy);
+    });
+    menu.addAction(tr("&Add to timeline"), this,
+                   [this, mediaClipId] { addMediaClipToTimeline(mediaClipId); });
+    menu.addSeparator();
+    menu.addAction(tr("&Delete"), this, [pool, mediaClipId] { pool->removeClip(mediaClipId); });
+    menu.exec(globalPos);
+}
+
+void MainWindow::addMediaClipToTimeline(int mediaClipId)
+{
+    const std::optional<MediaClip> c = m_project->mediaClip(mediaClipId);
+    if (!c || c->clip.mediaMissing)
+        return;
+    const bool wasEmpty = m_timeline->isEmpty();
+    {
+        // The next clip is cut from the same video: it stays shown.
+        const QScopedValueRollback<bool> stay(m_stayInSource, true);
+        m_timeline->insertClipItem(m_timeline->count(), c->clip,
+                                   audioStreamCount(c->clip.sourcePath), c->sound);
+    }
+    if (wasEmpty) {
+        m_clipPath = c->clip.sourcePath;
+        m_fps = c->clip.fps;
+        updateExportEnabled();
+    }
+    m_editToolbar->showNotice(tr("Added a copy of %1 to the end of the timeline").arg(c->name));
+}
+
+bool MainWindow::refuseInClipMode(const QString &why)
+{
+    if (!inClipMode())
+        return false;
+    m_editToolbar->showNotice(why);
+    return true;
+}
+
+std::optional<ClipItem> MainWindow::clipAnywhere(int clipId)
+{
+    if (const ClipItem *c = m_timeline->clipById(clipId))
+        return *c;
+    if (const std::optional<MediaClip> c = m_project->mediaClip(mediaClipIdOf(clipId))) {
+        ClipItem clip = c->clip;
+        clip.id = clipId;
+        return clip;
+    }
+    return std::nullopt;
+}
+
+void MainWindow::editClipAnywhere(int clipId, const std::function<void(Timeline &)> &edit)
+{
+    const int kept = mediaClipIdOf(clipId);
+    if (m_timeline->clipById(clipId)) {
+        edit(*m_timeline);
+    } else if (clipSelected() && kept == m_mediaClipId) {
+        edit(*m_clipTimeline);
+    } else if (Timeline own; putMediaClip(own, kept)) {
+        edit(own);
+        m_project->mediaPool()->setClip(kept, own.clipAt(0), own.soundOf(clipId));
+    }
+}
+
+void MainWindow::goToClip(int clipId, qint64 sourceMs)
+{
+    if (const int i = m_timeline->indexOfId(clipId); i >= 0)
+        navigateTo(m_timeline->clipToTimeline(i, m_timeline->clipAt(i).localAtSourceMs(sourceMs)),
+                   true);
+    else if (clipSelected() && clipId == playheadClipId())
+        seekSource(sourceMs, true);
+}
+
+void MainWindow::showPlayheadInClip(int clipId, qint64 sourceMs)
+{
+    if (const int i = m_timeline->indexOfId(clipId); i >= 0) {
+        showPlayhead(
+            m_timeline->clipToTimeline(i, m_timeline->clipAt(i).localAtSourceMs(sourceMs)));
+    } else if (clipSelected() && clipId == playheadClipId()) {
+        m_playerBar->setPosition(editClip()->localAtSourceMs(sourceMs));
+        m_clipModeWidget->setPosition(sourceMs);
+    }
+}

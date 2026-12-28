@@ -85,16 +85,18 @@ void MainWindow::connectColour()
         for (int i = 0; i < m_timeline->count(); ++i)
             m_timeline->setClipColor(m_timeline->clipAt(i).id, *m_copiedGrade);
     });
-    connect(m_timeline, &Timeline::clipColorChanged, this, [this](int id) {
-        if (const ClipItem *c = m_timeline->clipById(id); c && c->flat)
-            pushInsetsToController(); // its picture is a layer, graded there
-        // On screen; a file previewed shows its own grade instead.
-        if (const ClipItem *c = m_timeline->clipById(id);
-            c && id == playheadClipId() && !previewing())
-            applyColorGrade(*c);
-        if (id == editClipId() && !editingSourceSettings()) // in the panel
-            syncColourPanel();
-    });
+    for (Timeline *t : {m_timeline, m_clipTimeline})
+        connect(t, &Timeline::clipColorChanged, this, [this, t](int id) {
+            const ClipItem *c = t->clipById(id);
+            if (c && c->flat)
+                pushInsetsToController(); // its picture is a layer, graded there
+            // On screen; a file previewed shows its own grade instead.
+            if (c && id == playheadClipId() && t == editTimeline() &&
+                (!previewing() || clipSelected()))
+                applyColorGrade(*c);
+            if (id == editClipId() && !editingSourceSettings()) // in the panel
+                syncColourPanel();
+        });
     connect(m_colourPanel, &ColourPanel::loadLutRequested, this, &MainWindow::loadLut);
 }
 

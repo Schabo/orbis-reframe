@@ -93,12 +93,18 @@ void AudioPlayer::setMix(std::vector<orbiscore::MixClip> clips)
         applyMix(std::move(clips));
 }
 
-void AudioPlayer::showSource(const PlaybackController::Segment &segment,
+void AudioPlayer::showSource(const QList<PlaybackController::Segment> &segments,
                              std::vector<orbiscore::MixClip> mix)
 {
     m_sourceShown = true;
-    applyTimeline({segment});
+    applyTimeline(segments);
     applyMix(std::move(mix));
+}
+
+void AudioPlayer::setSourceMix(std::vector<orbiscore::MixClip> mix)
+{
+    if (m_sourceShown)
+        applyMix(std::move(mix));
 }
 
 void AudioPlayer::showTimeline()

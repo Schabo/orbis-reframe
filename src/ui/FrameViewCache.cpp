@@ -9,13 +9,17 @@ FrameViewCache::FrameViewCache()
 {
 }
 
-void FrameViewCache::update(const Timeline &timeline, const ClipItem *source)
+void FrameViewCache::update(const Timeline &timeline, const ClipItem *source,
+                            const QList<ClipItem> &others)
 {
     std::map<int, Clip> clips;
-    for (int i = 0; i < timeline.count(); ++i) {
-        const ClipItem &c = timeline.clipAt(i);
+    const auto copy = [&clips](const ClipItem &c) {
         clips[c.id] = {c.reframe, c.renderGrade(), c.flat ? pane::Split{} : c.split, c.panes};
-    }
+    };
+    for (int i = 0; i < timeline.count(); ++i)
+        copy(timeline.clipAt(i));
+    for (const ClipItem &c : others)
+        copy(c);
     if (source)
         clips[PlaybackController::kSourceClipId] = {
             ReframeTrack{}, source->renderGrade(), pane::Split{}, {}};
@@ -28,6 +32,12 @@ uint64_t FrameViewCache::version() const
 {
     std::lock_guard<std::mutex> lk(m_shared->mx);
     return m_shared->version;
+}
+
+void FrameViewCache::keepView(int clipId)
+{
+    std::lock_guard<std::mutex> lk(m_shared->mx);
+    m_shared->lastClipId = clipId;
 }
 
 void FrameViewCache::setDragging(bool dragging) { m_shared->dragging = dragging; }

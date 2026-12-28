@@ -148,9 +148,11 @@ While a file plays this way:
   previewed, not the timeline's clip. Until you change them it's
   stabilized as it would be if you put it on the timeline now (with the
   stabilization of the last 360° clip on the timeline; none if there isn't
-  one), without colour. Putting it on the timeline gives the clip a copy of
-  them; changing them later leaves clips already on the timeline as they
-  are. A split screen is set on a clip, once it's on the timeline;
+  one), without colour. Putting it on the timeline, or cutting a clip from
+  it, gives the clip a copy of them; changing them later leaves the clips
+  already made as they are. Keyframes, a split screen, effects, privacy blur
+  and sound are set on a clip: start one with `I`, see
+  [Cutting clips from a 360° video](#cutting-clips-from-a-360-video);
 - **Media information** in the settings sidebar shows the file previewed
   ([Media information](media-information.md));
 - a video shows as it would as the only clip on the video track, fitted
@@ -162,17 +164,61 @@ timeline -- putting the file on it with a double-click or a drag, a trim,
 undo of a change to the timeline -- also goes back to it first or right
 after, so you always see what you changed. Keyframes are the exception: a
 file previewed takes none, so the view you looked at in the file isn't
-thrown away. `K`, `Shift+K`, `Ctrl+Shift+K`, the keyframe buttons and the
-**Reframe** section's **Easing** and **Paste keyframe** do nothing but say
-so on the [edit toolbar](#the-edit-toolbar), and with reframe authoring
-armed a drag or a value typed into the **Reframe** section only moves the
-view. Go back to the timeline first to set keyframes. Changing the file's
+thrown away. `K`, `Shift+K` and `Ctrl+Shift+K` do nothing but say so on the
+[edit toolbar](#the-edit-toolbar), and with reframe authoring armed a drag
+only moves the view. Start a clip first, or go back to the timeline, to set
+keyframes. Changing the file's
 stitching keeps it previewed, and so does undoing a mark you set in
 the file, a change to its stabilization or colour, or a stitching change of
 a file not on the timeline. The view, and the playhead, are where they were
 before the preview. Of a preview, the file's marks, its stitch settings, its
 stabilization and colour, and what was measured from it are saved in the
 project.
+
+### Cutting clips from a 360° video
+
+If you only want parts of a recording, stitched and reframed, you don't need
+the timeline: cut them straight from the video. While you preview a 360°
+video, the timeline's place shows the video on a track of its own and the
+clips cut from it below, above each other where they overlap.
+
+1. Preview the video and go to where the clip should start.
+2. Press `I`. A clip starts there, running to the end of the video, and is
+   selected; if the video was playing, it plays on.
+3. Go to where it should end and press `O`. Playback stops there.
+4. Set its keyframes, colour and the rest as on the timeline. Press `I`
+   again further on for the next clip; clips may overlap.
+
+The clips are named *video 1*, *video 2* and so on, and saved in the project.
+A new one starts with the video's own stabilization, colour and highlight
+marks, without keyframes (◇ before its name).
+
+**With a clip selected** you see and hear that clip alone, as it will be
+exported. The player bar's time is the clip's, from 0:00; playback stops at
+its end, and `Home` / `End` go to its start and end. The settings sidebar
+edits the clip, every section as for a clip on the timeline, and so do the
+keys: `K` and the other keyframe keys, `[` and `]`, `R`, `M`, `T` and `B`.
+The selected clip's keyframes are the diamonds under the clips; click one to
+go to it.
+
+**With the video selected** (its track has the orange frame) you see the
+whole recording, and the sidebar edits the video's own stitching,
+stabilization and colour. The sections that need a clip say so.
+
+| To | Do |
+|---|---|
+| Select a clip, or the video | Click it. The playhead stays where it is, or goes to the clip's start if it was outside it. `Esc` goes from a clip back to the video. |
+| Move the playhead | Click what's selected once more, or drag along it. A click on the ruler does it at once. |
+| Make a clip longer or shorter | Drag its left or right edge: the viewport shows the frame at the edge. Or press `[` / `]` at the playhead; `R` gives it the whole video. |
+| Rename, duplicate or delete a clip | Right-click it. `Delete` also deletes the selected clip. |
+| Use a clip on the timeline | Right-click it and choose **Add to timeline**: a copy goes to the timeline's end, and you stay with the video. The two are separate from then on. |
+| Zoom | `Ctrl` + mouse wheel, or the zoom buttons and keys; the mouse wheel alone scrolls. |
+
+The stitch settings and what's measured belong to the video, so all its clips
+share them. Splitting, keyframe groups, transitions, overlays, picture in
+picture and extra audio tracks are only on the timeline. A video with clips
+can't be removed from the project until its clips are deleted. `Esc` with the
+video selected, or **Back to timeline**, goes back to the timeline.
 
 ## The timeline
 

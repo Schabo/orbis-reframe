@@ -37,6 +37,9 @@ public:
     // it's closed; the tab already showing closes the sidebar instead.
     void toggleTab(int index);
     int count() const;
+    // A tab that doesn't apply now: greyed out, `why` in its tooltip, and
+    // its key does nothing. The one showing gives way to the first tab.
+    void setTabEnabled(int index, bool enabled, const QString &why = QString());
 
     // The page area's width (the tab row and pages; not the strip). The
     // handle drags it between `min` and `max`, and to at most half the

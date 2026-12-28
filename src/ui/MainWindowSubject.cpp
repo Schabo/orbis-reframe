@@ -34,8 +34,11 @@ bool MainWindow::trackingRunning() const
 void MainWindow::setTrackSelecting(bool on)
 {
 #ifdef ORBIS_REFRAME_HAVE_TRACKING
-    if (on)
+    if (on && !clipSelected()) {
+        if (refuseInClipMode(tr("A subject is tracked on a clip: select one, or start one with I")))
+            return;
         leaveSource(); // the box goes on the timeline's picture
+    }
     if (on && m_plateSelecting)
         setPlateSelecting(false);
     const ClipItem *playing = playheadClip();
@@ -142,13 +145,7 @@ void MainWindow::finishSubjectTracking(const subjecttrack::Result &r)
 
     // Back to normal playback at the last frame tracked -- where to
     // track on from.
-    const int idx = m_timeline->indexOfId(clipId);
-    auto settle = [this, idx](qint64 sourceMs) {
-        if (idx < 0)
-            return;
-        const ClipItem &clip = m_timeline->clipAt(idx);
-        navigateTo(m_timeline->clipToTimeline(idx, clip.localAtSourceMs(sourceMs)), true);
-    };
+    auto settle = [this, clipId](qint64 sourceMs) { goToClip(clipId, sourceMs); };
     if (!r.error.empty()) {
         m_editToolbar->showNotice(QString());
         settle(from);
@@ -168,7 +165,7 @@ void MainWindow::finishSubjectTracking(const subjecttrack::Result &r)
     // steers by world directions, so the keys go into the un-offset path (the
     // look's offset taken off) and the group's offset goes back on top when
     // the track is sampled.
-    const ClipItem *clip = m_timeline->clipById(clipId);
+    const std::optional<ClipItem> clip = clipAnywhere(clipId);
     const int keep = clip ? clip->paneTrack(run.pane).groupAt(from) : 0;
     const ReframePose baseLook =
         keep > 0 ? withoutGroupOffset(look, clip->paneTrack(run.pane).groupOffsetAt(keep, from))
@@ -186,8 +183,10 @@ void MainWindow::finishSubjectTracking(const subjecttrack::Result &r)
         list.append(ReframeKey{k.tMs, p});
     }
     const qint64 until = r.samples.back().tMs;
-    m_timeline->replaceClipReframeSpan(clipId, from, until, list, run.pane,
-                                       keep > 0 ? keep : ReframeTrack::kNewGroup); // one undo step
+    editClipAnywhere(clipId, [&](Timeline &t) { // one undo step
+        t.replaceClipReframeSpan(clipId, from, until, list, run.pane,
+                                 keep > 0 ? keep : ReframeTrack::kNewGroup);
+    });
     settle(until);
     const QString secs = QString::number((until - from) / 1000.0, 'f', 1);
     if (r.endedLost)

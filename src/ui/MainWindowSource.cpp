@@ -15,6 +15,7 @@
 #include "AudioPlayer.h"
 #include "ClipFactsCache.h"
 #include "ClipMeasurements.h"
+#include "ClipModeWidget.h"
 #include "EditToolbar.h"
 #include "InsetFeed.h"
 #include "MediaPoolPanel.h"
@@ -48,6 +49,30 @@ void MainWindow::previewMedia(const QString &path)
         QMetaObject::invokeMethod(m_controller, "play", Qt::QueuedConnection);
 }
 
+ClipItem MainWindow::videoAsClip(const QString &path)
+{
+    const MediaItem *m = m_project->mediaPool()->item(path);
+    if (!m)
+        return {};
+    // Stitched with the file's own settings (its camera's until it has
+    // some), and stabilized and graded with its own; until it has them, as it
+    // would be if it went on at the end of the timeline: the nearest 360
+    // clip's stabilization (Off with none). The lens guard profiles are read
+    // now if they aren't in yet, as the timeline reads them when a file goes
+    // on.
+    ClipItem c = m_timeline->newClip(m_timeline->count(), path, m->durationMs, m->fps, m->width,
+                                     m->height, false, m_clipFacts->factsNow(path).lensGuards);
+    c.sourceStitch = m_project->fileStitch(path);
+    c.measured = m_project->fileMeasured(path); // measured in an earlier preview, say
+    c.sourceGaps = m->gaps();
+    c.id = PlaybackController::kSourceClipId;
+    if (m->settings) {
+        c.stabilization = m->settings->stabilization;
+        c.color = m->settings->color;
+    }
+    return c;
+}
+
 bool MainWindow::showSource(const QString &path)
 {
     const MediaItem *m = m_project->mediaPool()->item(path);
@@ -68,39 +93,18 @@ bool MainWindow::showSource(const QString &path)
     seg.outMs = m->durationMs;
     seg.sourceDurationMs = m->durationMs;
     seg.fps = m->fps > 0.0 ? m->fps : kDefaultSourceFps;
+    seg.clipId = PlaybackController::kSourceClipId;
+    QList<PlaybackController::Segment> segments;
     std::vector<InsetFeed::Clip> insets;
     QList<qint64> marks;
     std::optional<ClipItem> clip;
     switch (m->kind) {
-    case MediaItem::Kind::Clip360: {
-        // Stitched with the file's own settings (its camera's until it has
-        // some), and stabilized and graded with its own; until it has them,
-        // as it would be if it went on at the end of the timeline: the
-        // nearest 360 clip's stabilization (Off with none). The lens
-        // guard profiles are read now if they aren't in yet, as the
-        // timeline reads them when a file goes on.
-        const ClipFileFacts facts = m_clipFacts->factsNow(path);
-        const stitch::LensGuardProfiles &guards = facts.lensGuards;
-        ClipItem c = m_timeline->newClip(m_timeline->count(), path, m->durationMs, m->fps, m->width,
-                                         m->height, false, guards);
-        c.sourceStitch = m_project->fileStitch(path);
-        c.measured = m_project->fileMeasured(path); // measured in an earlier preview, say
-        c.id = PlaybackController::kSourceClipId;
-        if (m->settings) {
-            c.stabilization = m->settings->stabilization;
-            c.color = m->settings->color;
-        }
-        clip = c;
-        seg.lensGuard = c.sourceStitch.lensGuard;
-        seg.stitchMethod = c.sourceStitch.stitchMethod;
-        seg.lensCalibration = c.sourceStitch.lensCalibration;
-        seg.seamColourBlend = c.sourceStitch.seamColourBlend;
-        seg.seamFlow = c.sourceStitch.seamFlow;
-        own.appendClip(path, m->durationMs, m->fps, m->width, m->height, audioStreamCount(path),
-                       false, guards);
-        marks = facts.highlightMs;
+    case MediaItem::Kind::Clip360:
+        clip = videoAsClip(path);
+        segments = segmentsOf(*clip);
+        own.insertClipItem(0, *clip, audioStreamCount(path));
+        marks = m_clipFacts->factsNow(path).highlightMs;
         break;
-    }
     case MediaItem::Kind::Video: {
         seg.flat = true;
         own.appendClip(path, m->durationMs, m->fps, m->width, m->height, audioStreamCount(path),
@@ -114,6 +118,8 @@ bool MainWindow::showSource(const QString &path)
         own.addAudioClip(own.addTrack(Track::Kind::Audio), path, m->durationMs, 0);
         break;
     }
+    if (segments.isEmpty())
+        segments = {seg};
 
     if (!previewing())
         m_sourceSavedPose = m_viewport->Pose();
@@ -121,26 +127,36 @@ bool MainWindow::showSource(const QString &path)
     m_sourceFps = seg.fps;
     m_sourceDurationMs = m->durationMs;
     m_sourceMarks = marks;
-    m_sourcePositionMs = 0;
+    m_sourcePositionMs = m_shownPositionMs = 0;
+    if (clipSelected())
+        m_leavingClip = *shownClip();
+    m_mediaClipId = 0; // the file, not a clip of it
+    m_edgeDrag = false;
     m_sourceClip = clip;
+    m_shownAs = clip;
+    m_sourceMix = renderjobs::mixClips(own);
     // A 360 file is measured while it's shown, after a moment (seam,
     // lens colour, sync), as the timeline's are.
     m_measurements->setPreviewPath(clip ? path : QString());
     pushSeamCorrection();
     ensureStabilizers(); // before its first frame is shown
     updateFrameViews();  // its grade, likewise
-    QMetaObject::invokeMethod(
-        m_controller, [ctrl = m_controller, seg, insets] { ctrl->showSource(seg, insets); });
-    m_audioPlayer->showSource(seg, renderjobs::mixClips(own));
+    QMetaObject::invokeMethod(m_controller,
+                              [ctrl = m_controller, segments, insets, epoch = ++m_sourceEpoch] {
+                                  ctrl->showSource(segments, insets, 0, epoch);
+                              });
+    m_audioPlayer->showSource(segments, m_sourceMix);
     m_playerBar->setSource(QFileInfo(path).fileName());
     m_playerBar->setFrameRate(seg.fps);
     m_playerBar->setCuts({});
     showSourceMarks();
     m_mediaPanel->setPreview(path, false);
     showMediaInfo(path, true);
-    syncStitchingPanel(); // the file's own settings
-    syncColourPanel();    // the file's own, or the timeline clip's it edits
-    syncStabilizationPanel();
+    showClipModeUi(inClipMode());
+    if (inClipMode())
+        m_clipModeWidget->setVideo(QFileInfo(path).fileName(), m->durationMs, seg.fps);
+    refreshClipPanels(); // the file's own settings, or the timeline clip's still
+    refreshClipStrip();
     updateSeamStatus();
     updateSyncStatus();
     updateScreenshotEnabled();
@@ -149,6 +165,10 @@ bool MainWindow::showSource(const QString &path)
 
 void MainWindow::reshowSource()
 {
+    if (clipSelected()) {
+        reshowClip();
+        return;
+    }
     const QString path = m_sourcePath;
     const qint64 at = m_sourcePositionMs;
     const bool playing = m_playing;
@@ -163,8 +183,15 @@ void MainWindow::reshowSource()
 
 void MainWindow::leaveSource()
 {
-    if (!previewing())
+    if (!previewing() || m_stayInSource)
         return;
+    if (clipSelected())
+        m_leavingClip = *shownClip(); // its frames may still be on their way
+    m_mediaClipId = 0;
+    m_edgeDrag = false;
+    m_shownAs.reset();
+    showClipModeUi(false);
+    m_frameViews.keepView(m_clipId); // as it was left
     m_sourcePath.clear();
     m_sourceMarks.clear();
     m_sourceClip.reset();
@@ -182,13 +209,11 @@ void MainWindow::leaveSource()
     m_playerBar->setMarks({}, 0);
     updatePlayerBar();
     m_mediaPanel->setPreview(QString(), false);
-    if (const ClipItem *c = editClip())
-        syncMediaInfoPanel(*c);
-    else
+    if (!editClip())
         m_mediaInfoPanel->setNoClip();
-    syncStitchingPanel(); // the timeline clip's file again
-    syncColourPanel();
-    syncStabilizationPanel();
+    refreshClipPanels(); // the timeline clip's again
+    syncReframePanel();
+    refreshTimelineWidget();
     updateSeamStatus();
     updateSyncStatus();
     updateScreenshotEnabled();
@@ -200,21 +225,51 @@ void MainWindow::leaveSource()
 
 void MainWindow::seekSource(qint64 sourceMs, bool pause)
 {
-    sourceMs = std::clamp<qint64>(sourceMs, 0, m_sourceDurationMs);
+    seekShown(m_shownAs ? m_shownAs->localAtSourceMs(sourceMs) : sourceMs, pause);
+}
+
+void MainWindow::seekShown(qint64 shownMs, bool pause)
+{
+    shownMs = std::clamp<qint64>(shownMs, 0,
+                                 m_shownAs ? m_shownAs->timelineDurationMs() : m_sourceDurationMs);
     if (pause && m_playing)
         QMetaObject::invokeMethod(m_controller, "pause", Qt::QueuedConnection);
     QMetaObject::invokeMethod(m_controller, "seekSource", Qt::QueuedConnection,
-                              Q_ARG(qint64, sourceMs));
-    m_sourcePositionMs = sourceMs;
-    m_playerBar->setPosition(sourceMs);
+                              Q_ARG(qint64, shownMs));
+    shownMovedTo(shownMs);
+}
+
+void MainWindow::scrubSource(qint64 sourceMs)
+{
+    const qint64 to = m_shownAs ? m_shownAs->localAtSourceMs(sourceMs) : sourceMs;
+    const qint64 end = m_shownAs ? m_shownAs->timelineDurationMs() : m_sourceDurationMs;
+    QMetaObject::invokeMethod(m_controller, "scrubSource", Qt::QueuedConnection,
+                              Q_ARG(qint64, std::clamp<qint64>(to, 0, end)));
+}
+
+void MainWindow::shownMovedTo(qint64 shownMs)
+{
+    m_shownPositionMs = shownMs;
+    m_sourcePositionMs = m_shownAs ? m_shownAs->sourceAtLocalMs(shownMs) : shownMs;
+    m_playerBar->setPosition(shownMs);
+    if (!inClipMode())
+        return;
+    m_clipModeWidget->setPosition(m_sourcePositionMs);
+    if (!clipSelected() || m_viewportDragging)
+        return;
+    if (!m_playing) // playing, each frame brings its own view
+        applySampledPose(m_sourcePositionMs);
+    syncReframePanel();
 }
 
 bool MainWindow::refuseKeysInPreview()
 {
-    if (!previewing())
+    if (!previewing() || clipSelected())
         return false;
     m_editToolbar->showNotice(
-        tr("A file previewed takes no keyframes: go back to the timeline (Esc) first."));
+        inClipMode()
+            ? tr("A file previewed takes no keyframes: select a clip of it, or start one with I.")
+            : tr("A file previewed takes no keyframes: go back to the timeline (Esc) first."));
     return true;
 }
 
@@ -222,6 +277,30 @@ bool MainWindow::stepSource(SourceStep step, int direction)
 {
     if (!previewing())
         return false;
+    if (clipSelected()) { // as on the timeline, in its own
+        const Timeline &t = *m_clipTimeline;
+        const qint64 from = m_shownPositionMs;
+        switch (step) {
+        case SourceStep::Frame:
+            seekShown(t.stepFrames(from, direction), true);
+            break;
+        case SourceStep::Second:
+            seekShown(from + direction * 1000, false);
+            break;
+        case SourceStep::Edge:
+            seekShown(direction < 0 ? 0 : t.totalDurationMs(), false);
+            break;
+        case SourceStep::Mark:
+            seekShown(
+                t.adjacentMark(from, direction, [this](const QString &) { return m_sourceMarks; }),
+                false);
+            break;
+        case SourceStep::Key:
+            seekShown(t.adjacentKey(from, direction, 0, m_viewport->ActivePane()), false);
+            break;
+        }
+        return true;
+    }
     const qint64 at = m_sourcePositionMs;
     switch (step) {
     case SourceStep::Frame: {
@@ -255,7 +334,7 @@ bool MainWindow::stepSource(SourceStep step, int direction)
             seekSource(to, false);
         break;
     }
-    case SourceStep::None:
+    case SourceStep::Key: // a file has none
         break;
     }
     return true;
@@ -266,6 +345,19 @@ void MainWindow::showSourceMarks()
     const MediaItem *m = previewing() ? m_project->mediaPool()->item(m_sourcePath) : nullptr;
     if (!m) {
         m_playerBar->setMarks({}, 0);
+        return;
+    }
+    if (const ClipItem *c = clipSelected() ? shownClip() : nullptr) {
+        // The clip's own, where they play in it.
+        QList<highlight::Mark> marks;
+        for (highlight::Mark mark : c->shownMarks(m_sourceMarks))
+            if (mark.sourceMs >= c->trimInMs && mark.sourceMs <= c->trimOutMs) {
+                mark.sourceMs = c->localAtSourceMs(mark.sourceMs);
+                marks.append(mark);
+            }
+        const auto hiddenHere = [&](qint64 t) { return c->hiddenMarks.contains(t); };
+        m_playerBar->setMarks(
+            marks, int(std::count_if(m_sourceMarks.begin(), m_sourceMarks.end(), hiddenHere)));
         return;
     }
     int hidden = 0;
@@ -280,11 +372,19 @@ void MainWindow::undoRedoKeepingSource(const std::function<void()> &step)
     const qint64 at = m_sourcePositionMs;
     const bool playing = m_playing;
     const view::Pose pose = m_viewport->Pose();
+    const int selected = m_mediaClipId;
     step(); // rebuilds the project: the timeline is shown again
     if (path.isEmpty() || !m_project->lastStepOnlyMedia() || !showSource(path))
         return;
     m_viewport->SetPose(pose);
-    seekSource(at, false);
+    if (const MediaClip *clip = m_project->mediaPool()->clip(selected)) {
+        // The clip is shown from there, within its trim as it is now.
+        m_sourcePositionMs = std::clamp(at, clip->clip.trimInMs, clip->clip.trimOutMs);
+        m_frameViews.keepView(shownIdOf(selected));
+        selectMediaClip(selected);
+    } else {
+        seekSource(at, false);
+    }
     if (playing)
         QMetaObject::invokeMethod(m_controller, "play", Qt::QueuedConnection);
 }
@@ -330,5 +430,6 @@ void MainWindow::sourceSettingsChanged()
 
 void MainWindow::updateFrameViews()
 {
-    m_frameViews.update(*m_timeline, editingSourceSettings() ? &*m_sourceClip : nullptr);
+    m_frameViews.update(*m_timeline, editingSourceSettings() ? &*m_sourceClip : nullptr,
+                        clipsBesideTimeline());
 }

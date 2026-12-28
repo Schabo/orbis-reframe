@@ -9,9 +9,9 @@
 
 #include "PlaybackController.h" // PlaybackController::ViewProvider
 
+#include "../core/ClipItem.h"
 #include "../core/ReframeTrack.h"
 
-struct ClipItem;
 class Timeline;
 
 // Each main-track clip's reframe paths, split and colour grade, copied for
@@ -27,8 +27,13 @@ public:
     // GUI thread: copy every main-track clip's path and grade, and the grade
     // of `source`, the 360 file previewed from the Media tab (its id
     // PlaybackController::kSourceClipId), if any: only its grade -- its view
-    // is the user's, in one pane.
-    void update(const Timeline &timeline, const ClipItem *source = nullptr);
+    // is the user's, in one pane. `clips`, played beside the timeline (clip
+    // mode's), are copied like its own; their ids are none of its.
+    void update(const Timeline &timeline, const ClipItem *source = nullptr,
+                const QList<ClipItem> &clips = {});
+    // The next frame of clip `clipId` isn't the first after another clip's:
+    // without keys, it keeps the view it's shown with (see provider()).
+    void keepView(int clipId);
     // How many updates the copy has had: a presented frame's grade carries
     // the count it was read at (FrameView::gradeVersion), and so does a
     // grade MainWindow sets on the viewport directly

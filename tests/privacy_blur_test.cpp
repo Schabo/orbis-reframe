@@ -295,7 +295,7 @@ void testPerClip(const QString &dir)
     // Playback: only the clip with the blur on is blurred.
     t.setClipBlurPlates(copy, false);
     PlaybackController controller;
-    pb.pushTo(controller, t, false);
+    pb.pushTo(controller, t, {}, false);
     CHECK(quadsAt(controller.blurQuads(first), 500) == 1);
     CHECK(!controller.blurQuads(copy));
 

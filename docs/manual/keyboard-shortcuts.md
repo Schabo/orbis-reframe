@@ -25,6 +25,7 @@ shortcuts.
 | Key | Does |
 |---|---|
 | `[` / `]` | Trim: make the clip start / end at the playhead. Works on the selected audio or overlay clip, otherwise on the video clip. |
+| `I` / `O` | In a 360° video previewed from the **Media** tab: start a clip at the playhead / end the selected clip there. See [Cutting clips from a 360° video](main-window.md#cutting-clips-from-a-360-video). |
 | `R` | Restore: give the clip back its full length. Works on the selected audio or overlay clip, otherwise on the video clip. |
 | `S` | Split at the playhead: the selected audio or overlay clip, otherwise the video clip. |
 | `Ctrl+A` | Select every clip on the timeline: video, overlay and audio clips, also on folded sound tracks. |
@@ -33,7 +34,7 @@ shortcuts.
 | `Ctrl+Shift+Delete` | Remove the selected clips and delete their files for good. Asks first. A file that another clip still uses stays. |
 | `M` | Add a highlight mark at the playhead, on the clip under it (in a file previewed from the **Media** tab, on the file). |
 | `Shift+M` | Delete the highlight mark at the playhead; one set while recording is hidden. |
-| `Esc` | Clear the selection. While picking a part to export (**Export range** on the toolbar above the timeline): stop picking. While drawing a box for Track subject or Blur a plate: cancel it. In full screen: leave full screen. While a Media tab file previews: back to the timeline. |
+| `Esc` | Clear the selection. While picking a part to export (**Export range** on the toolbar above the timeline): stop picking. While drawing a box for Track subject or Blur a plate: cancel it. In full screen: leave full screen. With a clip of a previewed video selected: back to the video. While a Media tab file previews: back to the timeline. |
 | `Ctrl+Z` | Undo. |
 | `Ctrl+Shift+Z` | Redo. |
 
@@ -84,7 +85,9 @@ start and end, `Ctrl+↑` / `Ctrl+↓` to its highlight marks), `M` / `Shift+M`
 add and delete the file's marks, `K` and `Shift+K` set and delete no
 keyframes (a file previewed takes none), and `Esc` goes back to the
 timeline; see
-[Previewing a file](main-window.md#previewing-a-file). The Media tab keeps
+[Previewing a file](main-window.md#previewing-a-file). With a clip cut from
+the video selected, they all work on that clip instead (`Delete` in the
+strip below the viewport deletes it). The Media tab keeps
 `Delete` and `Space` while it has the focus, from a click in it until you
 click the timeline or the viewport, or put files on the timeline (then
 `Space` plays the timeline).

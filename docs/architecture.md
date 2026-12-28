@@ -392,7 +392,11 @@ A project is one `.orp` file (JSON), written by `core/Project`.
   lasts across saves and undo. They're read and written with the timeline
   clips' code (`clipToJson` / `clipFromJson`), so a new `ClipItem` field is
   added once. They keep no copy of what belongs to the file:
-  `Project::mediaClip()` gives a clip with it, to be shown or exported.
+  `Project::mediaClip()` gives a clip with it, to be shown or exported. In
+  the window the selected one is put on a timeline of its own
+  (`MainWindowClipMode.cpp`), which plays in the main one's place and is
+  what `editTimeline()` gives the sidebar and the editing keys, so no
+  section has a second path for them; every edit goes back into the pool.
 - **Undo comes from it**: an undo point is a snapshot of the whole project
   document, so anything stored in the project is undoable for free, and
   anything that isn't, isn't.

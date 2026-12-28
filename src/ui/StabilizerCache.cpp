@@ -138,17 +138,18 @@ bool StabilizerCache::announces(const ClipItem &c, double syncMs) const
 }
 
 std::map<int, stitch::CaptureTiming> StabilizerCache::publish(const Timeline &timeline,
-                                                              const ClipItem *extra)
+                                                              const QList<ClipItem> &others)
 {
     std::unordered_map<int, std::shared_ptr<const orbiscore::GyroStabilizer>> clips;
     std::map<int, stitch::CaptureTiming> timings;
-    for (int i = 0; i < timeline.count() + (extra ? 1 : 0); ++i) {
-        const ClipItem &c = i < timeline.count() ? timeline.clipAt(i) : *extra;
+    for (int i = 0; i < timeline.count() + others.size(); ++i) {
+        const ClipItem &c =
+            i < timeline.count() ? timeline.clipAt(i) : others[i - timeline.count()];
         if (c.stabilization.mode == orbiscore::StabMode::Off) {
             clips.emplace(c.id, nullptr); // identity
             continue;
         }
-        const Built *b = find(c, timeline.sourceSyncAdjust(c.sourcePath));
+        const Built *b = find(c, c.measured.syncAdjustMs);
         if (!b || !b->ready)
             continue; // not built yet
         clips.emplace(c.id, b->stab);

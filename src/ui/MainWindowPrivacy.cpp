@@ -57,10 +57,7 @@ void MainWindow::connectPrivacy()
             [this](std::shared_ptr<const platescan::Result> r) { finishPlateScan(*r); });
     connect(
         m_plateJobs, &PlateJobController::followProgress, this, [this](qint64 tMs, bool backward) {
-            const int idx = m_timeline->indexOfId(m_plateJobClipId);
-            if (idx >= 0)
-                showPlayhead(
-                    m_timeline->clipToTimeline(idx, m_timeline->clipAt(idx).localAtSourceMs(tMs)));
+            showPlayheadInClip(m_plateJobClipId, tMs);
             const qint64 from = m_plateJobFromMs;
             m_privacyPanel->setScanStatus(
                 backward ? tr("Following the plate back… %1 s before")
@@ -77,13 +74,14 @@ void MainWindow::connectPrivacy()
             QMetaObject::invokeMethod(m_controller, &PlaybackController::seekInPlace,
                                       Qt::QueuedConnection);
     });
-    connect(m_timeline, &Timeline::clipPrivacyChanged, this, [this](int, bool) {
-        pushBlur();
-        syncPrivacyPanel();
-        if (!m_playing)
-            QMetaObject::invokeMethod(m_controller, &PlaybackController::seekInPlace,
-                                      Qt::QueuedConnection);
-    });
+    for (Timeline *t : {m_timeline, m_clipTimeline})
+        connect(t, &Timeline::clipPrivacyChanged, this, [this](int, bool) {
+            pushBlur();
+            syncPrivacyPanel();
+            if (!m_playing)
+                QMetaObject::invokeMethod(m_controller, &PlaybackController::seekInPlace,
+                                          Qt::QueuedConnection);
+        });
     connect(m_timeline, &Timeline::clipTrimChanged, this, [this] { syncPrivacyPanel(); });
 }
 
@@ -101,7 +99,10 @@ bool MainWindow::confirmStalePrivacy(const QString &title, const QStringList &wa
     return box.clickedButton() == go;
 }
 
-void MainWindow::pushBlur() { m_privacy.pushTo(*m_controller, *m_timeline, m_showPlateRegions); }
+void MainWindow::pushBlur()
+{
+    m_privacy.pushTo(*m_controller, *m_timeline, clipsBesideTimeline(), m_showPlateRegions);
+}
 
 void MainWindow::showPictureMenu(const QPoint &globalPos, const std::array<float, 3> &dir)
 {
@@ -206,8 +207,11 @@ platescan::Request MainWindow::plateRequestFor(const ClipItem &c)
 void MainWindow::setPlateSelecting(bool on)
 {
 #ifdef ORBIS_REFRAME_HAVE_PLATE_SCAN
-    if (on)
+    if (on && !clipSelected()) {
+        if (refuseInClipMode(tr("A plate is blurred on a clip: select one, or start one with I")))
+            return;
         leaveSource(); // the box goes on the timeline's picture
+    }
     const ClipItem *c = playheadClip();
     if (on && (!c || c->flat || c->mediaMissing || plateJobRunning() || trackingRunning() ||
                m_exports->exporting()))
@@ -297,15 +301,10 @@ void MainWindow::finishPlateFollow(const platescan::FollowResult &r)
     syncPrivacyPanel();
     const int clipId = m_plateJobClipId;
     const qint64 from = m_plateJobFromMs;
-    const int idx = m_timeline->indexOfId(clipId);
-    auto settle = [this, idx](qint64 sourceMs) {
-        if (idx >= 0)
-            navigateTo(
-                m_timeline->clipToTimeline(idx, m_timeline->clipAt(idx).localAtSourceMs(sourceMs)),
-                true);
-    };
+    const std::optional<ClipItem> clip = clipAnywhere(clipId);
+    auto settle = [this, clipId](qint64 sourceMs) { goToClip(clipId, sourceMs); };
     // A failed backward pass keeps the forward one (and says so below).
-    if (frames.empty() || idx < 0) {
+    if (frames.empty() || !clip) {
         m_editToolbar->showNotice(QString());
         settle(from);
         if (!r.error.empty())
@@ -320,9 +319,9 @@ void MainWindow::finishPlateFollow(const platescan::FollowResult &r)
     const qint64 first = frames.front().tMs, until = frames.back().tMs;
     const bool lostBackOnly = r.lostBackward && !r.follow.lost;
     settle(lostBackOnly ? first : until);
-    std::vector<privacy::BlurAddition> all = m_timeline->clipAt(idx).blurAdditions;
+    std::vector<privacy::BlurAddition> all = clip->blurAdditions;
     all.push_back(platescan::toBlurAddition(r));
-    m_timeline->setClipBlurAdditions(clipId, all); // one undo step
+    editClipAnywhere(clipId, [&](Timeline &t) { t.setClipBlurAdditions(clipId, all); });
     const QString secs = QString::number((until - first) / 1000.0, 'f', 1);
     const QString before = QString::number((from - first) / 1000.0, 'f', 1);
     if (r.follow.lost || r.lostBackward)
@@ -377,7 +376,7 @@ void MainWindow::finishPlateScan(const platescan::Result &r)
                              tr("The scan failed: %1").arg(QString::fromStdString(r.error)));
         return;
     }
-    const ClipItem *c = m_timeline->clipById(m_plateJobClipId);
+    const std::optional<ClipItem> c = clipAnywhere(m_plateJobClipId);
     if (!r.scan.empty() && (!c || c->sourcePath != source)) {
         core::log::Info("[plates] the scanned clip is gone; the scan is dropped\n");
     } else if (!r.scan.empty()) {
@@ -394,7 +393,7 @@ void MainWindow::finishPlateScan(const platescan::Result &r)
                                  tr("The scan couldn't be saved (%1); it holds until the "
                                     "app closes.")
                                      .arg(err));
-        m_timeline->setClipPlateScan(c->id, key);
+        editClipAnywhere(c->id, [&](Timeline &t) { t.setClipPlateScan(c->id, key); });
     }
     pushBlur();
     syncPrivacyPanel();

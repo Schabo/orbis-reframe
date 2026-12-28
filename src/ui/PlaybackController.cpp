@@ -100,7 +100,9 @@ void PlaybackController::setTimeline(const QList<Segment> &segments)
         applyTimeline(segments, m_positionMs, false);
 }
 
-void PlaybackController::showSource(Segment segment, std::vector<InsetFeed::Clip> insets)
+void PlaybackController::showSource(const QList<Segment> &segments,
+                                    std::vector<InsetFeed::Clip> insets, qint64 positionMs,
+                                    int epoch)
 {
     pause();
     m_resumeAfterScrub = false;
@@ -112,9 +114,17 @@ void PlaybackController::showSource(Segment segment, std::vector<InsetFeed::Clip
         m_insets.setClips(std::move(insets));
     }
     m_sourceLookForward = true;
-    segment.clipId = kSourceClipId;
-    emit sourceShownChanged(true);
-    applyTimeline({segment}, 0, true);
+    setSource(segments, positionMs, epoch);
+}
+
+void PlaybackController::setSource(const QList<Segment> &segments, qint64 positionMs, int epoch)
+{
+    if (!m_sourceShown)
+        return;
+    m_wholeFileShown = !segments.isEmpty() && segments.front().clipId == kSourceClipId;
+    m_sourceEpoch = epoch;
+    emit sourceShownChanged(true, epoch);
+    applyTimeline(segments, positionMs, true);
 }
 
 void PlaybackController::showTimeline()
@@ -128,7 +138,7 @@ void PlaybackController::showTimeline()
         m_sourceShown = false;
         m_insets.setClips(m_timelineInsets);
     }
-    emit sourceShownChanged(false);
+    emit sourceShownChanged(false, m_sourceEpoch);
     applyTimeline(m_timelineSegments, m_timelinePositionMs, true);
 }
 
@@ -333,7 +343,7 @@ void PlaybackController::seek(qint64 timelineMs)
 
 void PlaybackController::seekInPlace()
 {
-    if (!m_sourceShown)
+    if (!m_sourceShown || !m_wholeFileShown)
         seekShown(m_positionMs);
 }
 
@@ -743,7 +753,7 @@ void PlaybackController::tick()
             }
             float stab[9];
             const auto stabT0 = render::framestats::Clock::now();
-            // A source (showSource) has the stabilization and grade the
+            // A whole file (showSource) has the stabilization and grade the
             // providers give it, if any; no region outlines, and the view the
             // user's own.
             const bool source = chosenClipId == kSourceClipId;

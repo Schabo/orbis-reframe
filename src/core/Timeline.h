@@ -11,6 +11,7 @@
 #include <QVector>
 
 #include <cstdint>
+#include <algorithm>
 #include <functional>
 #include <utility>
 #include <vector>
@@ -162,6 +163,9 @@ public:
         m_audioStreamCounter = std::move(counter);
     }
 
+    // The ids given from now on start at `id`: for a timeline whose clips
+    // are looked up together with another's, which must have others.
+    void startIdsAt(int id) { m_nextId = std::max(1, id); }
     // A main-track clip's sound: the audio clips linked to it, in track
     // order, without what they have only on this timeline (id, link, start).
     QList<TrackClip> soundOf(int clipId) const;

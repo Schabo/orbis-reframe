@@ -40,8 +40,10 @@ public:
     static qint64 lookFromMs(const ClipItem &c, qint64 fromMs);
     // Hand playback every timeline clip's blur (blurFor, per clip id, as two
     // clips of one file may differ) and, with `showRegions`, the outlines
-    // "Show regions" draws.
-    void pushTo(PlaybackController &controller, const Timeline &timeline, bool showRegions) const;
+    // "Show regions" draws; and those of `others`, clips played beside the
+    // timeline, whose ids are none of its.
+    void pushTo(PlaybackController &controller, const Timeline &timeline,
+                const QList<ClipItem> &others, bool showRegions) const;
 
     // Why `c` can't be exported blurred over [fromMs, toMs] (its blur is on
     // but the scan doesn't cover it); empty = it can.

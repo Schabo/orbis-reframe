@@ -17,6 +17,7 @@
 #include "ClipBackend.h"
 #include "ClipFactsCache.h"
 #include "ClipMeasurements.h"
+#include "ClipModeWidget.h"
 #include "ClipMetadata.h"
 #include "GpuSetting.h"
 #include "MainWindow.h"
@@ -1280,7 +1281,7 @@ void testRemoveTimelineGuard(const Ctx &c, const RemovalControls &ui)
         w->close();
     });
     emit ui.panel->deletePermanentlyRequested({usedClip, freeClip});
-    CHECK(noticeTitle == QStringLiteral("Files on the timeline"));
+    CHECK(noticeTitle == QStringLiteral("Files in use"));
     CHECK(notice.contains(QStringLiteral("used-timeline.wav")));
     CHECK(!notice.contains(QStringLiteral("free-timeline.wav")));
     CHECK(QFile::exists(usedClip) && QFile::exists(freeClip) && ui.pool->contains(usedClip) &&
@@ -1339,7 +1340,7 @@ void testTimelineFileRemoval(const Ctx &c)
     key(c, Qt::Key_Delete, Qt::ShiftModifier);
     CHECK(QFile::exists(c.clipA));
     CHECK(c.timeline->clipById(a));
-    CHECK(noticeTitle == QStringLiteral("Files on the timeline"));
+    CHECK(noticeTitle == QStringLiteral("Files in use"));
     CHECK(noticeText.contains(QFileInfo(c.clipA).fileName()));
     c.timeline->removeClip(duplicate);
     settle(c);
@@ -2721,6 +2722,224 @@ void testPreviewSettings(const Ctx &c)
     settle(c);
 }
 
+// Clip mode: clips cut from a 360 video previewed (I / O), shown on the strip
+// in the timeline's place. The one selected plays by itself, from 0 to its
+// out, and is what the keys and the sidebar edit -- kept in the media pool,
+// with an undo that takes the panel and the picture back too -- while the
+// timeline's clips stay as they are. It looks the same as its copy on the
+// timeline, at a keyframe and between two.
+void testClipMode(const Ctx &c)
+{
+    auto *panel = find<MediaPoolPanel>(c.w, "mediaPoolPanel");
+    auto *strip = find<ClipModeWidget>(c.w, "clipModeWidget");
+    auto *time = find<QToolButton>(c.w, "playerTime");
+    auto *exposure = find<QSlider>(c.w, "colourExposure");
+    auto *mode = find<QComboBox>(c.w, "stabilizationMode");
+    auto *sidebar = c.w->findChild<SettingsSidebar *>();
+    auto *notice = find<QLabel>(c.w, "editNotice");
+    QAction *undo = action(c, "undoAction");
+    QAction *redo = action(c, "redoAction");
+    if (!panel || !strip || !time || !exposure || !mode || !sidebar || !notice || !undo || !redo)
+        return;
+    const QString video = QDir(c.dir).filePath(QStringLiteral("VID_20260101_160000_00_006.insv"));
+    writeFile(video);
+    emit panel->filesDropped({video});
+    MediaPool *pool = c.project->mediaPool();
+    CHECK(waitFor([&] { return pool->contains(video); }));
+    CHECK(seekTo(c, 500));
+    settle(c);
+    const ClipItem timelineA = c.timeline->clipAt(0);
+    const int timelineClips = c.timeline->count();
+    const auto untouched = [&] {
+        if (c.timeline->count() != timelineClips)
+            return false;
+        ClipItem now = c.timeline->clipAt(0);
+        now.id = timelineA.id; // an undo gives it another
+        return now == timelineA;
+    };
+    const auto shows = [&](qint64 ms, qint64 durationMs) {
+        return waitFor([&] {
+            return time->text() == PlayerBar::formatTime(ms, kFps) + QStringLiteral(" / ") +
+                                       PlayerBar::formatTime(durationMs, kFps);
+        });
+    };
+    EquirectViewportWindow *viewport = c.w->viewport();
+    int width = 0, height = 0;
+    std::vector<uint8_t> rgba;
+    std::shared_ptr<const render::LensFrame> lens;
+    const auto showsGrade = [&](float ev) {
+        return waitFor([&] {
+            viewport->TakePendingFrame(width, height, rgba, lens);
+            return std::abs(viewport->CurrentColorGrade().adjust[0] - ev) < 1e-4f;
+        });
+    };
+    const auto tabOn = [&](const char *name) {
+        auto *b = find<QToolButton>(sidebar, name);
+        return b && b->isEnabled();
+    };
+
+    // The video: the strip in the timeline's place, a clip's sections off.
+    CHECK(strip->isHidden() && tabOn("overlaySettingsTab"));
+    emit panel->previewRequested(video);
+    CHECK(waitFor([&] { return wasOpened(video); }));
+    emit panel->previewRequested(video); // pause
+    CHECK(!strip->isHidden() && c.timelineWidget->isHidden());
+    CHECK(!tabOn("overlaySettingsTab") && !tabOn("titleSettingsTab") &&
+          !tabOn("transitionSettingsTab") && tabOn("audioSettingsTab"));
+    CHECK(!viewport->BoxSelectMode());
+    key(c, Qt::Key_S);
+    CHECK(notice->text().contains(QLatin1String("aren't split")) && untouched());
+    key(c, Qt::Key_O);
+    CHECK(notice->text().contains(QLatin1String("O ends the selected clip")));
+
+    // I: a clip from the playhead to the end, selected, shown from 0. No
+    // keyframe, and not a trace on the timeline.
+    emit strip->seekRequested(1000);
+    CHECK(shows(1000, kClipMs));
+    settle(c);
+    key(c, Qt::Key_I);
+    CHECK(pool->clips().size() == 1);
+    if (pool->clips().size() != 1)
+        return;
+    const int id = pool->clips()[0].id;
+    const auto kept = [&]() -> const ClipItem & {
+        static const ClipItem none;
+        const MediaClip *m = pool->clip(id);
+        return m ? m->clip : none;
+    };
+    CHECK(strip->selected() == id && kept().trimInMs == 1000 && kept().trimOutMs == kClipMs);
+    CHECK(kept().reframe.isEmpty() && shows(0, kClipMs - 1000));
+    settle(c);
+
+    // O ends it at the playhead, which stays there.
+    emit strip->seekRequested(3000);
+    CHECK(shows(2000, kClipMs - 1000));
+    key(c, Qt::Key_O);
+    CHECK(kept().trimOutMs == 3000 && shows(2000, 2000));
+    key(c, Qt::Key_Home);
+    CHECK(shows(0, 2000));
+    key(c, Qt::Key_End);
+    CHECK(shows(2000, 2000));
+    settle(c);
+
+    // Played, it stops at its out.
+    key(c, Qt::Key_Home);
+    CHECK(shows(0, 2000));
+    key(c, Qt::Key_Space);
+    CHECK(waitFor([&] { return time->text().startsWith(PlayerBar::formatTime(2000, kFps)); }));
+    QTest::qWait(200);
+    CHECK(shows(2000, 2000));
+
+    // K sets its keyframes, the sidebar its colour and stabilization.
+    emit strip->seekRequested(1500);
+    CHECK(shows(500, 2000));
+    viewport->SetPose({0.4f, 0.1f, 0.0f, 1.3f});
+    key(c, Qt::Key_K);
+    emit strip->seekRequested(2500);
+    CHECK(shows(1500, 2000));
+    viewport->SetPose({1.2f, -0.2f, 0.0f, 1.0f});
+    key(c, Qt::Key_K);
+    CHECK(kept().reframe.keyTimes() == (QList<qint64>{1500, 2500}));
+    settle(c);
+    exposure->setValue(10); // +1.0 EV
+    CHECK(std::abs(kept().color.exposureEv - 1.0f) < 1e-4f && showsGrade(1.0f));
+    settle(c);
+    mode->setCurrentIndex(mode->findData(int(StabilizationPanel::Mode::HorizonLock)));
+    CHECK(kept().stabilization.mode == orbiscore::StabMode::HorizonLock);
+    settle(c);
+    CHECK(untouched() && !pool->item(video)->settings); // nor the video's own
+
+    // Undone: still selected, the panel and the picture as before.
+    undo->trigger();
+    CHECK(strip->selected() == id && !strip->isHidden());
+    CHECK(kept().stabilization.mode != orbiscore::StabMode::HorizonLock);
+    CHECK(waitFor(
+        [&] { return mode->currentData().toInt() != int(StabilizationPanel::Mode::HorizonLock); }));
+    undo->trigger();
+    CHECK(strip->selected() == id && kept().color.exposureEv == 0.0f);
+    CHECK(exposure->value() == 0 && showsGrade(0.0f) && shows(1500, 2000));
+    redo->trigger();
+    CHECK(exposure->value() == 10 && showsGrade(1.0f));
+
+    // An edge dragged out of the clip shows the frames there, and trims once.
+    const int64_t out = kept().trimOutMs;
+    emit strip->edgeDragged(id, 3500);
+    CHECK(waitFor([&] { return strip->isVisibleTo(c.w); }) && kept().trimOutMs == out);
+    emit strip->edgeReleased(id, false, 3500);
+    CHECK(kept().trimOutMs == 3500 && shows(2500, 2500));
+    settle(c);
+    undo->trigger();
+    CHECK(kept().trimOutMs == out && shows(2000, 2000));
+    settle(c);
+
+    // The same frames of it here and of its copy on the timeline.
+    struct Look {
+        view::Pose pose;
+        pane::Split split;
+        color::Grade grade;
+    };
+    const auto look = [&] {
+        settle(c);
+        QTest::qWait(100);
+        viewport->TakePendingFrame(width, height, rgba, lens);
+        return Look{viewport->Pose(), viewport->Split(), viewport->CurrentColorGrade()};
+    };
+    std::vector<Look> here;
+    for (const qint64 ms : {500, 1000}) { // a keyframe, between two
+        emit strip->seekRequested(1000 + ms);
+        CHECK(shows(ms, 2000));
+        here.push_back(look());
+    }
+    CHECK(std::abs(here[0].pose.yaw - 0.4f) < 1e-4f && here[1].pose.yaw > 0.5f);
+    QMenu *menu = nullptr;
+    QTimer::singleShot(0, c.w, [&] {
+        menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        if (!menu)
+            return;
+        for (QAction *a : menu->actions())
+            if (a->text().contains(QLatin1String("Add to timeline")))
+                a->trigger();
+        menu->close();
+    });
+    emit strip->menuRequested(id, c.w->mapToGlobal(QPoint(10, 10)));
+    CHECK(menu && c.timeline->count() == timelineClips + 1);
+    CHECK(!strip->isHidden() && strip->selected() == id); // still cutting
+    const int last = c.timeline->count() - 1;
+    CHECK(c.timeline->clipAt(last).reframe == kept().reframe);
+    key(c, Qt::Key_Escape);
+    CHECK(strip->selected() == 0 && !strip->isHidden() && shows(2000, kClipMs));
+    CHECK(exposure->value() == 0); // the video's own again
+    key(c, Qt::Key_Escape);
+    CHECK(strip->isHidden() && !c.timelineWidget->isHidden() && tabOn("overlaySettingsTab"));
+    for (size_t i = 0; i < here.size(); ++i) {
+        CHECK(seekTo(c, c.timeline->clipToTimeline(last, i ? 1000 : 500)));
+        const Look there = look();
+        CHECK(std::abs(there.pose.yaw - here[i].pose.yaw) < 1e-4f &&
+              std::abs(there.pose.pitch - here[i].pose.pitch) < 1e-4f &&
+              std::abs(there.pose.fov - here[i].pose.fov) < 1e-4f);
+        CHECK(there.split == here[i].split && there.grade == here[i].grade);
+    }
+    c.timeline->removeClip(c.timeline->clipAt(last).id);
+    CHECK(untouched());
+    settle(c);
+
+    // Delete takes the selected clip out, an undo brings it back.
+    emit panel->previewRequested(video);
+    emit panel->previewRequested(video); // pause
+    emit strip->selectRequested(id);
+    CHECK(strip->selected() == id);
+    key(c, Qt::Key_Delete);
+    CHECK(pool->clips().isEmpty() && strip->selected() == 0 && !strip->isHidden());
+    settle(c);
+    undo->trigger();
+    CHECK(pool->clips().size() == 1 && !strip->isHidden());
+    pool->removeClip(id);
+    key(c, Qt::Key_Escape);
+    CHECK(strip->isHidden() && untouched());
+    CHECK(seekTo(c, 500));
+    settle(c);
+}
+
 // Direction lock: picking it holds the direction under the playhead, the
 // button takes it again where the playhead is now, and pasting it onto a
 // clip of another file holds that clip's first frame.
@@ -3758,10 +3977,8 @@ void testMediaPreview(const Ctx &c)
     refused([&] { key(c, Qt::Key_K); });
     refused([&] { key(c, Qt::Key_K, Qt::ShiftModifier); });
     refused([&] { key(c, Qt::Key_K, Qt::ControlModifier | Qt::ShiftModifier); });
-    if (deleteKey && deleteAll) {
-        refused([&] { deleteKey->click(); });
-        refused([&] { deleteAll->click(); });
-    }
+    // (The buttons are off: with the video selected there's no clip.)
+    CHECK(deleteKey && deleteAll && !deleteKey->isEnabled() && !deleteAll->isEnabled());
     CHECK(reframePanel);
     if (reframePanel) {
         key(c, Qt::Key_A);
@@ -6608,6 +6825,7 @@ int main(int argc, char **argv)
             testTitlePresets(c);
             testGaugePresets(c);
             testTransition(c);
+            testClipMode(c);
             testFullScreen(c);
             testTrackSubjectMode(c);
             testViewMenu(c);

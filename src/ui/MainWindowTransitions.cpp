@@ -166,6 +166,8 @@ void MainWindow::addTransition(int leftClipId, const QString &type)
 
 void MainWindow::addTransitionAtPlayhead(const QString &type)
 {
+    if (refuseInClipMode(tr("Transitions go on the timeline: go back to it first (Esc)")))
+        return;
     if (m_timeline->count() < 2) {
         m_editToolbar->showNotice(tr("A transition goes on a cut between two clips: add another "
                                      "clip to the timeline first"),

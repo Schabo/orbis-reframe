@@ -191,9 +191,21 @@ void TabSidebar::setCurrentIndex(int index)
         emit currentChanged(index);
 }
 
+void TabSidebar::setTabEnabled(int index, bool enabled, const QString &why)
+{
+    QAbstractButton *b = m_tabs->button(index);
+    if (!b)
+        return;
+    b->setEnabled(enabled);
+    b->setToolTip(enabled || why.isEmpty() ? b->accessibleName()
+                                           : b->accessibleName() + QStringLiteral(": ") + why);
+    if (!enabled && index == currentIndex())
+        setCurrentIndex(0);
+}
+
 void TabSidebar::toggleTab(int index)
 {
-    if (index < 0 || index >= m_stack->count())
+    if (index < 0 || index >= m_stack->count() || !m_tabs->button(index)->isEnabled())
         return;
     if (m_open && index == currentIndex()) {
         setOpen(false);

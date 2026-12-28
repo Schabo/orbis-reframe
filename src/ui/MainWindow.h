@@ -60,6 +60,7 @@ class PlaybackController;
 class ProxyOfferBar;
 class PlateJobController;
 class ClipMeasurements;
+class ClipModeWidget;
 class ExportRunner;
 struct MediaItem;
 class MediaImporter;
@@ -270,10 +271,9 @@ private:
     // paused frame takes it and is stitched again.
     bool ensureStabilizers();
     // The current clip's sync / seam status lines from m_measurements: the
-    // file previewed's while there is one (measuredClip).
+    // file previewed's while there is one (shownClip).
     void updateSyncStatus();
     void updateSeamStatus();
-    const ClipItem *measuredClip() const;
     // The seam alignment fine-tune and lens colour for a source
     // (SourceMeasured::seamCorrection / lensColour), each if it was measured under
     // the current lens-guard setting (else none; Project::fileSeamCorrection).
@@ -412,10 +412,19 @@ private:
         Second,
         Edge,
         Mark,
-        None
+        Key
     };
     bool stepSource(SourceStep step, int direction);
     void seekSource(qint64 sourceMs, bool pause);
+    void scrubSource(qint64 sourceMs);
+    // The same by the time shown: a clip's from 0 at its in, at its speed.
+    void seekShown(qint64 shownMs, bool pause);
+    // Playback is at `shownMs` of what's shown.
+    void shownMovedTo(qint64 shownMs);
+    // The 360 video at `path` as the clip its preview plays: whole, with its
+    // file's stitch settings and measurements, and its own stabilization and
+    // colour (until it has some, the stabilization a new clip would get).
+    ClipItem videoAsClip(const QString &path);
     // Transitions (MainWindowTransitions.cpp). Select the one at the cut
     // after clip `leftClipId` (0 = none): the Transition tab shows it.
     void selectTransition(int leftClipId);
@@ -438,15 +447,68 @@ private:
     // only through it. What is about the timeline itself (tracks, overlays,
     // transitions, the clips' order, export), what plays it, and what a
     // finished job writes back use m_timeline.
-    Timeline *editTimeline() const { return m_timeline; }
+    // In clip mode it's the selected clip's own (m_clipTimeline), and with
+    // the video selected there is no clip to edit.
+    Timeline *editTimeline() const { return clipSelected() ? m_clipTimeline : m_timeline; }
     int editClipId() const;
     const ClipItem *editClip() const; // null without one
     // The clip under editTimeline()'s playhead (0 / null without one), the
     // playhead's time in that clip's source, and on the timeline.
-    int playheadClipId() const { return m_clipId; }
+    int playheadClipId() const;
     const ClipItem *playheadClip() const;
-    qint64 playheadSourceMs() const { return m_lastPositionMs; }
-    qint64 playheadMs() const { return m_lastTimelineMs; }
+    qint64 playheadSourceMs() const
+    {
+        return clipSelected() ? m_sourcePositionMs : m_lastPositionMs;
+    }
+    qint64 playheadMs() const { return clipSelected() ? m_shownPositionMs : m_lastTimelineMs; }
+
+    // Clip mode (MainWindowClipMode.cpp): a 360 video previewed, with the
+    // clips cut from it.
+    void setupClipMode();
+    void connectClipMode();
+    bool inClipMode() const;
+    bool clipSelected() const { return m_mediaClipId > 0; }
+    // Select a clip of the video previewed (MediaClip::id; 0: the video). The
+    // playhead stays, or goes to the clip's in if it's outside it; playing
+    // stops unless `playOn`.
+    void selectMediaClip(int mediaClipId, bool playOn = false);
+    // I and O: a clip from the playhead to the video's end; the clip's end
+    // at the playhead.
+    void startMediaClip();
+    void endMediaClip();
+    void showMediaClipMenu(int mediaClipId, const QPoint &globalPos);
+    void addMediaClipToTimeline(int mediaClipId); // a copy, at its end
+    // The clip `mediaClipId` as the only one on `timeline`, as it plays.
+    bool putMediaClip(Timeline &timeline, int mediaClipId);
+    // The selected clip as edited, into the media pool.
+    void keepShownClip();
+    // The selected clip again, as the media pool and its file have it now.
+    void reshowClip();
+    // The video or clip selected into everything that shows it, at `sourceMs`.
+    void showClipShown(qint64 sourceMs);
+    // ... into playback only (its trims or speed changed).
+    void pushShownClip(qint64 sourceMs);
+    void refreshClipStrip();
+    // The strip in the timeline's place, and what's only the timeline's off.
+    void showClipModeUi(bool on);
+    // True, with the notice `why`, in clip mode: for what's the timeline's.
+    bool refuseInClipMode(const QString &why);
+    // The clip on screen: clip mode's, the 360 file previewed (null for
+    // another file), or the timeline's under the playhead.
+    const ClipItem *shownClip() const;
+    // The clips that play, or whose last frames may, beside the timeline's.
+    QList<ClipItem> clipsBesideTimeline() const;
+    // A clip by its id, on the timeline or in clip mode, selected or not: for
+    // a job that ends after its clip was left.
+    std::optional<ClipItem> clipAnywhere(int clipId);
+    void editClipAnywhere(int clipId, const std::function<void(Timeline &)> &edit);
+    // The playhead (paused) at `sourceMs` of clip `clipId`; nothing if it
+    // isn't on the timeline shown. showPlayheadInClip only draws it there.
+    void goToClip(int clipId, qint64 sourceMs);
+    void showPlayheadInClip(int clipId, qint64 sourceMs);
+    static QList<PlaybackController::Segment> segmentsOf(const ClipItem &c);
+    // The id a clip of the media pool plays and is edited under.
+    static int shownIdOf(int mediaClipId);
     void refreshClipPanels();
     // Reflect the panel's clip's (editClipId()) stabilization in the
     // Stabilization panel; greyed out without one.
@@ -640,6 +702,9 @@ private:
     // S: split the selected audio / overlay clip at the playhead if there is
     // one, else the video clip under the playhead.
     void splitAtPlayhead();
+    // The strip under the viewport, the timeline's or clip mode's: in (1),
+    // out (-1), all of it (0).
+    void zoomTimeline(int step);
     // Delete: the keys selected in a clip's key lane, else the selected
     // transition, audio / overlay clip or video clip, else the reframe
     // keyframe at the playhead. A multi-clip selection removes every clip in
@@ -878,6 +943,26 @@ private:
     // file's own stabilization and colour once it has them: its
     // stabilization is built and published like a timeline clip's.
     std::optional<ClipItem> m_sourceClip;
+    std::vector<orbiscore::MixClip> m_sourceMix; // the file's sound
+    // showSource / setSource calls so far, and the one the controller's
+    // positions are of (sourceShownChanged): until they match, a position is
+    // of what was shown before.
+    int m_sourceEpoch = 0;
+    int m_positionsEpoch = 0;
+
+    // Clip mode: the clip selected (0: the video, m_sourceClip) and the
+    // timeline that holds and plays it. m_sourcePositionMs is the playhead in
+    // the video, m_shownPositionMs in what's shown, and m_shownAs the clip as
+    // it plays, which maps one to the other.
+    int m_mediaClipId = 0;
+    Timeline *m_clipTimeline = nullptr;
+    qint64 m_shownPositionMs = 0;
+    std::optional<ClipItem> m_shownAs;
+    bool m_edgeDrag = false;               // an edge is dragged: the whole video plays as the clip
+    bool m_keepingClip = false;            // the pool changes by keepShownClip()
+    bool m_stayInSource = false;           // an edit of the timeline doesn't bring it back
+    std::optional<ClipItem> m_leavingClip; // the clip shown before, until the next is
+    ClipModeWidget *m_clipModeWidget = nullptr;
 
     PlaybackController *m_controller = nullptr;
     QThread *m_playbackThread = nullptr;

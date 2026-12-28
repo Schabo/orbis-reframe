@@ -66,11 +66,12 @@ public:
     // Replaces the previous set; re-seeks so the change is heard at once.
     void setMix(std::vector<orbiscore::MixClip> clips);
     // A media file's own sound in the timeline's place, as
-    // PlaybackController::showSource plays its picture: `segment` and
-    // `mix`. The timeline's setTimeline() / setMix() are kept meanwhile
-    // and heard again from showTimeline().
-    void showSource(const PlaybackController::Segment &segment,
+    // PlaybackController::showSource plays its picture: `segments` and
+    // `mix`, and again when either changes. The timeline's setTimeline() / setMix() are kept
+    // meanwhile and heard again from showTimeline().
+    void showSource(const QList<PlaybackController::Segment> &segments,
                     std::vector<orbiscore::MixClip> mix);
+    void setSourceMix(std::vector<orbiscore::MixClip> mix); // only the sound changed
     void showTimeline();
 
     void play();

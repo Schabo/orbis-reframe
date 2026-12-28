@@ -518,6 +518,7 @@ if(FFMPEG_FOUND)
     # tests/main_window_test, which builds a MainWindow without a GPU.
     add_library(orbis_app STATIC
         src/ui/MainWindow.cpp
+        src/ui/MainWindowClipMode.cpp
         src/ui/MainWindowColour.cpp
         src/ui/MainWindowPrivacy.cpp
         src/ui/MainWindowStitchStab.cpp
@@ -587,6 +588,8 @@ if(FFMPEG_FOUND)
         src/ui/ProxyOfferBar.cpp
         src/ui/ProxyOfferBar.h
         src/ui/PlayerBar.h
+        src/ui/ClipModeWidget.cpp
+        src/ui/ClipModeWidget.h
         src/ui/TimelineWidget.cpp
         src/ui/TimelineWidget.h
         src/ui/TimelineWidgetInput.cpp
@@ -1136,6 +1139,17 @@ if(Qt6Test_FOUND)
     # wrong way round aborts), as a release build doesn't.
     target_compile_definitions(timeline_widget_test PRIVATE _GLIBCXX_ASSERTIONS)
     add_test(NAME timeline_widget_test COMMAND timeline_widget_test)
+
+    # Clip mode's strip in the timeline's place, likewise.
+    add_executable(clip_mode_widget_test tests/clip_mode_widget_test.cpp
+        src/ui/ClipModeWidget.cpp src/ui/ClipModeWidget.h
+        src/ui/Theme.cpp src/ui/Theme.h
+        resources/resources.qrc)
+    set_target_properties(clip_mode_widget_test PROPERTIES AUTOMOC ON AUTORCC ON)
+    target_include_directories(clip_mode_widget_test PRIVATE src/ui)
+    target_link_libraries(clip_mode_widget_test PRIVATE reframe_model Qt6::Widgets Qt6::Test)
+    target_compile_definitions(clip_mode_widget_test PRIVATE _GLIBCXX_ASSERTIONS)
+    add_test(NAME clip_mode_widget_test COMMAND clip_mode_widget_test)
 
     # The project library's start screen and New project dialog, found by
     # objectName (no GPU). Its cards' pictures come through `camera`.

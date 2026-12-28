@@ -295,7 +295,9 @@ MainWindow::ExportPart MainWindow::exportPart(const Timeline &tl, qint64 fromMs,
 
 ReframeExportController::ClipJob MainWindow::exportJobFor(const ClipItem &c) const
 {
-    return renderjobs::clipJob(c, *m_timeline, m_privacy, tracks());
+    // (Clip mode's selected clip: on its own timeline.)
+    const Timeline &t = m_clipTimeline->clipById(c.id) ? *m_clipTimeline : *m_timeline;
+    return renderjobs::clipJob(c, t, m_privacy, tracks());
 }
 
 bool MainWindow::checkSourcesPresent(const QStringList &missing)
