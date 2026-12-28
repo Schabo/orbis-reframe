@@ -31,7 +31,7 @@ or some of its media files are missing (also ones that are only in the
 | Start a new project | **New project…** (`Ctrl+N`). |
 | Open a project file that isn't listed | **Open other…** (`Ctrl+O`). |
 | Rename a project | Right-click its card ▸ **Rename…**, or select it and press `F2`. Both the project's folder and its project file get the new name. Not while the project is open in another orbis-reframe window, and not to a name that another project's unsaved changes (an `.orp.autosave` file) still have. |
-| Copy a project | Right-click its card ▸ **Duplicate…** and give the copy a name (`<name> copy` is suggested). The copy gets its own folder beside the original, with the project file, its `cache/` (privacy-blur scans and waveforms), its `luts/` and its `looks/`, but not its exports or screenshots. The media files aren't copied: both projects use the same clips. |
+| Copy a project | Right-click its card ▸ **Duplicate…** and give the copy a name (`<name> copy` is suggested). The copy gets its own folder beside the original, with the project file, its `cache/` (privacy-blur scans and waveforms), its `luts/` and its `looks/`, but not its exports or screenshots. The media files aren't copied: both projects use the same clips, also those in the original's `media/` folder, so keep that project or [copy the media](#copying-media-into-the-project) into the new one. |
 | See a project's files | Right-click its card ▸ **Show in file manager**. |
 | Take a project off the list | Right-click its card ▸ **Remove from list**, or select it and press `Delete`. Its files are not deleted. |
 | Come back to the library | **File ▸ Project library…**. It closes the open project, asking first if there are unsaved changes. |
@@ -248,8 +248,8 @@ already isn't copied twice.
 - **The originals are only read.** Nothing on the card is moved, changed or
   deleted. When you delete them yourself, the project's copy is the only one
   left -- make a backup first.
-- **Clips are copied whole.** Pick any file of a clip and all of it comes
-  along: both lens files, every part of a split recording, the camera's
+- **Clips are copied whole.** Pick a clip's video file, any of them when it
+  has several, and all of it comes along: both lens files, every part of a split recording, the camera's
   preview files (`.lrv`, `.LRF`, ...), and the files beside it, such as an
   X6's backup sound or a drone's `.SRT`. **Copy folder into project…** takes
   every video and audio file directly in the folder, not its subfolders.

@@ -432,8 +432,8 @@ register themselves with the file manager.
    player bar) to play. Drag in the viewport to look around.
 5. Save your work with **File ▸ Save project** (`Ctrl+S`). The project
    stores your edits and refers to the original clips, so don't move or
-   rename the clips after adding them. Next time, open it from the project
-   library.
+   rename the clips after adding them, unless they were copied into the
+   project. Next time, open it from the project library.
 
 **Help ▸ Keyboard shortcuts** (`F1`) lists every shortcut, and so does
 [Keyboard shortcuts](keyboard-shortcuts.md), with the mouse actions too.
@@ -449,7 +449,11 @@ exports you save yourself, it only writes:
   again. You can delete it at any time. The waveforms and thumbnails are
   rebuilt by themselves; clips with the privacy blur on have to be scanned
   again.
-- `~/.cache/orbis-reframe/`: the same for untitled projects and for project
+- Each project's `luts/` and `looks/` folders, with copies of the LUTs its
+  clips use, and its `media/` folder, with the video and audio files you had
+  [copied into the project](projects-and-export.md#copying-media-into-the-project).
+  The project needs these: don't delete them.
+- `~/.cache/orbis-reframe/`: what's in `cache/`, for untitled projects and for project
   files from before project folders.
 - `<name>.orp.autosave` next to a project file, while it has unsaved
   changes: the autosave recovery file
