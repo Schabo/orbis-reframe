@@ -378,6 +378,87 @@ void testScansFollowSaveAs(const QString &dir)
     CHECK(!copied.get(source, "k2"));
 }
 
+// Saved as another project, or duplicated, while the media is away (a drive
+// not plugged in): the scans go along and are found once it's back, without
+// opening the project again -- also of media inside the first project's own
+// folder, whose scans go by the path in there.
+void testScansOfMediaAway(const QString &dir)
+{
+    const QString oldFile = projectfolder::create(dir, "Home");
+    const QString outside = dir + "/drive/o.insv";
+    const QString inside = QFileInfo(oldFile).absolutePath() + "/media/i.insv";
+    for (const QString &path : {outside, inside}) {
+        QDir().mkpath(QFileInfo(path).absolutePath());
+        QFile f(path);
+        CHECK(f.open(QIODevice::WriteOnly) && f.write(path.toUtf8()) > 0);
+    }
+    PlateScanCache old;
+    old.setDirectory(projectfolder::cacheDir(oldFile));
+    Project p;
+    Timeline *t = p.timeline();
+    // The last without a key, as before scans were per clip.
+    const QStringList keys{"scan", "unwritten", ""};
+    for (const QString &source : {outside, inside})
+        for (const QString &key : keys) {
+            const QString k = key.isEmpty() ? key : key + (source == inside ? "-i" : "-o");
+            const bool blocked = key == "unwritten";
+            if (blocked)
+                CHECK(QDir().mkpath(old.diskPath(source, k) + ".part"));
+            CHECK(old.store(source, k, makeScan(0, 1000)) == !blocked);
+            t->setClipPlateScan(t->appendClip(source, 10000, 30.0), k);
+        }
+    CHECK(p.save(oldFile));
+
+    const auto found = [&](const PlateScanCache::Scan &scan) {
+        return scan && scan->covers(0, 1000);
+    };
+    const auto away = [&](bool gone) {
+        for (const QString &path : {outside, inside})
+            CHECK(gone ? QFile::rename(path, path + ".away") : QFile::rename(path + ".away", path));
+    };
+    away(true);
+    QString error;
+    const QString savedAs = projectfolder::create(dir, "Home as");
+    CHECK(ProjectFiles::saveInto(p, old, savedAs, &error));
+    const QString duplicate = projectfolder::duplicate(oldFile, "Home copy", &error);
+    CHECK(!duplicate.isEmpty());
+    for (const QString &file : {savedAs, duplicate}) {
+        PlateScanCache c;
+        c.setDirectory(projectfolder::cacheDir(file));
+        for (int pass = 0; pass < 2; ++pass) {
+            for (int i = 0; i < t->count(); ++i) {
+                const ClipItem &clip = t->clipAt(i);
+                const PlateScanCache::Scan scan = c.get(clip.sourcePath, clip.plateScan);
+                // (A duplicate is made from the disk.)
+                const bool has = file == savedAs || !clip.plateScan.startsWith("unwritten");
+                if (found(scan) != (pass == 1 && has))
+                    std::printf("  %s, %s: scan \"%s\" %s\n", qPrintable(file),
+                                qPrintable(clip.sourcePath), qPrintable(clip.plateScan),
+                                scan ? "found" : "not found");
+                CHECK(found(scan) == (pass == 1 && has));
+            }
+            away(pass == 1); // back after the first look, away again for the next project
+        }
+    }
+    away(false);
+
+    // Duplicated with the media there all along.
+    const QString another = projectfolder::duplicate(oldFile, "Home again", &error);
+    PlateScanCache present;
+    present.setDirectory(projectfolder::cacheDir(another));
+    CHECK(found(present.get(outside, "scan-o")) && found(present.get(inside, "scan-i")));
+
+    // Another file in its place isn't what was scanned.
+    CHECK(QFile::remove(outside));
+    {
+        QFile f(outside);
+        CHECK(f.open(QIODevice::WriteOnly) && f.write("a different clip") > 0);
+    }
+    PlateScanCache c;
+    c.setDirectory(projectfolder::cacheDir(savedAs));
+    CHECK(!c.get(outside, "scan-o"));
+}
+
 // The scans of media inside a project folder stay its own when the folder is
 // renamed in the library or moved elsewhere; a source outside keeps its scan
 // by its absolute path. A scan named by the absolute path, as the builds
@@ -473,6 +554,7 @@ int main(int argc, char **argv)
     testBlurredFrom(tmp.path());
     testHandBlurs(tmp.path());
     testScansFollowSaveAs(tmp.path());
+    testScansOfMediaAway(tmp.path());
     testScansFollowRename(tmp.path());
     testPerClip(tmp.path());
     testPrune(tmp.path());

@@ -17,6 +17,7 @@
 #include <QString>
 
 #include <memory>
+#include <utility>
 
 class PlateScanCache {
 public:
@@ -41,8 +42,9 @@ public:
     bool carryOver(const QString &from, const QString &to, const QString &key);
 
     // Give folder `dir` (as setDirectory's) scan `key` of `source`, also one
-    // that couldn't be written to this cache's; true as well when `dir` has
-    // it or there is none. False with *error when it can't be written there.
+    // that couldn't be written to this cache's, and also while `source` is
+    // away; true as well when `dir` has it or there is none. False with
+    // *error when it can't be written there.
     bool copyTo(const QString &dir, const QString &source, const QString &key,
                 QString *error = nullptr) const;
 
@@ -62,8 +64,10 @@ public:
     }
     static QString diskPathIn(const QString &dir, const QString &source, const QString &key);
     // Where it is read from: diskPathIn, after renaming a scan there under
-    // the name the builds before gave the media inside a project folder (by
-    // its absolute path; found only while that is still the file's).
+    // another name for the same file. By its absolute path, as the builds
+    // before named the media inside a project folder (found only while that
+    // is still the file's); or by its path inside the project folder this
+    // one is a copy of, which has the media and not the copy.
     static QString findIn(const QString &dir, const QString &source, const QString &key);
 
 private:
@@ -81,7 +85,12 @@ private:
         return source + QLatin1Char('\n') + key;
     }
 
+    // The folder in `dir` (as setDirectory's) the scans are in.
+    static QString scansIn(const QString &dir);
+
     QString m_dir;
     QHash<QString, Scan> m_scans; // by memoryKey; a null value = looked, there is none
-    QSet<QString> m_unwritten;    // memoryKeys of those the disk hasn't (store() failed)
+    // By memoryKey, those the disk hasn't (store() failed): the size and
+    // modification time their file had, which name them.
+    QHash<QString, std::pair<qint64, qint64>> m_unwritten;
 };
