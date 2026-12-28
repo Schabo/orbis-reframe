@@ -62,6 +62,7 @@ class PlateJobController;
 class ClipMeasurements;
 class ExportRunner;
 class MediaImporter;
+class MediaCopier;
 class SubjectTrackController;
 class AudioPlayer;
 class AudioPanel;
@@ -750,6 +751,7 @@ private:
     TransitionsPanel *m_transitionsPanel = nullptr;
     EffectsPanel *m_effectsPanel = nullptr;
     MediaImporter *m_mediaImport = nullptr; // Import files… / folder…, drops, Locate file…
+    MediaCopier *m_mediaCopy = nullptr;     // Copy files / folder into project…
     QList<QShortcut *> m_editorShortcuts;
     QActionGroup *m_previewSize = nullptr;
     bool m_playFromProxies = false; // View ▸ Play from preview files (QSettings player/proxies)

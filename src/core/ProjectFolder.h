@@ -4,8 +4,9 @@
 #include <QString>
 
 // A project's own folder: everything that belongs to one project in one place,
-// so deleting the folder removes it all. Media is referenced, not copied;
-// colour LUTs and looks are copied in (small, and easy to lose track of).
+// so deleting the folder removes it all. Media is referenced where it is,
+// unless the user has it copied in (MediaCopy); colour LUTs and looks are
+// always copied in (small, and easy to lose track of).
 //
 //   <name>/<name>.orp   the project file
 //   <name>/cache/       plate scans, waveforms, thumbnails (rebuilt if deleted)
@@ -13,6 +14,7 @@
 //   <name>/screenshots/ where screenshots are suggested
 //   <name>/luts/        the clips' colour LUTs (.cube), made when one is picked
 //   <name>/looks/       the clips' colour looks (.cube), made when one is picked
+//   <name>/media/       the media copied in, made when some is
 //
 // A project file that isn't <name>/<name>.orp is a loose one (projects saved
 // before project folders existed): it still opens and saves where it is, and
@@ -45,6 +47,12 @@ bool isProjectFolder(const QString &projectFile);
 QString cacheDir(const QString &projectFile);
 QString exportsDir(const QString &projectFile);
 QString screenshotsDir(const QString &projectFile);
+QString mediaDir(const QString &projectFile);
+
+// Whether `path` is inside the project folder of `projectFile`, where the
+// project file names it relative to itself and it moves along with the
+// folder. False for a loose project file (or none).
+bool contains(const QString &projectFile, const QString &path);
 
 // What a .cube file is for: a clip's LUT in the Colour section (log or HDR
 // to Rec.709) or a colour look among its effects. Each has its own folder,

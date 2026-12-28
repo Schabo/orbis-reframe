@@ -11,8 +11,9 @@ namespace camera {
 struct ClipMetadata;
 }
 
-// The files a take loses when the user deletes it from the Media tab.
-namespace mediaremoval {
+// Every file a take has on the disk: what goes with its clip when the user
+// deletes it from the Media tab, or copies it into the project.
+namespace takefiles {
 
 // Asks for the camera's metadata of a file.
 using MetadataReader =
@@ -36,4 +37,4 @@ QStringList takeFiles(const MediaItem &item, const camera::ClipMetadata *metadat
 // files.
 QStringList takeFiles(const MediaItem &item, const MetadataReader &readMetadata);
 
-} // namespace mediaremoval
+} // namespace takefiles

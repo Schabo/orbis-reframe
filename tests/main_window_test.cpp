@@ -20,8 +20,9 @@
 #include "ClipMetadata.h"
 #include "GpuSetting.h"
 #include "MainWindow.h"
+#include "MediaCopier.h"
 #include "MediaImporter.h"
-#include "MediaRemoval.h"
+#include "TakeFiles.h"
 #include "panels/GaugePanel.h"
 #include "SettingsPanel.h"
 #include "SettingsSidebar.h"
@@ -1076,18 +1077,18 @@ void testRemoveProxies(const Ctx &c)
     const QString proxy1 = QString::fromStdString(metadata.proxyPath);
     const QString proxy2 = QString::fromStdString(metadata.parts[1].proxyLenses.front().path);
     writeFile(proxy1); // proxy2 stays off the disk
-    CHECK(mediaremoval::proxyFiles(metadata) == QStringList{proxy1});
-    CHECK(!mediaremoval::proxyFiles(metadata).contains(proxy2));
+    CHECK(takefiles::proxyFiles(metadata) == QStringList{proxy1});
+    CHECK(!takefiles::proxyFiles(metadata).contains(proxy2));
     const QString side1 = QDir(c.dir).filePath(QStringLiteral("take-1.THM"));
     const QString side2 = QDir(c.dir).filePath(QStringLiteral("take-2.THM"));
     writeFile(side1); // side2 stays off the disk
     camera::ClipMetadata withSides = metadata;
     withSides.sideFiles = {side1.toStdString(), side2.toStdString()};
-    CHECK(mediaremoval::takeFiles(cameraTake, &withSides) ==
+    CHECK(takefiles::takeFiles(cameraTake, &withSides) ==
           (QStringList{cameraTake.path, cameraTake.parts[1].path, proxy1, side1}));
-    const QStringList collected = mediaremoval::takeFiles(cameraTake, &metadata);
+    const QStringList collected = takefiles::takeFiles(cameraTake, &metadata);
     CHECK(collected == (QStringList{cameraTake.path, cameraTake.parts[1].path, proxy1}));
-    CHECK(mediaremoval::takeFiles(cameraTake, nullptr) ==
+    CHECK(takefiles::takeFiles(cameraTake, nullptr) ==
           (QStringList{cameraTake.path, cameraTake.parts[1].path}));
 
     // The reader is asked for every item but audio; a video can name a
@@ -1096,7 +1097,7 @@ void testRemoveProxies(const Ctx &c)
     video.path = QDir(c.dir).filePath(QStringLiteral("phone.insv"));
     video.kind = MediaItem::Kind::Video;
     bool asked = false;
-    const QStringList fromVideo = mediaremoval::takeFiles(video, [&](const QString &path) {
+    const QStringList fromVideo = takefiles::takeFiles(video, [&](const QString &path) {
         asked = true;
         CHECK(path == video.path);
         return std::make_shared<const camera::ClipMetadata>(metadata);
@@ -1108,7 +1109,7 @@ void testRemoveProxies(const Ctx &c)
     audio.path = QDir(c.dir).filePath(QStringLiteral("music.mp3"));
     audio.kind = MediaItem::Kind::Audio;
     int audioReads = 0;
-    const QStringList fromAudio = mediaremoval::takeFiles(audio, [&](const QString &) {
+    const QStringList fromAudio = takefiles::takeFiles(audio, [&](const QString &) {
         ++audioReads;
         return std::shared_ptr<const camera::ClipMetadata>();
     });
@@ -1122,7 +1123,7 @@ void testRemoveNoBackupDialog(const Ctx &c, const RemovalControls &ui)
     const QString plainClip = addRemovalFile(c, ui.pool, QStringLiteral("plain.insv"));
     const QString absentBackup = QDir(c.dir).filePath(QStringLiteral("plain_backup.wav"));
     CHECK(!QFile::exists(absentBackup));
-    CHECK(mediaremoval::backupAudioFiles({plainClip}).isEmpty());
+    CHECK(takefiles::backupAudioFiles({plainClip}).isEmpty());
     ui.panel->selectPaths({plainClip});
     QString plainDetails, plainMessage, plainTitle;
     bool grip = false, initialWide = false, sameRowClosed = false, sameRowOpen = false,
@@ -5698,6 +5699,153 @@ void testLocateOtherFiles(const Ctx &c)
            QStringList{pair(at("cardA/ride.insv"), at("now/VID_20260101_150000_00_001.insv"))}));
 }
 
+// The next message boxes -- not the progress dialogs between them, which are
+// modal too -- answered in turn with these buttons; their texts go to
+// `texts`.
+void answerBoxes(const QStringList &buttons, QStringList *texts = nullptr)
+{
+    ++g_dialogAnswers;
+    if (texts)
+        texts->clear();
+    auto *timer = new QTimer;
+    timer->setInterval(10);
+    QObject::connect(
+        timer, &QTimer::timeout,
+        [timer, texts, left = buttons, last = QPointer<QMessageBox>(), waited = 0]() mutable {
+            auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+            if (!box || box == last) {
+                waited += 10;
+                if (waited < 5000)
+                    return;
+                std::printf("FAIL  no box came up to answer \"%s\"\n", qPrintable(left.first()));
+                ++g_failures;
+                left.clear();
+            } else {
+                last = box;
+                waited = 0;
+                if (texts)
+                    *texts << box->text();
+                const QString wanted = left.takeFirst();
+                QAbstractButton *button = nullptr;
+                for (QAbstractButton *b : box->buttons())
+                    if (b->text().remove(QLatin1Char('&')) == wanted)
+                        button = b;
+                CHECK(button);
+                if (left.isEmpty())
+                    timer->stop();
+                button ? button->click() : box->reject();
+            }
+            if (left.isEmpty()) {
+                timer->stop();
+                timer->deleteLater();
+                --g_dialogAnswers;
+            }
+        });
+    timer->start();
+}
+
+// Copy files / folder into project…: the copies are in the project's media/
+// and in the pool, whole takes, one step to undo; the originals are as they
+// were.
+void testCopyIntoProject(const Ctx &c)
+{
+    std::printf("  copy into project\n");
+    const QDir root(QDir(c.dir).filePath(QStringLiteral("copy")));
+    const auto at = [&](const char *path) { return root.filePath(QLatin1String(path)); };
+    for (const char *dir : {"cardA", "cardB", "empty"})
+        QDir().mkpath(at(dir));
+
+    Project p;
+    QWidget window;
+    MediaPoolPanel panel(p.mediaPool(), &window);
+    TabSidebar sidebar(TabSidebar::Side::Left, QStringLiteral("copySidebar"), &window);
+    int saves = 0;
+    MediaCopier copier(
+        &p, &panel, &sidebar, standIns().probe,
+        [&] {
+            ++saves;
+            const QString file = projectfolder::create(root.path(), QStringLiteral("Trip"));
+            return p.save(file);
+        },
+        &window);
+    const auto done = [&] { return waitFor([&] { return !copier.busy(); }); };
+    const QString media = at("Trip/media");
+
+    // A two-file take, picked by both its files, its backup sound, and a
+    // file that isn't media.
+    const QString lens0 = at("cardA/VID_20260101_160000_00_001.insv");
+    const QString lens1 = at("cardA/VID_20260101_160000_10_001.insv");
+    const QString backup = at("cardA/VID_20260101_160000_00_001_backup.wav");
+    const QString notes = at("cardA/notes.txt");
+    for (const QString &f : {lens0, lens1, backup, notes})
+        writeFile(f);
+
+    // Not saved yet: asked to, and nothing happens when that's refused.
+    answerBoxes({QStringLiteral("Cancel")});
+    copier.copyIn({lens0});
+    CHECK(saves == 0 && !copier.busy() && p.mediaPool()->count() == 0);
+
+    // Saved, then the copy itself refused.
+    QStringList said;
+    answerBoxes({QStringLiteral("Save project as…"), QStringLiteral("Cancel")}, &said);
+    copier.copyIn({lens0});
+    CHECK(saves == 1 && copier.busy());
+    CHECK(done());
+    CHECK(said.size() == 2 && said[1].contains(QLatin1String("Copy 3 files")));
+    CHECK(p.mediaPool()->count() == 0 && !QFileInfo::exists(media));
+
+    answerBoxes({QStringLiteral("Copy"), QStringLiteral("OK")}, &said);
+    copier.copyIn({lens1, lens0, notes});
+    CHECK(waitFor([&] { return said.size() == 2 && !QApplication::activeModalWidget(); }));
+    CHECK(done());
+    CHECK(said.size() == 2 && said[1].contains(QLatin1String("notes.txt")));
+    const QString copy0 = media + QStringLiteral("/VID_20260101_160000_00_001.insv");
+    CHECK(p.mediaPool()->count() == 1);
+    const MediaItem *item = p.mediaPool()->item(copy0);
+    CHECK(item && !item->missing);
+    CHECK(item && item->companions ==
+                      QStringList{media + QStringLiteral("/VID_20260101_160000_10_001.insv")});
+    CHECK(QFileInfo::exists(media + QStringLiteral("/VID_20260101_160000_00_001_backup.wav")));
+    CHECK(QFileInfo::exists(lens0) && QFileInfo::exists(lens1) && QFileInfo::exists(backup));
+    CHECK(panel.selectedPaths() == QStringList{copy0});
+    p.undo();
+    CHECK(p.mediaPool()->count() == 0 && QFileInfo::exists(copy0));
+
+    // Again: nothing to copy, so nothing is asked; the copy is added.
+    copier.copyIn({lens0});
+    CHECK(done());
+    CHECK(p.mediaPool()->count() == 1 && p.mediaPool()->contains(copy0));
+
+    // A folder: another card's clip of the same name, and a file that's in
+    // the project folder already. An empty one is said to be.
+    writeFile(at("cardB/VID_20260101_160000_00_001.insv"));
+    {
+        QFile f(at("cardB/VID_20260101_160000_00_001.insv"));
+        CHECK(f.open(QIODevice::Append) && f.write("another recording") > 0);
+    }
+    writeFile(media + QStringLiteral("/own.insv"));
+    answerBoxes({QStringLiteral("OK"), QStringLiteral("Copy")}, &said);
+    copier.copyIn({at("empty"), at("cardB"), media + QStringLiteral("/own.insv")});
+    CHECK(done());
+    CHECK(said.size() == 2 && said[0].contains(QLatin1String("No video or audio files")));
+    CHECK(said.size() == 2 && said[1].contains(QLatin1String("Copy 1 file ")));
+    CHECK(p.mediaPool()->count() == 3);
+    CHECK(p.mediaPool()->contains(media + QStringLiteral("/own.insv")));
+    CHECK(p.mediaPool()->contains(
+        media + QStringLiteral("/VID_20260101_160000_00_001 2/VID_20260101_160000_00_001.insv")));
+
+    // The project folder moved: its media with it.
+    QString error;
+    CHECK(p.save(p.filePath(), &error));
+    CHECK(QDir().rename(at("Trip"), at("Moved")) &&
+          QFile::rename(at("Moved/Trip.orp"), at("Moved/Moved.orp")));
+    Project moved;
+    CHECK(moved.load(at("Moved/Moved.orp"), &error));
+    CHECK(moved.mediaPool()->count() == 3);
+    for (const MediaItem &m : moved.mediaPool()->items())
+        CHECK(!m.missing && m.path.startsWith(at("Moved/media/")));
+}
+
 // Saved in place, then reopened in a second window.
 void testSaveAndReopen(const Ctx &c)
 {
@@ -6330,6 +6478,7 @@ int main(int argc, char **argv)
             testRecovery(c);
             testLocateMovedFile(c);
             testLocateOtherFiles(c);
+            testCopyIntoProject(c);
             testSaveAndReopen(c);
             testCloseWithChanges(c);
             testNewProject(c);

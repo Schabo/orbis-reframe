@@ -121,6 +121,17 @@ bool isProjectFolder(const QString &projectFile)
 QString cacheDir(const QString &projectFile) { return subDir(projectFile, "cache"); }
 QString exportsDir(const QString &projectFile) { return subDir(projectFile, "exports"); }
 QString screenshotsDir(const QString &projectFile) { return subDir(projectFile, "screenshots"); }
+QString mediaDir(const QString &projectFile) { return subDir(projectFile, "media"); }
+
+bool contains(const QString &projectFile, const QString &path)
+{
+    if (!isProjectFolder(projectFile))
+        return false;
+    const QString rel =
+        QFileInfo(projectFile).absoluteDir().relativeFilePath(QFileInfo(path).absoluteFilePath());
+    return !rel.startsWith(QLatin1String("../")) && !QDir::isAbsolutePath(rel);
+}
+
 QString lutsDir(const QString &projectFile, LutUse use)
 {
     return subDir(projectFile, use == LutUse::Look ? "looks" : "luts");

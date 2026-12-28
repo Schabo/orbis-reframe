@@ -282,6 +282,8 @@ add_library(reframe_model STATIC
     src/core/LensCalibrationStore.cpp
     src/core/LensCalibrationStore.h
     src/core/Log.h
+    src/core/MediaCopy.cpp
+    src/core/MediaCopy.h
     src/core/MediaPool.cpp
     src/core/MediaPool.h
     src/core/OpenRange.cpp
@@ -606,6 +608,10 @@ if(FFMPEG_FOUND)
         src/ui/SettingsSidebar.h
         src/ui/TabSidebar.cpp
         src/ui/TabSidebar.h
+        src/ui/TakeFiles.cpp
+        src/ui/TakeFiles.h
+        src/ui/MediaCopier.cpp
+        src/ui/MediaCopier.h
         src/ui/MediaImporter.cpp
         src/ui/MediaImporter.h
         src/ui/DurationText.h
@@ -613,8 +619,6 @@ if(FFMPEG_FOUND)
         src/ui/MediaPoolPanel.h
         src/ui/MediaProbe.cpp
         src/ui/MediaProbe.h
-        src/ui/MediaRemoval.cpp
-        src/ui/MediaRemoval.h
         src/ui/ThumbnailCache.cpp
         src/ui/ThumbnailCache.h
         src/ui/SettingsPanel.cpp
@@ -1013,8 +1017,8 @@ endif()
 # regardless of the block above. Run with `ctest` from the build dir (or
 # the binaries directly).
 foreach(model_test clip_item_test timeline_test timeline_tracks_test stabilization_test
-        project_test color_lut_test pane_layout_test guide_geometry_test view_projection_test
-        zip_reader_test telemetry_test open_range_test)
+        project_test media_copy_test color_lut_test pane_layout_test guide_geometry_test
+        view_projection_test zip_reader_test telemetry_test open_range_test)
     add_executable(${model_test} tests/${model_test}.cpp tests/support/ModelTest.h)
     target_include_directories(${model_test} PRIVATE tests)
     target_link_libraries(${model_test} PRIVATE reframe_model)

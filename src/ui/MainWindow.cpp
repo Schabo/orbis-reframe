@@ -69,9 +69,10 @@
 #include "ClipMeasurements.h"
 #include "ExportRunner.h"
 #include "RenderJobs.h"
+#include "MediaCopier.h"
 #include "MediaImporter.h"
 #include "MediaPoolPanel.h"
-#include "MediaRemoval.h"
+#include "TakeFiles.h"
 #include "TitlePresets.h"
 #include "TitlesPanel.h"
 #include "TransitionsPanel.h"
@@ -373,6 +374,13 @@ void MainWindow::setupSourcesSidebar()
     connect(m_mediaPanel, &MediaPoolPanel::importFolderRequested, m_mediaImport,
             &MediaImporter::importFolder);
     connect(m_mediaPanel, &MediaPoolPanel::filesDropped, m_mediaImport, &MediaImporter::import);
+    m_mediaCopy = new MediaCopier(
+        m_project, m_mediaPanel, m_sourcesSidebar, m_clipBackend.probe,
+        [this] { return m_files->saveAs(m_clipPath); }, this);
+    connect(m_mediaPanel, &MediaPoolPanel::copyFilesRequested, m_mediaCopy,
+            &MediaCopier::copyFiles);
+    connect(m_mediaPanel, &MediaPoolPanel::copyFolderRequested, m_mediaCopy,
+            &MediaCopier::copyFolder);
     connect(m_mediaPanel, &MediaPoolPanel::addToTimelineRequested, this,
             &MainWindow::addMediaToTimeline);
     connect(m_mediaPanel, &MediaPoolPanel::previewRequested, this, &MainWindow::previewMedia);
@@ -1389,6 +1397,13 @@ void MainWindow::setupMenus()
         mediaMenu->addAction(tr("Import &folder…"), m_mediaImport, &MediaImporter::importFolder);
     importFolderAction->setObjectName(QStringLiteral("importFolderAction"));
     importFolderAction->setIcon(theme::icon(QStringLiteral("folder-plus")));
+    QAction *copyFilesAction =
+        mediaMenu->addAction(tr("Copy files i&nto project…"), m_mediaCopy, &MediaCopier::copyFiles);
+    copyFilesAction->setObjectName(QStringLiteral("copyFilesAction"));
+    copyFilesAction->setIcon(theme::icon(QStringLiteral("download")));
+    QAction *copyFolderAction = mediaMenu->addAction(tr("Copy fol&der into project…"), m_mediaCopy,
+                                                     &MediaCopier::copyFolder);
+    copyFolderAction->setObjectName(QStringLiteral("copyFolderAction"));
     mediaMenu->addSeparator();
     QAction *addClipAction =
         mediaMenu->addAction(tr("&Add clip to timeline…"), this, [this] { addClipToTimeline(); });
@@ -1412,9 +1427,9 @@ void MainWindow::setupMenus()
     QAction *addOverlayTrackAction = mediaMenu->addAction(
         tr("Add &overlay track"), this, [this] { m_timeline->addTrack(Track::Kind::Video); });
     addOverlayTrackAction->setObjectName(QStringLiteral("addOverlayTrackAction"));
-    m_editorActions +=
-        {importFilesAction, importFolderAction,  addClipAction,        addAudioAction,
-         addVideoAction,    addAudioTrackAction, addOverlayTrackAction};
+    m_editorActions += {importFilesAction, importFolderAction,  copyFilesAction,
+                        copyFolderAction,  addClipAction,       addAudioAction,
+                        addVideoAction,    addAudioTrackAction, addOverlayTrackAction};
     // About the camera, not a project: there in the project library too.
     mediaMenu->addSeparator();
     QAction *calibrateAction = mediaMenu->addAction(tr("&Calibrate camera lenses…"), this,
@@ -4205,7 +4220,7 @@ QStringList collectTakeFiles(const MediaPool &pool, const QStringList &paths)
             continue;
         // The camera reader is asked for every item but audio. It names the
         // proxies; a file it can't read has none.
-        for (const QString &file : mediaremoval::takeFiles(*m, [](const QString &path) {
+        for (const QString &file : takefiles::takeFiles(*m, [](const QString &path) {
                  return camera::ReadClipMetadata(path.toStdString());
              }))
             if (!files.contains(file))

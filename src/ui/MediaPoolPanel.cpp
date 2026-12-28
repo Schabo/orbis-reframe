@@ -8,6 +8,7 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QMenu>
 #include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
@@ -759,6 +760,19 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent)
     importFolder->setToolTip(tr("Import folder…: every video and audio file in it"));
     importFolder->setFocusPolicy(Qt::NoFocus);
     connect(importFolder, &QToolButton::clicked, this, &MediaPoolPanel::importFolderRequested);
+    auto *copyIn = new QToolButton(this);
+    copyIn->setObjectName(QStringLiteral("mediaCopyButton"));
+    copyIn->setAutoRaise(true);
+    copyIn->setIcon(theme::icon(QStringLiteral("download")));
+    copyIn->setToolTip(tr("Copy into project: from a memory card, or anywhere else, into the "
+                          "project's own folder"));
+    copyIn->setFocusPolicy(Qt::NoFocus);
+    copyIn->setPopupMode(QToolButton::InstantPopup);
+    auto *copyMenu = new QMenu(copyIn);
+    copyMenu->addAction(tr("Copy &files into project…"), this, &MediaPoolPanel::copyFilesRequested);
+    copyMenu->addAction(tr("Copy f&older into project…"), this,
+                        &MediaPoolPanel::copyFolderRequested);
+    copyIn->setMenu(copyMenu);
     // The two views; the checked one is the shown one.
     m_viewList = new QToolButton(this);
     m_viewList->setObjectName(QStringLiteral("mediaViewListButton"));
@@ -803,6 +817,7 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent)
     header->addWidget(title, 1);
     header->addWidget(importFiles);
     header->addWidget(importFolder);
+    header->addWidget(copyIn);
     header->addWidget(m_backupAudio);
     header->addWidget(m_viewList);
     header->addWidget(m_viewGrid);

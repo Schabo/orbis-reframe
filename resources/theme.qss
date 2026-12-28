@@ -498,7 +498,8 @@ QLabel#projectFolderResult[problem="true"] {
     background-color: @menuBar;
     border-top: 1px solid @border;
 }
-QToolButton#playerSpeed::menu-indicator {
+QToolButton#playerSpeed::menu-indicator,
+QToolButton#mediaCopyButton::menu-indicator {
     image: none;
     width: 0;
 }

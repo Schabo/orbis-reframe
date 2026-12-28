@@ -216,6 +216,10 @@ public:
 signals:
     void importFilesRequested();
     void importFolderRequested();
+    // Copy into project (the button's menu): pick files, or a folder, to
+    // copy into the project's folder.
+    void copyFilesRequested();
+    void copyFolderRequested();
     // Files / folders dropped in from outside.
     void filesDropped(const QStringList &paths);
     void addToTimelineRequested(const QStringList &paths);

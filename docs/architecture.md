@@ -398,7 +398,11 @@ A project is one `.orp` file (JSON), written by `core/Project`.
   when it's absent, the version logic, and a test in `tests/project_test.cpp`.
   A change that breaks old files needs `BREAKING CHANGE:` in the commit.
 - **Paths**: media and LUTs inside the project folder are stored relative to
-  it, so a project folder can be moved.
+  it, so a project folder can be moved. Media is referenced where it is, or
+  copied into the folder's `media/` when the user asks for it
+  (`core/MediaCopy`, `MediaCopier`): always a whole take, under the names it
+  has, since a camera's files find each other by name -- never renamed to
+  avoid a clash, but put in a folder of its own.
 - **Copies, not references, of what lives outside it**: a clip's own lens
   calibration (made with Calibrate lenses and kept app-wide per camera) is
   copied into the clip, so the project stitches the same on another

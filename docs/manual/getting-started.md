@@ -418,6 +418,8 @@ register themselves with the file manager.
    Keep the original file names. orbis-reframe only needs the `.insv` files;
    copy the `.lrv` files (low-resolution previews) too if your computer
    plays 8K slowly, to play from them (**View ▸ Play from preview files**).
+   (Or have orbis-reframe copy them into the project, once you've made it in
+   step 2: see [Copying media into the project](projects-and-export.md#copying-media-into-the-project).)
 2. In the project library, click **New project…** (`Ctrl+N`). Give the
    project a name and click **Create**. orbis-reframe makes a folder for it
    in `~/Videos/orbis-reframe`.

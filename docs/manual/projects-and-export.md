@@ -65,11 +65,15 @@ Summer trip/
   screenshots/      where screenshots are saved by default
   luts/             the clips' colour LUTs, copied in when loaded (see Colour)
   looks/            the clips' colour look LUTs, copied in when loaded (see Effects)
+  media/            video and audio files you had copied in, if any
 ```
 
 Deleting the folder deletes the whole project, scans included. The video
-and audio files you add stay where they are (see
-[Where the clips are](#where-the-clips-are)).
+and audio files you import stay where they are (see
+[Where the clips are](#where-the-clips-are)). Files you
+[copied into the project](#copying-media-into-the-project) are in the
+folder, and **are deleted with it**: keep the originals, or a backup, until
+you're done with them.
 
 | To | Do |
 |---|---|
@@ -141,7 +145,8 @@ the file to open.
 
 ### Where the clips are
 
-A project doesn't contain the video and audio files: it remembers where they
+A project doesn't contain the video and audio files, unless you have them
+[copied into it](#copying-media-into-the-project): it remembers where they
 are. Your original files are never changed.
 
 - **Keep the files where they are.** If a file is moved or renamed after you
@@ -215,11 +220,47 @@ are. Your original files are never changed.
   its recording that isn't there*. Opened from a later file when the first
   isn't in the folder, the clip starts at the file you opened; Media
   information names the first file.
-- **To move a project with its clips**, put the clips inside the project's
-  folder, for example in a `media` folder next to the `.orp` file. orbis-reframe
-  then stores their places relative to the project, so you can move or copy
-  the whole folder, for example to another disk or computer, and the project
-  still finds everything.
+- **To move a project with its clips**, have the clips inside the project's
+  folder: [copied there](#copying-media-into-the-project) by orbis-reframe, or
+  put there by you before you add them. orbis-reframe stores their places
+  relative to the project, so you can move or copy the whole folder, for
+  example to another disk or computer, and the project still finds
+  everything.
+
+### Copying media into the project
+
+To get clips off a memory card, choose **Media ▸ Copy files into project…**
+or **Copy folder into project…** (also in the menu of the
+<img src="images/icons/copy-into-project.png" width="24" alt="copy"> button in
+the **Media** tab) and pick them. orbis-reframe says how many files there are
+and how large they are together; **Copy** copies them into the `media` folder
+in the project's folder and adds the copies to the project.
+
+- **The originals are only read.** Nothing on the card is moved, changed or
+  deleted. When you delete them yourself, the project's copy is the only one
+  left -- make a backup first.
+- **Clips are copied whole.** Pick any file of a clip and all of it comes
+  along: both lens files, every part of a split recording, the camera's
+  preview files (`.lrv`, `.LRF`, ...), and the files beside it, such as an
+  X6's backup sound or a drone's `.SRT`. **Copy folder into project…** takes
+  every video and audio file directly in the folder, not its subfolders.
+- **Names are kept**, as a camera's files find each other by name. When
+  another clip in `media` has the same name (from a second camera, or a card
+  that was formatted), the new one goes into a folder of its own, for
+  example `media/VID_20260501_101500_00_001 2/`. A file that's in `media`
+  already isn't copied again.
+- **A copy takes time**, and the window waits for it behind a progress bar.
+  **Cancel** keeps the clips that were copied whole and removes the one it
+  was at. It doesn't start when the disk hasn't enough room.
+- **Edit ▸ Undo** takes the clips out of the project again. The copies stay
+  in `media`; delete them in the file manager, or with **Move to trash** in
+  the Media tab before you undo.
+- A project that isn't saved yet, or whose `.orp` file isn't in a project
+  folder of its own, has nowhere to copy to: orbis-reframe offers to save it
+  as one first.
+- A project made with **Duplicate…** or **Save project as…** doesn't get
+  copies of its own: it uses the files in the first project's `media`
+  folder. Keep that project as long as you need the second.
 
 Measurements orbis-reframe makes for each clip (gyro sync and seam
 alignment) are saved in the project file, and privacy-blur scans in the

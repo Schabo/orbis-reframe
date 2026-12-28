@@ -1,4 +1,4 @@
-#include "MediaRemoval.h"
+#include "TakeFiles.h"
 
 #include "ClipMetadata.h"
 
@@ -23,7 +23,7 @@ void addExisting(QStringList &files, const QString &path)
 
 } // namespace
 
-namespace mediaremoval {
+namespace takefiles {
 
 QStringList proxyFiles(const camera::ClipMetadata &metadata)
 {
@@ -73,4 +73,4 @@ QStringList takeFiles(const MediaItem &item, const MetadataReader &readMetadata)
     return takeFiles(item, metadata.get());
 }
 
-} // namespace mediaremoval
+} // namespace takefiles
