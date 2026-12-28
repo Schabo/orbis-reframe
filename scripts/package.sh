@@ -11,13 +11,15 @@
 # release check is scripts/release_test.sh.
 #
 # <version> is git describe's (cmake/GitVersion.cmake): 0.1.0 on a release
-# tag, 0.1.0+12.gabc1234 after it. Needs scripts/fetch_ncnn.sh run once and
+# tag, 0.1.0+12.gabc1234 after it. Needs scripts/fetch_ncnn.sh run once (the
+# packages carry that ncnn, or NCNN_ROOT's, never one installed here) and
 # the build dependencies in docs/dev-environment.md, all of them -- a missing
 # one fails the configure (ORBIS_REQUIRE_ALL_FEATURES).
 #
 # The target is this machine's (Debian Testing: debian-testing). Another one
 # (--target debian-13, ubuntu-26.04) is built in a podman container of that release, which
 # installs the build dependencies itself; the source tree is mounted into it.
+# On a system that is none of the targets, name one with --target.
 # --target appimage builds the AppImage instead (scripts/package_appimage.sh,
 # in a Debian 13 container) into dist/appimage/. --target windows builds the
 # Windows zip (scripts/package_windows.sh, cross-compiled on this machine)
@@ -46,8 +48,9 @@ while [[ $# -gt 0 ]]; do
             echo "                   another one is built in a podman container;"
             echo "                   appimage: the AppImage, built in a Debian 13 container"
             echo "                   windows: the Windows zip, cross-compiled here"
-            echo "  --allow-dirty    package uncommitted changes (version gets .dirty;"
-            echo "                   the source archive is still HEAD)"
+            echo "  --allow-dirty    package uncommitted changes (version gets .dirty)"
+            echo "                   and files git doesn't have; the source archive is"
+            echo "                   still HEAD"
             echo "Output: dist/<target>/ (replaced). Build dir: build-package/<target>/ (rebuilt from scratch)."
             exit 0
             ;;
@@ -58,7 +61,7 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 [[ "$TARGET" == windows ]] || target_image "$TARGET" > /dev/null \
-    || { echo "Unknown target: $TARGET (${ORBIS_TARGETS[*]} appimage windows)" >&2; exit 1; }
+    || { echo "$TARGET isn't a release target; --target takes ${ORBIS_TARGETS[*]} appimage windows" >&2; exit 1; }
 BUILD_DIR="$REPO_ROOT/build-package/$TARGET"
 DIST_DIR="$REPO_ROOT/dist/$TARGET"
 
@@ -66,6 +69,19 @@ cd "$REPO_ROOT"
 if [[ "$ALLOW_DIRTY" -eq 0 && -n "$(git status --porcelain --untracked-files=no)" ]]; then
     echo "Uncommitted changes -- commit them, or pass --allow-dirty" >&2
     exit 1
+fi
+# CMake installs these folders whole (install(DIRECTORY ...)): a file git
+# doesn't have, ignored ones included, would go into the packages without
+# being in the source archive or the version.
+extra=$(git ls-files --others -- resources docs/manual)
+if [[ -n "$extra" ]]; then
+    echo "Files that aren't in git, in folders the packages take whole:" >&2
+    sed 's/^/  /' <<< "$extra" >&2
+    if [[ "$ALLOW_DIRTY" -eq 0 ]]; then
+        echo "Move them away or commit them, or pass --allow-dirty to package them" >&2
+        exit 1
+    fi
+    echo "Packaged too (--allow-dirty)" >&2
 fi
 
 if [[ "$TARGET" == windows ]]; then
@@ -152,7 +168,7 @@ cmake -B "$BUILD_DIR" -S "$REPO_ROOT" -G Ninja \
     -DORBIS_REQUIRE_ALL_FEATURES=ON \
     -DCMAKE_CXX_FLAGS="-ffile-prefix-map=$REPO_ROOT/=" \
     ${ONNXRUNTIME_ROOT:+-DONNXRUNTIME_ROOT="$ONNXRUNTIME_ROOT"} \
-    ${NCNN_ROOT:+-DNCNN_ROOT="$NCNN_ROOT"}
+    -DNCNN_ROOT="${NCNN_ROOT:-$("$REPO_ROOT/scripts/fetch_ncnn.sh" --print-dir)}"
 cmake --build "$BUILD_DIR" -j"$(nproc)"
 QT_QPA_PLATFORM=offscreen ctest --test-dir "$BUILD_DIR" --output-on-failure --no-tests=error
 

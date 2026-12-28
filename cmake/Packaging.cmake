@@ -30,16 +30,20 @@ set(CPACK_INSTALL_DEFAULT_DIRECTORY_PERMISSIONS
 
 # Distribution + architecture in the tarball's name: the binary only runs on
 # the distribution it was built for (docs/manual/getting-started.md). The
-# build machine's, as scripts/targets.sh names it: a numbered Debian release
-# is debian-<n>, Testing (no VERSION_ID) debian-testing, Ubuntu ubuntu-<n.n>.
-set(ORBIS_HOST_TARGET debian-testing)
+# build machine's, as scripts/targets.sh names it: <ID>-<VERSION_ID>
+# (debian-13, ubuntu-26.04, fedora-44) or <ID> without a version (arch), and
+# Debian Testing, which has none, debian-testing.
+set(ORBIS_HOST_TARGET unknown)
 if(EXISTS /etc/os-release)
     file(STRINGS /etc/os-release ORBIS_OS_ID REGEX "^ID=")
     file(STRINGS /etc/os-release ORBIS_OS_VERSION_ID REGEX "^VERSION_ID=")
-    if(ORBIS_OS_ID STREQUAL "ID=debian" AND ORBIS_OS_VERSION_ID MATCHES "^VERSION_ID=\"?([0-9]+)\"?$")
-        set(ORBIS_HOST_TARGET debian-${CMAKE_MATCH_1})
-    elseif(ORBIS_OS_ID STREQUAL "ID=ubuntu" AND ORBIS_OS_VERSION_ID MATCHES "^VERSION_ID=\"?([0-9.]+)\"?$")
-        set(ORBIS_HOST_TARGET ubuntu-${CMAKE_MATCH_1})
+    if(ORBIS_OS_ID MATCHES "^ID=[\"']?([^\"']+)")
+        set(ORBIS_HOST_TARGET ${CMAKE_MATCH_1})
+        if(ORBIS_OS_VERSION_ID MATCHES "^VERSION_ID=[\"']?([^\"']+)")
+            string(APPEND ORBIS_HOST_TARGET -${CMAKE_MATCH_1})
+        elseif(ORBIS_HOST_TARGET STREQUAL "debian")
+            set(ORBIS_HOST_TARGET debian-testing)
+        endif()
     endif()
 endif()
 set(ORBIS_PACKAGE_TARGET ${ORBIS_HOST_TARGET} CACHE STRING

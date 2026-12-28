@@ -6,8 +6,8 @@
 #   debian-13        Debian 13 "trixie"
 #   ubuntu-26.04     Ubuntu 26.04 LTS "Resolute Raccoon"
 #
-# cmake/Packaging.cmake works the target out the same way when configured
-# without -DORBIS_PACKAGE_TARGET.
+# cmake/Packaging.cmake works the system's name out the same way when
+# configured without -DORBIS_PACKAGE_TARGET.
 #
 # The AppImage (scripts/package_appimage.sh) is a target of its own,
 # `appimage`, outside ORBIS_TARGETS: one file for every distribution, built
@@ -16,16 +16,15 @@
 
 ORBIS_TARGETS=(debian-testing debian-13 ubuntu-26.04)
 
-# The target of the system this runs on.
+# The system this runs on, named as the targets are: one of them, or another
+# system's own name (fedora-44, arch), which is no target.
 host_target() {
     (
         . /etc/os-release
-        if [[ $ID == debian && ${VERSION_ID:-} =~ ^[0-9]+$ ]]; then
-            echo "debian-$VERSION_ID"
-        elif [[ $ID == ubuntu ]]; then
-            echo "ubuntu-$VERSION_ID"
-        else
+        if [[ $ID == debian && -z ${VERSION_ID:-} ]]; then
             echo debian-testing
+        else
+            echo "$ID${VERSION_ID:+-$VERSION_ID}"
         fi
     )
 }

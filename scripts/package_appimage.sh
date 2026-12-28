@@ -118,7 +118,7 @@ PKG_CONFIG_PATH="$FFMPEG/lib/pkgconfig" cmake -B "$BUILD_DIR" -S "$REPO_ROOT" -G
     -DORBIS_REQUIRE_ALL_FEATURES=ON \
     -DORBIS_ORT_BUILD_PATH=OFF \
     -DCMAKE_CXX_FLAGS="-ffile-prefix-map=$REPO_ROOT/=" \
-    ${NCNN_ROOT:+-DNCNN_ROOT="$NCNN_ROOT"}
+    -DNCNN_ROOT="${NCNN_ROOT:-$("$REPO_ROOT/scripts/fetch_ncnn.sh" --print-dir)}"
 cmake --build "$BUILD_DIR" -j"$(nproc)"
 # Our FFmpeg's libraries have no RUNPATH, and the build's RPATH only names
 # the folders of what a program links directly.

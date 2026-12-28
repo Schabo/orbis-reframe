@@ -111,7 +111,9 @@ override.
 ./scripts/package.sh --target ubuntu-26.04 # Ubuntu 26.04 LTS, in an ubuntu:26.04 container
 ```
 
-A target other than this machine's is built in a podman container of that
+On a system that is none of the targets (Fedora, Arch, another Debian or
+Ubuntu release), name one with `--target`. A target other than this
+machine's is built in a podman container of that
 release (`target_image` in `scripts/targets.sh`), which installs the build
 dependencies below plus `git dpkg-dev file desktop-file-utils shared-mime-info` and runs
 `package.sh` again inside, with the source tree mounted at the same path
@@ -136,9 +138,13 @@ release test's GUI run (the dev test passes without them):
   `MainWindow::closeEvent` sends the viewport `SurfaceAboutToBeDestroyed`
   first, while it's still shown.
 
+- first the tree: no uncommitted changes, and nothing in `resources/` or
+  `docs/manual/` that git doesn't have, ignored files included -- the install
+  takes those folders whole (`--allow-dirty` packages both);
 - a clean Release build in `build-package/<target>/` with every feature
   (`-DORBIS_REQUIRE_ALL_FEATURES=ON` fails the configure if a dependency is
-  missing -- run `scripts/fetch_ncnn.sh` first),
+  missing -- run `scripts/fetch_ncnn.sh` first: the packages carry that
+  ncnn, or `NCNN_ROOT`'s, also where one is installed),
   `-DORBIS_SOURCE_TREE_FALLBACK=OFF` and `-ffile-prefix-map`, then `ctest`;
 - CPack (`cmake/Packaging.cmake`): `orbis-reframe-<version>-<target>-x86_64.tar.xz`
   (with a top-level `orbis-reframe` launcher, `packaging/tarball/`) and
