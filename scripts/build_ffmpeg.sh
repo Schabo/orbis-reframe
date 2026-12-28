@@ -100,9 +100,19 @@ case "${1:-}" in
     *) echo "Unknown option: $1" >&2; exit 1 ;;
 esac
 
+# The .pc files name the folder they're in, not the one it was built in, so
+# the app's pkg-config finds these headers and libraries also in a checkout
+# that was moved or copied (and never those of the one it came from).
+relocatable_pc() {
+    sed -i -E 's|^prefix=.*|prefix=${pcfiledir}/../..|
+        s|^libdir=.*|libdir=${prefix}/lib|
+        s|^includedir=.*|includedir=${prefix}/include|' "$OUT"/usr/lib/pkgconfig/*.pc
+}
+
 STAMP="$OUT/usr/share/doc/ffmpeg/configure.txt"
 if [[ -f "$STAMP" && "$(cat "$STAMP")" == "${CONFIGURE_FLAGS[*]}" \
       && -f "$OUT/usr/share/doc/ffmpeg/NOTICES.txt" ]]; then
+    relocatable_pc # one built before they were
     echo "FFmpeg $FFMPEG_VERSION already built in $OUT"
     exit 0
 fi
@@ -161,9 +171,7 @@ SRC="$WORK/ffmpeg-$FFMPEG_VERSION"
     mkdir -p "$OUT/usr/share/doc/ffmpeg"
     "$REPO_ROOT/scripts/ffmpeg_notices.sh" . "$OUT/usr/share/doc/ffmpeg/NOTICES.txt" "$nv_include"
 )
-# The .pc files say prefix=/usr; point them at this folder so the app's
-# pkg-config finds these headers and libraries.
-sed -i "s|^prefix=/usr\$|prefix=$OUT/usr|; s|=/usr/|=$OUT/usr/|" "$OUT"/usr/lib/pkgconfig/*.pc
+relocatable_pc
 mkdir -p "$OUT/usr/share/doc/ffmpeg"
 cp "$SRC"/{LICENSE.md,COPYING.LGPLv2.1} "$OUT/usr/share/doc/ffmpeg/"
 echo "${CONFIGURE_FLAGS[*]}" > "$STAMP"

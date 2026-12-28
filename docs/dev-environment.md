@@ -357,7 +357,8 @@ into `<version>-windows-x86_64/`.
   (`--disable-network`: the app only touches local files) and no
   libavdevice. `--prefix=/usr` keeps build-machine
   paths out of the configure line the libraries embed; the `.pc` files are
-  rewritten to the build folder. The licence texts and the configure line
+  rewritten to name the folder they're in, so the build also works from a
+  checkout that was moved or copied. The licence texts and the configure line
   are in `usr/share/doc/ffmpeg/`.
 - **Needs**: `gcc make nasm pkgconf curl gpg xz-utils libvulkan-dev
   libva-dev libdrm-dev libffmpeg-nvenc-dev zlib1g-dev`. The AppImage's
