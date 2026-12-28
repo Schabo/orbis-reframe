@@ -57,7 +57,7 @@ discussion in an issue first, not a pull request.
   the tests and any other host. Numbers shown to people go through
   `QLocale`, which still follows the user's language.
 - **Export is a flat reframe**: the product is the flat video you steer
-  through the sphere. Full 360 (equirect) export is ruled out.
+  through the sphere. A 360 (equirect) export is planned beside it.
 - **Colour conversion is the clip's LUT**: log and HDR footage is converted
   by a `.cube` LUT in the Colour panel, which the user picks, adjusts
   (strength) or removes. The stitch and decode deliver the camera's picture

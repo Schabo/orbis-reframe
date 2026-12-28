@@ -371,7 +371,10 @@ each is in its document in [`formats/`](formats/README.md).
   toning, a motion trail (neighbouring frames, as the computed ND), speed
   zoom, tilt-shift, lens flare held on the sun's place on the sphere and
   light leaks, chromatic aberration, letterbox bars, stylised effects
-  (VHS, glitch, scanlines) and handheld shake on the view.
+  (VHS, glitch, scanlines) and handheld shake on the view. Also light
+  trails, a frame delay (time slice) and an empty scene (passers-by
+  removed on a tripod shot), all from neighbouring frames; later, with a
+  model that cuts out people or the sky, echo trails and a new sky.
   The split screen layouts (side by side, stacked, grid, large + small)
   join the library
   as **Layouts** to drop on a clip: a drop sets the clip's split, as its
@@ -532,7 +535,9 @@ each is in its document in [`formats/`](formats/README.md).
 
 - **Audio effects**: audio effects in the same **Effects** library as the
   video effects (see *Video effects* above), after them: EQ, compressor, the existing
-  noise filters as presets.
+  noise filters as presets. Also for the sound: music that goes down
+  under speech, a look-ahead limiter, loudness to a target in the export,
+  and marks on the music's beats to snap cuts to.
 - **Keyframes**: hold keys, a smooth curve through all keys (no overshoot on
   the field of view), a default easing for new keys.
 - **Move presets**: popular camera moves dropped on a clip as ordinary
@@ -550,7 +555,9 @@ each is in its document in [`formats/`](formats/README.md).
   keys of its own. Also: J and L cuts and an equal-power crossfade for
   the sound, dragging the edges to set the length, transitions on
   overlay tracks.
-- **Track subject**: automatic zoom; finding a lost subject again.
+- **Track subject**: automatic zoom; finding a lost subject again; then a
+  dolly zoom, the subject held at one size while the camera really moves
+  towards or away from it.
 - **Smaller project files**: privacy regions dominate the file; store fewer
   frames per region (those interpolation reproduces) and fewer numbers per
   frame, still JSON, with a reader for the old format.
@@ -561,6 +568,11 @@ each is in its document in [`formats/`](formats/README.md).
   with *Clip mode* (above), the clips selected, one file each.
 - **360 clip as an inset**: a second 360 clip's own view as picture in
   picture.
+- **360 export**: the stitched sphere as a 360 video (equirect, with the
+  metadata players need) for YouTube 360, headsets and other editors,
+  beside the flat export, which stays the main one. To settle in a plan:
+  colour, LUTs and effects on the sphere instead of the flat view, which
+  way is front, and what happens to titles, insets and flat clips.
 - **360 photos**: `.insp` photos as stills on the timeline, reframed with
   keyframes like a clip, and exported as a flat photo; later DNG and HDR
   brackets. Built first: an Interval series opens as a timelapse (one
@@ -617,7 +629,7 @@ Bigger, not researched far yet -- talk first.
 
 Not wanted, unless something changes a lot:
 
-- Full 360 (equirect) export for VR / YouTube 360.
+- Live view, camera control and streaming: the app edits recorded files.
 - Colour conversion built into the stitch or decode (it's the clip's LUT).
 - Shipping or downloading camera makers' LUTs: they carry no licence. Users
   download the maker's zip and load it as it is.
@@ -625,7 +637,9 @@ Not wanted, unless something changes a lot:
 - Flatpak.
 - Network access outside the opt-in music library.
 - Translational stabilization by depth and view synthesis.
-- Dolly zoom: one viewpoint can't fake the camera moving forward.
+- Dolly zoom as a move preset for any clip: one viewpoint can't fake the
+  camera moving forward (on a tracked subject it can work, see *Track
+  subject*).
 - Thumbnails along the video track, backward tracking in Track subject --
   unless users ask.
 - Split screen panes that pick their own angles: each pane's keyframes
