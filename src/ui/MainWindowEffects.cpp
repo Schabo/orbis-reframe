@@ -12,6 +12,7 @@
 #include "panels/ClipEffectsPanel.h"
 #include "../core/ClipItem.h"
 #include "../core/Project.h"
+#include "../core/MediaPool.h"
 #include "../core/ProjectFolder.h"
 #include "../core/Timeline.h"
 #include "../render/EquirectViewportWindow.h"
@@ -93,12 +94,16 @@ QStringList MainWindow::availableLooks() const
              QDir(dir).entryInfoList({QStringLiteral("*.cube"), QStringLiteral("*.CUBE")},
                                      QDir::Files, QDir::Name | QDir::IgnoreCase))
             looks << f.absoluteFilePath();
-    for (int i = 0; i < m_timeline->count(); ++i) {
-        const auto &look = m_timeline->clipAt(i).effects.look;
-        const QString lut = look ? QString::fromStdString(look->lut) : QString();
+    const auto add = [&looks](const ClipItem &c) {
+        const QString lut =
+            c.effects.look ? QString::fromStdString(c.effects.look->lut) : QString();
         if (!lut.isEmpty() && !looks.contains(lut))
             looks << lut;
-    }
+    };
+    for (int i = 0; i < m_timeline->count(); ++i)
+        add(m_timeline->clipAt(i));
+    for (const MediaClip &c : m_project->mediaPool()->clips())
+        add(c.clip);
     return looks;
 }
 

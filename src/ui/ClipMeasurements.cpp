@@ -79,7 +79,9 @@ std::optional<ClipItem> ClipMeasurements::measurableClip(const QString &clipPath
                 return std::nullopt;
             return t->clipAt(i);
         }
-    if (clipPath != m_previewPath || !m_previewDue)
+    // A file with clips of its own is in use like one on the timeline; one
+    // only previewed, once it has been shown for a while.
+    if ((clipPath != m_previewPath || !m_previewDue) && !m_project->mediaPool()->hasClips(clipPath))
         return std::nullopt;
     const MediaItem *m = m_project->mediaPool()->item(clipPath);
     if (!m || m->missing || m->kind != MediaItem::Kind::Clip360 || m->durationMs <= 0)
@@ -117,7 +119,8 @@ void ClipMeasurements::setPreviewPath(const QString &clipPath)
     m_previewDue = false;
     m_previewDelay->stop();
     // What the file shown before needs no more, unless its clips do.
-    if (!before.isEmpty() && !m_project->onTimeline(before))
+    if (!before.isEmpty() && !m_project->onTimeline(before) &&
+        !m_project->mediaPool()->hasClips(before))
         cancelFor(before);
     if (!clipPath.isEmpty())
         m_previewDelay->start();
@@ -175,6 +178,9 @@ void ClipMeasurements::schedule()
             for (int i = 0; i < t->count(); ++i)
                 if (!t->clipAt(i).flat && !paths.contains(t->clipAt(i).sourcePath))
                     paths << t->clipAt(i).sourcePath;
+            for (const MediaClip &c : m_project->mediaPool()->clips())
+                if (!paths.contains(c.clip.sourcePath))
+                    paths << c.clip.sourcePath;
             if (paths.removeOne(m_priorityPath))
                 paths.prepend(m_priorityPath);
             if (m_previewDue && !m_previewPath.isEmpty()) {
@@ -265,6 +271,10 @@ void ClipMeasurements::maybeAnalyseSeam(const QString &clipPath)
             c.sourceStitch.lensCalibration == clip->sourceStitch.lensCalibration)
             ranges.emplace_back(c.trimInMs, c.trimOutMs);
     }
+    // And of the clips cut from it, which stitch as the file does.
+    if (clip->sourceStitch.stitchMethod == stitch::PreviewStitchConfig::Method::DepthSeam)
+        for (const MediaClip &c : m_project->mediaPool()->clipsOf(clipPath))
+            ranges.emplace_back(c.clip.trimInMs, c.clip.trimOutMs);
     if (ranges.empty())
         return;
     const stitch::SeamAnalysisKey key{clipPath.toStdString(), clip->sourceStitch.lensGuard, seam,

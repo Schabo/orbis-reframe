@@ -381,12 +381,18 @@ A project is one `.orp` file (JSON), written by `core/Project`.
   the clip. What was measured from the file is `Project`'s, per file and
   outside undo (`m_measured`, the one place it's kept for a file without
   timeline clips); its clips carry a copy (`ClipItem::measured`), and
-  `ClipMeasurements` measures every file in use -- the timeline's, and the
-  one previewed from the Media tab -- through `Project::setMeasuredSeam` and
+  `ClipMeasurements` measures every file in use -- the timeline's, those with
+  clips cut from them, and the one previewed from the Media tab -- through `Project::setMeasuredSeam` and
   the like. A 360 file's own stabilization and colour
   (`MediaItem::settings`) aren't kept in step like that: they are what its
   preview shows and what a clip made from it starts with, a copy the clip
   owns from then on.
+- **Clips outside the timeline** (`MediaClip`, in the media pool): cut from a
+  360 video, each a whole `ClipItem` with its sound, a name and an id that
+  lasts across saves and undo. They're read and written with the timeline
+  clips' code (`clipToJson` / `clipFromJson`), so a new `ClipItem` field is
+  added once. They keep no copy of what belongs to the file:
+  `Project::mediaClip()` gives a clip with it, to be shown or exported.
 - **Undo comes from it**: an undo point is a snapshot of the whole project
   document, so anything stored in the project is undoable for free, and
   anything that isn't, isn't.

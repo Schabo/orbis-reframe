@@ -122,6 +122,8 @@ struct TrackClip {
     // How it comes on and goes off (inset::Motion).
     inset::Motion motion;
 
+    bool operator==(const TrackClip &) const = default;
+
     bool isTitle() const { return title.has_value(); }
     bool isGauge() const { return gauge.has_value(); }
     // Drawn by the app, with no file behind it: a title or a gauge.

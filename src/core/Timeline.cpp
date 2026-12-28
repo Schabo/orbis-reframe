@@ -236,7 +236,8 @@ int Timeline::insertClip(int index, const QString &sourcePath, qint64 sourceDura
                           audioStreams);
 }
 
-int Timeline::insertClipItem(int index, ClipItem clip, int audioStreams)
+int Timeline::insertClipItem(int index, ClipItem clip, int audioStreams,
+                             const QList<TrackClip> &sound)
 {
     index = std::clamp(index, 0, static_cast<int>(m_clips.size()));
     takeFileValues(clip);
@@ -249,8 +250,24 @@ int Timeline::insertClipItem(int index, ClipItem clip, int audioStreams)
         emit tracksChanged();
     if (pruneTransitions()) // it went into a cut
         emit transitionsChanged();
-    addClipSound(clip.id, audioStreams);
+    for (const TrackClip &a : sound) // its file may be missing, and not counted
+        audioStreams = std::max(audioStreams, a.stream + 1);
+    addClipSound(clip.id, audioStreams, sound);
     return clip.id;
+}
+
+QList<TrackClip> Timeline::soundOf(int clipId) const
+{
+    QList<TrackClip> out;
+    for (const Track &t : m_tracks)
+        for (const TrackClip &a : t.clips)
+            if (clipId > 0 && a.linkedClipId == clipId) {
+                out.append(a);
+                out.back().id = 0;
+                out.back().linkedClipId = 0;
+                out.back().startMs = 0;
+            }
+    return out;
 }
 
 void Timeline::takeFileValues(ClipItem &clip) const
@@ -1239,7 +1256,7 @@ int Timeline::addOverlaySound(int clipId)
     return insertTrackClip(audioTrack, a);
 }
 
-QList<int> Timeline::addClipSound(int clipId, int streamCount)
+QList<int> Timeline::addClipSound(int clipId, int streamCount, const QList<TrackClip> &sound)
 {
     QList<int> ids(std::max(0, streamCount), 0);
     const int index = indexOfId(clipId);
@@ -1260,13 +1277,17 @@ QList<int> Timeline::addClipSound(int clipId, int streamCount)
             trackId = addTrack(Track::Kind::Audio, QString(), role);
         const ClipItem &c = m_clips.at(indexOfId(clipId));
         TrackClip a;
+        a.trimInMs = c.trimInMs;
+        a.trimOutMs = c.trimOutMs;
+        const auto as = std::find_if(sound.begin(), sound.end(),
+                                     [stream](const TrackClip &s) { return s.stream == stream; });
+        if (as != sound.end())
+            a = *as;
         a.sourcePath = c.sourcePath;
         a.sourceDurationMs = c.sourceDurationMs;
         a.mediaMissing = c.mediaMissing;
         a.stream = stream;
         a.startMs = clipToTimeline(indexOfId(clipId), 0);
-        a.trimInMs = c.trimInMs;
-        a.trimOutMs = c.trimOutMs;
         a.speed = c.speed;
         a.linkedClipId = clipId;
         ids[stream] = insertTrackClip(trackId, a);

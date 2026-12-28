@@ -2,9 +2,11 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QRegularExpression>
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace media {
 
@@ -152,8 +154,8 @@ bool MediaPool::add(MediaItem item)
 
 void MediaPool::remove(const QStringList &paths)
 {
-    const auto removed =
-        m_items.removeIf([&](const MediaItem &m) { return paths.contains(m.path); });
+    const auto removed = m_items.removeIf(
+        [&](const MediaItem &m) { return paths.contains(m.path) && !hasClips(m.path); });
     if (removed > 0)
         emit changed();
 }
@@ -189,6 +191,11 @@ bool MediaPool::relink(const QString &from, MediaItem item)
         item.settings = m_items[i].settings;
         m_items[i] = std::move(item);
     }
+    for (MediaClip &c : m_clips)
+        if (c.clip.sourcePath == from) {
+            c.clip.sourcePath = toPath;
+            strip(c);
+        }
     if (toPath != from)
         emit stitchChanged(toPath);
     emit changed();
@@ -304,10 +311,138 @@ QStringList MediaPool::setMissing(const QHash<QString, bool> &missing)
     return changed;
 }
 
-void MediaPool::setItems(const QList<MediaItem> &items)
+void MediaPool::strip(MediaClip &c)
 {
-    if (items == m_items)
+    c.clip.id = 0;
+    c.clip.sourceStitch = {};
+    c.clip.measured = {};
+    c.clip.mediaMissing = false;
+    c.clip.sourceGaps.clear();
+    for (TrackClip &a : c.sound) {
+        a.id = 0;
+        a.linkedClipId = 0;
+        a.startMs = 0;
+        a.mediaMissing = false;
+        a.sourcePath = c.clip.sourcePath;
+    }
+}
+
+QList<MediaClip> MediaPool::clipsOf(const QString &path) const
+{
+    QList<MediaClip> out;
+    for (const MediaClip &c : m_clips)
+        if (c.clip.sourcePath == path)
+            out.append(c);
+    std::stable_sort(out.begin(), out.end(), [](const MediaClip &a, const MediaClip &b) {
+        return std::pair(a.clip.trimInMs, a.clip.trimOutMs) <
+               std::pair(b.clip.trimInMs, b.clip.trimOutMs);
+    });
+    return out;
+}
+
+bool MediaPool::hasClips(const QString &path) const
+{
+    return std::any_of(m_clips.begin(), m_clips.end(),
+                       [&](const MediaClip &c) { return c.clip.sourcePath == path; });
+}
+
+const MediaClip *MediaPool::clip(int id) const
+{
+    const auto it = std::find_if(m_clips.begin(), m_clips.end(),
+                                 [id](const MediaClip &c) { return c.id == id; });
+    return it != m_clips.end() ? &*it : nullptr;
+}
+
+int MediaPool::addClip(const ClipItem &clip, const QList<TrackClip> &sound, const QString &name)
+{
+    const MediaItem *m = item(clip.sourcePath);
+    if (!m || m->kind != MediaItem::Kind::Clip360 || clip.flat)
+        return 0;
+    MediaClip c{m_nextClipId++, name.trimmed(), clip, sound};
+    if (c.name.isEmpty()) {
+        // Past the highest one there: the name of a clip deleted isn't
+        // given again beside those made after it.
+        int highest = 0;
+        static const QRegularExpression numbered(QStringLiteral("^video (\\d+)$"));
+        for (const MediaClip &o : std::as_const(m_clips))
+            if (const auto match = numbered.match(o.name); match.hasMatch())
+                highest = std::max(highest, match.captured(1).toInt());
+        c.name = QStringLiteral("video %1").arg(highest + 1);
+    }
+    strip(c);
+    m_clips.append(c);
+    emit changed();
+    return c.id;
+}
+
+void MediaPool::setClip(int id, const ClipItem &clip, const QList<TrackClip> &sound)
+{
+    for (MediaClip &c : m_clips) {
+        if (c.id != id)
+            continue;
+        MediaClip now{id, c.name, clip, sound};
+        now.clip.sourcePath = c.clip.sourcePath;
+        strip(now);
+        if (now == c)
+            return;
+        c = std::move(now);
+        emit clipEdited(id);
+        return;
+    }
+}
+
+void MediaPool::renameClip(int id, const QString &name)
+{
+    const QString to = name.trimmed();
+    for (MediaClip &c : m_clips)
+        if (c.id == id && !to.isEmpty() && c.name != to) {
+            c.name = to;
+            emit changed();
+            return;
+        }
+}
+
+int MediaPool::duplicateClip(int id)
+{
+    const MediaClip *from = clip(id);
+    if (!from)
+        return 0;
+    MediaClip copy = *from;
+    copy.id = m_nextClipId++;
+    const auto taken = [this](const QString &name) {
+        return std::any_of(m_clips.begin(), m_clips.end(),
+                           [&](const MediaClip &c) { return c.name == name; });
+    };
+    copy.name = QStringLiteral("%1 copy").arg(from->name);
+    for (int n = 2; taken(copy.name); ++n)
+        copy.name = QStringLiteral("%1 copy %2").arg(from->name).arg(n);
+    m_clips.append(copy);
+    emit changed();
+    return copy.id;
+}
+
+void MediaPool::removeClip(int id)
+{
+    if (m_clips.removeIf([id](const MediaClip &c) { return c.id == id; }) > 0)
+        emit changed();
+}
+
+void MediaPool::setItems(const QList<MediaItem> &items, const QList<MediaClip> &clips)
+{
+    QList<MediaClip> kept;
+    for (MediaClip c : clips) {
+        const auto video = std::find_if(items.begin(), items.end(), [&](const MediaItem &m) {
+            return m.path == c.clip.sourcePath && m.kind == MediaItem::Kind::Clip360;
+        });
+        if (video == items.end())
+            continue;
+        strip(c);
+        m_nextClipId = std::max(m_nextClipId, c.id + 1);
+        kept.append(std::move(c));
+    }
+    if (items == m_items && kept == m_clips)
         return;
     m_items = items;
+    m_clips = std::move(kept);
     emit changed();
 }

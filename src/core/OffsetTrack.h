@@ -30,10 +30,14 @@ struct OffsetKey {
     qint64 timeMs = 0;
     GroupOffset offset;
     keytrack::Ease ease = keytrack::Ease::Linear; // the move to the next offset key
+
+    bool operator==(const OffsetKey &) const = default;
 };
 
 class OffsetTrack {
 public:
+    bool operator==(const OffsetTrack &) const = default;
+
     bool isEmpty() const { return m_keys.isEmpty(); }
     const QList<OffsetKey> &keys() const { return m_keys; }
 

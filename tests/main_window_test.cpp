@@ -4727,7 +4727,8 @@ void testMeasurementAcrossProjects(const Ctx &c)
 // not before it has been shown for a moment (clicking through the Media tab
 // starts nothing), first of all files, the value kept for the file. Another
 // file shown in its place stops what runs for it -- not for a file the
-// timeline needs, and with no failure for the one stopped. The seam
+// timeline or a clip cut from it needs, and with no failure for the one
+// stopped. The seam
 // measurement is a stand-in; the others fail on these files, which aren't
 // videos.
 void testPreviewMeasuring()
@@ -4801,6 +4802,32 @@ void testPreviewMeasuring()
     QTest::qWait(300);
     hold = false;
     CHECK(waitFor([&] { return seamOf(on).has_value(); }, 5000));
+
+    // So does one with a clip cut from it, which needs no preview at all.
+    const QString cut = tmp.path() + "/VID_20260102_130000_00_004.insv";
+    writeFile(cut);
+    CHECK(p.mediaPool()->add({cut, MediaItem::Kind::Clip360, kClipMs, 3840, 1920, kFps}));
+    p.mediaPool()->setStitch(cut, p.fileStitch(on));
+    ClipItem clip;
+    clip.sourcePath = cut;
+    clip.sourceDurationMs = kClipMs;
+    clip.fps = kFps;
+    clip.resetEditsToFullSource();
+    m.schedule();
+    QTest::qWait(300);
+    CHECK(!seamOf(cut)); // not in use yet
+    hold = true;
+    started = 0;
+    const int id = p.mediaPool()->addClip(clip);
+    CHECK(id > 0);
+    m.setPreviewPath(cut);
+    m.schedule();
+    CHECK(waitFor([&] { return started > 0; }, 5000));
+    m.setPreviewPath(QString());
+    QTest::qWait(300);
+    hold = false;
+    CHECK(waitFor([&] { return seamOf(cut).has_value(); }, 5000));
+    CHECK(p.mediaClip(id)->clip.measured.seamCorrection == measured);
     for (QThread *j : m.findChildren<QThread *>())
         j->wait(20000);
 }

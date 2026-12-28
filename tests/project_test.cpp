@@ -395,7 +395,7 @@ void testDamagedProjectRefused()
 
     // The version as it's written, not what it would be as an int.
     for (const char *v :
-         {"7", "23.5", "27", "4294967320", "18446744073709551615", "\"26\"", "null"})
+         {"7", "23.5", "28", "4294967320", "18446744073709551615", "\"26\"", "null"})
         refused(QByteArray("\"version\":") + v + R"(,"timeline":{"clips":[]})",
                 qPrintable(QStringLiteral("version %1").arg(v)));
 
@@ -419,6 +419,28 @@ void testDamagedProjectRefused()
                         R"("a.wav","stream":)" + stream + "}]}]}",
                     "\"stream\"");
         }
+
+    // A clip cut from a video is never left out: neither one that can't be
+    // read nor one whose video isn't there.
+    const auto cut = [](const QByteArray &media, const QByteArray &clips) {
+        return R"("version":27,"timeline":{"clips":[]},"media":[)" + media + R"(],"clips":)" +
+               clips;
+    };
+    const QByteArray video = R"({"source":"a.insv","kind":"360","durationMs":1000,"fps":30})";
+    const auto cutClip = [](const QByteArray &fields) {
+        return R"({"source":"a.insv","sourceDurationMs":1000,)" + fields + "}";
+    };
+    const QByteArray good = cutClip(R"("fps":30,"id":1,"name":"video 1")");
+    refused(cut(video, "{}"), "\"clips\" is not a list");
+    refused(cut(video, "[" + cutClip(R"("id":1,"name":"video 1")") + "]"), "no frame rate");
+    refused(cut(video, "[" + cutClip(R"("fps":30,"name":"video 1")") + "]"), "id");
+    refused(cut(video, "[" + cutClip(R"("fps":30,"id":0.5,"name":"video 1")") + "]"), "\"clips\"");
+    refused(cut(video, "[" + good + "," + good + "]"), "\"clips\"");
+    refused(cut(video, "[" + cutClip(R"("fps":30,"id":1,"name":"video 1","flat":true)") + "]"),
+            "\"clips\"");
+    refused(cut(video, "[" + cutClip(R"("fps":30,"id":1,"name":"video 1","sound":{})") + "]"),
+            "\"sound\"");
+    refused(cut("", "[" + good + "]"), "\"media\"");
 
     // A project with no clips opens.
     writeFile(file, R"({"format":"orbis-reframe-project","version":26,"timeline":{"clips":[]}})");
@@ -2836,6 +2858,198 @@ void testFileSettings()
     CHECK(!pool->contains(moved) && pool->item(b)->settings == own);
 }
 
+// The clips cut from a 360 video outside the timeline (MediaClip): each one
+// whole, with its sound, id and name; what belongs to its file isn't kept
+// with it but comes from the file (Project::mediaClip). Every change is one
+// undo step of the pool alone. Saved at format 27, written as a timeline
+// clip is, and only when there are some.
+void testMediaClips()
+{
+    QTemporaryDir tmp;
+    CHECK(tmp.isValid());
+    const QString a = tmp.path() + "/a.insv";
+    const QString moved = tmp.path() + "/moved.insv";
+    const QString v = tmp.path() + "/phone.mp4";
+    for (const QString &f : {a, moved, v})
+        writeFile(f);
+    const QString file = tmp.path() + "/clips.orp";
+    const auto document = [](const QString &path) {
+        QFile f(path);
+        return f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).object()
+                                           : QJsonObject();
+    };
+    QString err;
+
+    Project p;
+    MediaPool *pool = p.mediaPool();
+    CHECK(pool->add({a, MediaItem::Kind::Clip360, 10000, 3840, 1920, 30.0}));
+    CHECK(pool->add({v, MediaItem::Kind::Video, 5000, 1920, 1080, 30.0}));
+    CHECK(p.save(file, &err));
+    CHECK(!document(file).contains("clips"));
+    CHECK(document(file).value("version").toInt() == Project::kPlainFormatVersion);
+    p.commitPendingUndoPoint();
+
+    // A clip with some of everything, made on a timeline of its own.
+    Timeline own;
+    const int o = own.appendClip(a, 10000, 30.0, 3840, 1920, 2);
+    own.setClipTrims(o, 1005, 4007); // not on frames
+    own.upsertClipReframeKey(o, 1500, {0.5f, 0.1f, 0.0f, 1.0f});
+    own.upsertClipReframeKey(o, 3000, {1.0f, 0.0f, 0.0f, 0.9f});
+    own.setClipReframeEase(o, 1500, keytrack::Ease::Out);
+    CHECK(own.addClipReframeGroup(o, {1500, 3000}) > 0);
+    own.upsertClipReframeKey(o, 2000, {0.2f, 0.0f, 0.0f, 1.1f}, 1);
+    pane::Split inset;
+    inset.layout = pane::Layout::Inset;
+    inset.insetSize = 0.4f;
+    own.setClipSplit(o, inset);
+    ColorGrade grade;
+    grade.exposureEv = 0.5f;
+    own.setClipColor(o, grade);
+    own.setClipStabilization(o, orbiscore::StabConfig::preset(orbiscore::StabMode::HorizonLock));
+    own.addClipMark(o, 2500);
+    own.setClipBlurPlates(o, true);
+    own.setClipPlateScan(o, "scan1");
+    own.setClipSpeed(o, 2.0);
+    own.setSourceSyncAdjust(a, 99.0); // the file's to say, not the clip's
+    QList<TrackClip> sound = own.soundOf(o);
+    CHECK(sound.size() == 2);
+    own.setAudioClipLevel(own.trackAt(0).clips[0].id, -6.0, true);
+    own.setAudioClipNoise(own.trackAt(0).clips[0].id, {orbiscore::NoiseMode::MotorcycleWind, 0.5f});
+    sound = own.soundOf(o);
+    const ClipItem clip = *own.clipById(o);
+
+    int changes = 0, edits = 0;
+    QObject::connect(pool, &MediaPool::changed, [&] { ++changes; });
+    QObject::connect(pool, &MediaPool::clipEdited, [&](int) { ++edits; });
+    ClipItem elsewhere = clip;
+    elsewhere.sourcePath = v;
+    CHECK(pool->addClip(elsewhere) == 0); // a flat video has no clips
+    elsewhere.sourcePath = tmp.path() + "/none.insv";
+    CHECK(pool->addClip(elsewhere) == 0 && changes == 0);
+    const int one = pool->addClip(clip, sound);
+    CHECK(one > 0 && changes == 1 && p.modified());
+    CHECK(pool->clip(one)->name == "video 1");
+    CHECK(pool->clip(one)->clip.reframe == clip.reframe && pool->clip(one)->sound == sound);
+    CHECK(std::isnan(pool->clip(one)->clip.measured.syncAdjustMs));
+    p.commitPendingUndoPoint();
+
+    // The same again is no edit; another trim is one, without changed().
+    p.save(file, &err);
+    pool->setClip(one, clip, sound);
+    CHECK(edits == 0 && !p.modified());
+    ClipItem longer = clip;
+    longer.setTrims(1005, 6000);
+    pool->setClip(one, longer, sound);
+    CHECK(edits == 1 && changes == 1 && p.modified());
+    p.undo();
+    CHECK(p.lastStepOnlyMedia());
+    CHECK(pool->clip(one) && pool->clip(one)->clip.trimOutMs == 4007);
+    CHECK(pool->clip(one)->clip.reframe == clip.reframe && pool->clip(one)->sound == sound);
+    p.redo();
+    CHECK(pool->clip(one)->clip.trimOutMs == 6000);
+    p.undo();
+
+    // Names, a copy, by where they start; an id isn't used twice, not after
+    // an undo either.
+    ClipItem early = clip;
+    early.setTrims(0, 500);
+    const int two = pool->addClip(early);
+    CHECK(pool->clip(two)->name == "video 2" && pool->clip(two)->sound.isEmpty());
+    CHECK(pool->clipsOf(a).size() == 2 && pool->clipsOf(a)[0].id == two);
+    pool->renameClip(one, "  ride ");
+    pool->renameClip(two, " ");
+    CHECK(pool->clip(one)->name == "ride" && pool->clip(two)->name == "video 2");
+    const int copy = pool->duplicateClip(one), copy2 = pool->duplicateClip(one);
+    CHECK(pool->clip(copy)->name == "ride copy" && pool->clip(copy2)->name == "ride copy 2");
+    CHECK(pool->clip(copy)->clip == pool->clip(one)->clip);
+    pool->removeClip(copy);
+    pool->removeClip(copy2);
+    CHECK(!pool->clip(copy) && pool->clips().size() == 2);
+    p.commitPendingUndoPoint();
+    const int gone = pool->addClip(early);
+    CHECK(pool->clip(gone)->name == "video 3");
+    p.undo();
+    CHECK(!pool->clip(gone) && pool->clips().size() == 2);
+    CHECK(pool->addClip(early) > gone);
+    p.undo();
+
+    // Its video stays in the project.
+    pool->remove({a, v});
+    CHECK(pool->contains(a) && !pool->contains(v));
+
+    // What belongs to the file is the file's, as it is now.
+    SourceStitch s = p.fileStitch(a);
+    s.seamFlow = false;
+    pool->setStitch(a, s);
+    p.setMeasuredSync(a, 12.5);
+    std::optional<MediaClip> now = p.mediaClip(one);
+    CHECK(now && now->clip.sourceStitch == s && now->clip.measured.syncAdjustMs == 12.5);
+    CHECK(!now->clip.mediaMissing && !p.mediaClip(gone));
+    CHECK(QFile::rename(a, a + ".away"));
+    p.recheckMissingMedia();
+    now = p.mediaClip(one);
+    CHECK(now->clip.mediaMissing && now->sound[0].mediaMissing);
+    CHECK(QFile::rename(a + ".away", a));
+    p.recheckMissingMedia();
+    CHECK(!p.mediaClip(one)->clip.mediaMissing);
+
+    // Written as the same clip on the timeline is, but for the file's.
+    now = p.mediaClip(one);
+    const int onTimeline = p.timeline()->insertClipItem(0, now->clip, 2, now->sound);
+    CHECK(p.timeline()->soundOf(onTimeline) == sound);
+    CHECK(p.save(file, &err));
+    const QJsonObject doc = document(file);
+    CHECK(doc.value("version").toInt() == Project::kClipsFormatVersion);
+    QJsonObject written = doc.value("clips").toArray()[0].toObject();
+    CHECK(written.value("id").toInt() == one && written.value("name").toString() == "ride");
+    CHECK(written.value("sound").toArray().size() == 2);
+    for (const char *k : {"id", "name", "sound"})
+        written.remove(k);
+    QJsonObject timelines = doc.value("timeline").toObject().value("clips").toArray()[0].toObject();
+    CHECK(timelines.value("syncFineTuneMs").toDouble() == 12.5);
+    for (const char *k : {"stitch", "syncFineTuneMs"})
+        timelines.remove(k);
+    CHECK(written == timelines);
+
+    // Read back whole, the timeline's clip gone or not.
+    for (const bool alone : {false, true}) {
+        if (alone)
+            p.timeline()->removeClip(onTimeline);
+        CHECK(p.save(file, &err));
+        Project q;
+        CHECK(q.load(file, &err) && !q.modified());
+        CHECK(q.mediaPool()->clips() == pool->clips());
+        CHECK(q.mediaClip(one)->clip == p.mediaClip(one)->clip);
+        CHECK(q.save(tmp.path() + "/again.orp", &err));
+        CHECK(document(tmp.path() + "/again.orp") == document(file));
+        CHECK(q.mediaPool()->addClip(early) > two);
+    }
+
+    // A file found again elsewhere, and the scans and LUTs a copy of the
+    // project needs, now and in an undo step.
+    p.commitPendingUndoPoint();
+    CHECK(p.plateScansInUse() == QSet<QString>{"scan1"});
+    MediaItem to{moved, MediaItem::Kind::Clip360, 10000, 3840, 1920, 30.0};
+    p.relinkMedia(a, to);
+    CHECK(pool->hasClips(moved) && !pool->hasClips(a));
+    now = p.mediaClip(one);
+    CHECK(now->clip.sourcePath == moved && now->sound[1].sourcePath == moved);
+    CHECK(now->clip.sourceStitch == s && now->clip.measured.syncAdjustMs == 12.5);
+    ClipItem graded = pool->clip(one)->clip;
+    graded.color.lut = tmp.path() + "/x.cube";
+    pool->setClip(one, graded, sound);
+    CHECK(p.assetsInUse().luts == QSet<QString>{graded.color.lut});
+    const QString lutCopy = tmp.path() + "/luts/x.cube";
+    CHECK(p.saveAs(tmp.path() + "/other.orp", {{graded.color.lut, lutCopy}}, {}, &err));
+    CHECK(pool->clip(one)->clip.color.lut == lutCopy && !p.modified());
+    CHECK(p.assetsInUse().luts == QSet<QString>{lutCopy});
+    pool->removeClip(one);
+    CHECK(p.plateScansInUse() == QSet<QString>{"scan1"}); // an undo away
+
+    p.newProject();
+    CHECK(pool->clips().isEmpty());
+}
+
 // What's measured from a 360 file without timeline clips (previewed) is kept
 // for the file: not an edit, written into the project file at once, in its
 // media entry with no newer version, read back, kept by an undo; under the
@@ -4801,6 +5015,7 @@ int main(int argc, char **argv)
     testMediaMarks();
     testFileStitch();
     testFileSettings();
+    testMediaClips();
     testFileMeasured();
     testLensCalibrationJson();
     testLensCalibrationStore();

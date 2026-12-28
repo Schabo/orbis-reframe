@@ -162,6 +162,10 @@ public:
         m_audioStreamCounter = std::move(counter);
     }
 
+    // A main-track clip's sound: the audio clips linked to it, in track
+    // order, without what they have only on this timeline (id, link, start).
+    QList<TrackClip> soundOf(int clipId) const;
+
 public slots:
     // --- structure ------------------------------------------------------
     // Insert a clip at `index` (clamped to [0, count]). source* come from
@@ -186,8 +190,10 @@ public slots:
     // Insert `clip` whole at `index` (clamped to [0, count]), with everything
     // it has, under a new id. Only what belongs to its file, the stitch
     // settings and measured values, is that of the file's other clips here,
-    // if it has some. Its sound as insertClip's. Returns its id.
-    int insertClipItem(int index, ClipItem clip, int audioStreams = 0);
+    // if it has some. Its sound as insertClip's, each stream as `sound`
+    // has it (soundOf). Returns its id.
+    int insertClipItem(int index, ClipItem clip, int audioStreams = 0,
+                       const QList<TrackClip> &sound = {});
     // The clip insertClip would put in at `index`, without its id and sound,
     // and without putting it in: what the Media tab's preview plays a file
     // as (its stabilization, as it would get it; the preview puts the file's
@@ -203,9 +209,10 @@ public slots:
     // Put each of a main-track clip's `streamCount` audio streams on its
     // stream track (Track::roleOfStream; the track is made when missing) as
     // an audio clip linked to it, covering its whole trimmed span. Streams
-    // already linked to the clip are skipped. Returns the new clips' ids, by
-    // stream (0 where none was added).
-    QList<int> addClipSound(int clipId, int streamCount);
+    // already linked to the clip are skipped. A stream in `sound` gets that
+    // clip's level, fades, noise reduction and trims. Returns the new clips'
+    // ids, by stream (0 where none was added).
+    QList<int> addClipSound(int clipId, int streamCount, const QList<TrackClip> &sound = {});
     // Put overlay clip `clipId`'s sound on its overlay track's audio track
     // (made when missing) as an audio clip linked to it, over the same span,
     // so it follows its moves, trims, splits and removal. Its sound already

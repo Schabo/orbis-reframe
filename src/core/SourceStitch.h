@@ -5,6 +5,7 @@
 #include <orbis-core/stitch/LensColour.h> // orbiscore::LensColour (POD)
 #include <orbis-core/stitch/SeamCorrection.h> // orbiscore::SeamCorrection (POD)
 
+#include <cmath>
 #include <limits>
 #include <optional>
 
@@ -55,4 +56,13 @@ struct SourceMeasured {
     // measured).
     orbiscore::LensColour lensColour;
     int lensColourGuard = -1;
+
+    // Two not measured are the same (a NaN equals nothing).
+    bool operator==(const SourceMeasured &o) const
+    {
+        return (syncAdjustMs == o.syncAdjustMs ||
+                (std::isnan(syncAdjustMs) && std::isnan(o.syncAdjustMs))) &&
+               seamCorrection == o.seamCorrection && seamAdjustGuard == o.seamAdjustGuard &&
+               lensColour == o.lensColour && lensColourGuard == o.lensColourGuard;
+    }
 };

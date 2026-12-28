@@ -1407,6 +1407,12 @@ Project::Project(QObject *parent)
         setModified(true);
         onUndoableEdited();
     });
+    connect(m_mediaPool, &MediaPool::clipEdited, this, [this] {
+        if (m_rebuilding)
+            return;
+        setModified(true);
+        onUndoableEdited();
+    });
     // A clip of a recording with a part gone plays the rest.
     connect(m_mediaPool, &MediaPool::changed, this, [this] {
         if (!m_rebuilding)
@@ -1919,6 +1925,24 @@ void Project::takeMeasuredFrom(const QByteArray &document, const QDir &projectDi
     m_lastSettledSnapshot = snapshot(); // with the media items' values, as it's built
 }
 
+std::optional<MediaClip> Project::mediaClip(int id) const
+{
+    const MediaClip *kept = m_mediaPool->clip(id);
+    if (!kept)
+        return std::nullopt;
+    MediaClip c = *kept;
+    const QString path = c.clip.sourcePath;
+    c.clip.sourceStitch = fileStitch(path);
+    c.clip.measured = fileMeasured(path);
+    if (const MediaItem *m = m_mediaPool->item(path)) {
+        c.clip.mediaMissing = m->missing;
+        c.clip.sourceGaps = m->gaps();
+        for (TrackClip &a : c.sound)
+            a.mediaMissing = m->missing;
+    }
+    return c;
+}
+
 bool Project::onTimeline(const QString &path) const
 {
     for (int i = 0; i < m_timeline->count(); ++i)
@@ -2293,6 +2317,21 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
                     media.back()[kMediaMeasuredKey] = std::move(measured);
     }
 
+    json mediaClips = json::array();
+    ClipFeatures usedByThem; // read by no build older than the clips themselves
+    for (const MediaClip &c : m_mediaPool->clips()) {
+        json jc = clipToJson(c.clip, projectDir, usedByThem);
+        jc["id"] = c.id;
+        jc["name"] = c.name.toStdString();
+        if (!c.sound.isEmpty()) {
+            json sound = json::array();
+            for (const TrackClip &a : c.sound)
+                sound.push_back(trackClipToJson(a, projectDir, 0)); // linked to it
+            jc["sound"] = std::move(sound);
+        }
+        mediaClips.push_back(std::move(jc));
+    }
+
     // The project-wide stitch settings an older build reads: the clips' own.
     stitch::PreviewStitchConfig stitchForOlder = m_previewStitch;
     if (firstStitched) {
@@ -2301,7 +2340,8 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
     }
     json doc = {
         {"format", kFormatTag},
-        {"version", used.insetPane                         ? kInsetPaneFormatVersion
+        {"version", !mediaClips.empty()                    ? kClipsFormatVersion
+                    : used.insetPane                       ? kInsetPaneFormatVersion
                     : used.keyGroup                        ? kKeyGroupsFormatVersion
                     : anyMediaSettings                     ? kMediaSettingsFormatVersion
                     : used.effect                          ? kEffectsFormatVersion
@@ -2330,6 +2370,8 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
         doc["timeline"]["transitions"] = std::move(transitions);
     if (!media.empty())
         doc["media"] = std::move(media);
+    if (!mediaClips.empty())
+        doc["clips"] = std::move(mediaClips);
     return QByteArray::fromStdString(doc.dump());
 }
 
@@ -2352,6 +2394,7 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
     std::vector<ParsedTransition> parsedTransitions;
     int parsedVersion = kFormatVersion;
     QList<MediaItem> parsedMedia;
+    QList<MediaClip> parsedMediaClips;
     try {
         const json doc = json::parse(text.begin(), text.end());
 
@@ -2525,6 +2568,27 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
             media::checkParts(m);
             parsedMedia.append(m);
         }
+
+        for (const json &jc : listAt(doc, "clips")) {
+            MediaClip c;
+            c.id = placeFromJson(jc.at("id"));
+            c.name = QString::fromStdString(jc.at("name").get<std::string>());
+            if (!clipFromJson(jc, ctx, c.clip, error))
+                return false;
+            for (const json &ja : listAt(jc, "sound"))
+                c.sound.append(trackClipFromJson(ja, projectDir));
+            if (c.id <= 0 || c.clip.flat ||
+                std::any_of(parsedMediaClips.begin(), parsedMediaClips.end(),
+                            [&](const MediaClip &o) { return o.id == c.id; }))
+                throw std::runtime_error("a clip cut from a video is damaged (\"clips\")");
+            // Its video is in the list, or a clip would be lost.
+            const auto video =
+                std::find_if(parsedMedia.begin(), parsedMedia.end(),
+                             [&](const MediaItem &m) { return m.path == c.clip.sourcePath; });
+            if (video == parsedMedia.end() || video->kind != MediaItem::Kind::Clip360)
+                throw std::runtime_error("the video of a clip isn't in the project (\"media\")");
+            parsedMediaClips.append(std::move(c));
+        }
     } catch (const std::exception &e) {
         if (error)
             *error = QStringLiteral("could not be read as a project: %1")
@@ -2535,7 +2599,7 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
     // Everything parsed -- now it's safe to replace the model. The pool first:
     // rebuilding the timeline adds the sources it lacks (an older project).
     m_rebuilding = true;
-    m_mediaPool->setItems(parsedMedia);
+    m_mediaPool->setItems(parsedMedia, parsedMediaClips);
     m_timeline->clear();
     setPreviewStitch(parsedStitch);
     setOutput(parsedOutput);
@@ -2701,22 +2765,23 @@ bool Project::saveAs(const QString &path, const QHash<QString, QString> &luts,
         return false;
 
     m_rebuilding = true; // not an edit
+    // `c` with its LUT and look at their new paths.
+    const auto moved = [&](ClipItem c) {
+        if (const auto it = luts.constFind(c.color.lut); it != luts.cend())
+            c.color.lut = *it;
+        if (c.effects.look)
+            if (const auto it = looks.constFind(QString::fromStdString(c.effects.look->lut));
+                it != looks.cend())
+                c.effects.look->lut = it->toStdString();
+        return c;
+    };
     for (int i = 0; i < m_timeline->count(); ++i) {
-        const ClipItem c = m_timeline->clipAt(i);
-        if (const auto it = luts.constFind(c.color.lut); it != luts.cend()) {
-            ColorGrade g = c.color;
-            g.lut = *it;
-            m_timeline->setClipColor(c.id, g);
-        }
-        if (!c.effects.look)
-            continue;
-        if (const auto it = looks.constFind(QString::fromStdString(c.effects.look->lut));
-            it != looks.cend()) {
-            fx::ClipEffects e = c.effects;
-            e.look->lut = it->toStdString();
-            m_timeline->setClipEffects(c.id, e);
-        }
+        const ClipItem c = moved(m_timeline->clipAt(i));
+        m_timeline->setClipColor(c.id, c.color);
+        m_timeline->setClipEffects(c.id, c.effects);
     }
+    for (const MediaClip &c : QList<MediaClip>(m_mediaPool->clips()))
+        m_mediaPool->setClip(c.id, moved(c.clip), c.sound);
     for (const MediaItem &m : QList<MediaItem>(m_mediaPool->items()))
         if (m.settings)
             if (const auto it = luts.constFind(m.settings->color.lut); it != luts.cend()) {
@@ -2917,12 +2982,13 @@ Project::Assets Project::assetsInUse() const
         eachLut(doc, [&](const json &lut, bool look) {
             (look ? a.looks : a.luts).insert(QString::fromStdString(lut.get<std::string>()));
         });
-        for (const json &jc : doc.at("timeline").at("clips"))
-            if (!jc.value("flat", false))
-                a.plateScans.insert(
-                    {QString::fromStdString(jc.value("source", std::string())),
-                     QString::fromStdString(
-                         jc.value("privacy", json::object()).value("scan", std::string()))});
+        for (const json *clips : {&doc.at("timeline").at("clips"), &listAt(doc, "clips")})
+            for (const json &jc : *clips)
+                if (!jc.value("flat", false))
+                    a.plateScans.insert(
+                        {QString::fromStdString(jc.value("source", std::string())),
+                         QString::fromStdString(
+                             jc.value("privacy", json::object()).value("scan", std::string()))});
     }
     return a;
 }
@@ -2984,8 +3050,9 @@ void Project::commitPendingUndoPoint()
 
 namespace {
 
-// Whether two snapshots differ in the media pool alone (and so maybe in
-// the format version: a file's marks need a newer one).
+// Whether two snapshots differ in the media pool alone, its files or the
+// clips cut from them (and so maybe in the format version: they need a newer
+// one).
 bool onlyMediaDiffers(const QByteArray &a, const QByteArray &b)
 {
     json ja = json::parse(a.begin(), a.end(), nullptr, false);
@@ -2994,6 +3061,7 @@ bool onlyMediaDiffers(const QByteArray &a, const QByteArray &b)
         return false;
     for (json *j : {&ja, &jb}) {
         j->erase("media");
+        j->erase("clips");
         j->erase("version");
     }
     return ja == jb;

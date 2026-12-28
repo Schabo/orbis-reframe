@@ -138,6 +138,8 @@ QStringList MainWindow::availableLuts(const QString &hdrFormat) const
     for (const MediaItem &m : m_project->mediaPool()->items()) // the videos' own
         if (m.settings)
             add(m.settings->color.lut);
+    for (const MediaClip &c : m_project->mediaPool()->clips())
+        add(c.clip.color.lut);
     // A shipped LUT converts one HDR format ("HLG to Rec.709.cube"): offered
     // only for a clip in that format, where it's the right one -- on any
     // other picture it's wrong.

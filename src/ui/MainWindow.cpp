@@ -4189,6 +4189,8 @@ void MainWindow::relinkMedia(const QList<std::pair<QString, MediaItem>> &relinks
         for (int i = 0; i < m_timeline->count(); ++i)
             if (m_timeline->clipAt(i).sourcePath == from)
                 keys.insert(m_timeline->clipAt(i).plateScan);
+        for (const MediaClip &c : m_project->mediaPool()->clipsOf(from))
+            keys.insert(c.clip.plateScan);
         for (const QString &key : keys)
             m_privacy.scans().carryOver(from, to.path, key);
         m_project->relinkMedia(from, to);
@@ -4235,6 +4237,15 @@ QSet<QString> timelineFilesWithout(const Timeline &timeline, const QSet<int> &ma
                 continue;
             used.insert(c.sourcePath);
         }
+    return used;
+}
+
+// The videos clips are cut from: they stay, as the timeline's files do.
+QSet<QString> clipFiles(const MediaPool &pool)
+{
+    QSet<QString> used;
+    for (const MediaClip &c : pool.clips())
+        used.insert(c.clip.sourcePath);
     return used;
 }
 
@@ -4498,7 +4509,7 @@ void MainWindow::deleteMediaPermanently(const QStringList &paths)
 void MainWindow::removeMediaFromDisk(const QStringList &paths, bool toTrash)
 {
     MediaPool *pool = m_project->mediaPool();
-    const QSet<QString> used = timelineFiles(*m_timeline);
+    const QSet<QString> used = timelineFiles(*m_timeline) + clipFiles(*pool);
     QStringList files = collectTakeFiles(*pool, paths);
     QStringList blockedFiles;
     if (!keepRemovableFiles(files, used, &blockedFiles)) {
@@ -4552,7 +4563,8 @@ void MainWindow::removeTimelineClipsFromDisk(const QVector<int> &mainClipIds,
         mainSet.insert(id);
     for (const int id : trackClipIds)
         trackSet.insert(id);
-    const QSet<QString> used = timelineFilesWithout(*m_timeline, mainSet, trackSet);
+    const QSet<QString> used =
+        timelineFilesWithout(*m_timeline, mainSet, trackSet) + clipFiles(*pool);
     QStringList blocked;
     if (!keepRemovableFiles(files, used, &blocked)) {
         if (!blocked.isEmpty())
@@ -4658,4 +4670,7 @@ void MainWindow::recheckMissingMedia()
         m_editToolbar->showNotice(notice.join(QStringLiteral(" · ")), false);
 }
 
-void MainWindow::updateMediaInUse() { m_mediaPanel->setInUse(timelineFiles(*m_timeline)); }
+void MainWindow::updateMediaInUse()
+{
+    m_mediaPanel->setInUse(timelineFiles(*m_timeline) + clipFiles(*m_project->mediaPool()));
+}

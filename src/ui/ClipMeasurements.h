@@ -26,13 +26,14 @@ struct ClipItem;
 // (stitch::AnalyseClipSeam, for the depth-aware seam: it depends on both),
 // one of each kind at a time, for the files in use: the file previewed from
 // the Media tab first (setPreviewPath), then the timeline's sources in
-// order, the playhead's first. A sync / seam / colour result goes to the
+// order, the playhead's first, then the files with clips cut from them
+// (MediaClip). A sync / seam / colour result goes to the
 // project for the file (Project::setMeasuredSync and the rest), whose
 // sourceMeasured -- and the Timeline's clipSyncChanged / clipSeamChanged
 // for a file on it -- say what to rebuild; the seam analysis lands in its
 // cache (stitch::SeamAnalysisFor), where every stitch of the source finds
-// it, and seamAnalysed() says so. A file previewed but not on the timeline
-// has no seam analysis: it covers clips' stretches only.
+// it, and seamAnalysed() says so. A file only previewed has no seam
+// analysis: it covers clips' stretches only.
 //
 // They run when a clip is added or a project opened, never while playing:
 // a measurement competes with playback for the GPU and shows as a hitch.
@@ -89,7 +90,8 @@ public:
     // before any other, once it has been shown for kPreviewDelayMs, so
     // clicking through the Media tab starts nothing. Another file, or none,
     // in its place cancels what runs for the one before if nothing else
-    // needs it (it isn't on the timeline); what's needed goes on.
+    // needs it (it isn't on the timeline and has no clips); what's needed
+    // goes on.
     void setPreviewPath(const QString &clipPath);
     static constexpr int kPreviewDelayMs = 3000;
     // A source's lens-guard setting changed: its seam and colour

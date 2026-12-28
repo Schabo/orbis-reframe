@@ -35,6 +35,8 @@ struct ReframeKey {
     ReframePose pose;
     keytrack::Ease ease = keytrack::Ease::Linear; // the move to the next key
     int group = 0;                                // 0 = in no group
+
+    bool operator==(const ReframeKey &) const = default;
 };
 
 // A keyframe group's offset, applied on top of the group's keys when the
@@ -56,6 +58,8 @@ GroupOffset groupOffsetBetween(const ReframePose &from, const ReframePose &to);
 
 class ReframeTrack {
 public:
+    bool operator==(const ReframeTrack &) const = default;
+
     bool isEmpty() const { return m_keys.isEmpty(); }
     int count() const { return static_cast<int>(m_keys.size()); }
     const QList<ReframeKey> &keys() const { return m_keys; }

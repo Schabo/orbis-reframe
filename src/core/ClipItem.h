@@ -270,6 +270,8 @@ struct ClipItem {
     bool setMarkHidden(qint64 sourceMs, bool hidden); // a camera mark's
     bool showHiddenMarks();
 
+    bool operator==(const ClipItem &) const = default;
+
 private:
     // Clamp [inMs, outMs] into [0, sourceDurationMs] with the min-gap rule
     // (the opposite edge never moves), apply, return whether it changed.

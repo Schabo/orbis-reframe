@@ -12,6 +12,7 @@
 #include "HighlightMarks.h"
 #include "SourceGap.h"
 #include "SourceStitch.h"
+#include "TrackClip.h"
 
 // One file in the project's media pool. The source's metadata is stored with
 // the project (like a clip's) so a project opens without probing its media.
@@ -100,6 +101,24 @@ struct MediaItem {
     }
 };
 
+// A clip cut from a 360 video outside the timeline (clip mode): a whole clip
+// as the timeline has them, with a name. Any number from one video,
+// overlapping or not.
+//
+// What belongs to the file isn't kept here, so it can't differ from the
+// file's: `clip`'s sourceStitch, measured, mediaMissing and sourceGaps are at
+// their defaults. Project::mediaClip() gives the clip with them.
+struct MediaClip {
+    int id = 0; // unique in the project, and kept in its file and undo steps
+    QString name;
+    ClipItem clip; // its sourcePath names the video; its id is unused (0)
+    // Its sound: a clip per audio stream, as Timeline::soundOf gives them.
+    // Empty: every stream as recorded.
+    QList<TrackClip> sound;
+
+    bool operator==(const MediaClip &) const = default;
+};
+
 namespace media {
 
 // What a file is by its extension: .insv, a flat video (mp4, mov, ...) or an
@@ -136,8 +155,9 @@ void checkParts(MediaItem &item);
 } // namespace media
 
 // The project's media: every file imported into it, plus every file used on
-// the timeline (Project adds those). Files are referenced where they are, not
-// copied. Order is the order they were added; the Media tab sorts for display.
+// the timeline (Project adds those), and the clips cut from the 360 videos
+// (MediaClip). Files are referenced where they are, not copied. Order is the
+// order they were added; the Media tab sorts for display.
 class MediaPool : public QObject {
     Q_OBJECT
 
@@ -154,14 +174,16 @@ public:
     // Add `item` (its `missing` is set from the disk here). False, and
     // nothing changes, if its path is already in the pool.
     bool add(MediaItem item);
-    // Remove these paths; the ones not in the pool are ignored.
+    // Remove these paths; the ones not in the pool are ignored, and a video
+    // with clips stays.
     void remove(const QStringList &paths);
     // The file at `from` is `item` now (found again after a move or rename):
     // it takes `from`'s place in the list, or `from` just goes when `item`'s
     // path is in the pool already. `missing` is set from the disk; the
     // highlight marks go with the file (into the item already there, with
     // its own), and so do its stitch settings and its own settings (the item
-    // already there keeps its own if it has them). False if `from` isn't in the pool.
+    // already there keeps its own if it has them). Its clips are cut from
+    // the file found. False if `from` isn't in the pool.
     bool relink(const QString &from, MediaItem item);
     // Set `missing` from `missing` (path -> missing) for the items it names,
     // and each part's for the parts it names. Emits missingChanged(), not
@@ -186,13 +208,40 @@ public:
     // as a clip's. Refused on a flat video, an audio file or a path not in
     // the pool. Emits changed() when they changed.
     void setSettings(const QString &path, const MediaItem::Settings &settings);
-    // Replace everything (a project load / undo). Emits changed() once.
-    void setItems(const QList<MediaItem> &items);
+
+    // The clips cut from the videos, in the order they were made.
+    const QList<MediaClip> &clips() const { return m_clips; }
+    // The clips of the video at `path`, by where they start, then end.
+    QList<MediaClip> clipsOf(const QString &path) const;
+    bool hasClips(const QString &path) const;
+    // Null if there is none with this id.
+    const MediaClip *clip(int id) const;
+    // Add `clip` with its `sound`; an empty `name` is the next "video N".
+    // Returns its id; 0, and nothing changes, when its sourcePath isn't a
+    // 360 video in the pool. Emits changed().
+    int addClip(const ClipItem &clip, const QList<TrackClip> &sound = {},
+                const QString &name = QString());
+    // The clip `id` is `clip` with `sound` now; its video stays. Emits
+    // clipEdited(), not changed(), when it differs.
+    void setClip(int id, const ClipItem &clip, const QList<TrackClip> &sound);
+    // Refused for an empty name. Emits changed() when it changed.
+    void renameClip(int id, const QString &name);
+    // Add a copy, named after it. Returns the copy's id, 0 if there's no
+    // such clip. Emits changed().
+    int duplicateClip(int id);
+    void removeClip(int id);
+
+    // Replace everything (a project load / undo). A clip whose video isn't
+    // in `items` is left out. Emits changed() once.
+    void setItems(const QList<MediaItem> &items, const QList<MediaClip> &clips = {});
     void clear() { setItems({}); }
 
 signals:
-    // Anything in the pool changed.
+    // Anything in the pool changed, but for one clip's edits (clipEdited).
     void changed();
+    // A clip's edits changed (setClip): its trim, keyframes, colour, ...
+    // Separate from changed(), which rebuilds the whole Media tab.
+    void clipEdited(int id);
     // Only items' `missing` changed (setMissing).
     void missingChanged();
     // The stitch settings of the file at `path` changed (setStitch, a
@@ -200,5 +249,12 @@ signals:
     void stitchChanged(const QString &path);
 
 private:
+    // Without what a MediaClip doesn't keep.
+    static void strip(MediaClip &c);
+
     QList<MediaItem> m_items;
+    QList<MediaClip> m_clips;
+    // Never goes back, not by an undo either: a job started on a clip that's
+    // gone can't find another one under its id.
+    int m_nextClipId = 1;
 };

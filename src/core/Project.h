@@ -18,12 +18,11 @@
 
 #include <IStitchSource.h> // stitch::PreviewStitchConfig (POD; no FFmpeg)
 
+#include "MediaPool.h"
 #include "OutputSettings.h"
 #include "SourceStitch.h"
 
 struct ClipItem;
-class MediaPool;
-struct MediaItem;
 class QDir;
 class Timeline;
 
@@ -224,8 +223,14 @@ public:
     // frame's width) and "insetCorner" ("bottomRight", ...), written only
     // for a clip with that layout or, on another, when they aren't the
     // defaults; the version only when a clip is split so: an older build
-    // would show the large pane alone.
-    static constexpr int kFormatVersion = 26;
+    // would show the large pane alone. 27 added the clips cut from the 360
+    // videos outside the timeline (MediaClip): "clips": [{"id", "name", and
+    // what a main-track clip has but its file's "stitch" and measured
+    // values, which the media entry or the file's timeline clips carry;
+    // optional "sound": [an audio clip per stream, as on an audio track]}],
+    // written only when there are some: an older build would drop them.
+    static constexpr int kFormatVersion = 27;
+    static constexpr int kClipsFormatVersion = 27;
     static constexpr int kInsetPaneFormatVersion = 26;
     static constexpr int kKeyGroupsFormatVersion = 25;
     static constexpr int kMediaSettingsFormatVersion = 24;
@@ -337,6 +342,12 @@ public:
     // lens guard it's set to now (as Timeline::sourceSeamCorrection), false
     // and none without.
     SourceMeasured fileMeasured(const QString &path) const;
+    // The clip `id` of the media pool as it plays and exports: with its
+    // file's stitch settings (fileStitch) and measured values (fileMeasured),
+    // whether the file is missing, and its gaps. Nothing without such a
+    // clip. It's of now: after MediaPool::stitchChanged, sourceMeasured or a
+    // missing file found, ask again.
+    std::optional<MediaClip> mediaClip(int id) const;
     // Whether the file at `path` has a 360 clip on the main track, which
     // then carries its stitch settings and measured values.
     bool onTimeline(const QString &path) const;
