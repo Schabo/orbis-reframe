@@ -198,7 +198,9 @@ must fail, and no value may run.
 For a release, the release workflow (`.github/workflows/release.yml`) runs
 `package.sh` per target on GitHub's runners when the tag is pushed and makes
 a draft release; `scripts/fetch_release.sh vX.Y.Z` downloads the draft's
-files into `dist/<target>/` (and `dist/appimage/`) for `release_test.sh`.
+files into `dist/<target>/` (and `dist/appimage/`, `dist/windows/`) for
+`release_test.sh`; what was there stays until every file is here and matches
+the release's `SHA256SUMS`.
 The AppImage job runs on the runner itself, not in a `container:`:
 `package.sh --target appimage` needs podman and `/dev/fuse` for the
 runtime, then builds the rest in its own `debian:trixie` container. Its
