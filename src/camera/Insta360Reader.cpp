@@ -324,6 +324,8 @@ bool lensSourcesOf(const std::string &path, const std::vector<orbiscore::InsvStr
     durationUs = streams.empty() ? 0 : streams[0].durationUs;
     durationMs = streams.empty() ? 0 : streams[0].durationMs;
     if (streams.size() >= 2) {
+        if (!LensStreamsAlike(streams, err))
+            return false;
         lenses = {LensSource{path, 0}, LensSource{path, 1}};
         return true;
     }

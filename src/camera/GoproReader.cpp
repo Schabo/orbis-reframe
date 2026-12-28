@@ -534,6 +534,8 @@ CameraReader::Result GoproReader::read(const std::vector<orbiscore::InsvStreamIn
     // MP4 carries the same maker note and isn't ours.
     if (streams.size() != 2)
         return Result::NotMine;
+    if (!LensStreamsAlike(streams, err))
+        return Result::Failed;
 
     out.maker = "GoPro";
     out.model = modelAfter(head, mark);

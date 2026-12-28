@@ -173,6 +173,40 @@ void testLensOrder(const std::string &a, const std::string &b)
     CHECK(nextPair(d, greyB, greyA) == std::make_pair(10, 10));
 }
 
+// A lens whose pictures change size part-way (a damaged file): an error at
+// that frame, not a picture smaller than the one the stitch was set up for.
+void testPictureSizeChange(const std::string &dir)
+{
+    std::printf("  a lens's pictures change size part-way: an error there\n");
+    const auto write = [&](const char *name, int size) {
+        testmedia::VideoSpec spec;
+        spec.width = spec.height = size;
+        spec.fps = kFps;
+        spec.frames = 10;
+        const std::string path = dir + "/" + name;
+        CHECK(testmedia::writeVideo(path, spec));
+        return path;
+    };
+    const std::string big = write("size-big.avi", 128), small = write("size-small.avi", 64);
+    const std::string mixed = dir + "/size-mixed.mp4";
+    for (int lens = 0; lens < 2; ++lens) {
+        std::vector<std::vector<std::string>> streams{{big, big}, {big, big}};
+        streams[size_t(lens)][1] = small;
+        CHECK(testmedia::joinVideos(mixed, streams));
+        orbiscore::FisheyeDemux d;
+        std::string err;
+        CHECK(d.open({{mixed, 0}, {mixed, 1}}, err));
+        orbiscore::Image a, b;
+        int pairs = 0;
+        while (pairs < 20 && d.readNextPair(a, b, nullptr, err)) {
+            CHECK(a.w == 128 && a.h == 128 && b.w == 128 && b.h == 128);
+            ++pairs;
+        }
+        CHECK(pairs == 10);
+        CHECK(err.find("64x64") != std::string::npos && a.rgb.empty() && b.rgb.empty());
+    }
+}
+
 // A camera's proxy: both lenses side by side in one stream (left half lens
 // A's grey, right half lens B's), opened as two lenses on its halves -- one
 // decoder, each lens its half, in either order.
@@ -1644,6 +1678,7 @@ int main()
     testSideBySide(dir.string());
     testPairPictureBytes(a, b, dir.string());
     testMissingFrames(dir.string());
+    testPictureSizeChange(dir.string());
     testPhotoSeries(dir.string());
     testPartCodedUnlike(a, b, dir.string());
     testFrameState();

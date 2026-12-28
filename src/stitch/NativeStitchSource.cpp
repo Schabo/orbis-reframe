@@ -313,7 +313,8 @@ bool NativeStitchSource::proxyLensSize(const std::vector<orbiscore::ClipPart> &p
     w = static_cast<int>(std::lround(r0.w * s.width));
     h = static_cast<int>(std::lround(r0.h * s.height));
     // Square fisheyes, both alike: two halves of a 2:1 frame.
-    if (w <= 0 || w != h || r1.w != r0.w || r1.h != r0.h || demux.lens(1).width != s.width) {
+    if (w <= 0 || w != h || r1.w != r0.w || r1.h != r0.h || demux.lens(1).width != s.width ||
+        demux.lens(1).height != s.height) {
         err = "a " + std::to_string(s.width) + "x" + std::to_string(s.height) +
               " picture, not two lenses side by side";
         return false;

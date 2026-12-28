@@ -270,6 +270,15 @@ void FisheyeDemux::crop(int lens, Image &img) const
 bool FisheyeDemux::convert(const AVFrame *frm, const InsvStreamInfo &stream, Image &out,
                            std::string &err)
 {
+    // The stitch is set up for the stream's size, and reads the pixels by it:
+    // a picture of another (a damaged file's) isn't handed on.
+    if (frm->width != stream.width || frm->height != stream.height) {
+        err = "a lens's picture is " + std::to_string(frm->width) + "x" +
+              std::to_string(frm->height) + ", not " + std::to_string(stream.width) + "x" +
+              std::to_string(stream.height) + " like its stream";
+        out = {};
+        return false;
+    }
     if (frm->hw_frames_ctx) {
         if (!download(frm, err)) {
             out = {};

@@ -169,6 +169,70 @@ bool writeVideo(const std::string &path, const VideoSpec &spec)
     return true;
 }
 
+bool joinVideos(const std::string &path, const std::vector<std::vector<std::string>> &streams)
+{
+    AVFormatContext *out = nullptr;
+    avformat_alloc_output_context2(&out, nullptr, nullptr, path.c_str());
+    if (!out)
+        return false;
+    // Every packet first, each stream's in its own time base, on from the
+    // file before.
+    std::vector<AVPacket *> packets;
+    std::vector<AVRational> bases;
+    bool ok = true;
+    for (const std::vector<std::string> &files : streams) {
+        AVStream *st = avformat_new_stream(out, nullptr);
+        int64_t from = 0;
+        for (size_t n = 0; ok && n < files.size(); ++n) {
+            AVFormatContext *in = nullptr;
+            ok = avformat_open_input(&in, files[n].c_str(), nullptr, nullptr) >= 0 &&
+                 avformat_find_stream_info(in, nullptr) >= 0;
+            const int v = ok ? av_find_best_stream(in, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0) : -1;
+            ok = v >= 0;
+            if (ok && n == 0) {
+                ok = avcodec_parameters_copy(st->codecpar, in->streams[v]->codecpar) >= 0;
+                st->codecpar->codec_tag = 0;
+                st->avg_frame_rate = in->streams[v]->avg_frame_rate;
+                st->time_base = av_inv_q(st->avg_frame_rate);
+                bases.push_back(st->time_base);
+            }
+            int64_t frames = 0;
+            AVPacket *pkt = av_packet_alloc();
+            while (ok && av_read_frame(in, pkt) >= 0) {
+                if (pkt->stream_index == v) {
+                    // No B-frames in writeVideo's: a packet a frame, in order.
+                    pkt->pts = pkt->dts = from + frames++;
+                    pkt->duration = 1;
+                    pkt->stream_index = st->index;
+                    pkt->pos = -1;
+                    packets.push_back(av_packet_clone(pkt));
+                }
+                av_packet_unref(pkt);
+            }
+            av_packet_free(&pkt);
+            avformat_close_input(&in);
+            from += frames;
+        }
+    }
+    ok = ok && avio_open(&out->pb, path.c_str(), AVIO_FLAG_WRITE) >= 0 &&
+         avformat_write_header(out, nullptr) >= 0;
+    std::stable_sort(packets.begin(), packets.end(),
+                     [](const AVPacket *a, const AVPacket *b) { return a->pts < b->pts; });
+    for (AVPacket *p : packets) {
+        if (ok) {
+            av_packet_rescale_ts(p, bases[size_t(p->stream_index)],
+                                 out->streams[p->stream_index]->time_base);
+            ok = av_interleaved_write_frame(out, p) >= 0;
+        }
+        av_packet_free(&p);
+    }
+    ok = ok && av_write_trailer(out) >= 0;
+    if (out->pb)
+        avio_closep(&out->pb);
+    avformat_free_context(out);
+    return ok;
+}
+
 std::vector<uint8_t> encodeH264Picture(int width, int height, uint8_t luma, int right)
 {
     std::vector<uint8_t> out;

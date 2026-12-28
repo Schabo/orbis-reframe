@@ -42,6 +42,13 @@ struct VideoSpec {
 
 bool writeVideo(const std::string &path, const VideoSpec &spec);
 
+// `path` with a video stream for each of `streams`: the files' first video
+// streams, one after the other, copied as they are coded. So the streams of
+// a file can differ, and a stream can change part-way -- its picture's size
+// too, when the files after the first carry their codec headers in the
+// packets (an .avi of writeVideo's MPEG-4). All at one frame rate.
+bool joinVideos(const std::string &path, const std::vector<std::vector<std::string>> &streams);
+
 // One H.264 keyframe of a flat grey `luma` picture, as an Annex B elementary
 // stream (what a camera keeps as a preview frame); its right half of `right`
 // when that isn't -1. Empty when FFmpeg has no H.264 encoder here.

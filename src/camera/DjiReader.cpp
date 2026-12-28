@@ -331,6 +331,8 @@ CameraReader::Result DjiReader::read(const std::vector<orbiscore::InsvStreamInfo
               " lens streams; a 360 clip has two";
         return Result::Failed;
     }
+    if (!LensStreamsAlike(streams, err))
+        return Result::Failed;
     out.maker = "DJI";
     out.model = model->name[0] ? model->name : meta->productName;
     out.firmware = meta->firmware;

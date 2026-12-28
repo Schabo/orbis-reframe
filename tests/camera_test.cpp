@@ -889,6 +889,35 @@ void testSecondLensChecked(const Take &t)
     CHECK(camera::ReadClipMetadata(t.lead));
 }
 
+// Two lens streams of different sizes in one file (a damaged one): refused,
+// as a second lens's file of another size is.
+void testLensStreamSizes(const std::filesystem::path &dir)
+{
+    std::printf("  one file's lens streams of different sizes: refused\n");
+    const auto sub = dir / "sizes";
+    std::filesystem::create_directories(sub);
+    const std::string big = (sub / "big.mp4").string(), small = (sub / "small.mp4").string();
+    for (const auto &[path, size] : {std::pair(big, 64), std::pair(small, 32)}) {
+        testmedia::VideoSpec spec;
+        spec.width = spec.height = size;
+        spec.frames = 10;
+        CHECK(testmedia::writeVideo(path, spec));
+    }
+    const std::string clip = (sub / "VID_20250816_103809_00_001.insv").string();
+    const auto write = [&](const std::string &lens1) {
+        CHECK(testmedia::joinVideos(clip + ".mp4", {{big}, {lens1}}));
+        std::filesystem::rename(clip + ".mp4", clip);
+        appendTo(clip, oneX2Trailer());
+    };
+    std::string err;
+    write(big);
+    CHECK(camera::ReadClipFresh(clip).clip);
+    write(small);
+    const camera::ClipRead read = camera::ReadClipFresh(clip);
+    CHECK(!read.clip && !read.unknownVideo);
+    CHECK(read.error.find("64x64 and 32x32") != std::string::npos);
+}
+
 void testClipFileOf(const Take &t)
 {
     std::printf("  any file of the take names its clip\n");
@@ -2582,6 +2611,7 @@ int main(int argc, char **argv)
     testPair(t);
     testRecordingTime(t, dir);
     testSecondLensChecked(t);
+    testLensStreamSizes(dir);
     testClipFileOf(t);
     testStitchedThumbnail(t);
     testFailedSeek(t);

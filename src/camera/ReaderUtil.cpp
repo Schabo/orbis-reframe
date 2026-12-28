@@ -55,6 +55,18 @@ std::string LocalTimeFromDigits(const std::string &digits)
            digits.substr(8, 2) + ':' + digits.substr(10, 2) + ':' + digits.substr(12, 2);
 }
 
+bool LensStreamsAlike(const std::vector<orbiscore::InsvStreamInfo> &streams, std::string &err)
+{
+    const orbiscore::InsvStreamInfo &a = streams.at(0);
+    const orbiscore::InsvStreamInfo &b = streams.at(1);
+    if (a.width == b.width && a.height == b.height)
+        return true;
+    err = "the two lens streams differ in size (" + std::to_string(a.width) + "x" +
+          std::to_string(a.height) + " and " + std::to_string(b.width) + "x" +
+          std::to_string(b.height) + ")";
+    return false;
+}
+
 std::string LensSizeMode(int width, int height)
 {
     if (width == height)
