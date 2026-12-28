@@ -113,8 +113,8 @@ AudioClipSection::AudioClipSection(QWidget *parent)
 #endif
     m_noiseMode->setToolTip(
         tr("Noise reduction for this clip, in playback and export.\n"
-           "Wind reduction: turns down wind noise, and keeps voices and other sounds that "
-           "stand out above it.\n"
+           "Wind reduction: takes out the wind's low rumble and turns down gusts. Keeps voices "
+           "and steady sounds, but the lowest bass goes too.\n"
            "MC: Wind reduction: for motorcycles. Keeps the engine's sound and turns down the "
            "rumble around it, wind most of all. Works best on a mic that's sheltered from the "
            "wind.\n"

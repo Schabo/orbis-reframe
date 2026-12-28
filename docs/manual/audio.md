@@ -96,7 +96,7 @@ reduction. Pick it under **Noise**, and set how strongly it works with
 | Mode | What it does | Use it for | Default strength |
 |---|---|---|---|
 | **Off** | No noise reduction. | | |
-| **Wind reduction** | Turns down wind noise, and keeps voices and other sounds that stand out above it. | Walking, cycling, talking outdoors: wind without an engine. | 70 % |
+| **Wind reduction** | Takes out the low rumble of the wind and turns down gusts. Keeps voices and steady sounds like a road. The lowest bass (below about 85 Hz) goes too, so an engine or music sounds thinner. More strength than 70 % turns gusts down further. | Walking, cycling, talking outdoors: wind without an engine. | 70 % |
 | **MC: Wind reduction** | For motorcycles. Follows the engine's pitch and keeps its sound, and turns down the rumble around it, wind most of all. Road noise stays. | Riding, with the engine as part of the sound. Works best on a microphone that's sheltered from the wind: it can't dig an engine out of a microphone the wind drowns. | 70 % |
 | **Hiss / hum** | Turns down steady background noise (hiss, fans, air conditioning) and mains hum, and keeps voices and anything else that comes and goes. | Quiet scenes, indoors. Not for riding: a steady engine counts as background noise too. | 50 % |
 | **Voice only** | Keeps speech and removes everything else: engine, wind, road, music. | Talking to the camera while riding, when only your voice matters. | 100 % |

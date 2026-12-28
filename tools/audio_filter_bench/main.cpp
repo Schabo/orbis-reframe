@@ -483,7 +483,7 @@ int main(int argc, char **argv)
             else if (cmd == "hiss")
                 std::snprintf(buf, sizeof buf, " %.1f(%.2f)", h.humHz(), h.humConfidence());
             else
-                std::snprintf(buf, sizeof buf, " %.2f", g.lastWindConfidence());
+                std::snprintf(buf, sizeof buf, " %.2f", g.lastGust());
             notes.push_back(buf);
         }
         out.erase(out.begin(), out.begin() + lat);
@@ -492,7 +492,7 @@ int main(int argc, char **argv)
         const int per2s = std::max(1, int(2.0 * kRate / kBlock));
         std::printf(v               ? ""
                     : cmd == "hiss" ? "hum Hz (confidence) every 2 s:"
-                                    : "wind confidence every 2 s:");
+                                    : "gust (0..1) every 2 s:");
         for (size_t i = 0; i < notes.size(); i += per2s)
             std::printf("%s", notes[i].c_str());
         std::printf("\n");

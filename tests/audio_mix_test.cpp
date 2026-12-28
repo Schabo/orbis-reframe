@@ -482,16 +482,31 @@ std::vector<float> voiceLike(int frames)
     return v;
 }
 
-// Summed power (dB change, out vs in) over `hzs`, one second from 1 s in.
-double bandChangeDb(const std::vector<float> &in, const std::vector<float> &out, int lat,
-                    const std::vector<double> &hzs)
+// Wind that comes and goes: windNoise's spectrum, but calm (-26 dB) between
+// gusts of half a second, one every two seconds from 1.2 s on.
+std::vector<float> gusts(int frames, unsigned seed)
 {
-    double pin = 0, pout = 0;
-    for (double hz : hzs) {
-        pin += goertzel(in, kRate, kRate, hz);
-        pout += goertzel(out, kRate + lat, kRate, hz);
+    std::vector<float> v = windNoise(frames, seed);
+    for (size_t i = 0; i < v.size(); ++i) {
+        const double t = std::fmod(static_cast<double>(i) / kRate, 2.0) - 1.2;
+        const double on = std::clamp(std::min(t, 0.5 - t) / 0.05, 0.0, 1.0);
+        v[i] *= static_cast<float>(0.05 + 0.95 * on);
     }
-    return 10.0 * std::log10(pout / pin);
+    return v;
+}
+
+// Steady noise falling 6 dB/octave from ~150 Hz: a road, not wind.
+std::vector<float> roadNoise(int frames, unsigned seed)
+{
+    std::mt19937 rng(seed);
+    std::normal_distribution<float> n(0.0f, 1.0f);
+    std::vector<float> v(static_cast<size_t>(frames));
+    float a = 0.0f;
+    for (float &x : v) {
+        a += 0.02f * (n(rng) - a);
+        x = 0.2f * a;
+    }
+    return v;
 }
 
 void testGeneralWind()
@@ -499,51 +514,88 @@ void testGeneralWind()
     using GW = orbiscore::GeneralWindReducer;
     const int lat = GW(kRate, kCh).latency();
     CHECK(lat > 0 && lat < kRate / 10); // short: fine for speech sync
+    constexpr int kSec = 6;
 
-    std::vector<double> low; // the wind band, off the voice's harmonics
-    for (double hz = 50.0; hz < 700.0; hz += 11.0)
-        if (std::fmod(hz, kVoiceF0) > 25.0 && std::fmod(hz, kVoiceF0) < kVoiceF0 - 25.0)
-            low.push_back(hz);
-    std::vector<double> harm;
+    // dB change over `hzs` in the half second from `sec` on.
+    auto changeAt = [&](const std::vector<float> &in, const std::vector<float> &out, double sec,
+                        const std::vector<double> &hzs) {
+        const int from = static_cast<int>(sec * kRate);
+        double pin = 0, pout = 0;
+        for (double hz : hzs) {
+            pin += goertzel(in, from, kRate / 2, hz);
+            pout += goertzel(out, from + lat, kRate / 2, hz);
+        }
+        return 10.0 * std::log10(pout / pin);
+    };
+    auto range = [](double lo, double hi, double step) {
+        std::vector<double> v;
+        for (double hz = lo; hz < hi; hz += step)
+            v.push_back(hz);
+        return v;
+    };
+    auto add = [](std::vector<float> a, const std::vector<float> &b) {
+        for (size_t i = 0; i < a.size(); ++i)
+            a[i] += b[i];
+        return a;
+    };
+    const auto rumble = range(26.0, 70.0, 4.0);
+    const auto gustBand = range(110.0, 290.0, 6.0);
+    std::vector<double> harm, between; // the voice's harmonics; between them
     for (int h = 1; h * kVoiceF0 < 3500.0; ++h)
         harm.push_back(h * kVoiceF0);
-    std::vector<double> wide;
-    for (double hz = 50.0; hz < 4000.0; hz += 13.0)
-        wide.push_back(hz);
+    for (double hz : range(110.0, 290.0, 6.0))
+        if (std::fmod(hz, kVoiceF0) > 40.0 && std::fmod(hz, kVoiceF0) < kVoiceF0 - 40.0)
+            between.push_back(hz);
 
-    // Wind alone: well down.
-    const auto wind = interleave(windNoise(3 * kRate, 11));
-    const double windDb = bandChangeDb(wind, runWind<GW>(wind, 0.7f, 2048), lat, low);
+    // Gusts, alone (the one at 3.2 s): the rumble goes, the rest comes down.
+    const auto wind = interleave(gusts(kSec * kRate, 11));
+    const auto windOut = runWind<GW>(wind, 0.7f, 2048);
+    const double rumbleDb = changeAt(wind, windOut, 3.2, rumble);
+    const double gustDb = changeAt(wind, windOut, 3.2, gustBand);
 
-    // A voice alone, and hiss alone: not wind -- left alone.
-    const auto voice = interleave(voiceLike(3 * kRate));
-    const double voiceDb = bandChangeDb(voice, runWind<GW>(voice, 0.7f, 2048), lat, harm);
-    std::vector<float> hissMono(3 * kRate);
+    // What isn't wind: a steady road, a voice and hiss.
+    const auto road = interleave(roadNoise(kSec * kRate, 4));
+    const double roadDb =
+        changeAt(road, runWind<GW>(road, 1.0f, 2048), 4.0, range(150.0, 3000.0, 17.0));
+    const auto voice = voiceLike(kSec * kRate);
+    const auto voiceIn = interleave(voice);
+    const double voiceDb = changeAt(voiceIn, runWind<GW>(voiceIn, 1.0f, 2048), 4.0, harm);
+    std::vector<float> hissMono(static_cast<size_t>(kSec) * kRate);
     std::mt19937 rng(5);
     std::normal_distribution<float> n(0.0f, 0.05f);
     for (float &x : hissMono)
         x = n(rng);
     const auto hiss = interleave(hissMono);
-    const double hissDb = bandChangeDb(hiss, runWind<GW>(hiss, 0.7f, 2048), lat, wide);
+    const double hissDb =
+        changeAt(hiss, runWind<GW>(hiss, 1.0f, 2048), 4.0, range(150.0, 4000.0, 13.0));
 
-    // The voice in the wind: harmonics kept, the wind between them cut.
-    std::vector<float> mix = windNoise(3 * kRate, 11);
-    const auto v = voiceLike(3 * kRate);
-    for (size_t i = 0; i < mix.size(); ++i)
-        mix[i] += v[i];
-    const auto mixIn = interleave(mix);
-    const auto mixOut = runWind<GW>(mixIn, 0.7f, 2048);
-    const double mixHarmDb = bandChangeDb(mixIn, mixOut, lat, harm);
-    const double mixLowDb = bandChangeDb(mixIn, mixOut, lat, low);
+    // A deep voice's lowest tone, just above the low cut, stays.
+    std::vector<float> deep(static_cast<size_t>(kSec) * kRate);
+    for (size_t i = 0; i < deep.size(); ++i)
+        for (int h = 1; h < 12; ++h)
+            deep[i] += 0.05f / h *
+                       static_cast<float>(std::sin(i * 2.0 * std::numbers::pi * h * 95.0 / kRate));
+    const auto deepIn = interleave(deep);
+    const double deepDb = changeAt(deepIn, runWind<GW>(deepIn, 1.0f, 2048), 4.0, {95.0});
 
-    std::printf("general wind: wind %+.1f dB, voice %+.1f dB, hiss %+.1f dB; "
-                "voice in wind: harmonics %+.1f dB, between %+.1f dB\n",
-                windDb, voiceDb, hissDb, mixHarmDb, mixLowDb);
-    CHECK(windDb < -8.0);
-    CHECK(std::abs(voiceDb) < 1.0);
-    CHECK(std::abs(hissDb) < 1.0);
-    CHECK(mixHarmDb > -3.0);
-    CHECK(mixLowDb < -6.0);
+    // The voice in a gust: its harmonics kept, the wind between them down.
+    const auto mix = interleave(add(gusts(kSec * kRate, 11), voice));
+    const auto mixOut = runWind<GW>(mix, 0.7f, 2048);
+    const double mixHarmDb = changeAt(mix, mixOut, 3.2, harm);
+    const double mixLowDb = changeAt(mix, mixOut, 3.2, between);
+
+    std::printf("general wind: gust %+.1f dB (rumble %+.1f dB); steady road %+.1f dB, voice "
+                "%+.1f dB, hiss %+.1f dB, 95 Hz tone %+.1f dB; voice in a gust: harmonics "
+                "%+.1f dB, between %+.1f dB\n",
+                gustDb, rumbleDb, roadDb, voiceDb, hissDb, deepDb, mixHarmDb, mixLowDb);
+    CHECK(rumbleDb < -10.0);
+    CHECK(gustDb < -6.0);
+    CHECK(std::abs(roadDb) < 1.0);
+    CHECK(std::abs(voiceDb) < 0.5);
+    CHECK(std::abs(hissDb) < 0.5);
+    CHECK(deepDb > -2.0);
+    CHECK(mixHarmDb > -2.0);
+    CHECK(mixLowDb < -4.0);
 
     // 5 kHz passes exactly, latency() late; strength 0 changes nothing;
     // any block size gives the same output.
@@ -553,12 +605,47 @@ void testGeneralWind()
     const auto sin5k = interleave(sine);
     CHECK(delayedError(sin5k, runWind<GW>(sin5k, 0.7f, 1000), lat + 2048, lat) < 1e-3f);
     CHECK(delayedError(wind, runWind<GW>(wind, 0.0f, 4096), lat + 2048, lat) < 1e-3f);
-    const auto one = runWind<GW>(wind, 0.7f, 3 * kRate);
     const auto odd = runWind<GW>(wind, 0.7f, 777);
     float diff = 0.0f;
-    for (size_t i = 0; i < one.size(); ++i)
-        diff = std::max(diff, std::abs(one[i] - odd[i]));
+    for (size_t i = 0; i < odd.size(); ++i)
+        diff = std::max(diff, std::abs(windOut[i] - odd[i]));
     CHECK(diff < 1e-6f);
+}
+
+// A seek into a gust sounds as if the clip had played up to it: the filter
+// knows the calm before it from its warm-up. The same near the file's start.
+void testGeneralWindSeek(const std::string &gustWav)
+{
+    auto readAt = [&](int64_t from, int64_t lead) { // `lead` frames played first
+        orbiscore::ClipAudioReader r(kRate, kCh);
+        CHECK(r.open(gustWav, -1));
+        r.setNoiseReduction({orbiscore::NoiseMode::Wind, 0.7f});
+        r.seek(from - lead);
+        std::vector<float> skip(static_cast<size_t>(lead) * kCh);
+        r.read(skip.data(), lead);
+        std::vector<float> v(static_cast<size_t>(kRate / 2) * kCh);
+        r.read(v.data(), kRate / 2);
+        return v;
+    };
+    const auto warmup =
+        static_cast<int64_t>(orbiscore::GeneralWindReducer(kRate, kCh).warmupSeconds() * kRate);
+    for (const double sec : {1.2, 5.25, 7.4}) {
+        // Past the warm-up, a whole number of the filter's hops (512) after
+        // it: off that grid its frames fall elsewhere, which alone is a
+        // difference of -20 to -35 dB and says nothing about its memory.
+        auto at = static_cast<int64_t>(sec * kRate);
+        if (at > warmup)
+            at -= (at - warmup) % 512;
+        const auto played = readAt(at, at), sought = readAt(at, 0);
+        double err = 0, sum = 0;
+        for (size_t i = 0; i < played.size(); ++i) {
+            err += std::pow(played[i] - sought[i], 2.0);
+            sum += std::pow(played[i], 2.0);
+        }
+        const double db = 10.0 * std::log10((err + 1e-20) / (sum + 1e-20));
+        std::printf("general wind: seek to %.2f s against playing up to it: %.0f dB\n", sec, db);
+        CHECK(db < -60.0);
+    }
 }
 
 // --- HissHumReducer --------------------------------------------------------
@@ -936,6 +1023,13 @@ int main(int argc, char **argv)
     testReaderWithWind(sine5k, orbiscore::NoiseMode::MotorcycleWind);
     testReaderWithWind(sine5k, orbiscore::NoiseMode::Wind);
     testReaderWithWind(sine5k, orbiscore::NoiseMode::Hiss, 0.015f);
+    const std::string gustWav = (dir / "gusts.wav").string();
+    {
+        const auto sig = gusts(9 * kRate, 21);
+        writeWav(gustWav, 9 * kRate,
+                 [&](int i) { return static_cast<double>(sig[static_cast<size_t>(i)]); });
+    }
+    testGeneralWindSeek(gustWav);
     const std::string hissHum = (dir / "hisshum.wav").string();
     {
         const auto sig = hissHumSignal(4 * kRate);

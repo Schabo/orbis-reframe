@@ -10,20 +10,22 @@ namespace orbiscore {
 // "Wind reduction": wind noise reduction for any sound, engine or not (the
 // motorcycle-specific one, which keeps an engine's harmonics, is
 // WindReducer). A streaming STFT filter over interleaved float PCM, short
-// enough for speech (2048 points, ~43 ms at 48 kHz):
-//  - per frame, the spectrum's floor between tones (a minimum over ~±70 Hz
-//    of the lightly time-smoothed power) stands in for the noise; tones --
-//    a voice's or an engine's harmonics, music -- stand above it;
-//  - wind is a floor that falls steeply with frequency (it is almost all
-//    below a few hundred Hz). A line fitted to the floor over 80-1000 Hz in
-//    dB per octave says how wind-like the frame is: none at -3 dB/octave or
-//    flatter (hiss, voice, road roar), fully at -7 or steeper;
-//  - the wind estimate is that floor (capped by the fitted line above
-//    1 kHz, faded out by 4 kHz), scaled by how wind-like; each bin is turned
-//    down by it (spectral subtraction, 2x over-subtracted at full strength),
-//    never by more than 30 dB x strength;
-//  - one gain per bin, from the channels' average, applied to every channel.
-// No wind -> no change: a frame that isn't wind-like passes through.
+// enough for speech (2048 points, ~43 ms at 48 kHz). Two parts, one gain per
+// bin from the channels' average, applied to every channel:
+//  - a low cut (85 Hz, steep): most of a wind's energy is a rumble below any
+//    voice. It is on all the time -- followed by how windy it is, it pumps
+//    and lets the start of each gust through. Complete at the default
+//    strength;
+//  - gusts, up to ~1 kHz: wind swings within a fraction of a second where a
+//    road, an engine or a room stays level. The floor between tones (a
+//    minimum over ~+-70 Hz of the lightly smoothed power; a voice's or an
+//    engine's harmonics stand above it) is compared with its own quietest
+//    level of the last 1.5 s, and what it has gained since is taken out by
+//    power subtraction -- only while the lowest bins, below any voice, are
+//    well above their quiet level too, and the floor falls with frequency as
+//    steeply as wind's does. Never by more than 24 dB x strength, 10 dB from
+//    300 Hz up, where voices are.
+// Steady sound above the low cut passes unchanged.
 class GeneralWindReducer : public NoiseFilter {
 public:
     static constexpr float kDefaultStrength = NoiseReduction::kDefaultStrength;
@@ -36,11 +38,14 @@ public:
     void setStrength(float strength) override;
     float strength() const { return m_strength; }
     void reset() override;
+    void rewind() override;
     int latency() const override;
+    // The quietest level of the last 1.5 s, and the smoothing before it.
+    double warmupSeconds() const override { return 2.0; }
     void process(const float *in, float *out, int frames) override;
 
-    // How wind-like the last frame was, 0..1 (tests, diagnostics).
-    float lastWindConfidence() const;
+    // How much of a gust the last frame was, 0..1 (tests, diagnostics).
+    float lastGust() const;
 
 private:
     struct Impl;

@@ -14,8 +14,8 @@ enum class NoiseMode {
     // "MC: Wind reduction" (WindReducer): reduce wind, keep a motorcycle
     // engine's harmonics. "wind" in the .orp (its name before Wind existed).
     MotorcycleWind,
-    // "Wind reduction" (GeneralWindReducer): wind only, whatever else is
-    // there. "windGeneral" in the .orp.
+    // "Wind reduction" (GeneralWindReducer): the wind's rumble and gusts,
+    // whatever else is there. "windGeneral" in the .orp.
     Wind,
     // "Hiss / hum" (HissHumReducer): steady background noise and mains hum,
     // for quiet scenes. "hiss" in the .orp.
