@@ -425,6 +425,7 @@ bool NativeStitchSource::Open(const std::string &clip_path, const PreviewStitchC
     gpu_fallback_ = {};
     gpu_decoder_failed_ = false;
     upload_failed_ = false;
+    mixed_coding_ = false;
     decode_failures_ = 0;
     gpu_released_ = false;
     has_proxy_ = false;
@@ -629,6 +630,26 @@ bool NativeStitchSource::openCube(const camera::ClipMetadata &clip,
     return openDecode();
 }
 
+bool NativeStitchSource::codingsDiffer(const orbiscore::VulkanVideoDecoder &vdec)
+{
+    const orbiscore::YcbcrCoding &a = vdec.lens(0).ycbcr;
+    const orbiscore::YcbcrCoding &b = vdec.lens(1).ycbcr;
+    if (a == b)
+        return false;
+    const auto text = [](const orbiscore::YcbcrCoding &c) {
+        const char *matrix = c.matrix == orbiscore::YcbcrMatrix::Bt601    ? "BT.601"
+                             : c.matrix == orbiscore::YcbcrMatrix::Bt2020 ? "BT.2020"
+                                                                          : "BT.709";
+        return std::string(matrix) + (c.fullRange ? " full range" : " limited range");
+    };
+    std::fprintf(stderr,
+                 "[NativeStitchSource] %s: lens 0 is %s, lens 1 %s; decoding to memory, where "
+                 "each is converted by its own\n",
+                 clip_path_.c_str(), text(a).c_str(), text(b).c_str());
+    mixed_coding_ = true;
+    return true;
+}
+
 bool NativeStitchSource::adoptLensDecoder(std::unique_ptr<orbiscore::VulkanVideoDecoder> &vdec,
                                           std::string &err)
 {
@@ -722,7 +743,8 @@ bool NativeStitchSource::openDecode()
         tryVaapi = true;
     // Vulkan video, if it's its turn now: true when the clip is open on it.
     const auto openVulkanVideo = [&](core::VulkanDecodeOrder turn) {
-        if (cpu_decode_ || gpu_decoder_failed_ || !tryVulkan || core::vulkanDecodeOrder() != turn)
+        if (cpu_decode_ || gpu_decoder_failed_ || mixed_coding_ || !tryVulkan ||
+            core::vulkanDecodeOrder() != turn)
             return false;
         auto vdec = std::make_unique<orbiscore::VulkanVideoDecoder>();
         std::string derr;
@@ -734,6 +756,8 @@ bool NativeStitchSource::openDecode()
             return false; // another clip's decode has just lost the device
         const bool opened = vdec->open(hw, lens_sources_, derr);
         av_buffer_unref(&hw);
+        if (opened && codingsDiffer(*vdec))
+            return false;
         std::string gerr;
         if (opened && adoptLensDecoder(vdec, gerr)) {
             core::log::Info("[NativeStitchSource] all-GPU path: Vulkan video decode + "
@@ -777,13 +801,16 @@ bool NativeStitchSource::openDecode()
         if (choice == core::DecoderChoice::Any)
             tryVaapi = true;
     }
+    if (mixed_coding_ && choice == core::DecoderChoice::Any && !gpu_decoder_failed_)
+        tryVaapi = true; // its pictures copied to memory, below
 
     // --- Stage 2 too: VA-API or CPU decode, the pictures uploaded into
     // Vulkan frames on the same device: the all-GPU path from there on. Not
     // for a series of stills (their pictures needn't be 4:2:0), nor where
     // the clip is to stay off the graphics card's memory (SetCpuDecode, or
     // Vulkan video failing for want of it), or an upload has failed.
-    if (!cpu_decode_ && !stills_ && !vulkanBroke && !upload_failed_ && !noGpuStitch) {
+    if (!cpu_decode_ && !stills_ && !vulkanBroke && !upload_failed_ && !mixed_coding_ &&
+        !noGpuStitch) {
         const auto tryUpload = [&](orbiscore::VulkanVideoDecoder::Decode kind,
                                    AVBufferRef *va) -> int {
             const char *name =
@@ -793,6 +820,8 @@ bool NativeStitchSource::openDecode()
             AVBufferRef *hw = core::sharedVulkanDevice(&device_gen_);
             const bool opened = vdec->open(hw, lens_sources_, uerr, kind, va);
             av_buffer_unref(&hw);
+            if (opened && codingsDiffer(*vdec))
+                return -1;
             if (opened && adoptLensDecoder(vdec, uerr))
                 return 1;
             std::fprintf(stderr,

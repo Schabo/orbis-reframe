@@ -141,7 +141,9 @@ less and less often.
    whose decoders are exact). Only where that can't be -- a series of
    photos, a crossfade's layer kept off a short card
    (`NativeStitchSource::SetCpuDecode`), Vulkan video failing for want of
-   graphics memory, a device refusing the upload -- do the pictures go to
+   graphics memory, a device refusing the upload, two lenses tagged with
+   different colour matrices or ranges (the stitch of Vulkan frames has one
+   conversion for both) -- do the pictures go to
    RGB in memory instead (`FisheyeDemux`) and the stitch take them from
    there; that path goes with the CPU stitch fallback. Work that reads the
    lens pictures in memory (the lens calibration's chart detection) opens

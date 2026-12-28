@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -25,8 +26,11 @@ struct VideoSpec {
     int frames = 50;
     int rotationCw = 0; // tags the stream with a display matrix
     bool hlg = false;   // tags the stream HDR: HLG transfer, BT.2020
-    int streams = 1;    // video streams carrying the same picture (a lens each)
-    bool h264 = false;  // H.264 (what GPUs decode), not MPEG-4 Part 2; fails without the encoder
+    // Tags the stream BT.709 full range (true) or limited; empty = untagged.
+    // The samples are `luma`'s either way.
+    std::optional<bool> fullRange;
+    int streams = 1;   // video streams carrying the same picture (a lens each)
+    bool h264 = false; // H.264 (what GPUs decode), not MPEG-4 Part 2; fails without the encoder
     std::string h264Profile; // the encoder's "profile" ("baseline", "high"); empty = its default
     bool tenBit = false;     // 10-bit 4:2:0 (yuv420p10), as lossless FFV1: write it to a .mkv
     // Pixel (x, y)'s luma in frame `frame`; chroma is neutral. Empty = mid grey.

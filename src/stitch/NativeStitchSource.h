@@ -335,6 +335,13 @@ private:
     bool gpu_decoder_failed_ = false; // the processor decodes
     bool upload_failed_ = false;      // not into Vulkan frames
     int decode_failures_ = 0;         // GpuFallback::failures
+    // The clip's lenses are tagged with different matrices or ranges
+    // (codingsDiffer). The stitch of Vulkan frames has one conversion for
+    // both, so the pictures come through memory, each lens converted by its
+    // own. The file's, so until Open.
+    bool mixed_coding_ = false;
+    // Whether `vdec`'s lenses are; sets mixed_coding_, and logs it.
+    bool codingsDiffer(const orbiscore::VulkanVideoDecoder &vdec);
     // The reads themselves, for orOnCpu.
     bool readFlatFrame(int outW, int outH, const FramePoseFn &perFrame,
                        const color::Grade *colorGrade, FlatFrame &frame);

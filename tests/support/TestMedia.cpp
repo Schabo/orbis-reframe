@@ -60,6 +60,12 @@ bool writeVideo(const std::string &path, const VideoSpec &spec)
         ctx->color_primaries = AVCOL_PRI_BT2020;
         ctx->colorspace = AVCOL_SPC_BT2020_NCL;
     }
+    if (spec.fullRange) {
+        ctx->color_range = *spec.fullRange ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
+        ctx->color_primaries = AVCOL_PRI_BT709;
+        ctx->color_trc = AVCOL_TRC_BT709;
+        ctx->colorspace = AVCOL_SPC_BT709;
+    }
     ctx->gop_size = 10;
     ctx->max_b_frames = 0;
     if (!spec.h264 && !spec.tenBit) { // near-lossless, so a frame's grey reads back as written

@@ -918,6 +918,72 @@ void testLensStreamSizes(const std::filesystem::path &dir)
     CHECK(read.error.find("64x64 and 32x32") != std::string::npos);
 }
 
+// Lens streams tagged with different colour ranges: each lens is converted
+// by its own, also where the GPU would decode the clip and stitch it with
+// one conversion for both. And that's not a GPU failure to tell the user of.
+void testLensColourTags(const std::filesystem::path &dir)
+{
+    std::printf("  lenses with different colour tags: each converted by its own\n");
+    const auto sub = dir / "tags";
+    std::filesystem::create_directories(sub);
+    const Take t = writeTake(sub, "20250816_103810");
+    const auto write = [&](const std::string &path, bool fullRange, int frames) {
+        testmedia::VideoSpec spec;
+        spec.width = spec.height = 256;
+        spec.frames = frames;
+        spec.h264 = true; // which GPUs decode
+        spec.fullRange = fullRange;
+        spec.luma = [](int, int, int) { return uint8_t(60); };
+        if (!testmedia::writeVideo(path + ".mp4", spec))
+            return false;
+        std::filesystem::rename(path + ".mp4", path);
+        return true;
+    };
+    stitch::PreviewStitchConfig sc;
+    sc.width = 512;
+    sc.height = 256;
+    sc.method = stitch::PreviewStitchConfig::Method::FixedSeam; // the lenses as they are
+    // The grey in the middle of each lens: ahead and behind.
+    const auto greys = [&](bool &allGpu, bool &fellBack) {
+        stitch::NativeStitchSource s;
+        CHECK(s.Open(t.lead, sc));
+        const stitch::Frame f = s.ReadFrame();
+        CHECK(f.rgba.size() == size_t(512 * 256 * 4));
+        allGpu = s.AllGpu();
+        fellBack = s.GetGpuFallback().decode;
+        if (f.rgba.empty())
+            return std::pair(-1, -1);
+        const auto at = [&](int x) { return int(f.rgba[size_t((128 * 512 + x) * 4)]); };
+        return std::pair(at(256), at(0));
+    };
+    bool gpuAlike = false, gpuMixed = false;
+    // Without a GPU every clip has fallen back.
+    bool fellBackAlike = false, fellBackMixed = false;
+    // Code 60 is grey 60 in full range, (60 - 16) * 255 / 219 = 51 in limited.
+    const auto within = [](int got, int want) { return std::abs(got - want) <= 2; };
+    const auto lens = [&](std::pair<int, int> g, int front, int back) {
+        const bool ok = within(g.first, front) && within(g.second, back);
+        if (!ok)
+            std::printf("    greys %d ahead, %d behind; want %d and %d\n", g.first, g.second, front,
+                        back);
+        return ok;
+    };
+    for (const bool first : {true, false}) {
+        if (!write(t.lead, first, 50) || !write(t.second, first, 49)) {
+            std::printf("  (no H.264 encoder in this FFmpeg: skipped)\n");
+            return;
+        }
+        appendTo(t.lead, oneX2Trailer());
+        const int own = first ? 60 : 51, other = first ? 51 : 60;
+        CHECK(lens(greys(gpuAlike, fellBackAlike), own, own));
+        CHECK(write(t.second, !first, 49));
+        CHECK(lens(greys(gpuMixed, fellBackMixed), own, other)); // lens 0 looks ahead
+        CHECK(!gpuMixed && fellBackMixed == fellBackAlike);
+    }
+    if (!gpuAlike)
+        std::printf("  (no GPU lens path here: only the processor's conversion checked)\n");
+}
+
 void testClipFileOf(const Take &t)
 {
     std::printf("  any file of the take names its clip\n");
@@ -2612,6 +2678,7 @@ int main(int argc, char **argv)
     testRecordingTime(t, dir);
     testSecondLensChecked(t);
     testLensStreamSizes(dir);
+    testLensColourTags(dir);
     testClipFileOf(t);
     testStitchedThumbnail(t);
     testFailedSeek(t);

@@ -18,6 +18,7 @@ enum class YcbcrMatrix {
 struct YcbcrCoding {
     YcbcrMatrix matrix = YcbcrMatrix::Bt709;
     bool fullRange = false; // "pc" / JPEG range; false = limited ("tv")
+    bool operator==(const YcbcrCoding &) const = default;
 };
 
 // The affine map from a 2-plane picture's sampled values to R'G'B' (0..1,
