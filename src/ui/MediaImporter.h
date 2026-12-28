@@ -43,10 +43,11 @@ public:
     void newSession();
 
     // Locate file… on the missing pool file `path`: pick where it is now; it
-    // must be the same file (kind and length). Other missing files whose
-    // names are in the picked file's folder come along. Returns them as
-    // (old path, its item now), the picked one first; empty when nothing
-    // was picked or it wasn't the same file (the user has been told why).
+    // must be the same file (kind and length). Other missing files of the
+    // folder it was in whose names are in the picked file's folder come
+    // along. Returns them as (old path, its item now), the picked one first;
+    // empty when nothing was picked or it wasn't the same file (the user has
+    // been told why).
     using Relinks = QList<std::pair<QString, MediaItem>>;
     Relinks locate(const QString &path);
     // After the caller relinked them: select the picked file in the tab, and

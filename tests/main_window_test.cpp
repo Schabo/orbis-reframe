@@ -5626,6 +5626,76 @@ void testLocateMovedFile(const Ctx &c)
     CHECK(c.project->mediaPool()->contains(moved));
 }
 
+// Locate file… also finds the other missing files of the folder that moved,
+// but none from another folder: two cards can hold different recordings of
+// one name and length. And no file is given to two of them.
+void testLocateOtherFiles(const Ctx &c)
+{
+    std::printf("  locate file: the others with it\n");
+    const QDir root(QDir(c.dir).filePath(QStringLiteral("locate")));
+    const QDir now(root.filePath(QStringLiteral("now")));
+    QDir().mkpath(now.path());
+    const auto at = [&](const char *path) { return root.filePath(QLatin1String(path)); };
+
+    Project p;
+    QWidget window;
+    MediaPoolPanel panel(p.mediaPool(), &window);
+    TabSidebar sidebar(TabSidebar::Side::Left, QStringLiteral("locateSidebar"), &window);
+    MediaImporter importer(&p, &panel, &sidebar, standIns().probe, &window);
+    // Missing files, all of one length and size, as the stand-in reads them.
+    const auto missing = [&](const QStringList &paths) {
+        for (const MediaItem &m : QList<MediaItem>(p.mediaPool()->items()))
+            p.mediaPool()->remove({m.path});
+        for (const QString &path : paths) {
+            MediaItem m;
+            m.path = path;
+            m.durationMs = kClipMs;
+            m.width = 7680;
+            m.height = 3840;
+            p.mediaPool()->add(m);
+            CHECK(p.mediaPool()->item(path) && p.mediaPool()->item(path)->missing);
+        }
+    };
+    // What locating `path` at `picked` finds, as "old > new", the picked first.
+    const auto located = [&](const QString &path, const QString &picked) {
+        answerFileDialog(picked);
+        QStringList out;
+        for (const auto &[from, to] : importer.locate(path))
+            out << from + QStringLiteral(" > ") + to.path;
+        return out;
+    };
+    const auto pair = [](const QString &from, const QString &to) {
+        return from + QStringLiteral(" > ") + to;
+    };
+    writeFile(at("now/one.insv"));
+    writeFile(at("now/two.insv"));
+
+    // The folder moved as a whole: one pick for both.
+    missing({at("cardA/one.insv"), at("cardA/two.insv")});
+    CHECK((located(at("cardA/one.insv"), at("now/one.insv")) ==
+           QStringList{pair(at("cardA/one.insv"), at("now/one.insv")),
+                       pair(at("cardA/two.insv"), at("now/two.insv"))}));
+
+    // Another card's recordings, one of the picked file's name and one of
+    // its neighbour's: neither is the file found here.
+    missing({at("cardB/one.insv"), at("cardB/two.insv"), at("cardA/one.insv")});
+    CHECK((located(at("cardA/one.insv"), at("now/one.insv")) ==
+           QStringList{pair(at("cardA/one.insv"), at("now/one.insv"))}));
+
+    // Picked under a new name that another missing file had: the file
+    // is the picked one's alone.
+    missing({at("cardA/one.insv"), at("cardA/two.insv")});
+    CHECK((located(at("cardA/one.insv"), at("now/two.insv")) ==
+           QStringList{pair(at("cardA/one.insv"), at("now/two.insv"))}));
+
+    // The same, with a file of the take whose clip was picked.
+    writeFile(at("now/VID_20260101_150000_00_001.insv"));
+    writeFile(at("now/VID_20260101_150000_10_001.insv"));
+    missing({at("cardA/ride.insv"), at("cardA/VID_20260101_150000_10_001.insv")});
+    CHECK((located(at("cardA/ride.insv"), at("now/VID_20260101_150000_00_001.insv")) ==
+           QStringList{pair(at("cardA/ride.insv"), at("now/VID_20260101_150000_00_001.insv"))}));
+}
+
 // Saved in place, then reopened in a second window.
 void testSaveAndReopen(const Ctx &c)
 {
@@ -6257,6 +6327,7 @@ int main(int argc, char **argv)
             testMenuFileDialogs(c);
             testRecovery(c);
             testLocateMovedFile(c);
+            testLocateOtherFiles(c);
             testSaveAndReopen(c);
             testCloseWithChanges(c);
             testNewProject(c);

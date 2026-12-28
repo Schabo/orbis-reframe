@@ -158,8 +158,11 @@ are. Your original files are never changed.
   in the **Media** tab the file is red, *File not found*; double-click it (or
   right-click it ▸ **Locate file…**) and pick the file. It has to be the same
   file, the same kind and length; another file is refused. Every clip cut
-  from it plays again, and other missing files with their names in the same
-  folder are found with it, so a folder that moved as a whole takes one pick.
+  from it plays again, and the other missing files that were in the same
+  folder as it are found with it when they're in the new one under their
+  names, so a folder that moved as a whole takes one pick. Files from another
+  folder or memory card need a pick of their own: a recording with the same
+  name can be a different one.
   **Edit ▸ Undo** takes it back. A clip's number-plate scan
   ([Privacy blur](privacy.md)) comes along when the file was moved; after a
   copy it may not, and then the clip needs **Scan clip** again before it can

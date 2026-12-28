@@ -8,6 +8,7 @@
 #include <QPointer>
 #include <QThreadPool>
 
+#include <algorithm>
 #include <cstdlib>
 #include <utility>
 
@@ -231,18 +232,28 @@ MediaImporter::Relinks MediaImporter::locate(const QString &path)
     }
 
     Relinks relinks{{path, *found}};
-    // Other missing files with their names in the same folder: a card or
-    // folder that moved as a whole.
+    // The other missing files of the folder it was in, when they are in the
+    // new one too: a card or folder that moved as a whole. Not those of other
+    // folders -- another card can hold a different recording of the same name
+    // and length -- and no file twice: relinked to one file, two recordings'
+    // clips would all play that one.
+    const auto taken = [&](const QString &file) {
+        return m_project->mediaPool()->contains(file) ||
+               std::any_of(relinks.cbegin(), relinks.cend(),
+                           [&](const auto &r) { return r.second.path == file; });
+    };
     const QDir newDir = QFileInfo(target).absoluteDir();
     QApplication::setOverrideCursor(Qt::WaitCursor);
     for (const MediaItem &m : m_project->mediaPool()->items()) {
-        if (!m.missing || m.path == path)
+        const QFileInfo info(m.path);
+        if (!m.missing || m.path == path || info.absolutePath() != oldInfo.absolutePath())
             continue;
-        const QString candidate = newDir.absoluteFilePath(QFileInfo(m.path).fileName());
-        if (!QFileInfo::exists(candidate) || m_project->mediaPool()->contains(candidate))
+        const QString candidate = newDir.absoluteFilePath(info.fileName());
+        if (!QFileInfo::exists(candidate) || taken(candidate))
             continue;
         QString ignored;
-        if (std::optional<MediaItem> same = probeSame(m, candidate, &ignored))
+        if (std::optional<MediaItem> same = probeSame(m, candidate, &ignored);
+            same && !taken(same->path)) // a take's other file is read as its clip
             relinks.append({m.path, *same});
     }
     QApplication::restoreOverrideCursor();

@@ -896,8 +896,8 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent)
     m_locateAction =
         new QAction(theme::icon(QStringLiteral("folder-open")), tr("&Locate file…"), this);
     m_locateAction->setObjectName(QStringLiteral("mediaLocateAction"));
-    m_locateAction->setToolTip(tr("Find a moved or renamed file. Other missing files with "
-                                  "the same names in that folder are found too."));
+    m_locateAction->setToolTip(tr("Find a moved or renamed file. Other missing files that "
+                                  "moved with it are found too."));
     connect(m_locateAction, &QAction::triggered, this, [this] {
         const QStringList paths = selectedPaths();
         if (paths.size() == 1)
