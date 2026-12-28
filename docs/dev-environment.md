@@ -177,6 +177,11 @@ driver loads (the app's packages pull them in through Qt). The GUI test's
 image is `tests/release/Containerfile`; it runs the smoke test below on the
 installed package.
 
+`tests/release/scripts_test.sh` (ctest's `release_scripts_test`) tests what
+these scripts decide -- the target, what isn't packaged, a download or an
+unpacking cut short, a moved FFmpeg build -- on scratch copies, with stand-ins for the tools that
+build and download.
+
 The GPU workflow (`.github/workflows/gpu.yml`) and the release test's GUI
 test run a smoke test of the whole app: `tests/release/gpu_smoke.sh build
 OUT_DIR` starts the dev build on a private headless Sway (needs `sway` and

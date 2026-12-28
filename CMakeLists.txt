@@ -1359,6 +1359,16 @@ add_executable(privacy_test tests/privacy_test.cpp)
 target_link_libraries(privacy_test PRIVATE privacy_data)
 add_test(NAME privacy_test COMMAND privacy_test)
 
+# What the packaging scripts decide, on copies of them with stand-ins for the
+# tools they run (no build, no network).
+find_program(ORBIS_GIT git)
+find_program(ORBIS_FLOCK flock)
+if(CMAKE_HOST_UNIX AND NOT CMAKE_CROSSCOMPILING AND ORBIS_GIT AND ORBIS_FLOCK AND
+   PKG_CONFIG_EXECUTABLE)
+    add_test(NAME release_scripts_test
+        COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/release/scripts_test.sh)
+endif()
+
 # Release packages are built with every feature (scripts/package.sh):
 # fail here instead of quietly packaging an app without one.
 option(ORBIS_REQUIRE_ALL_FEATURES "Fail if an optional feature's dependency is missing" OFF)
