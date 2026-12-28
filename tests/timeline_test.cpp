@@ -829,6 +829,52 @@ void testTimelineDuplicate()
     CHECK(mic && mic->clips.size() == 2 && mic->clips[0].linkedClipId == a);
 }
 
+// A clip put in whole keeps everything it has but its id and what belongs to
+// its file, which every clip of the file shares.
+void testInsertClipItem()
+{
+    Timeline from;
+    const int a = from.appendClip("/v/a.insv", 20000, 30.0, 7680, 3840);
+    from.setClipTrims(a, 1005, 9007); // not on frames
+    from.upsertClipReframeKey(a, 2000, {0.5f, 0.1f, 0.0f, 1.2f});
+    from.upsertClipReframeKey(a, 4000, {0.7f, 0.1f, 0.0f, 1.2f});
+    const int group = from.addClipReframeGroup(a, {2000, 4000});
+    CHECK(group > 0);
+    from.setClipSpeed(a, 2.0);
+    from.addClipMark(a, 3000);
+    from.setClipBlurPlates(a, true);
+    from.setSourceSyncAdjust("/v/a.insv", 4.5);
+    const ClipItem clip = *from.clipById(a);
+
+    Timeline tl;
+    tl.appendClip("/v/b.insv", 5000, 30.0);
+    tl.appendClip("/v/c.insv", 5000, 30.0);
+    int insertedAt = -1;
+    QObject::connect(&tl, &Timeline::clipInserted, [&](int index) {
+        insertedAt = index;
+        CHECK(tl.clipAt(index).speed == 2.0); // whole by the time anyone hears of it
+    });
+    const int id = tl.insertClipItem(1, clip, 2);
+    CHECK(insertedAt == 1 && tl.count() == 3 && tl.indexOfId(id) == 1);
+    const ClipItem &in = *tl.clipById(id);
+    CHECK(in.trimInMs == 1005 && in.trimOutMs == 9007);
+    CHECK(in.reframe.count() == 2 && in.reframe.keys()[1].group == group);
+    CHECK(in.marks == QList<qint64>{3000} && in.blurPlates);
+    CHECK(in.measured.syncAdjustMs == 4.5); // the file's first clip here
+    int linked = 0;
+    for (int i = 0; i < tl.trackCount(); ++i)
+        for (const TrackClip &t : tl.trackAt(i).clips)
+            linked += t.linkedClipId == id;
+    CHECK(linked == 2); // its sound
+
+    // The file's clips here keep what they have, and the new one takes it.
+    tl.setSourceSyncAdjust("/v/a.insv", 6.0);
+    const int again = tl.insertClipItem(99, clip); // past the end: at the end
+    CHECK(again != id && tl.indexOfId(again) == 3);
+    CHECK(tl.clipById(again)->measured.syncAdjustMs == 6.0);
+    CHECK(tl.clipById(id)->measured.syncAdjustMs == 6.0);
+}
+
 // A new 360 clip's lens guard is the nearest 360 clip's, narrowed to the
 // profiles its file carries: a camera that records none (the ONE X2) gets
 // None, as it would stitch bare anyway. Another clip of the same file keeps
@@ -1116,6 +1162,7 @@ int main()
     testTimelineSplit();
     testSplitScreen();
     testTimelineDuplicate();
+    testInsertClipItem();
     testInsertLensGuard();
     testInsertLensGuardFromCamera();
     testNewClip();

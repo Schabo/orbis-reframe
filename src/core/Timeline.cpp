@@ -230,10 +230,18 @@ int Timeline::insertClip(int index, const QString &sourcePath, qint64 sourceDura
                          stitch::LensGuardProfiles lensGuards)
 {
     index = std::clamp(index, 0, static_cast<int>(m_clips.size()));
-    ClipItem c = newClip(index, sourcePath, sourceDurationMs, fps, sourceWidth, sourceHeight, flat,
-                         lensGuards);
-    c.id = m_nextId++;
-    m_clips.insert(index, c);
+    return insertClipItem(index,
+                          newClip(index, sourcePath, sourceDurationMs, fps, sourceWidth,
+                                  sourceHeight, flat, lensGuards),
+                          audioStreams);
+}
+
+int Timeline::insertClipItem(int index, ClipItem clip, int audioStreams)
+{
+    index = std::clamp(index, 0, static_cast<int>(m_clips.size()));
+    takeFileValues(clip);
+    clip.id = m_nextId++;
+    m_clips.insert(index, clip);
 
     emit clipInserted(index);
     emit durationChanged(totalDurationMs());
@@ -241,8 +249,18 @@ int Timeline::insertClip(int index, const QString &sourcePath, qint64 sourceDura
         emit tracksChanged();
     if (pruneTransitions()) // it went into a cut
         emit transitionsChanged();
-    addClipSound(c.id, audioStreams);
-    return c.id;
+    addClipSound(clip.id, audioStreams);
+    return clip.id;
+}
+
+void Timeline::takeFileValues(ClipItem &clip) const
+{
+    for (const ClipItem &o : m_clips)
+        if (o.sourcePath == clip.sourcePath) {
+            clip.sourceStitch = o.sourceStitch;
+            clip.measured = o.measured;
+            return;
+        }
 }
 
 ClipItem Timeline::newClip(int index, const QString &sourcePath, qint64 sourceDurationMs,
@@ -270,12 +288,7 @@ ClipItem Timeline::newClip(int index, const QString &sourcePath, qint64 sourceDu
             c.stabilization = m_clips.at(from).stabilization;
         c.sourceStitch.lensGuard = lensGuards.forNewClip(c.sourceStitch.lensGuard);
     }
-    for (const ClipItem &o : m_clips) // the stitch and fine-tunes belong to the source file
-        if (o.sourcePath == sourcePath) {
-            c.sourceStitch = o.sourceStitch;
-            c.measured = o.measured;
-            break;
-        }
+    takeFileValues(c);
     return c;
 }
 
@@ -659,19 +672,9 @@ int Timeline::replaceClipReframeSpan(int clipId, qint64 fromMs, qint64 toMs,
 int Timeline::addClipReframeGroup(int clipId, const QList<qint64> &sourceMs, int pane)
 {
     ClipItem *c = mutableClipById(clipId);
-    if (!c || c->flat)
+    const int group = c ? c->addReframeGroup(sourceMs, pane) : 0;
+    if (!group)
         return 0;
-    ReframeTrack &t = c->paneTrack(pane);
-    const int group = t.newGroup();
-    if (!t.setKeysGroup(sourceMs, group))
-        return 0;
-    // The group's transform starts as its one offset keyframe, at the
-    // group's first key: the offset the whole group gets until more are set.
-    for (const ReframeKey &k : t.keys())
-        if (k.group == group) {
-            t.setGroupOffsetKeys(group, {OffsetKey{k.timeMs, GroupOffset{}}});
-            break;
-        }
     emit clipReframeChanged(c->id);
     return group;
 }

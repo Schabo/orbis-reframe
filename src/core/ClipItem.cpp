@@ -120,6 +120,24 @@ bool ClipItem::clearReframe(int pane)
     return true;
 }
 
+int ClipItem::addReframeGroup(const QList<qint64> &sourceMs, int pane)
+{
+    if (flat)
+        return 0;
+    ReframeTrack &t = paneTrack(pane);
+    const int group = t.newGroup();
+    if (!t.setKeysGroup(sourceMs, group))
+        return 0;
+    // The group's transform starts as its one offset keyframe, at the
+    // group's first key: the offset the whole group gets until more are set.
+    for (const ReframeKey &k : t.keys())
+        if (k.group == group) {
+            t.setGroupOffsetKeys(group, {OffsetKey{k.timeMs, GroupOffset{}}});
+            break;
+        }
+    return group;
+}
+
 bool ClipItem::setSplit(const pane::Split &s)
 {
     const pane::Split c = s.clamped();

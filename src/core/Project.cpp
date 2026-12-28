@@ -683,40 +683,16 @@ std::vector<privacy::BlurRemoval> blurRemovalsFromJson(const json &j)
     return out;
 }
 
-// Parsed form of one clip, before it's committed to the Timeline -- so a
-// malformed file can be rejected without half-destroying the current model.
+// Parsed form of one main-track clip, before it's committed to the Timeline
+// -- so a malformed file can be rejected without half-destroying the current
+// model: the clip, and the sound a project from before version 10 has on it
+// (convertClipSound).
 struct ParsedClip {
-    QString sourcePath; // already resolved to absolute
-    qint64 trimInMs = 0;
-    qint64 trimOutMs = 0;
-    qint64 sourceDurationMs = 0;
-    double fps = 0.0;
-    int sourceWidth = 0;
-    int sourceHeight = 0;
-    bool mediaMissing = false;
-    std::vector<ReframeKey> reframeKeys;
-    QMap<int, QList<OffsetKey>> reframeGroups;
-    pane::Split split;
-    std::array<std::vector<ReframeKey>, pane::kMaxPanes - 1> paneKeys;
-    std::array<QMap<int, QList<OffsetKey>>, pane::kMaxPanes - 1> paneGroups;
+    ClipItem clip;
     double audioGainDb = 0.0;
     bool audioMuted = false;
     int audioTrack = 0;
     orbiscore::NoiseReduction noise;
-    ColorGrade color;
-    fx::ClipEffects effects;
-    orbiscore::StabConfig stabilization;
-    bool blurPlates = false;
-    QString plateScan;
-    std::vector<privacy::BlurRemoval> blurRemovals;
-    std::vector<privacy::BlurAddition> blurAdditions;
-    double speed = 1.0;
-    SourceMeasured measured;
-    SourceStitch stitch;
-    bool flat = false;
-    ClipItem::Fit fit = ClipItem::Fit::Bars;
-    QList<qint64> marks;
-    QList<qint64> hiddenMarks;
 };
 
 json marksToJson(const QList<qint64> &marks)
@@ -1116,6 +1092,241 @@ const char *mediaKindName(MediaItem::Kind kind)
     return "audio";
 }
 
+// What the clips written so far use that an older build can't read: the
+// version the project is written at follows from it (buildDocument).
+struct ClipFeatures {
+    bool flat = false;
+    bool lut = false;
+    bool directionLock = false;
+    bool split = false;
+    bool insetPane = false;  // a split with a small pane over a large one
+    bool reframeKey = false; // keys hold the diagonal field of view
+    bool keyGroup = false;   // a clip has a keyframe group
+    bool viewShape = false;  // a key's distortion past 1, Natural or Fisheye
+    bool effect = false;     // a clip with a video effect
+    bool mark = false;       // a mark of the user's, or a hidden camera one
+};
+
+// A clip and its edits: all it has but its id and what belongs to its file
+// (stitch settings, measured values), which is the caller's to write.
+// `projectDir` as buildDocument's.
+json clipToJson(const ClipItem &c, const QDir *projectDir, ClipFeatures &used)
+{
+    json j = {
+        {"source",
+         (projectDir ? storedPath(c.sourcePath, *projectDir) : c.sourcePath).toStdString()},
+        {"trimInMs", static_cast<qint64>(c.trimInMs)},
+        {"trimOutMs", static_cast<qint64>(c.trimOutMs)},
+        {"sourceDurationMs", static_cast<qint64>(c.sourceDurationMs)},
+        {"fps", c.fps},
+        {"sourceWidth", c.sourceWidth},
+        {"sourceHeight", c.sourceHeight},
+        {"color", colorGradeToJson(c.color, projectDir)},
+        {"speed", c.speed},
+    };
+    used.lut = used.lut || !c.color.lut.isEmpty();
+    if (!c.effects.isEmpty()) {
+        j["effects"] = effectsToJson(c.effects, projectDir);
+        used.effect = true;
+    }
+    if (!c.marks.isEmpty()) {
+        j["marks"] = marksToJson(c.marks);
+        used.mark = true;
+    }
+    if (c.flat) {
+        used.flat = true;
+        j["flat"] = true;
+        if (c.fit == ClipItem::Fit::Fill)
+            j["fit"] = "fill";
+        return j;
+    }
+
+    j["reframe"] = reframeToJson(c.reframe);
+    j["stabilization"] = stabilizationToJson(c.stabilization);
+    used.directionLock = used.directionLock || c.stabilization.lockDirection ||
+                         c.stabilization.mode == orbiscore::StabMode::DirectionLock;
+    // The split, with every pane camera (kept ones of a smaller layout
+    // too); absent when there's neither.
+    const bool paneKeys = std::any_of(c.panes.begin(), c.panes.end(),
+                                      [](const ReframeTrack &t) { return !t.isEmpty(); });
+    used.reframeKey = used.reframeKey || paneKeys || !c.reframe.isEmpty();
+    const auto hasGroup = [](const ReframeTrack &t) {
+        return std::any_of(t.keys().begin(), t.keys().end(),
+                           [](const ReframeKey &k) { return k.group > 0; });
+    };
+    used.keyGroup = used.keyGroup || hasGroup(c.reframe) ||
+                    std::any_of(c.panes.begin(), c.panes.end(), hasGroup);
+    const auto hasViewShape = [](const ReframeTrack &t) {
+        return std::any_of(t.keys().begin(), t.keys().end(), [](const ReframeKey &k) {
+            return k.pose.distortion > 1.0f || k.pose.panini > 0.0f || k.pose.fisheye > 0.0f;
+        });
+    };
+    used.viewShape = used.viewShape || hasViewShape(c.reframe) ||
+                     std::any_of(c.panes.begin(), c.panes.end(), hasViewShape);
+    if (c.split.isSplit() || paneKeys) {
+        json jp = json::array();
+        for (const ReframeTrack &t : c.panes)
+            jp.push_back(reframeToJson(t));
+        json &js = j["split"] = json{{"layout", pane::layoutName(c.split.layout)},
+                                     {"gap", c.split.gap},
+                                     {"gapColor", colorToJson(c.split.gapRgb)},
+                                     {"panes", std::move(jp)}};
+        const bool inset = c.split.layout == pane::Layout::Inset;
+        if (inset || c.split.insetSize != pane::Split::kDefaultInsetSize ||
+            c.split.insetCorner != pane::Corner::BottomRight) {
+            js["insetSize"] = c.split.insetSize;
+            js["insetCorner"] = pane::cornerName(c.split.insetCorner);
+        }
+        used.split = used.split || c.split.isSplit();
+        used.insetPane = used.insetPane || inset;
+    }
+    if (c.blurPlates || !c.plateScan.isEmpty() || !c.blurRemovals.empty() ||
+        !c.blurAdditions.empty()) {
+        json &jp = j["privacy"] = json::object();
+        if (c.blurPlates)
+            jp["plates"] = true;
+        if (!c.plateScan.isEmpty())
+            jp["scan"] = c.plateScan.toStdString();
+        if (!c.blurRemovals.empty())
+            jp["removed"] = blurRemovalsToJson(c.blurRemovals);
+        if (!c.blurAdditions.empty())
+            jp["added"] = blurAdditionsToJson(c.blurAdditions);
+    }
+    if (!c.hiddenMarks.isEmpty()) {
+        j["hiddenMarks"] = marksToJson(c.hiddenMarks);
+        used.mark = true;
+    }
+    return j;
+}
+
+// What reading a clip takes from the rest of the document.
+struct ClipContext {
+    int version = 0;
+    const QDir *projectDir = nullptr;    // as applyDocument's
+    OutputSettings output;               // an older key's view is relative to its aspect
+    orbiscore::StabConfig stabilization; // version 8's, for every clip
+    stitch::PreviewStitchConfig stitch;  // a clip's without its own
+};
+
+// The keys of one pane's camera, read from `j` (reframeToJson's), into `c`.
+void paneKeysFromJson(const json &j, const ClipContext &ctx, double aspect, ClipItem &c, int pane)
+{
+    const std::vector<ReframeKey> keys = reframeKeysFromJson(j, ctx.version, aspect);
+    const QMap<int, QList<OffsetKey>> groups = reframeGroupsFromJson(j);
+    if (c.flat)
+        return;
+    for (const ReframeKey &k : keys)
+        c.upsertReframeKey(k.timeMs, k.pose, pane);
+    ReframeTrack &track = c.paneTrack(pane);
+    for (const ReframeKey &k : keys) // once the next key is in
+        if (k.ease != keytrack::Ease::Linear)
+            track.setEase(k.timeMs, ClipItem::kReframeDeleteSnapMs, k.ease);
+    // Groups after the keys are in (an offset needs its group's keys); the
+    // ids are the file's, the load gives them the track's own. A group with
+    // no offset keys of its own still keeps its keys together.
+    QList<int> groupIds;
+    for (const ReframeKey &k : keys)
+        if (k.group > 0 && !groupIds.contains(k.group))
+            groupIds.append(k.group);
+    for (const int fileGroup : groupIds) {
+        QList<qint64> times;
+        for (const ReframeKey &k : keys)
+            if (k.group == fileGroup)
+                times.append(k.timeMs);
+        if (const int group = c.addReframeGroup(times, pane))
+            track.setGroupOffsetKeys(group, groups.value(fileGroup));
+    }
+}
+
+// The clip clipToJson wrote, with its file's stitch settings and measured
+// values where they're written beside it. Throws on what can't be read;
+// false, with *error, for a clip without a frame rate.
+bool clipFromJson(const json &jc, const ClipContext &ctx, ClipItem &c, QString *error)
+{
+    const QString stored = QString::fromStdString(jc.value("source", std::string()));
+    c.sourcePath = ctx.projectDir ? resolvedPath(stored, *ctx.projectDir) : stored;
+    c.sourceDurationMs = std::max<qint64>(0, jc.value("sourceDurationMs", qint64(0)));
+    c.fps = jc.value("fps", 0.0);
+    if (!(c.fps > 0.0)) {
+        if (error)
+            *error = QStringLiteral("clip %1 has no frame rate").arg(stored);
+        return false;
+    }
+    c.sourceWidth = jc.value("sourceWidth", 0);
+    c.sourceHeight = jc.value("sourceHeight", 0);
+    c.flat = jc.value("flat", false);
+    c.mediaMissing = !QFileInfo::exists(c.sourcePath);
+    c.resetEditsToFullSource();
+    // The saved range as it is: one from before trims landed on frames keeps
+    // its place, and so its export.
+    c.setTrims(jc.value("trimInMs", qint64(0)), jc.value("trimOutMs", c.sourceDurationMs));
+    if (jc.contains("color"))
+        c.setColorGrade(colorGradeFromJson(jc.at("color"), ctx.projectDir));
+    if (jc.contains("effects"))
+        c.setEffects(effectsFromJson(jc.at("effects"), ctx.projectDir));
+    c.setSpeed(jc.value("speed", 1.0));
+    if (c.flat && jc.value("fit", std::string()) == "fill")
+        c.setFit(ClipItem::Fit::Fill);
+    if (jc.contains("marks"))
+        for (const qint64 ms : marksFromJson(jc.at("marks")))
+            c.addMark(ms);
+    if (jc.contains("hiddenMarks"))
+        for (const qint64 ms : marksFromJson(jc.at("hiddenMarks")))
+            c.setMarkHidden(ms, true);
+    c.setStabilization(ctx.version >= 9 && jc.contains("stabilization")
+                           ? stabilizationFromJson(jc.at("stabilization"))
+                           : ctx.stabilization);
+    if (jc.contains("privacy")) {
+        const json &jp = jc.at("privacy");
+        if (!jp.is_object())
+            throw std::runtime_error("a clip's privacy blur is damaged (\"privacy\")");
+        c.setBlurPlates(jp.value("plates", false));
+        c.setPlateScan(QString::fromStdString(jp.value("scan", std::string())));
+        if (jp.contains("removed"))
+            c.setBlurRemovals(blurRemovalsFromJson(jp.at("removed")));
+        c.setBlurAdditions(blurAdditionsFromJson(listAt(jp, "added")));
+    }
+    // Before per-clip stitch settings: the project's, for every clip.
+    c.sourceStitch.lensGuard = ctx.stitch.lensGuard;
+    c.sourceStitch.stitchMethod = ctx.stitch.method;
+    if (jc.contains("stitch"))
+        sourceStitchFromJson(jc.at("stitch"), c.sourceStitch);
+    // The sync fine-tune is measured on top of the camera's own timing;
+    // "syncAdjustMs" was measured against an older timing (no frame's
+    // exposure in it), so it's left out and the clip measured again -- and a
+    // build that knows only that key measures again too, rather than read
+    // this one against its own.
+    if (jc.contains("syncFineTuneMs") && jc.at("syncFineTuneMs").is_number())
+        c.measured.syncAdjustMs = jc.at("syncFineTuneMs").get<double>();
+    if (jc.contains("seamAdjust"))
+        seamAdjustFromJson(jc.at("seamAdjust"), c.measured.seamCorrection,
+                           c.measured.seamAdjustGuard);
+    if (jc.contains("lensColour"))
+        lensColourFromJson(jc.at("lensColour"), c.measured.lensColour, c.measured.lensColourGuard);
+    const double outAspect = double(ctx.output.width) / double(std::max(1, ctx.output.height));
+    if (jc.contains("reframe"))
+        paneKeysFromJson(jc.at("reframe"), ctx, outAspect, c, 0);
+    if (jc.contains("split") && jc.at("split").is_object()) {
+        const json &js = jc.at("split");
+        pane::Split split;
+        split.layout = pane::layoutFromName(js.value("layout", std::string()).c_str());
+        split.gap = js.value("gap", split.gap);
+        split.gapRgb = colorFromJson(js, "gapColor", split.gapRgb);
+        split.insetSize = js.value("insetSize", split.insetSize);
+        split.insetCorner = pane::cornerFromName(js.value("insetCorner", std::string()).c_str());
+        // A pane's keys are relative to its own aspect.
+        const std::vector<pane::Rect> rects =
+            pane::rects(split, ctx.output.width, ctx.output.height);
+        if (js.contains("panes") && js.at("panes").is_array())
+            for (size_t i = 0; i < js.at("panes").size() && i < c.panes.size(); ++i)
+                paneKeysFromJson(js.at("panes")[i], ctx,
+                                 i + 1 < rects.size() ? rects[i + 1].aspect() : outAspect, c,
+                                 static_cast<int>(i) + 1);
+        c.setSplit(split);
+    }
+    return true;
+}
+
 // A project from before version 10 (see kFormatVersion).
 void convertClipSound(Timeline *timeline, const std::function<int(const QString &)> &counter,
                       const std::vector<ParsedClip> &parsed, const std::vector<int> &clipIds,
@@ -1137,8 +1348,8 @@ void convertClipSound(Timeline *timeline, const std::function<int(const QString 
             bool muted;
         };
         QList<Placed> placed; // its streams on free tracks
-        int streams =
-            counter && !pc.mediaMissing ? counter(pc.sourcePath) : std::max(1, pc.audioTrack + 1);
+        int streams = counter && !pc.clip.mediaMissing ? counter(pc.clip.sourcePath)
+                                                       : std::max(1, pc.audioTrack + 1);
         for (int t = 0; t < timeline->trackCount(); ++t) {
             const Track &track = timeline->trackAt(t);
             if (track.kind != Track::Kind::Audio || track.role != Track::Role::Free)
@@ -1149,7 +1360,7 @@ void convertClipSound(Timeline *timeline, const std::function<int(const QString 
                         {a.id, a.stream, a.gainDb + track.gainDb, a.muted || track.muted});
                     if (!emptied.contains(track.id))
                         emptied.append(track.id);
-                    if (pc.mediaMissing || !counter)
+                    if (pc.clip.mediaMissing || !counter)
                         streams = std::max(streams, a.stream + 1);
                 }
         }
@@ -1919,140 +2130,35 @@ int Project::resetWithClip(const MediaItem &source, int audioStreams,
 QByteArray Project::buildDocument(const QDir *projectDir) const
 {
     json clips = json::array();
-    bool anyFlat = false;
-    bool anyLut = false;
-    bool anyDirectionLock = false;
-    bool anySplit = false;
-    bool anyInsetPane = false;  // a split with a small pane over a large one
-    bool anyReframeKey = false; // keys hold the diagonal field of view
-    bool anyKeyGroup = false;   // a clip has a keyframe group
-    bool anyViewShape = false;  // a key's distortion past 1, Natural or Fisheye
-    bool anyEffect = false;     // a clip with a video effect
+    ClipFeatures used; // by the clips
     // The first 360 clip's stitch settings, and whether every 360 clip has
     // them (else an older build, which reads one setting for all, misreads).
     const ClipItem *firstStitched = nullptr;
     bool mixedStitch = false;
     bool anyLensCalibration = false; // a clip stitched with its camera's own calibration
     bool anyNewStitcher = false;     // the new stitcher on a clip, or its seam choices
-    bool anyMark = false;            // a mark of the user's, or a hidden camera one
     for (int i = 0; i < m_timeline->count(); ++i) {
         const ClipItem &c = m_timeline->clipAt(i);
-        const std::string source =
-            (projectDir ? storedPath(c.sourcePath, *projectDir) : c.sourcePath).toStdString();
-        if (c.flat) {
-            anyFlat = true;
-            clips.push_back({
-                {"source", source},
-                {"flat", true},
-                {"trimInMs", static_cast<qint64>(c.trimInMs)},
-                {"trimOutMs", static_cast<qint64>(c.trimOutMs)},
-                {"sourceDurationMs", static_cast<qint64>(c.sourceDurationMs)},
-                {"fps", c.fps},
-                {"sourceWidth", c.sourceWidth},
-                {"sourceHeight", c.sourceHeight},
-                {"color", colorGradeToJson(c.color, projectDir)},
-                {"speed", c.speed},
-            });
-            anyLut = anyLut || !c.color.lut.isEmpty();
-            if (!c.effects.isEmpty()) {
-                clips.back()["effects"] = effectsToJson(c.effects, projectDir);
-                anyEffect = true;
-            }
-            if (c.fit == ClipItem::Fit::Fill)
-                clips.back()["fit"] = "fill";
-            if (!c.marks.isEmpty()) {
-                clips.back()["marks"] = marksToJson(c.marks);
-                anyMark = true;
-            }
+        clips.push_back(clipToJson(c, projectDir, used));
+        if (c.flat)
             continue;
-        }
-        clips.push_back({
-            {"source", source},
-            {"trimInMs", static_cast<qint64>(c.trimInMs)},
-            {"trimOutMs", static_cast<qint64>(c.trimOutMs)},
-            {"sourceDurationMs", static_cast<qint64>(c.sourceDurationMs)},
-            {"fps", c.fps},
-            {"sourceWidth", c.sourceWidth},
-            {"sourceHeight", c.sourceHeight},
-            {"reframe", reframeToJson(c.reframe)},
-            {"color", colorGradeToJson(c.color, projectDir)},
-            {"speed", c.speed},
-            {"stabilization", stabilizationToJson(c.stabilization)},
-            {"stitch",
-             sourceStitchToJson(c.sourceStitch, c.flat, anyNewStitcher, anyLensCalibration)},
-        });
-        if (!c.effects.isEmpty()) {
-            clips.back()["effects"] = effectsToJson(c.effects, projectDir);
-            anyEffect = true;
-        }
-        // The split, with every pane camera (kept ones of a smaller layout
-        // too); absent when there's neither.
-        const bool paneKeys = std::any_of(c.panes.begin(), c.panes.end(),
-                                          [](const ReframeTrack &t) { return !t.isEmpty(); });
-        anyReframeKey = anyReframeKey || paneKeys || !c.reframe.isEmpty();
-        const auto hasGroup = [](const ReframeTrack &t) {
-            return std::any_of(t.keys().begin(), t.keys().end(),
-                               [](const ReframeKey &k) { return k.group > 0; });
-        };
-        anyKeyGroup = anyKeyGroup || hasGroup(c.reframe) ||
-                      std::any_of(c.panes.begin(), c.panes.end(), hasGroup);
-        const auto hasViewShape = [](const ReframeTrack &t) {
-            return std::any_of(t.keys().begin(), t.keys().end(), [](const ReframeKey &k) {
-                return k.pose.distortion > 1.0f || k.pose.panini > 0.0f || k.pose.fisheye > 0.0f;
-            });
-        };
-        anyViewShape = anyViewShape || hasViewShape(c.reframe) ||
-                       std::any_of(c.panes.begin(), c.panes.end(), hasViewShape);
-        if (c.split.isSplit() || paneKeys) {
-            json jp = json::array();
-            for (const ReframeTrack &t : c.panes)
-                jp.push_back(reframeToJson(t));
-            clips.back()["split"] = json{{"layout", pane::layoutName(c.split.layout)},
-                                         {"gap", c.split.gap},
-                                         {"gapColor", colorToJson(c.split.gapRgb)},
-                                         {"panes", std::move(jp)}};
-            const bool inset = c.split.layout == pane::Layout::Inset;
-            if (inset || c.split.insetSize != pane::Split::kDefaultInsetSize ||
-                c.split.insetCorner != pane::Corner::BottomRight) {
-                clips.back()["split"]["insetSize"] = c.split.insetSize;
-                clips.back()["split"]["insetCorner"] = pane::cornerName(c.split.insetCorner);
-            }
-            anySplit = anySplit || c.split.isSplit();
-            anyInsetPane = anyInsetPane || inset;
-        }
-        anyLut = anyLut || !c.color.lut.isEmpty();
-        anyDirectionLock = anyDirectionLock || c.stabilization.lockDirection ||
-                           c.stabilization.mode == orbiscore::StabMode::DirectionLock;
+        // What belongs to its file: on each of its clips, where every build
+        // reads it.
+        json &jc = clips.back();
+        jc["stitch"] =
+            sourceStitchToJson(c.sourceStitch, c.flat, anyNewStitcher, anyLensCalibration);
         if (!firstStitched)
             firstStitched = &c;
         else if (c.sourceStitch.lensGuard != firstStitched->sourceStitch.lensGuard ||
                  c.sourceStitch.stitchMethod != firstStitched->sourceStitch.stitchMethod)
             mixedStitch = true;
-        if (c.blurPlates || !c.plateScan.isEmpty() || !c.blurRemovals.empty() ||
-            !c.blurAdditions.empty()) {
-            json &jp = clips.back()["privacy"] = json::object();
-            if (c.blurPlates)
-                jp["plates"] = true;
-            if (!c.plateScan.isEmpty())
-                jp["scan"] = c.plateScan.toStdString();
-            if (!c.blurRemovals.empty())
-                jp["removed"] = blurRemovalsToJson(c.blurRemovals);
-            if (!c.blurAdditions.empty())
-                jp["added"] = blurAdditionsToJson(c.blurAdditions);
-        }
-        if (!c.marks.isEmpty())
-            clips.back()["marks"] = marksToJson(c.marks);
-        if (!c.hiddenMarks.isEmpty())
-            clips.back()["hiddenMarks"] = marksToJson(c.hiddenMarks);
-        anyMark = anyMark || !c.marks.isEmpty() || !c.hiddenMarks.isEmpty();
         if (!std::isnan(c.measured.syncAdjustMs))
-            clips.back()["syncFineTuneMs"] = c.measured.syncAdjustMs; // absent until measured
-        if (c.measured.seamAdjustGuard >= 0)                          // absent until measured
-            clips.back()["seamAdjust"] =
+            jc["syncFineTuneMs"] = c.measured.syncAdjustMs; // absent until measured
+        if (c.measured.seamAdjustGuard >= 0)                // absent until measured
+            jc["seamAdjust"] =
                 seamAdjustToJson(c.measured.seamCorrection, c.measured.seamAdjustGuard);
         if (c.measured.lensColourGuard >= 0) // absent until measured
-            clips.back()["lensColour"] =
-                lensColourToJson(c.measured.lensColour, c.measured.lensColourGuard);
+            jc["lensColour"] = lensColourToJson(c.measured.lensColour, c.measured.lensColourGuard);
     }
 
     // Each at its cut: the index of the clip before it.
@@ -2195,26 +2301,26 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
     }
     json doc = {
         {"format", kFormatTag},
-        {"version", anyInsetPane                           ? kInsetPaneFormatVersion
-                    : anyKeyGroup                          ? kKeyGroupsFormatVersion
+        {"version", used.insetPane                         ? kInsetPaneFormatVersion
+                    : used.keyGroup                        ? kKeyGroupsFormatVersion
                     : anyMediaSettings                     ? kMediaSettingsFormatVersion
-                    : anyEffect                            ? kEffectsFormatVersion
-                    : anyViewShape                         ? kViewShapeFormatVersion
+                    : used.effect                          ? kEffectsFormatVersion
+                    : used.viewShape                       ? kViewShapeFormatVersion
                     : anyParts || anyMediaMark             ? kPartsFormatVersion
-                    : anyMark                              ? kMarkFormatVersion
+                    : used.mark                            ? kMarkFormatVersion
                     : anyNewStitcher || anyLensCalibration ? kStitchFormatVersion
                     : anyMotionOverlay                     ? kMotionOverlayFormatVersion
                     : anyGauge                             ? kGaugeFormatVersion
                     : anyBrace                             ? kClockFormatVersion
                     : anyMotion                            ? kMotionFormatVersion
                     : anyStyledTitle                       ? kTitleLookFormatVersion
-                    : anyReframeKey                        ? kWideViewFormatVersion
-                    : anySplit                             ? kSplitFormatVersion
-                    : anyDirectionLock                     ? kDirectionLockFormatVersion
-                    : anyLut                               ? kLutFormatVersion
+                    : used.reframeKey                      ? kWideViewFormatVersion
+                    : used.split                           ? kSplitFormatVersion
+                    : used.directionLock                   ? kDirectionLockFormatVersion
+                    : used.lut                             ? kLutFormatVersion
                     : !transitions.empty()                 ? kTransitionFormatVersion
                     : anyTitle                             ? kTitleFormatVersion
-                    : anyFlat || mixedStitch               ? kFlatClipFormatVersion
+                    : used.flat || mixedStitch             ? kFlatClipFormatVersion
                                                            : kPlainFormatVersion},
         {"previewStitch", previewStitchToJson(stitchForOlder)},
         {"output", outputToJson(m_output)},
@@ -2271,104 +2377,28 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
         parsedVersion = version;
         if (doc.contains("previewStitch"))
             parsedStitch = previewStitchFromJson(doc.at("previewStitch"));
+        ClipContext ctx;
+        ctx.version = version;
+        ctx.projectDir = projectDir;
+        ctx.stitch = parsedStitch;
         // Version 8: one setting for the whole project, which every clip takes.
-        orbiscore::StabConfig projectStab;
         if (version == 8 && doc.contains("stabilization"))
-            projectStab = stabilizationFromJson(doc.at("stabilization"));
+            ctx.stabilization = stabilizationFromJson(doc.at("stabilization"));
         if (doc.contains("output"))
             parsedOutput = outputFromJson(doc.at("output"));
+        ctx.output = parsedOutput;
 
         const json &jtl = doc.at("timeline");
         jtl.at("clips"); // never left out, not even with no clips
         for (const json &jc : listAt(jtl, "clips")) {
             ParsedClip pc;
-            const QString stored = QString::fromStdString(jc.value("source", std::string()));
-            pc.sourcePath = projectDir ? resolvedPath(stored, *projectDir) : stored;
-            pc.sourceDurationMs = jc.value("sourceDurationMs", qint64(0));
-            pc.fps = jc.value("fps", 0.0);
-            if (!(pc.fps > 0.0)) {
-                if (error)
-                    *error = QStringLiteral("clip %1 has no frame rate").arg(stored);
+            if (!clipFromJson(jc, ctx, pc.clip, error))
                 return false;
-            }
-            pc.sourceWidth = jc.value("sourceWidth", 0);
-            pc.sourceHeight = jc.value("sourceHeight", 0);
-            pc.trimInMs = jc.value("trimInMs", qint64(0));
-            pc.trimOutMs = jc.value("trimOutMs", pc.sourceDurationMs);
             pc.audioGainDb = jc.value("audioGainDb", 0.0);
             pc.audioMuted = jc.value("audioMuted", false);
             pc.audioTrack = audioStreamFromJson(jc, "audioTrack", 0);
             if (jc.contains("noise"))
                 pc.noise = noiseFromJson(jc.at("noise"));
-            if (jc.contains("color"))
-                pc.color = colorGradeFromJson(jc.at("color"), projectDir);
-            if (jc.contains("effects"))
-                pc.effects = effectsFromJson(jc.at("effects"), projectDir);
-            pc.speed = jc.value("speed", 1.0);
-            pc.flat = jc.value("flat", false);
-            if (pc.flat && jc.value("fit", std::string()) == "fill")
-                pc.fit = ClipItem::Fit::Fill;
-            if (jc.contains("marks"))
-                pc.marks = marksFromJson(jc.at("marks"));
-            if (!pc.flat && jc.contains("hiddenMarks"))
-                pc.hiddenMarks = marksFromJson(jc.at("hiddenMarks"));
-            pc.stabilization = projectStab;
-            if (version >= 9 && jc.contains("stabilization"))
-                pc.stabilization = stabilizationFromJson(jc.at("stabilization"));
-            if (jc.contains("privacy")) {
-                if (!jc.at("privacy").is_object())
-                    throw std::runtime_error("a clip's privacy blur is damaged (\"privacy\")");
-                pc.blurPlates = jc.at("privacy").value("plates", false);
-                pc.plateScan =
-                    QString::fromStdString(jc.at("privacy").value("scan", std::string()));
-                if (jc.at("privacy").contains("removed"))
-                    pc.blurRemovals = blurRemovalsFromJson(jc.at("privacy").at("removed"));
-                pc.blurAdditions = blurAdditionsFromJson(listAt(jc.at("privacy"), "added"));
-            }
-            // Before per-clip stitch settings: the project's, for every clip.
-            pc.stitch.lensGuard = parsedStitch.lensGuard;
-            pc.stitch.stitchMethod = parsedStitch.method;
-            if (jc.contains("stitch"))
-                sourceStitchFromJson(jc.at("stitch"), pc.stitch);
-            // The sync fine-tune is measured on top of the camera's own
-            // timing; "syncAdjustMs" was measured against an older timing
-            // (no frame's exposure in it), so it's left out and the clip
-            // measured again -- and a build that knows only that key
-            // measures again too, rather than read this one against its own.
-            if (jc.contains("syncFineTuneMs") && jc.at("syncFineTuneMs").is_number())
-                pc.measured.syncAdjustMs = jc.at("syncFineTuneMs").get<double>();
-            if (jc.contains("seamAdjust"))
-                seamAdjustFromJson(jc.at("seamAdjust"), pc.measured.seamCorrection,
-                                   pc.measured.seamAdjustGuard);
-            if (jc.contains("lensColour"))
-                lensColourFromJson(jc.at("lensColour"), pc.measured.lensColour,
-                                   pc.measured.lensColourGuard);
-            pc.mediaMissing = !QFileInfo::exists(pc.sourcePath);
-            const double outAspect =
-                double(parsedOutput.width) / double(std::max(1, parsedOutput.height));
-            if (jc.contains("reframe")) {
-                pc.reframeKeys = reframeKeysFromJson(jc.at("reframe"), version, outAspect);
-                pc.reframeGroups = reframeGroupsFromJson(jc.at("reframe"));
-            }
-            if (jc.contains("split") && jc.at("split").is_object()) {
-                const json &js = jc.at("split");
-                pc.split.layout = pane::layoutFromName(js.value("layout", std::string()).c_str());
-                pc.split.gap = js.value("gap", pc.split.gap);
-                pc.split.gapRgb = colorFromJson(js, "gapColor", pc.split.gapRgb);
-                pc.split.insetSize = js.value("insetSize", pc.split.insetSize);
-                pc.split.insetCorner =
-                    pane::cornerFromName(js.value("insetCorner", std::string()).c_str());
-                // A pane's keys are relative to its own aspect.
-                const std::vector<pane::Rect> rects =
-                    pane::rects(pc.split, parsedOutput.width, parsedOutput.height);
-                if (js.contains("panes") && js.at("panes").is_array())
-                    for (size_t i = 0; i < js.at("panes").size() && i < pc.paneKeys.size(); ++i) {
-                        pc.paneKeys[i] = reframeKeysFromJson(
-                            js.at("panes")[i], version,
-                            i + 1 < rects.size() ? rects[i + 1].aspect() : outAspect);
-                        pc.paneGroups[i] = reframeGroupsFromJson(js.at("panes")[i]);
-                    }
-            }
             parsed.push_back(std::move(pc));
         }
 
@@ -2511,68 +2541,20 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
     setOutput(parsedOutput);
     std::vector<int> clipIds; // main-track index -> new id, for linked audio
     for (const ParsedClip &pc : parsed) {
-        const int id = m_timeline->appendClip(pc.sourcePath, pc.sourceDurationMs, pc.fps,
-                                              pc.sourceWidth, pc.sourceHeight, 0, pc.flat);
-        m_timeline->setClipFit(id, pc.fit);
-        // appendClip set the trim to the whole source; narrow it to the saved
-        // range as it is: one from before trims landed on frames keeps its
-        // place, and so its export.
-        m_timeline->setClipTrims(id, pc.trimInMs, pc.trimOutMs);
-        m_timeline->setClipColor(id, pc.color);
-        m_timeline->setClipEffects(id, pc.effects);
-        m_timeline->setClipStabilization(id, pc.stabilization);
-        m_timeline->setClipBlurPlates(id, pc.blurPlates);
-        m_timeline->setClipPlateScan(id, pc.plateScan);
-        m_timeline->setClipBlurRemovals(id, pc.blurRemovals);
-        m_timeline->setClipBlurAdditions(id, pc.blurAdditions);
-        m_timeline->setClipSpeed(id, pc.speed);
-        for (const qint64 ms : pc.marks)
-            m_timeline->addClipMark(id, ms);
-        for (const qint64 ms : pc.hiddenMarks)
-            m_timeline->setClipMarkHidden(id, ms, true);
-        if (!pc.flat)
-            m_timeline->setSourceStitch(pc.sourcePath, pc.stitch);
-        if (!std::isnan(pc.measured.syncAdjustMs))
-            m_timeline->setSourceSyncAdjust(pc.sourcePath, pc.measured.syncAdjustMs);
-        if (pc.measured.seamAdjustGuard >= 0)
-            m_timeline->setSourceSeamCorrection(pc.sourcePath, pc.measured.seamCorrection,
-                                                pc.measured.seamAdjustGuard);
-        if (pc.measured.lensColourGuard >= 0)
-            m_timeline->setSourceLensColour(pc.sourcePath, pc.measured.lensColour,
-                                            pc.measured.lensColourGuard);
-        for (int pane = 0; pane < pane::kMaxPanes; ++pane) {
-            const std::vector<ReframeKey> &keys = pane ? pc.paneKeys[pane - 1] : pc.reframeKeys;
-            const QMap<int, QList<OffsetKey>> &groups =
-                pane ? pc.paneGroups[pane - 1] : pc.reframeGroups;
-            for (const ReframeKey &k : keys)
-                m_timeline->upsertClipReframeKey(id, k.timeMs, k.pose, pane);
-            for (const ReframeKey &k : keys) // once the next key is in
-                if (k.ease != keytrack::Ease::Linear)
-                    m_timeline->setClipReframeEase(id, k.timeMs, k.ease, pane);
-            // Groups after the keys are in (an offset needs its group's keys);
-            // the ids are the file's, the load gives them the track's own. A
-            // group with no offset keys of its own still keeps its keys
-            // together.
-            QList<int> groupIds;
-            for (const ReframeKey &k : keys)
-                if (k.group > 0 && !groupIds.contains(k.group))
-                    groupIds.append(k.group);
-            for (auto it = groups.cbegin(); it != groups.cend(); ++it)
-                if (!groupIds.contains(it.key()))
-                    groupIds.append(it.key());
-            for (const int fileGroup : groupIds) {
-                QList<qint64> times;
-                for (const ReframeKey &k : keys)
-                    if (k.group == fileGroup)
-                        times.append(k.timeMs);
-                const int group = m_timeline->addClipReframeGroup(id, times, pane);
-                if (group > 0)
-                    m_timeline->setClipReframeGroupOffsetKeys(id, group, groups.value(fileGroup),
-                                                              pane);
-            }
-        }
-        m_timeline->setClipSplit(id, pc.split);
-        m_timeline->setClipMediaMissing(id, pc.mediaMissing);
+        const ClipItem &c = pc.clip;
+        const int id = m_timeline->insertClipItem(m_timeline->count(), c);
+        // What belongs to its file goes onto the clips of it before this one
+        // too: the last one's, where they differ.
+        if (!c.flat)
+            m_timeline->setSourceStitch(c.sourcePath, c.sourceStitch);
+        if (!std::isnan(c.measured.syncAdjustMs))
+            m_timeline->setSourceSyncAdjust(c.sourcePath, c.measured.syncAdjustMs);
+        if (c.measured.seamAdjustGuard >= 0)
+            m_timeline->setSourceSeamCorrection(c.sourcePath, c.measured.seamCorrection,
+                                                c.measured.seamAdjustGuard);
+        if (c.measured.lensColourGuard >= 0)
+            m_timeline->setSourceLensColour(c.sourcePath, c.measured.lensColour,
+                                            c.measured.lensColourGuard);
         clipIds.push_back(id);
     }
     for (const ParsedTransition &pt : parsedTransitions) // (one past the last clip: refused)

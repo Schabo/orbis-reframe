@@ -183,6 +183,11 @@ public slots:
                    int sourceWidth = 0, int sourceHeight = 0, int audioStreams = 0,
                    bool flat = false,
                    stitch::LensGuardProfiles lensGuards = stitch::LensGuardProfiles::all());
+    // Insert `clip` whole at `index` (clamped to [0, count]), with everything
+    // it has, under a new id. Only what belongs to its file, the stitch
+    // settings and measured values, is that of the file's other clips here,
+    // if it has some. Its sound as insertClip's. Returns its id.
+    int insertClipItem(int index, ClipItem clip, int audioStreams = 0);
     // The clip insertClip would put in at `index`, without its id and sound,
     // and without putting it in: what the Media tab's preview plays a file
     // as (its stabilization, as it would get it; the preview puts the file's
@@ -609,6 +614,10 @@ private:
     // after `toLeftId` (a split or a copy put a clip in between): the clip
     // after it stays the same. True if there was one. No signal.
     bool moveTransitionLeft(int fromLeftId, int toLeftId);
+
+    // Put on `clip` the stitch settings and measured values of its file's
+    // clips here, which all have the same; unchanged when there are none.
+    void takeFileValues(ClipItem &clip) const;
 
     QList<ClipItem> m_clips;
     QList<Transition> m_transitions;
