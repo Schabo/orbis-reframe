@@ -437,15 +437,31 @@ finished message says so, with the quality value (QP) used, and the
 diagnostics in **Help ▸ About orbis-reframe** list the encoder as
 *constant QP only*.
 
+### Exporting a clip
+
+A clip [cut from a 360° video](main-window.md#cutting-clips-from-a-360-video)
+is exported on its own, without the timeline: with the clip selected choose
+**File ▸ Export selected clip…** (`Ctrl+E`), or right-click it, below the
+viewport or in the **Media** tab, and choose **Export…**. The dialog's title
+names the clip. It's the same dialog as the timeline's without **From** and
+**to**: the clip is exported from its start to its end, with its keyframes,
+split screen, stabilization, colour, effects, privacy blur and sound, exactly
+as it would come out on the timeline. The resolution, bit depth and frame
+rate are the project's.
+
+The file is suggested in the project's `exports/` folder, named after the
+clip, so give a clip a telling name first (right-click ▸ **Rename…**). With
+the video selected instead of a clip, `Ctrl+E` exports the timeline.
+
 ### When the export won't start
 
 | Message | What to do |
 |---|---|
 | *Exporting needs a hardware video encoder (NVIDIA NVENC, Vulkan video or VAAPI)* | Export uses the graphics card to encode. On NVIDIA, install `libnvidia-encode1` ([Getting started](getting-started.md), step 2). On AMD and Intel, install the VA-API driver ([Getting started](getting-started.md#amd-and-intel)) and check with `vainfo` that it lists encoding (`VAEntrypointEncSlice` or `VAEntrypointEncSliceLP`). **Show Details…** says why each encoder couldn't be used; if you report the problem, include it. |
-| *The timeline can't be exported: these source files are missing.* | A clip's file isn't where the project expects it -- on the video track, an overlay or an audio track (the list says which). Put it back, find it with **Locate file…** in the **Media** tab (see [Where the clips are](#where-the-clips-are)), or remove its clips from the timeline, then export again. A missing file of a recording the camera split over several files goes back in the folder with the others instead, or trim or split the clip so the timeline leaves that part out. Clips on hidden or muted tracks, and muted audio clips, don't count: they aren't exported anyway. |
+| *The timeline can't be exported: these source files are missing.* (or *The clip …*) | A clip's file isn't where the project expects it -- on the video track, an overlay or an audio track (the list says which). Put it back, find it with **Locate file…** in the **Media** tab (see [Where the clips are](#where-the-clips-are)), or remove its clips from the timeline, then export again. A missing file of a recording the camera split over several files goes back in the folder with the others instead, or trim or split the clip so the timeline leaves that part out. Clips on hidden or muted tracks, and muted audio clips, don't count: they aren't exported anyway. |
 | *"…" has the privacy blur on, but it hasn't been scanned for plates yet* (or *only part of it has been scanned*) | Scan that clip in the **Privacy** tab, or turn its blur off. See [Privacy blur](privacy.md). |
 | *The privacy blur may be out of date and needs checking or redoing.* | The stabilization was changed after the plates were found. **Continue anyway**, or check the blurs first. See [Privacy blur](privacy.md). |
-| *The timeline is too short to export.* | The timeline is shorter than a tenth of a second. |
+| *The timeline is too short to export.* (or *The clip …*) | It's shorter than a tenth of a second. |
 
 > **Look at the summary.** If it says *no keyframes — static forward view*,
 > none of your clips has a reframe keyframe, and the whole video looks

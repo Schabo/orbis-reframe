@@ -11,18 +11,18 @@ class QComboBox;
 class QFormLayout;
 class QLabel;
 class QSpinBox;
+class QHBoxLayout;
 class QTimeEdit;
 class QToolButton;
 
 // Modal dialog shown before a flat reframe export: what's exported (the
 // whole timeline, or the part selected on the timeline, with its ends to
-// type in), output resolution, codec and bit depth. The resolution and bit
-// depth default to the project's (Project Settings); the resolution only
-// offers sizes with the project's aspect -- a different aspect would be a
-// different crop than the one framed in the viewport. The video bitrate
-// comes from a quality level (worked out from resolution, fps and codec) or
-// is typed in; the level and a typed rate are remembered between exports.
-// The caller fills in the clip list / trims / pose arrays separately.
+// type in; or a clip cut from a video), output resolution, codec and bit depth. The resolution and
+// bit depth default to the project's (Project Settings); the resolution only offers sizes with the
+// project's aspect -- a different aspect would be a different crop than the one framed in the
+// viewport. The video bitrate comes from a quality level (worked out from resolution, fps and
+// codec) or is typed in; the level and a typed rate are remembered between exports. The caller
+// fills in the clip list / trims / pose arrays separately.
 class ExportOptionsDialog : public QDialog {
     Q_OBJECT
 
@@ -53,6 +53,9 @@ public:
     // What's to export now: the label, the summary, the file size.
     void setScope(const Scope &scope);
     const Scope &scope() const { return m_scopeNow; }
+    // Whether a part can be picked (it can, unless set): off, the From / To
+    // row is gone, for what's always exported whole.
+    void setPartOffered(bool offered);
 
     int outWidth() const;
     int outHeight() const;
@@ -82,6 +85,7 @@ private:
     QToolButton *m_whole = nullptr;
     QTimeEdit *m_from = nullptr;
     QTimeEdit *m_to = nullptr;
+    QHBoxLayout *m_timesRow = nullptr;
     QLabel *m_summary = nullptr;
     QLabel *m_keyless = nullptr;
 

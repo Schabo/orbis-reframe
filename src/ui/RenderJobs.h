@@ -184,8 +184,9 @@ QString projectFileAt(const QString &outPath, const MediaPool &pool, const QStri
 // Where an export of the project in `projectFile` is suggested: its
 // exports/ folder (made if need be; else the project file's own folder),
 // named after the project, with -2, -3, ... if that's taken; ~/timeline.mp4
-// for an unsaved project.
-QString suggestedExportPath(const QString &projectFile);
+// for an unsaved project. `clipName`: a clip's export instead, named after
+// the clip (without what a file name can't have).
+QString suggestedExportPath(const QString &projectFile, const QString &clipName = QString());
 // Where a screenshot at `timelineMs` is suggested: the project's
 // screenshots/ folder (made if need be; else the project file's own
 // folder), named after the project; Pictures (else home) while the project

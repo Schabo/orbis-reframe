@@ -2811,6 +2811,10 @@ void testClipMode(const Ctx &c)
     CHECK(kept().reframe.isEmpty() && shows(0, kClipMs - 1000));
     settle(c);
 
+    QAction *exportIt = action(c, "exportAction");
+    CHECK(exportIt && exportIt->isEnabled() &&
+          exportIt->text().contains(QLatin1String("selected clip")));
+
     // O ends it at the playhead, which stays there.
     emit strip->seekRequested(3000);
     CHECK(shows(2000, kClipMs - 1000));
@@ -2909,6 +2913,7 @@ void testClipMode(const Ctx &c)
     key(c, Qt::Key_Escape);
     CHECK(strip->selected() == 0 && !strip->isHidden() && shows(2000, kClipMs));
     CHECK(exposure->value() == 0); // the video's own again
+    CHECK(exportIt && !exportIt->text().contains(QLatin1String("selected clip")));
     key(c, Qt::Key_Escape);
     CHECK(strip->isHidden() && !c.timelineWidget->isHidden() && tabOn("overlaySettingsTab"));
     for (size_t i = 0; i < here.size(); ++i) {

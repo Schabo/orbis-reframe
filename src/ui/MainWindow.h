@@ -210,8 +210,14 @@ private:
     // File -> "Export flat video…": checks (NVENC, the sources), the
     // options dialog (what's exported: the part selected on the timeline,
     // else the whole timeline), the privacy checks and where to save, then
-    // m_exports renders it to one flat .mp4.
+    // m_exports renders it to one flat .mp4. In clip mode with a clip
+    // selected, that clip.
     void exportFlatVideo();
+    // The same for a clip of the media pool, selected or not, whole: as the
+    // only clip of a timeline, so it comes out as it does on one.
+    void exportMediaClip(int mediaClipId);
+    // `timeline`: the project's, or `mediaClipId`'s own (0: not a clip).
+    void exportVideo(Timeline &timeline, int mediaClipId);
     // What a part of the timeline holds: [fromMs, toMs) (toMs <= fromMs: the
     // whole timeline, fromMs = toMs = 0), the clips it takes something of
     // (first..last; -1 for none), and the dialog's summary of it.
@@ -222,7 +228,7 @@ private:
     };
     static ExportPart exportPart(const Timeline &tl, qint64 fromMs, qint64 toMs);
     ExportPart currentExportPart() const; // the export range's, else the whole's
-    double exportFps() const;
+    double exportFps(const Timeline &timeline) const;
     // One timeline clip as the export renders it (renderjobs::clipJob).
     ReframeExportController::ClipJob exportJobFor(const ClipItem &c) const;
     // Player bar camera button / Ctrl+Shift+P: render the frame at the
@@ -560,7 +566,8 @@ private:
     bool confirmStalePrivacy(const QString &title, const QStringList &warnings);
     // Before an export: false, after saying which, when any of `missing`
     // (source files) is missing -- the user sorts them out first.
-    bool checkSourcesPresent(const QStringList &missing);
+    // `clip`: a clip's own timeline, for the wording.
+    bool checkSourcesPresent(const Timeline &timeline, const QString &title, bool clip);
     void startPlateScan();
     // "Blur a plate…": arm / disarm the box select for it; follow the plate
     // in a drawn box (output-rect fractions) from the playhead on.

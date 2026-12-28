@@ -106,7 +106,7 @@ ExportOptionsDialog::ExportOptionsDialog(const Scope &scope, double fps,
     m_to->setObjectName(QStringLiteral("exportTo"));
     for (QTimeEdit *e : {m_from, m_to})
         e->setKeyboardTracking(false);
-    auto *timesRow = new QHBoxLayout;
+    auto *timesRow = m_timesRow = new QHBoxLayout;
     timesRow->addWidget(m_from);
     timesRow->addWidget(new QLabel(tr("to"), this));
     timesRow->addWidget(m_to);
@@ -212,6 +212,11 @@ ExportOptionsDialog::ExportOptionsDialog(const Scope &scope, double fps,
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     form->addRow(buttons);
+}
+
+void ExportOptionsDialog::setPartOffered(bool offered)
+{
+    m_form->setRowVisible(m_timesRow, offered);
 }
 
 void ExportOptionsDialog::setScope(const Scope &scope)

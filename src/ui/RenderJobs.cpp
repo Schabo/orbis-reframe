@@ -3,6 +3,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QRegularExpression>
 #include <QGridLayout>
 #include <QMessageBox>
 #include <QSizePolicy>
@@ -832,14 +833,32 @@ QString projectFileAt(const QString &outPath, const MediaPool &pool, const QStri
     return {};
 }
 
-QString suggestedExportPath(const QString &projectFile)
+namespace {
+
+// `name` as a file name on every system the app runs on: no separators,
+// reserved characters or control characters, no dot at either end (hidden on
+// Linux, dropped on Windows).
+QString asFileName(QString name)
+{
+    static const QRegularExpression notAllowed(QStringLiteral("[\\x00-\\x1f/\\\\:*?\"<>|]"));
+    static const QRegularExpression ends(QStringLiteral("^[. ]+|[. ]+$"));
+    name.replace(notAllowed, QStringLiteral("-")).remove(ends);
+    return name.isEmpty() ? QStringLiteral("clip") : name;
+}
+
+} // namespace
+
+QString suggestedExportPath(const QString &projectFile, const QString &clipName)
 {
     if (projectFile.isEmpty())
-        return QDir::homePath() + QStringLiteral("/timeline.mp4");
+        return QDir::homePath() + QLatin1Char('/') +
+               (clipName.isEmpty() ? QStringLiteral("timeline") : asFileName(clipName)) +
+               QStringLiteral(".mp4");
     QString dir = projectfolder::ensure(projectfolder::exportsDir(projectFile));
     if (dir.isEmpty())
         dir = QFileInfo(projectFile).absolutePath();
-    const QString base = QFileInfo(projectFile).completeBaseName();
+    const QString base =
+        clipName.isEmpty() ? QFileInfo(projectFile).completeBaseName() : asFileName(clipName);
     QString suggested = QDir(dir).filePath(base + QStringLiteral(".mp4"));
     for (int n = 2; QFileInfo::exists(suggested); ++n)
         suggested = QDir(dir).filePath(QStringLiteral("%1-%2.mp4").arg(base).arg(n));

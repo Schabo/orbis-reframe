@@ -73,6 +73,18 @@ int main(int argc, char **argv)
     CHECK(label->text() == QStringLiteral("Whole timeline"));
     CHECK(!clear->isVisible()); // nothing to go back from
 
+    // A clip is exported whole: no From / To.
+    {
+        ExportOptionsDialog clip(whole(), 25.0, OutputSettings{});
+        clip.show();
+        auto *from = clip.findChild<QTimeEdit *>(QStringLiteral("exportFrom"));
+        auto *to = clip.findChild<QTimeEdit *>(QStringLiteral("exportTo"));
+        CHECK(from && to && from->isVisible());
+        clip.setPartOffered(false);
+        clip.setScope(whole());
+        CHECK(from && to && !from->isVisible() && !to->isVisible());
+    }
+
     // The size estimate follows the span: a quarter of it, a quarter the size.
     const auto estimate = [&] {
         for (QLabel *l : d.findChildren<QLabel *>())

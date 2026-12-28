@@ -26,10 +26,12 @@
 #include "ClipMeasurements.h"
 #include "ClipModeWidget.h"
 #include "EditToolbar.h"
+#include "ExportRunner.h"
 #include "MediaPoolPanel.h"
 #include "PlayerBar.h"
 #include "RenderJobs.h"
 #include "SettingsSidebar.h"
+#include "Theme.h"
 #include "TimelineWidget.h"
 #include "panels/ReframePanel.h"
 #include "../core/MediaPool.h"
@@ -295,6 +297,7 @@ void MainWindow::refreshClipStrip()
     m_clipModeWidget->setClips(clips);
     m_clipModeWidget->setSelected(m_mediaClipId);
     m_mediaPanel->setPreviewClip(m_mediaClipId);
+    updateExportEnabled(); // a clip selected is what Export exports
     const ClipItem *c = clipSelected() ? shownClip() : nullptr;
     const QList<qint64> keys = c ? c->paneTrack(paneOf(*c)).keyTimes() : QList<qint64>();
     m_clipModeWidget->setKeys(keys);
@@ -391,6 +394,9 @@ void MainWindow::showMediaClipMenu(int mediaClipId, const QPoint &globalPos)
     menu.addAction(tr("&Add to timeline"), this, [this, mediaClipId] {
         addMediaClipsToTimeline({mediaClipId}, m_timeline->count());
     });
+    QAction *save = menu.addAction(theme::icon(QStringLiteral("upload")), tr("E&xport…"), this,
+                                   [this, mediaClipId] { exportMediaClip(mediaClipId); });
+    save->setEnabled(!m_exports->exporting());
     menu.addSeparator();
     menu.addAction(tr("&Delete"), this, [pool, mediaClipId] { pool->removeClip(mediaClipId); });
     menu.exec(globalPos);

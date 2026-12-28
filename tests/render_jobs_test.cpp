@@ -2603,9 +2603,17 @@ void testClipJob(const QString &dir)
 void testSuggestedPaths(const QString &dir)
 {
     CHECK(renderjobs::suggestedExportPath(QString()) == QDir::homePath() + "/timeline.mp4");
+    // A clip's: named after it, as a file can be.
+    CHECK(renderjobs::suggestedExportPath(QString(), "video 1") ==
+          QDir::homePath() + "/video 1.mp4");
+    CHECK(renderjobs::suggestedExportPath(QString(), "../a: b/c?. ") ==
+          QDir::homePath() + "/-a- b-c-.mp4");
+    CHECK(renderjobs::suggestedExportPath(QString(), "...") == QDir::homePath() + "/clip.mp4");
     const QString file = projectfolder::create(dir, "Ride");
     CHECK(!file.isEmpty());
     const QString first = renderjobs::suggestedExportPath(file);
+    CHECK(renderjobs::suggestedExportPath(file, "video 1") ==
+          QFileInfo(first).absoluteDir().filePath("video 1.mp4"));
     CHECK(first == QDir(projectfolder::exportsDir(file)).filePath("Ride.mp4"));
     QFile f(first);
     CHECK(f.open(QIODevice::WriteOnly));

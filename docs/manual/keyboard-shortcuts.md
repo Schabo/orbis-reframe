@@ -101,7 +101,7 @@ click the timeline or the viewport, or put files on the timeline (then
 | `Ctrl+O` | Open a project file. |
 | `Ctrl+S` | Save the project. |
 | `Ctrl+Shift+S` | Save a copy of the project in a new project folder. |
-| `Ctrl+E` | Export the video. |
+| `Ctrl+E` | Export the video; with a clip of a previewed 360° video selected, that clip. |
 | `Ctrl+Q` | Quit. |
 | `F1` | Show the keyboard shortcuts. |
 
