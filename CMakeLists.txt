@@ -1418,4 +1418,13 @@ if(WIN32)
     orbis_windows_manifests(${CMAKE_CURRENT_SOURCE_DIR})
 endif()
 
-include(cmake/Packaging.cmake)
+# Without the editor (it needs FFmpeg) there is nothing to package, and cpack
+# has to fail rather than make packages without a program: no configuration
+# for it, nor one left by an earlier configure.
+if(TARGET orbis-reframe)
+    include(cmake/Packaging.cmake)
+else()
+    file(REMOVE ${CMAKE_CURRENT_BINARY_DIR}/CPackConfig.cmake
+        ${CMAKE_CURRENT_BINARY_DIR}/CPackSourceConfig.cmake)
+    message(STATUS "The editor isn't built -- no packages (cpack)")
+endif()
