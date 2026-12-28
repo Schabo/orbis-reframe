@@ -260,7 +260,6 @@ ReframeExportController::ReframeExportController(QObject *parent)
 void ReframeExportController::run(const Request &req)
 {
     const core::GpuJobScope gpuJob;
-    m_cancel.store(false, std::memory_order_relaxed);
 
     if (req.clips.isEmpty()) {
         emit finished(false, tr("The timeline is empty."), req.outPath);
@@ -406,6 +405,12 @@ void ReframeExportController::run(const Request &req)
     // (MainWindow::makeGpuRoomForJob): give them a moment to let go before
     // the encoder and the first clip take it.
     core::waitForGpuRoom(3000, &m_cancel);
+    // Cancelled by now, also before run() was reached: the file isn't opened,
+    // which would empty the one an earlier export left there.
+    if (m_cancel.load(std::memory_order_relaxed)) {
+        emit finished(false, QString(), req.outPath);
+        return;
+    }
     if (!writer->open(cfg, err)) {
         failed(QString::fromStdString(err));
         return;

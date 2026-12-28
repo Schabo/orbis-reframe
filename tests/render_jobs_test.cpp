@@ -2912,6 +2912,42 @@ void testLateReadings()
     }
 }
 
+// Cancel pressed before the export's thread has got to run(): the export
+// ends as cancelled, and a file already at its path is left as it is.
+void testCancelBeforeStart(const QString &dir)
+{
+    const QString path = QDir(dir).filePath("earlier.mp4");
+    const QByteArray before("an earlier export");
+    QFile f(path);
+    CHECK(f.open(QIODevice::WriteOnly) && f.write(before) == before.size());
+    f.close();
+
+    ReframeExportController::Request req;
+    req.outPath = path;
+    req.outWidth = 640;
+    req.outHeight = 360;
+    ReframeExportController::ClipJob job;
+    job.clipPath = QDir(dir).filePath("gone.insv");
+    job.trimOutMs = 1000;
+    req.clips << job;
+
+    ReframeExportController worker;
+    int finished = 0;
+    bool ok = true;
+    QString message;
+    QObject::connect(&worker, &ReframeExportController::finished,
+                     [&](bool o, const QString &m, const QString &, const QString &) {
+                         ++finished;
+                         ok = o;
+                         message = m;
+                     });
+    worker.cancel();
+    worker.run(req);
+    CHECK(finished == 1 && !ok);
+    CHECK(message.isEmpty()); // cancelled, not failed
+    CHECK(f.open(QIODevice::ReadOnly) && f.readAll() == before);
+}
+
 int main(int argc, char **argv)
 {
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
@@ -2958,6 +2994,7 @@ int main(int argc, char **argv)
     testLayerFailedReads();
     testLayerCancelWhileWaiting();
     testClipJob(tmp.path());
+    testCancelBeforeStart(tmp.path());
     testSuggestedPaths(tmp.path());
     testProjectFileAt(tmp.path());
     if (g_failures == 0)

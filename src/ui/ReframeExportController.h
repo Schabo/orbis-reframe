@@ -218,6 +218,7 @@ public:
 
     // Blocks the calling thread for the whole export (invoke it queued onto the
     // worker thread). Emits progress along the way and finished() at the end.
+    // Once per controller: a cancel() stays, whenever it came.
     void run(const Request &request);
 
     // Wait for `readings` (Request::overlayReadings) on the calling thread,
@@ -227,10 +228,11 @@ public:
                                 const std::atomic<bool> &stop,
                                 const std::function<void(const QString &label)> &progress);
 
-    // Ask a running export to stop at the next frame boundary. Safe to call
-    // from any thread -- it just sets an atomic flag. run() then deletes the
-    // partial output file and emits finished(false, QString(), outPath): an
-    // empty error string on !ok means "cancelled by the user", not a failure.
+    // Ask the export to stop at the next frame boundary, or not to start when
+    // run() hasn't been reached yet. Safe to call from any thread -- it just
+    // sets an atomic flag. run() then deletes the partial output file, if it
+    // had opened it, and emits finished(false, QString(), outPath): an empty
+    // error string on !ok means "cancelled by the user", not a failure.
     void cancel() { m_cancel.store(true, std::memory_order_relaxed); }
 
 signals:
