@@ -4568,8 +4568,10 @@ void testSaveAs(const Ctx &c)
     ColorGrade g = before;
     g.lut = lut;
     c.timeline->setClipColor(c.timeline->clipAt(0).id, g);
-    CHECK(QFile::setPermissions(lut, QFile::Permissions()));
-    if (!QFileInfo(lut).isReadable()) { // (root can read anything)
+    // Not checked: root can read anything, and on Windows Qt can't make a
+    // file unreadable.
+    QFile::setPermissions(lut, QFile::Permissions());
+    if (!QFileInfo(lut).isReadable()) {
         const QString was = c.project->filePath();
         QString message;
         whenDialog([&c, &message](QWidget *w) {
