@@ -38,11 +38,15 @@ public:
     // the row, at the current zoom.
     QSize thumbSize() const;
     QRect thumbRect(const QRect &row) const;
+    // A video row's fold button, for its clips (MediaClip): at its right.
+    static QRect foldRect(const QRect &row);
 
 signals:
     void filesDropped(const QStringList &paths);
     // A click on a file's picture (its play button).
     void previewClicked(const QString &path);
+    // A click on a video's fold button: its clips shown or hidden.
+    void foldClicked(const QString &path);
     // Space, with a file current (Qt's current item).
     void previewKeyPressed(const QString &path);
     // Delete or Backspace, with something selected: remove it from the project.
@@ -99,10 +103,13 @@ public:
     QSize cellSize() const;
     // A cell's picture (and play button) inside the cell's rect.
     QRect thumbRect(const QRect &cell) const;
+    // A video cell's fold button, on its picture's bottom right.
+    QRect foldRect(const QRect &cell) const;
 
 signals:
     void filesDropped(const QStringList &paths);
     void previewClicked(const QString &path);
+    void foldClicked(const QString &path);
     void previewKeyPressed(const QString &path);
     void removeKeyPressed();
     void moveToTrashKeyPressed();
@@ -141,6 +148,12 @@ private:
 // wheel changes the pictures' size, per view.
 // The cameras' <clip>_backup.wav files are hidden until the header's mic
 // button shows them; a backup file on the timeline always shows.
+// A 360 video's clips (MediaClip, clip mode) are listed under it -- in the
+// grid, as cells after it -- open or folded by the fold button on the
+// video's row or cell, which counts them. A click on a clip opens it
+// (clipOpenRequested); its right-click menu is MainWindow's
+// (clipMenuRequested); dragging clips out hands over their ids
+// (media::kClipMimeType); double-click or Return adds them to the timeline.
 // Thumbnails and a 360 clip's recording mode ("8K") come from providers run
 // on worker threads (the app's decode a frame and ask the camera's reader;
 // none in tests).
@@ -160,6 +173,9 @@ public:
         ThumbnailRole,               // QImage
         CountRole,                   // int: a folder's file count (list only)
         PreviewRole,                 // int: Preview, the file previewed (setPreview)
+        ClipIdRole,                  // int: a clip's row or cell (MediaClip::id); 0 = a file
+        ClipCountRole,               // int: a video's clips (its fold button), 0 = none
+        FoldOpenRole,                // bool: a video cell's clips shown (grid only)
     };
     enum class Preview {
         None,
@@ -192,6 +208,11 @@ public:
     // none), and whether it plays: its play button stays up, as pause
     // while it plays.
     void setPreview(const QString &path, bool playing);
+    // The clip open in the preview (0: none), marked like the file previewed.
+    void setPreviewClip(int clipId);
+    // A video's clips folded away (the views' fold buttons); open by default.
+    bool isFolded(const QString &path) const { return m_folded.contains(path); }
+    void setFolded(const QString &path, bool folded);
 
     // The view the files are shown in; the selection carries over.
     ViewMode viewMode() const { return m_viewMode; }
@@ -212,6 +233,8 @@ public:
     // The selected files (folder rows left out), in the shown view's order.
     QStringList selectedPaths() const;
     void selectPaths(const QStringList &paths);
+    // The selected clips' ids (MediaClip::id), in the shown view's order.
+    QList<int> selectedClipIds() const;
 
 signals:
     void importFilesRequested();
@@ -235,6 +258,14 @@ signals:
     // Preview this file (its play button, Space), or play / pause it if
     // it's the one previewed.
     void previewRequested(const QString &path);
+    // A clip clicked: open it in its video's preview (clip mode).
+    void clipOpenRequested(int clipId);
+    // A clip right-clicked: its menu (Edit, Rename, ...).
+    void clipMenuRequested(int clipId, const QPoint &globalPos);
+    // Create clips… on a 360 video: open its preview.
+    void createClipsRequested(const QString &path);
+    // Add to timeline on clips, or double-click / Return on one.
+    void clipsAddRequested(const QList<int> &clipIds);
     // The view, the backup-audio filter and the views' zooms changed
     // (remembered per user).
     void viewModeChanged(ViewMode mode);
@@ -244,6 +275,10 @@ signals:
 
 private:
     void rebuild();
+    // A clip's second line: how long it is, and where in its video.
+    static QString clipDetails(const MediaClip &clip);
+    // That line of clip `clipId`, after an edit: the rest of the list stays.
+    void updateClip(int clipId);
     void updateActions();
     // The size thumbnails are wanted at, in device pixels: the bigger of
     // the views' pictures.
@@ -257,6 +292,11 @@ private:
     void applyMode(const QString &path, const QString &mode, int read);
     void removeSelected();
     void showInFileManager();
+    // The right-click menu at `pos` in `view` (a viewport): a clip's, or the
+    // file actions.
+    void showContextMenu(QWidget *view, const QPoint &pos);
+    // The fold of the video at `path` onto the views, without a rebuild.
+    void applyFold(const QString &path);
 
     MediaPool *m_pool;
     MediaPoolList *m_list = nullptr;
@@ -267,6 +307,7 @@ private:
     QToolButton *m_viewGrid = nullptr;
     QToolButton *m_backupAudio = nullptr;
     QAction *m_addAction = nullptr;
+    QAction *m_createClipsAction = nullptr;
     QAction *m_locateAction = nullptr;
     QAction *m_showAction = nullptr;
     QAction *m_reportAction = nullptr;
@@ -280,7 +321,9 @@ private:
     QSet<QString> m_inUse;
     QString m_previewPath;
     Preview m_preview = Preview::None;
-    QSet<QString> m_collapsed;           // folders closed by the user
+    QSet<QString> m_collapsed; // folders closed by the user
+    QSet<QString> m_folded;    // videos whose clips the user folded away
+    int m_previewClip = 0;
     QHash<QString, QImage> m_thumbnails; // by path; null = none (yet) to be had
     // The size thumbnails are read at (device pixels). It only grows: the
     // views draw a bigger picture smaller, so zooming out reads nothing.

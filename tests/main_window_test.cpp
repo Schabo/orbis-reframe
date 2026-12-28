@@ -2923,17 +2923,30 @@ void testClipMode(const Ctx &c)
     CHECK(untouched());
     settle(c);
 
+    // Clicked in the Media tab it opens in its video; dropped on the timeline
+    // a copy goes where it was dropped, selected.
+    CHECK(seekTo(c, 0)); // in the clip it's dropped before
+    settle(c);
+    emit c.timelineWidget->mediaClipsDropped({id}, 0);
+    CHECK(c.timeline->count() == timelineClips + 1);
+    CHECK(c.timeline->clipAt(0).reframe == kept().reframe);
+    settle(c);
+    QTest::qWait(200); // the playhead has gone into it, and it stays selected
+    CHECK(c.timelineWidget->selectedMainClipIds() == QVector<int>{c.timeline->clipAt(0).id});
+    CHECK(c.timelineWidget->playhead() == 0);
+    c.timeline->removeClip(c.timeline->clipAt(0).id);
+    settle(c);
+    emit panel->clipOpenRequested(id);
+    CHECK(!strip->isHidden() && strip->selected() == id && shows(0, 2000));
+
     // Delete takes the selected clip out, an undo brings it back.
-    emit panel->previewRequested(video);
-    emit panel->previewRequested(video); // pause
-    emit strip->selectRequested(id);
-    CHECK(strip->selected() == id);
     key(c, Qt::Key_Delete);
     CHECK(pool->clips().isEmpty() && strip->selected() == 0 && !strip->isHidden());
     settle(c);
     undo->trigger();
     CHECK(pool->clips().size() == 1 && !strip->isHidden());
     pool->removeClip(id);
+    settle(c);
     key(c, Qt::Key_Escape);
     CHECK(strip->isHidden() && untouched());
     CHECK(seekTo(c, 500));

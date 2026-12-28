@@ -477,7 +477,10 @@ private:
     void startMediaClip();
     void endMediaClip();
     void showMediaClipMenu(int mediaClipId, const QPoint &globalPos);
-    void addMediaClipToTimeline(int mediaClipId); // a copy, at its end
+    // Copies of these onto the timeline, from place `index` on.
+    void addMediaClipsToTimeline(const QList<int> &mediaClipIds, int index);
+    // Its video previewed, with it selected.
+    void openMediaClip(int mediaClipId);
     // The clip `mediaClipId` as the only one on `timeline`, as it plays.
     bool putMediaClip(Timeline &timeline, int mediaClipId);
     // The selected clip as edited, into the media pool.

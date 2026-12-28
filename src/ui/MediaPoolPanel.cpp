@@ -18,6 +18,7 @@
 #include <QStyledItemDelegate>
 #include <QTimer>
 #include <QToolButton>
+#include <QTreeWidgetItemIterator>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QWheelEvent>
@@ -39,6 +40,8 @@ constexpr int kListThumbH = 45;
 constexpr int kGridThumbW = 160;
 constexpr int kGridThumbH = 90;
 constexpr int kGridLineH = 18;
+constexpr int kClipIndent = 24; // a clip's row under its video's
+constexpr int kFoldW = 16;      // a video row's fold button
 constexpr double kZoomStep = 1.15;
 constexpr double kMinThumbScale = 0.5;
 constexpr double kMaxListScale = 3.0;
@@ -176,6 +179,8 @@ public:
     {
         if (index.data(MediaPoolPanel::FolderRole).toBool())
             return {option.rect.width(), kFolderRowH};
+        if (index.data(MediaPoolPanel::ClipIdRole).toInt() > 0) // two lines
+            return {option.rect.width(), 2 * QFontMetrics(option.font).height() + 2 * kPad};
         const auto *list = qobject_cast<const MediaPoolList *>(parent());
         const int thumbH = list ? list->thumbSize().height() : kListThumbH;
         // Small pictures still leave the three text lines their height.
@@ -222,6 +227,36 @@ public:
         else if (hover)
             p->fillRect(r, tc.button);
 
+        if (index.data(MediaPoolPanel::ClipIdRole).toInt() > 0) {
+            // A clip cut from the video above: indented under it, a scissors
+            // mark, its name and where it is in the video.
+            const int lineH = fm.height();
+            const bool shown =
+                MediaPoolPanel::Preview(index.data(MediaPoolPanel::PreviewRole).toInt()) !=
+                MediaPoolPanel::Preview::None;
+            const QRect icon(r.left() + kClipIndent, r.center().y() - 8, 16, 16);
+            theme::icon(QStringLiteral("scissors"),
+                        shown ? theme::IconTone::Accent : theme::IconTone::Normal)
+                .paint(p, icon);
+            const int left = icon.right() + kPad;
+            QRect line(left, r.top() + kPad, r.right() - kPad - left, lineH);
+            p->setPen(index.data(MediaPoolPanel::MissingRole).toBool() ? tc.error : tc.text);
+            p->drawText(line, Qt::AlignLeft | Qt::AlignVCenter,
+                        fm.elidedText(index.data(Qt::DisplayRole).toString(), Qt::ElideMiddle,
+                                      line.width()));
+            line.translate(0, lineH);
+            p->setPen(tc.textDim);
+            p->drawText(line, Qt::AlignLeft | Qt::AlignVCenter,
+                        fm.elidedText(index.data(MediaPoolPanel::DetailsRole).toString(),
+                                      Qt::ElideRight, line.width()));
+            if (shown) {
+                p->setPen(QPen(tc.accent, 2));
+                p->drawLine(r.left() + 2, r.top() + 3, r.left() + 2, r.bottom() - 3);
+            }
+            p->restore();
+            return;
+        }
+
         const bool missing = index.data(MediaPoolPanel::MissingRole).toBool();
         const auto *list = qobject_cast<const MediaPoolList *>(parent());
         const QRectF thumbRect =
@@ -243,7 +278,15 @@ public:
         if (inUse)
             theme::icon(QStringLiteral("circle-check"), theme::IconTone::Accent)
                 .paint(p, QRect(r.right() - kPad - 14, top + (lineH - 14) / 2, 14, 14));
-        line.setWidth(r.right() - kPad - left);
+        // A video with clips: its fold button, open or folded, at the right.
+        const int clips = index.data(MediaPoolPanel::ClipCountRole).toInt();
+        const int foldW = clips > 0 ? kFoldW + kPad : 0;
+        if (clips > 0) {
+            const bool open = option.state & QStyle::State_Open;
+            theme::icon(open ? QStringLiteral("chevron-down") : QStringLiteral("chevron-right"))
+                .paint(p, MediaPoolList::foldRect(r));
+        }
+        line.setWidth(r.right() - kPad - left - foldW);
         p->setPen(tc.textDim);
         line.translate(0, lineH);
         p->drawText(line, Qt::AlignLeft | Qt::AlignVCenter,
@@ -294,6 +337,31 @@ public:
             grid ? grid->thumbRect(r)
                  : QRectF(r.left() + kPad, r.top() + kPad, kGridThumbW, kGridThumbH);
         paintFileThumb(p, thumbRect, index, hover, tc);
+        const auto disc = [&](const QRectF &rect) {
+            QColor c = tc.window;
+            c.setAlpha(220);
+            p->setPen(Qt::NoPen);
+            p->setBrush(c);
+            p->drawRoundedRect(rect, rect.height() / 2, rect.height() / 2);
+        };
+        if (index.data(MediaPoolPanel::ClipIdRole).toInt() > 0) { // a clip of the video before
+            const QRectF badge(thumbRect.left() + 4, thumbRect.top() + 4, 22, 22);
+            disc(badge);
+            theme::icon(QStringLiteral("scissors"), theme::IconTone::Accent)
+                .paint(p, badge.adjusted(4, 4, -4, -4).toRect());
+        } else if (const int clips = index.data(MediaPoolPanel::ClipCountRole).toInt();
+                   clips > 0 && grid) {
+            // A video with clips: its fold button, with how many.
+            const QRect fold = grid->foldRect(r);
+            disc(fold);
+            const bool open = index.data(MediaPoolPanel::FoldOpenRole).toBool();
+            const QRect chevron(fold.left() + 3, fold.center().y() - 6, 12, 12);
+            theme::icon(open ? QStringLiteral("chevron-down") : QStringLiteral("chevron-right"))
+                .paint(p, chevron);
+            p->setPen(tc.text);
+            p->drawText(fold.adjusted(chevron.width() + 4, 0, -4, 0), Qt::AlignCenter,
+                        QString::number(clips));
+        }
 
         // The in-use mark in the corner.
         if (index.data(MediaPoolPanel::InUseRole).toBool())
@@ -374,6 +442,11 @@ QRect MediaPoolList::thumbRect(const QRect &row) const
     const QSize ts = thumbSize();
     return {row.left() + kPad, row.top() + (row.height() - ts.height()) / 2, ts.width(),
             ts.height()};
+}
+
+QRect MediaPoolList::foldRect(const QRect &row)
+{
+    return {row.right() - kPad - kFoldW, row.center().y() - kFoldW / 2 + 4, kFoldW, kFoldW};
 }
 
 void MediaPoolList::setThumbScale(double scale)
@@ -469,7 +542,14 @@ void MediaPoolList::mousePressEvent(QMouseEvent *e)
     if (e->button() == Qt::LeftButton && e->modifiers() == Qt::NoModifier) {
         const QModelIndex index = indexAt(e->position().toPoint());
         QTreeWidgetItem *item = itemFromIndex(index);
+        if (item && item->data(0, MediaPoolPanel::ClipCountRole).toInt() > 0 &&
+            foldRect(visualRect(index)).contains(e->position().toPoint())) {
+            emit foldClicked(item->data(0, MediaPoolPanel::PathRole).toString());
+            e->accept();
+            return;
+        }
         if (item && !item->data(0, MediaPoolPanel::FolderRole).toBool() &&
+            item->data(0, MediaPoolPanel::ClipIdRole).toInt() == 0 &&
             !item->data(0, MediaPoolPanel::MissingRole).toBool() &&
             thumbRect(visualRect(index)).contains(e->position().toPoint())) {
             setCurrentItem(item);
@@ -481,10 +561,34 @@ void MediaPoolList::mousePressEvent(QMouseEvent *e)
     QTreeWidget::mousePressEvent(e);
 }
 
-QStringList MediaPoolList::mimeTypes() const { return {QStringLiteral("text/uri-list")}; }
+QStringList MediaPoolList::mimeTypes() const
+{
+    return {QStringLiteral("text/uri-list"), QString::fromLatin1(media::kClipMimeType)};
+}
+
+// What a drag of clips (MediaClip) carries: their ids.
+static QMimeData *clipsMime(const QList<int> &ids)
+{
+    if (ids.isEmpty())
+        return nullptr;
+    QStringList list;
+    for (const int id : ids)
+        list << QString::number(id);
+    auto *mime = new QMimeData;
+    mime->setData(QString::fromLatin1(media::kClipMimeType),
+                  list.join(QLatin1Char(',')).toLatin1());
+    return mime;
+}
 
 QMimeData *MediaPoolList::mimeData(const QList<QTreeWidgetItem *> &items) const
 {
+    // Clips go as clips, files as files.
+    QList<int> clips;
+    for (const QTreeWidgetItem *item : items)
+        if (const int id = item->data(0, MediaPoolPanel::ClipIdRole).toInt(); id > 0)
+            clips << id;
+    if (!clips.isEmpty())
+        return clipsMime(clips);
     QList<QUrl> urls;
     for (const QTreeWidgetItem *item : items)
         if (!item->data(0, MediaPoolPanel::FolderRole).toBool() &&
@@ -580,6 +684,12 @@ QRect MediaPoolGrid::thumbRect(const QRect &cell) const
             ts.height()};
 }
 
+QRect MediaPoolGrid::foldRect(const QRect &cell) const
+{
+    const QRect thumb = thumbRect(cell);
+    return {thumb.right() - 4 - 40, thumb.bottom() - 4 - 20, 40, 20};
+}
+
 void MediaPoolGrid::setThumbScale(double scale)
 {
     scale = std::clamp(scale, kMinThumbScale, kMaxGridScale);
@@ -665,7 +775,14 @@ void MediaPoolGrid::mousePressEvent(QMouseEvent *e)
     if (e->button() == Qt::LeftButton && e->modifiers() == Qt::NoModifier) {
         const QModelIndex index = indexAt(e->position().toPoint());
         QListWidgetItem *item = itemFromIndex(index);
+        if (item && item->data(MediaPoolPanel::ClipCountRole).toInt() > 0 &&
+            foldRect(visualRect(index)).contains(e->position().toPoint())) {
+            emit foldClicked(item->data(MediaPoolPanel::PathRole).toString());
+            e->accept();
+            return;
+        }
         if (item && !item->data(MediaPoolPanel::MissingRole).toBool() &&
+            item->data(MediaPoolPanel::ClipIdRole).toInt() == 0 &&
             thumbRect(visualRect(index)).contains(e->position().toPoint())) {
             setCurrentItem(item);
             emit previewClicked(item->data(MediaPoolPanel::PathRole).toString());
@@ -676,10 +793,19 @@ void MediaPoolGrid::mousePressEvent(QMouseEvent *e)
     QListWidget::mousePressEvent(e);
 }
 
-QStringList MediaPoolGrid::mimeTypes() const { return {QStringLiteral("text/uri-list")}; }
+QStringList MediaPoolGrid::mimeTypes() const
+{
+    return {QStringLiteral("text/uri-list"), QString::fromLatin1(media::kClipMimeType)};
+}
 
 QMimeData *MediaPoolGrid::mimeData(const QList<QListWidgetItem *> &items) const
 {
+    QList<int> clips;
+    for (const QListWidgetItem *item : items)
+        if (const int id = item->data(MediaPoolPanel::ClipIdRole).toInt(); id > 0)
+            clips << id;
+    if (!clips.isEmpty())
+        return clipsMime(clips);
     QList<QUrl> urls;
     for (const QListWidgetItem *item : items)
         if (!item->data(MediaPoolPanel::MissingRole).toBool())
@@ -846,10 +972,15 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent)
         emit listScaleChanged(scale);
     });
     connect(m_list, &QTreeWidget::itemSelectionChanged, this, &MediaPoolPanel::updateActions);
-    connect(m_list, &QTreeWidget::itemClicked, this, [](QTreeWidgetItem *item) {
+    connect(m_list, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem *item) {
         if (item->data(0, FolderRole).toBool())
             item->setExpanded(!item->isExpanded());
+        else if (const int id = item->data(0, ClipIdRole).toInt();
+                 id > 0 && !item->data(0, MissingRole).toBool())
+            emit clipOpenRequested(id);
     });
+    connect(m_list, &MediaPoolList::foldClicked, this,
+            [this](const QString &path) { setFolded(path, !isFolded(path)); });
     // Adding is a double-click, or Return / Enter on the current item. Not a
     // click: on a desktop set to open things on one click Qt reports that
     // click as an activation, and it would add a file the user meant only to
@@ -863,7 +994,12 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent)
         if (m_addAction->isEnabled())
             m_addAction->trigger();
     };
-    const auto activateRow = [activate](const QTreeWidgetItem *item) {
+    const auto activateRow = [this, activate](const QTreeWidgetItem *item) {
+        if (item && item->data(0, ClipIdRole).toInt() > 0) { // a clip goes on the timeline
+            if (!item->data(0, MissingRole).toBool())
+                emit clipsAddRequested({item->data(0, ClipIdRole).toInt()});
+            return;
+        }
         if (item && !item->data(0, FolderRole).toBool())
             activate(item->data(0, PathRole).toString(), item->data(0, MissingRole).toBool());
     };
@@ -872,10 +1008,12 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent)
     connect(m_list, &MediaPoolList::activationKeyPressed, this,
             [this, activateRow] { activateRow(m_list->currentItem()); });
     connect(m_list, &QTreeWidget::itemCollapsed, this, [this](QTreeWidgetItem *item) {
-        m_collapsed.insert(item->data(0, PathRole).toString());
+        if (item->data(0, FolderRole).toBool())
+            m_collapsed.insert(item->data(0, PathRole).toString());
     });
     connect(m_list, &QTreeWidget::itemExpanded, this, [this](QTreeWidgetItem *item) {
-        m_collapsed.remove(item->data(0, PathRole).toString());
+        if (item->data(0, FolderRole).toBool())
+            m_collapsed.remove(item->data(0, PathRole).toString());
     });
 
     m_grid = new MediaPoolGrid(this);
@@ -888,10 +1026,22 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent)
         emit gridScaleChanged(scale);
     });
     connect(m_grid, &QListWidget::itemSelectionChanged, this, &MediaPoolPanel::updateActions);
-    const auto activateCell = [activate](const QListWidgetItem *item) {
+    const auto activateCell = [this, activate](const QListWidgetItem *item) {
+        if (item && item->data(ClipIdRole).toInt() > 0) {
+            if (!item->data(MissingRole).toBool())
+                emit clipsAddRequested({item->data(ClipIdRole).toInt()});
+            return;
+        }
         if (item)
             activate(item->data(PathRole).toString(), item->data(MissingRole).toBool());
     };
+    connect(m_grid, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
+        if (const int id = item->data(ClipIdRole).toInt();
+            id > 0 && !item->data(MissingRole).toBool())
+            emit clipOpenRequested(id);
+    });
+    connect(m_grid, &MediaPoolGrid::foldClicked, this,
+            [this](const QString &path) { setFolded(path, !isFolded(path)); });
     connect(m_grid, &QListWidget::itemDoubleClicked, this,
             [activateCell](QListWidgetItem *item) { activateCell(item); });
     connect(m_grid, &DoubleClickToAddList::activationKeyPressed, this,
@@ -910,6 +1060,18 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent)
                 paths << path;
         if (!paths.isEmpty())
             emit addToTimelineRequested(paths);
+        if (const QList<int> clips = selectedClipIds(); !clips.isEmpty())
+            emit clipsAddRequested(clips);
+    });
+    m_createClipsAction =
+        new QAction(theme::icon(QStringLiteral("scissors")), tr("&Create clips…"), this);
+    m_createClipsAction->setObjectName(QStringLiteral("mediaCreateClipsAction"));
+    m_createClipsAction->setToolTip(tr("Cut clips out of this video in its preview, to export "
+                                       "each on its own or put on the timeline"));
+    connect(m_createClipsAction, &QAction::triggered, this, [this] {
+        const QStringList paths = selectedPaths();
+        if (paths.size() == 1)
+            emit createClipsRequested(paths.first());
     });
     m_locateAction =
         new QAction(theme::icon(QStringLiteral("folder-open")), tr("&Locate file…"), this);
@@ -977,10 +1139,16 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent)
     const QList<QAction *> actions{m_addAction,    m_locateAction, m_showAction,
                                    m_reportAction, separator,      m_removeAction,
                                    fileSeparator,  m_trashAction,  m_deleteAction};
+    // Their keys work in both views; the right-click menu is the files', or
+    // a clip's (MainWindow's).
     m_list->addActions(actions);
-    m_list->setContextMenuPolicy(Qt::ActionsContextMenu);
+    m_list->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_list, &QWidget::customContextMenuRequested, this,
+            [this](const QPoint &pos) { showContextMenu(m_list->viewport(), pos); });
     m_grid->addActions(actions);
-    m_grid->setContextMenuPolicy(Qt::ActionsContextMenu);
+    m_grid->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_grid, &QWidget::customContextMenuRequested, this,
+            [this](const QPoint &pos) { showContextMenu(m_grid->viewport(), pos); });
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -990,6 +1158,7 @@ MediaPoolPanel::MediaPoolPanel(MediaPool *pool, QWidget *parent)
     layout->addWidget(m_stack, 1);
 
     connect(m_pool, &MediaPool::changed, this, &MediaPoolPanel::rebuild);
+    connect(m_pool, &MediaPool::clipEdited, this, &MediaPoolPanel::updateClip);
     connect(m_pool, &MediaPool::missingChanged, this, &MediaPoolPanel::rebuild);
     rebuild();
 }
@@ -1053,6 +1222,8 @@ void MediaPoolPanel::setInUse(const QSet<QString> &paths)
     }
     for (int i = 0; i < m_grid->count(); ++i) {
         QListWidgetItem *item = m_grid->item(i);
+        if (item->data(ClipIdRole).toInt() > 0)
+            continue;
         const bool inUse = m_inUse.contains(item->data(PathRole).toString());
         item->setData(InUseRole, inUse);
         item->setToolTip(item->data(PathRole).toString() +
@@ -1080,9 +1251,100 @@ void MediaPoolPanel::setPreview(const QString &path, bool playing)
     }
     for (int i = 0; i < m_grid->count(); ++i) {
         QListWidgetItem *item = m_grid->item(i);
+        if (item->data(ClipIdRole).toInt() > 0)
+            continue; // setPreviewClip's
         const bool shown = item->data(PathRole).toString() == m_previewPath;
         item->setData(PreviewRole, int(shown ? m_preview : Preview::None));
     }
+}
+
+void MediaPoolPanel::setPreviewClip(int clipId)
+{
+    if (clipId == m_previewClip)
+        return;
+    m_previewClip = clipId;
+    for (QTreeWidgetItemIterator it(m_list); *it; ++it)
+        if (const int id = (*it)->data(0, ClipIdRole).toInt(); id > 0)
+            (*it)->setData(0, PreviewRole, int(id == clipId ? Preview::Paused : Preview::None));
+    for (int i = 0; i < m_grid->count(); ++i)
+        if (const int id = m_grid->item(i)->data(ClipIdRole).toInt(); id > 0)
+            m_grid->item(i)->setData(PreviewRole,
+                                     int(id == clipId ? Preview::Paused : Preview::None));
+}
+
+void MediaPoolPanel::setFolded(const QString &path, bool folded)
+{
+    if (folded == m_folded.contains(path))
+        return;
+    if (folded)
+        m_folded.insert(path);
+    else
+        m_folded.remove(path);
+    applyFold(path);
+}
+
+void MediaPoolPanel::applyFold(const QString &path)
+{
+    const bool open = !m_folded.contains(path);
+    for (QTreeWidgetItemIterator it(m_list); *it; ++it)
+        if ((*it)->data(0, ClipCountRole).toInt() > 0 &&
+            (*it)->data(0, PathRole).toString() == path)
+            (*it)->setExpanded(open);
+    for (int i = 0; i < m_grid->count(); ++i) {
+        QListWidgetItem *item = m_grid->item(i);
+        if (item->data(PathRole).toString() != path)
+            continue;
+        if (item->data(ClipIdRole).toInt() > 0)
+            item->setHidden(!open);
+        else
+            item->setData(FoldOpenRole, open);
+    }
+}
+
+QList<int> MediaPoolPanel::selectedClipIds() const
+{
+    QList<int> out;
+    if (m_viewMode == ViewMode::Grid) {
+        for (int i = 0; i < m_grid->count(); ++i)
+            if (m_grid->item(i)->isSelected())
+                if (const int id = m_grid->item(i)->data(ClipIdRole).toInt(); id > 0)
+                    out << id;
+        return out;
+    }
+    for (QTreeWidgetItemIterator it(m_list, QTreeWidgetItemIterator::Selected); *it; ++it)
+        if (const int id = (*it)->data(0, ClipIdRole).toInt(); id > 0)
+            out << id;
+    return out;
+}
+
+void MediaPoolPanel::showContextMenu(QWidget *view, const QPoint &pos)
+{
+    int clipId = 0;
+    if (view == m_list->viewport()) {
+        if (const QTreeWidgetItem *item = m_list->itemAt(pos))
+            clipId = item->data(0, ClipIdRole).toInt();
+    } else if (const QListWidgetItem *item = m_grid->itemAt(pos)) {
+        clipId = item->data(ClipIdRole).toInt();
+    }
+    if (clipId > 0) {
+        emit clipMenuRequested(clipId, view->mapToGlobal(pos));
+        return;
+    }
+    QMenu menu(this);
+    menu.addAction(m_addAction);
+    const QStringList paths = selectedPaths();
+    const MediaItem *one = paths.size() == 1 ? m_pool->item(paths.first()) : nullptr;
+    if (one && one->kind == MediaItem::Kind::Clip360 && !one->missing)
+        menu.addAction(m_createClipsAction);
+    menu.addAction(m_locateAction);
+    menu.addAction(m_showAction);
+    menu.addAction(m_reportAction);
+    menu.addSeparator();
+    menu.addAction(m_removeAction);
+    menu.addSeparator();
+    menu.addAction(m_trashAction);
+    menu.addAction(m_deleteAction);
+    menu.exec(view->mapToGlobal(pos));
 }
 
 void MediaPoolPanel::setStatus(const QString &text)
@@ -1129,7 +1391,7 @@ QStringList MediaPoolPanel::selectedPaths() const
     QStringList out;
     if (m_viewMode == ViewMode::Grid) {
         for (int i = 0; i < m_grid->count(); ++i)
-            if (m_grid->item(i)->isSelected())
+            if (m_grid->item(i)->isSelected() && m_grid->item(i)->data(ClipIdRole).toInt() == 0)
                 out << m_grid->item(i)->data(PathRole).toString();
         return out;
     }
@@ -1149,7 +1411,8 @@ void MediaPoolPanel::selectPaths(const QStringList &paths)
         QListWidgetItem *first = nullptr;
         for (int i = 0; i < m_grid->count(); ++i) {
             QListWidgetItem *item = m_grid->item(i);
-            if (!paths.contains(item->data(PathRole).toString()))
+            if (!paths.contains(item->data(PathRole).toString()) ||
+                item->data(ClipIdRole).toInt() > 0)
                 continue;
             item->setSelected(true);
             if (!first)
@@ -1182,8 +1445,32 @@ void MediaPoolPanel::selectPaths(const QStringList &paths)
     }
 }
 
+QString MediaPoolPanel::clipDetails(const MediaClip &clip)
+{
+    const ClipItem &c = clip.clip;
+    return tr("%1 · %2 to %3")
+               .arg(durationText(c.trimOutMs - c.trimInMs), durationText(c.trimInMs),
+                    durationText(c.trimOutMs)) +
+           (c.reframe.isEmpty() ? QStringLiteral(" · \u25C7 ") + tr("no keyframes") : QString());
+}
+
+void MediaPoolPanel::updateClip(int clipId)
+{
+    const MediaClip *clip = m_pool->clip(clipId);
+    if (!clip)
+        return;
+    const QString details = clipDetails(*clip);
+    for (QTreeWidgetItemIterator it(m_list); *it; ++it)
+        if ((*it)->data(0, ClipIdRole).toInt() == clipId)
+            (*it)->setData(0, DetailsRole, details);
+    for (int i = 0; i < m_grid->count(); ++i)
+        if (m_grid->item(i)->data(ClipIdRole).toInt() == clipId)
+            m_grid->item(i)->setData(DetailsRole, details);
+}
+
 void MediaPoolPanel::rebuild()
 {
+    const QList<int> selectedClips = selectedClipIds();
     const QStringList selected = selectedPaths();
     const int scroll = m_list->verticalScrollBar() ? m_list->verticalScrollBar()->value() : 0;
     const int gridScroll = m_grid->verticalScrollBar() ? m_grid->verticalScrollBar()->value() : 0;
@@ -1224,8 +1511,14 @@ void MediaPoolPanel::rebuild()
         item->setText(0, fi.fileName());
         item->setData(0, PathRole, m.path);
         item->setData(0, KindRole, int(m.kind));
-        item->setData(0, DetailsRole,
-                      QStringLiteral("%1 · %2").arg(kindText(m.kind), durationText(m.durationMs)));
+        const QList<MediaClip> clips = m_pool->clipsOf(m.path);
+        QString details =
+            QStringLiteral("%1 · %2").arg(kindText(m.kind), durationText(m.durationMs));
+        if (!clips.isEmpty())
+            details += QStringLiteral(" · ") +
+                       (clips.size() == 1 ? tr("1 clip") : tr("%1 clips").arg(clips.size()));
+        item->setData(0, DetailsRole, details);
+        item->setData(0, ClipCountRole, int(clips.size()));
         item->setData(0, FormatRole, formatText(m, m_modes.value(m.path)));
         item->setData(0, MissingRole, m.missing);
         item->setData(0, InUseRole, inUse);
@@ -1251,10 +1544,48 @@ void MediaPoolPanel::rebuild()
         cell->setData(PreviewRole, item->data(0, PreviewRole));
         cell->setToolTip(item->toolTip(0));
         cell->setFlags(flags);
+        cell->setData(ClipCountRole, int(clips.size()));
+        const bool open = !m_folded.contains(m.path);
+        cell->setData(FoldOpenRole, open);
+
+        // Its clips: rows under it, cells after it; open or folded.
+        QList<QListWidgetItem *> clipCells;
+        for (const MediaClip &mc : clips) {
+            const QString where = clipDetails(mc);
+            auto *row = new QTreeWidgetItem(item);
+            row->setText(0, mc.name);
+            row->setData(0, PathRole, m.path);
+            row->setData(0, ClipIdRole, mc.id);
+            row->setData(0, KindRole, int(m.kind));
+            row->setData(0, DetailsRole, where);
+            row->setData(0, MissingRole, m.missing);
+            row->setData(0, PreviewRole,
+                         int(mc.id == m_previewClip ? Preview::Paused : Preview::None));
+            row->setToolTip(
+                0, tr("A clip of %1: click to open it, right-click for more").arg(fi.fileName()));
+            Qt::ItemFlags clipFlags = Qt::ItemIsEnabled | Qt::ItemIsSelectable;
+            if (!m.missing)
+                clipFlags |= Qt::ItemIsDragEnabled;
+            row->setFlags(clipFlags);
+            auto *clipCell = new QListWidgetItem(mc.name, m_grid);
+            clipCell->setData(PathRole, m.path);
+            clipCell->setData(ClipIdRole, mc.id);
+            clipCell->setData(KindRole, int(m.kind));
+            clipCell->setData(DetailsRole, where);
+            clipCell->setData(MissingRole, m.missing);
+            clipCell->setData(PreviewRole, row->data(0, PreviewRole));
+            clipCell->setToolTip(row->toolTip(0));
+            clipCell->setFlags(clipFlags);
+            clipCell->setHidden(!open);
+            clipCells << clipCell;
+        }
+        item->setExpanded(open);
 
         if (const auto it = m_thumbnails.constFind(m.path); it != m_thumbnails.constEnd()) {
             item->setData(0, ThumbnailRole, *it);
             cell->setData(ThumbnailRole, *it);
+            for (QListWidgetItem *c : std::as_const(clipCells))
+                c->setData(ThumbnailRole, *it);
         } else if (!m.missing) {
             requestThumbnail(m);
         }
@@ -1267,6 +1598,14 @@ void MediaPoolPanel::rebuild()
     }
     if (!selected.isEmpty())
         selectPaths(selected);
+    if (!selectedClips.isEmpty()) {
+        for (QTreeWidgetItemIterator it(m_list); *it; ++it)
+            if (selectedClips.contains((*it)->data(0, ClipIdRole).toInt()))
+                (*it)->setSelected(true);
+        for (int i = 0; i < m_grid->count(); ++i)
+            if (selectedClips.contains(m_grid->item(i)->data(ClipIdRole).toInt()))
+                m_grid->item(i)->setSelected(true);
+    }
     if (m_list->verticalScrollBar())
         m_list->verticalScrollBar()->setValue(scroll);
     if (m_grid->verticalScrollBar())
@@ -1277,8 +1616,10 @@ void MediaPoolPanel::rebuild()
 void MediaPoolPanel::updateActions()
 {
     const QStringList paths = selectedPaths();
-    bool anyPresent = false, anyInUse = false, anyMissing = false;
+    bool anyPresent = !selectedClipIds().isEmpty(), anyInUse = false, anyMissing = false;
+    bool anyClips = false; // a video with clips stays while it has them
     for (const QString &path : paths) {
+        anyClips |= m_pool->hasClips(path);
         const MediaItem *m = m_pool->item(path);
         if (m && !m->missing)
             anyPresent = true;
@@ -1291,16 +1632,20 @@ void MediaPoolPanel::updateActions()
     m_locateAction->setEnabled(one && one->missing);
     m_showAction->setEnabled(paths.size() == 1 && QFileInfo(paths.first()).absoluteDir().exists());
     m_reportAction->setEnabled(one && !one->missing);
-    m_removeAction->setEnabled(!paths.isEmpty() && !anyInUse);
-    m_removeAction->setToolTip(anyInUse ? tr("Files used on the timeline can't be removed")
-                                        : tr("Remove from the project's media. The files are "
-                                             "not deleted."));
+    m_removeAction->setEnabled(!paths.isEmpty() && !anyInUse && !anyClips);
+    m_removeAction->setToolTip(anyInUse   ? tr("Files used on the timeline can't be removed")
+                               : anyClips ? tr("Videos with clips can't be removed; delete "
+                                               "their clips first")
+                                          : tr("Remove from the project's media. The files "
+                                               "are not deleted."));
     // A file that's gone can't be removed from the file system, and one the
     // timeline uses stays.
-    const bool canRemoveFiles = !paths.isEmpty() && !anyInUse && !anyMissing;
+    const bool canRemoveFiles = !paths.isEmpty() && !anyInUse && !anyMissing && !anyClips;
     QString fileReason;
     if (anyInUse)
         fileReason = tr("Files used on the timeline can't be removed.");
+    else if (anyClips)
+        fileReason = tr("Videos with clips can't be removed.");
     else if (anyMissing)
         fileReason = tr("Files that aren't on the disk can't be removed.");
     m_trashAction->setEnabled(canRemoveFiles);
@@ -1413,9 +1758,15 @@ void MediaPoolPanel::applyMode(const QString &path, const QString &mode, int rea
 
 void MediaPoolPanel::removeSelected()
 {
-    if (!m_removeAction->isEnabled())
+    // Clips and files picked together: only the clips, so a file isn't taken
+    // out along with what was meant.
+    if (const QList<int> clips = selectedClipIds(); !clips.isEmpty()) {
+        for (const int id : clips)
+            m_pool->removeClip(id);
         return;
-    m_pool->remove(selectedPaths());
+    }
+    if (m_removeAction->isEnabled())
+        m_pool->remove(selectedPaths());
 }
 
 void MediaPoolPanel::showInFileManager()

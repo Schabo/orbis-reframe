@@ -209,6 +209,7 @@ void MainWindow::leaveSource()
     m_playerBar->setMarks({}, 0);
     updatePlayerBar();
     m_mediaPanel->setPreview(QString(), false);
+    m_mediaPanel->setPreviewClip(0);
     if (!editClip())
         m_mediaInfoPanel->setNoClip();
     refreshClipPanels(); // the timeline clip's again

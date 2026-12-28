@@ -1101,6 +1101,147 @@ void testReplacedFile()
 
 } // namespace
 
+// A 360 video's clips (MediaClip): rows under it in the list, cells after it
+// in the grid, folded by the fold button; a click opens one, a double-click
+// adds it, a drag carries its id; a video with clips can't be removed.
+void testMediaClipRows()
+{
+    QTemporaryDir tmp;
+    const QString clip = tmp.path() + QStringLiteral("/VID_1.insv");
+    const QString phone = tmp.path() + QStringLiteral("/phone.mp4");
+    for (const QString &f : {clip, phone})
+        writeFile(f);
+    MediaPool pool;
+    pool.add({clip, MediaItem::Kind::Clip360, 42000, 2880, 2880, 30.0});
+    pool.add({phone, MediaItem::Kind::Video, 9000, 1080, 1920, 30.0});
+    ClipItem c;
+    c.sourcePath = clip;
+    c.sourceDurationMs = 42000;
+    c.fps = 30.0;
+    c.resetEditsToFullSource();
+    c.setTrimIn(5000);
+    c.setTrimOut(9000);
+    const int late = pool.addClip(c);
+    c.setTrimIn(1000);
+    c.setTrimOut(3000);
+    c.upsertReframeKey(1500, {0.5f, 0.0f, 0.0f, 1.0f});
+    const int early = pool.addClip(c);
+
+    MediaPoolPanel panel(&pool);
+    panel.resize(400, 500);
+    panel.show();
+    MediaPoolList *list = panel.list();
+    MediaPoolGrid *grid = panel.grid();
+    QTreeWidgetItem *video = row(list, QStringLiteral("VID_1.insv"));
+    CHECK(video && video->childCount() == 2 && video->isExpanded());
+    if (!video || video->childCount() != 2)
+        return;
+    CHECK(video->data(0, MediaPoolPanel::ClipCountRole).toInt() == 2);
+    CHECK(
+        video->data(0, MediaPoolPanel::DetailsRole).toString().endsWith(QStringLiteral("2 clips")));
+    // By their in: the early one first, its name and where it is.
+    QTreeWidgetItem *first = video->child(0);
+    CHECK(first->data(0, MediaPoolPanel::ClipIdRole).toInt() == early);
+    CHECK(first->text(0) == QStringLiteral("video 2"));
+    CHECK(video->child(1)
+              ->data(0, MediaPoolPanel::DetailsRole)
+              .toString()
+              .contains(QStringLiteral("no keyframes")));
+    CHECK(!first->data(0, MediaPoolPanel::DetailsRole)
+               .toString()
+               .contains(QStringLiteral("no keyframes")));
+    // Files only in selectedPaths; the clips in selectedClipIds.
+    first->setSelected(true);
+    CHECK(panel.selectedPaths().isEmpty() && panel.selectedClipIds() == QList<int>{early});
+
+    // Clicked: opened; double-clicked: added; dragged: its id.
+    QSignalSpy opened(&panel, &MediaPoolPanel::clipOpenRequested);
+    QSignalSpy added(&panel, &MediaPoolPanel::clipsAddRequested);
+    const QRect firstRect = list->visualItemRect(first);
+    QTest::mouseClick(list->viewport(), Qt::LeftButton, {}, firstRect.center());
+    CHECK(opened.size() == 1 && opened.at(0).at(0).toInt() == early);
+    QTest::mouseDClick(list->viewport(), Qt::LeftButton, {}, firstRect.center());
+    CHECK(!added.isEmpty() && added.last().at(0).value<QList<int>>() == QList<int>{early});
+    QMimeData *mime = list->model()->mimeData({list->indexFromItem(first)});
+    CHECK(mime &&
+          mime->data(QString::fromLatin1(media::kClipMimeType)) == QByteArray::number(early));
+    delete mime;
+
+    // The fold button folds them away, and back.
+    QTest::mouseClick(list->viewport(), Qt::LeftButton, {},
+                      MediaPoolList::foldRect(list->visualItemRect(video)).center());
+    CHECK(panel.isFolded(clip) && !video->isExpanded());
+    // Folded in the grid too: the video's cell counts them, its clips hidden.
+    panel.setViewMode(MediaPoolPanel::ViewMode::Grid);
+    int clipCells = 0, hidden = 0;
+    QListWidgetItem *videoCell = nullptr;
+    for (int i = 0; i < grid->count(); ++i) {
+        QListWidgetItem *item = grid->item(i);
+        if (item->data(MediaPoolPanel::ClipIdRole).toInt() > 0) {
+            ++clipCells;
+            hidden += item->isHidden();
+        } else if (item->data(MediaPoolPanel::PathRole).toString() == clip) {
+            videoCell = item;
+        }
+    }
+    CHECK(clipCells == 2 && hidden == 2);
+    CHECK(videoCell && videoCell->data(MediaPoolPanel::ClipCountRole).toInt() == 2 &&
+          !videoCell->data(MediaPoolPanel::FoldOpenRole).toBool());
+    if (videoCell) {
+        QTest::mouseClick(grid->viewport(), Qt::LeftButton, {},
+                          grid->foldRect(grid->visualItemRect(videoCell)).center());
+        CHECK(!panel.isFolded(clip) && videoCell->data(MediaPoolPanel::FoldOpenRole).toBool());
+    }
+    hidden = 0;
+    for (int i = 0; i < grid->count(); ++i)
+        hidden += grid->item(i)->isHidden();
+    CHECK(hidden == 0);
+    // A rebuild keeps the fold.
+    panel.setFolded(clip, true);
+    pool.renameClip(late, QStringLiteral("ride"));
+    video = row(list, QStringLiteral("VID_1.insv"));
+    CHECK(video && !video->isExpanded() && panel.isFolded(clip));
+
+    // An edit changes its own row only: the rest of the list isn't made again.
+    QTreeWidgetItem *lateRow = nullptr;
+    for (int i = 0; i < video->childCount(); ++i)
+        if (video->child(i)->data(0, MediaPoolPanel::ClipIdRole).toInt() == late)
+            lateRow = video->child(i);
+    CHECK(lateRow);
+    if (!lateRow)
+        return;
+    const QString before = lateRow->data(0, MediaPoolPanel::DetailsRole).toString();
+    ClipItem longer = pool.clip(late)->clip;
+    longer.setTrimOut(20000);
+    pool.setClip(late, longer, {});
+    CHECK(row(list, QStringLiteral("VID_1.insv")) == video);
+    CHECK(lateRow->data(0, MediaPoolPanel::DetailsRole).toString() != before);
+
+    // The selected clips stay selected through a rebuild. Delete takes them
+    // out, and only them.
+    panel.setFolded(clip, false);
+    panel.setViewMode(MediaPoolPanel::ViewMode::List);
+    lateRow->setSelected(true);
+    const int extra = pool.duplicateClip(late);
+    CHECK(panel.selectedClipIds() == QList<int>{late});
+    pool.removeClip(extra);
+    list->setFocus();
+    QTest::keyClick(list, Qt::Key_Delete);
+    CHECK(!pool.clip(late) && pool.clip(early) && pool.contains(clip));
+
+    // The video with clips stays; its remove action says why.
+    panel.setViewMode(MediaPoolPanel::ViewMode::List);
+    panel.selectPaths({clip});
+    auto *remove = find<QAction>(&panel, "mediaRemoveAction");
+    CHECK(remove && !remove->isEnabled());
+    pool.removeClip(early);
+    panel.selectPaths({clip});
+    CHECK(remove && remove->isEnabled());
+    video = row(list, QStringLiteral("VID_1.insv"));
+    CHECK(video && video->childCount() == 0 &&
+          video->data(0, MediaPoolPanel::ClipCountRole).toInt() == 0);
+}
+
 int main(int argc, char **argv)
 {
     if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
@@ -1118,6 +1259,7 @@ int main(int argc, char **argv)
     testMediaTab();
     testMediaGridAndZoom();
     testReplacedFile();
+    testMediaClipRows();
     if (g_failures == 0)
         std::printf("media_pool_test: all checks passed\n");
     else

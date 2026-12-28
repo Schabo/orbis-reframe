@@ -4097,6 +4097,9 @@ void MainWindow::remapPlayheadAfterEdit()
     m_lastPositionMs = srcClamped;
     QMetaObject::invokeMethod(m_controller, "seek", Qt::QueuedConnection,
                               Q_ARG(qint64, newTimelineMs));
+    // Where the playhead is from here on, for what goes by it before the seek
+    // is reported back: a clip just inserted before it, about to be selected.
+    m_lastTimelineMs = newTimelineMs;
 }
 
 void MainWindow::undo()
@@ -4764,7 +4767,4 @@ void MainWindow::recheckMissingMedia()
         m_editToolbar->showNotice(notice.join(QStringLiteral(" · ")), false);
 }
 
-void MainWindow::updateMediaInUse()
-{
-    m_mediaPanel->setInUse(timelineFiles(*m_timeline) + clipFiles(*m_project->mediaPool()));
-}
+void MainWindow::updateMediaInUse() { m_mediaPanel->setInUse(timelineFiles(*m_timeline)); }

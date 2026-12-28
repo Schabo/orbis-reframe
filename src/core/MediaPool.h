@@ -121,6 +121,10 @@ struct MediaClip {
 
 namespace media {
 
+// What a drag of clips (MediaClip) out of the Media tab carries: their ids,
+// comma-separated. The timeline takes it as it does clip files.
+inline constexpr char kClipMimeType[] = "application/x-orbis-reframe-media-clips";
+
 // What a file is by its extension: .insv, a flat video (mp4, mov, ...) or an
 // audio file (mp3, wav, ...). Nothing for anything else, the .lrv proxy
 // included. The timeline's file drops and the pool's imports use the same

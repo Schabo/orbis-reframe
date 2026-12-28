@@ -56,7 +56,9 @@ void TimelineWidget::dragEnterEvent(QDragEnterEvent *e)
     // length); clips and flat videos can start one.
     const bool audio = !droppableFiles(e->mimeData(), DropKind::Audio).isEmpty();
     const bool video = !droppableFiles(e->mimeData(), DropKind::Overlay).isEmpty();
-    const bool clip = !droppableFiles(e->mimeData(), DropKind::Clip).isEmpty();
+    // Clips cut in clip mode (the Media tab's) go on the main track as clip files do.
+    const bool clip = !droppableFiles(e->mimeData(), DropKind::Clip).isEmpty() ||
+                      e->mimeData()->hasFormat(QString::fromLatin1(media::kClipMimeType));
     // A title, like an overlay video, but only over a timeline.
     const bool title = e->mimeData()->hasFormat(QString::fromLatin1(title::kMimeType));
     // A transition: onto a cut, so two clips at least.
@@ -169,6 +171,18 @@ void TimelineWidget::dropEvent(QDropEvent *e)
         emit titleDropped(
             trackId, m_dropMs,
             QString::fromLatin1(e->mimeData()->data(QString::fromLatin1(title::kMimeType))));
+        return;
+    }
+    if (active && e->mimeData()->hasFormat(QString::fromLatin1(media::kClipMimeType))) {
+        QList<int> ids;
+        for (const QByteArray &id :
+             e->mimeData()->data(QString::fromLatin1(media::kClipMimeType)).split(','))
+            if (const int n = id.toInt(); n > 0)
+                ids << n;
+        if (ids.isEmpty())
+            return;
+        e->acceptProposedAction();
+        emit mediaClipsDropped(ids, m_dropIndex);
         return;
     }
     if (!active || (audio.isEmpty() && video.isEmpty() && clips.isEmpty()))

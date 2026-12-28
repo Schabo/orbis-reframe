@@ -98,8 +98,9 @@ that's on the timeline always shows. This too is remembered.
 | Make the project folder hold all its media | **Media ▸ Copy all media into project…**, also in the third button's menu: every file the project uses from somewhere else is copied into its folder, and the project uses the copies. See [Copying media into the project](projects-and-export.md#copying-media-into-the-project). |
 | Watch a file before putting it on the timeline | Click the play button on its picture (it shows when the mouse is over the file), or select it and press `Space`. See [Previewing a file](#previewing-a-file). |
 | Put a file on the timeline | Drag it onto the timeline, or double-click it. A 360° clip goes onto the video track, a video onto an overlay track as a picture in picture, an audio file onto an audio track; see [The timeline](timeline.md). You can select several files and drag them together. The keys then work on the timeline, with the clip added selected: `Space` plays the timeline, `Delete` takes the clip out again. |
-| Remove a file from the project | Right-click it and choose **Remove from project**, or press `Delete`. The file itself isn't deleted. A file used on the timeline can't be removed. |
-| Remove a file from the disk | Right-click it and choose **Move to trash** (`Shift+Delete`) to move it to the trash, where you can put it back, or **Delete permanently** (`Ctrl+Shift+Delete`) to delete it for good. Both ask first; **Show details…** (`Alt+S`) in the confirmation lists the files. A clip made of several files loses all of them, and the camera's preview and other files beside it go with it. A file used on the timeline, or one that isn't on the disk, can't be removed. |
+| Cut clips from a 360° video | Right-click it and choose **Create clips…**. See [Cutting clips from a 360° video](#cutting-clips-from-a-360-video). |
+| Remove a file from the project | Right-click it and choose **Remove from project**, or press `Delete`. The file itself isn't deleted. A file used on the timeline, or a video with clips, can't be removed. |
+| Remove a file from the disk | Right-click it and choose **Move to trash** (`Shift+Delete`) to move it to the trash, where you can put it back, or **Delete permanently** (`Ctrl+Shift+Delete`) to delete it for good. Both ask first; **Show details…** (`Alt+S`) in the confirmation lists the files. A clip made of several files loses all of them, and the camera's preview and other files beside it go with it. A file used on the timeline, a video with clips, or a file that isn't on the disk can't be removed. |
 | Find a file on disk | Right-click it and choose **Show in file manager**. |
 | Describe a file for a problem report | Right-click it and choose **Save clip report…**. See [Clip reports](media-information.md#clip-reports). |
 | Find a moved or renamed file | Double-click it (it's red, *File not found*), or right-click it and choose **Locate file…**, and pick where it is now. See [Projects and export](projects-and-export.md#where-the-clips-are). |
@@ -182,7 +183,10 @@ the timeline: cut them straight from the video. While you preview a 360°
 video, the timeline's place shows the video on a track of its own and the
 clips cut from it below, above each other where they overlap.
 
-1. Preview the video and go to where the clip should start.
+![A 360° video with three clips cut from it, the first one selected](images/clip-mode.jpg)
+
+1. Preview the video (or right-click it and choose **Create clips…**) and go
+   to where the clip should start.
 2. Press `I`. A clip starts there, running to the end of the video, and is
    selected; if the video was playing, it plays on.
 3. Go to where it should end and press `O`. Playback stops there.
@@ -213,6 +217,16 @@ stabilization and colour. The sections that need a clip say so.
 | Rename, duplicate or delete a clip | Right-click it. `Delete` also deletes the selected clip. |
 | Use a clip on the timeline | Right-click it and choose **Add to timeline**: a copy goes to the timeline's end, and you stay with the video. The two are separate from then on. |
 | Zoom | `Ctrl` + mouse wheel, or the zoom buttons and keys; the mouse wheel alone scrolls. |
+
+**In the Media tab** the clips are listed under their video, each with its
+length and where it is in the video; in the grid they come after it, with
+scissors on their pictures. The arrow on the video folds them away.
+
+| To | Do |
+|---|---|
+| Open a clip | Click it: its video is previewed with the clip selected. |
+| Put it on the timeline | Drag it there, or double-click it: a copy goes on the video track. You can drag several. |
+| Rename, duplicate or delete it | Right-click it. `Delete` deletes the selected clips. |
 
 The stitch settings and what's measured belong to the video, so all its clips
 share them. Splitting, keyframe groups, transitions, overlays, picture in

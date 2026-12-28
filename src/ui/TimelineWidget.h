@@ -408,6 +408,9 @@ signals:
     // .insv files dropped from a file manager: inserted on the main track at
     // position `index`, in order.
     void clipFilesDropped(const QStringList &paths, int index);
+    // Clips cut in clip mode (MediaClip ids, from the Media tab) dropped on
+    // the main track at `index`.
+    void mediaClipsDropped(const QList<int> &clipIds, int index);
     void clipSelected(int clipId); // a video clip clicked; 0 = a click on empty space
     // A rectangle selection: every main-track and extra-track clip it touched.
     // MainWindow keeps its active clip for the panels separate.

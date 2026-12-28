@@ -224,9 +224,7 @@ each is in its document in [`formats/`](formats/README.md).
 - **Clip mode**: cut clips out of a recording and export each one on its
   own, without the timeline -- for footage that is only stitched,
   reframed and stabilized here and edited further in another program.
-  Under way: steps (1) and (2), a video's own settings and a file's own
-  stitch settings and measurements, are built, and of (3) the clips and the
-  preview's tracks and keys; the Media tab's list and (4) are left.
+  Under way: steps (1) to (3) are built, (4), exporting a clip, is left.
   - *A video's own settings.* Each 360° video in the **Media** tab has its
     own stabilization and colour, saved in the project and undoable; its
     preview uses them, and the **Stabilization** and **Colour** sections

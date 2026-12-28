@@ -74,8 +74,9 @@ shortcuts.
 
 In the **Media** tab: `Enter` (or a double-click) puts the selected files on
 the timeline, `Delete` or `Backspace` removes them from the project's media
-(the files stay; a file used on the timeline isn't removed, and the timeline
-isn't touched either), `Shift+Delete` moves them to the trash and
+(the files stay; a file used on the timeline or a video with clips isn't
+removed, and the timeline isn't touched either) or deletes the selected clips
+of a video, `Shift+Delete` moves them to the trash and
 `Ctrl+Shift+Delete` deletes them from the disk for good (both ask first; see
 [The media sidebar](main-window.md#the-media-sidebar)), and `Space` plays
 the selected file in the viewport without putting it on the timeline
