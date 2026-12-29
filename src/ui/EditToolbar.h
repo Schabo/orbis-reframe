@@ -32,7 +32,8 @@ public slots:
     // The Export range toggle follows the timeline's select mode (it ends by
     // itself once a part is picked); no signal.
     void setRangeSelecting(bool on);
-    // Clip mode: Split and Export range, which are the timeline's, are off.
+    // Clip mode: Split and Export range, which are the timeline's, are off,
+    // and the in / out buttons say that they start and end a clip.
     void setClipMode(bool on);
     // A short status line beside the buttons ("Saved …"), cleared after a
     // few seconds; `sticky` keeps it until the next notice.
@@ -50,6 +51,7 @@ public slots:
 signals:
     // "Set in/out point at the playhead": no payload -- MainWindow uses the
     // current clip's source time (the transport bar only knows timeline time).
+    // In clip mode the in / out buttons start and end a clip of the video.
     void splitRequested();
     void trimInRequested();
     void trimOutRequested();

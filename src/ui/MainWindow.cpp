@@ -1018,8 +1018,12 @@ void MainWindow::connectEdits()
     // transport bar only knows timeline time). Timeline owns the clamp /
     // min-gap validation.
     connect(m_editToolbar, &EditToolbar::splitRequested, this, [this] { splitAtPlayhead(); });
-    connect(m_editToolbar, &EditToolbar::trimInRequested, this, [this] { trimAtPlayhead(true); });
-    connect(m_editToolbar, &EditToolbar::trimOutRequested, this, [this] { trimAtPlayhead(false); });
+    // In clip mode the in / out buttons cut the video's clips, as I / O do;
+    // [ ] still trim the selected one.
+    connect(m_editToolbar, &EditToolbar::trimInRequested, this,
+            [this] { inClipMode() ? startMediaClip() : trimAtPlayhead(true); });
+    connect(m_editToolbar, &EditToolbar::trimOutRequested, this,
+            [this] { inClipMode() ? endMediaClip() : trimAtPlayhead(false); });
     connect(m_editToolbar, &EditToolbar::trimCleared, this, [this] { clearTrim(); });
 
     // Any structural or trim change to the timeline -> rebuild the controller's
@@ -3039,8 +3043,10 @@ void MainWindow::trimAtPlayhead(bool in)
     }
     // A selected video clip only if the playhead is over it (the playhead's
     // source time, playheadSourceMs(), is playheadClipId()'s).
-    if (!playheadClipId())
+    if (!playheadClipId()) {
+        refuseInClipMode(tr("Only a clip is trimmed: select one, or start one with I"));
         return;
+    }
     if (editClipId() != playheadClipId()) {
         m_editToolbar->showNotice(tr("Move the playhead into the selected clip to trim it"), false);
         return;
@@ -3919,6 +3925,8 @@ void MainWindow::clearTrim()
     }
     if (const int id = editClipId())
         editTimeline()->clearClipTrim(id);
+    else
+        refuseInClipMode(tr("Only a clip is trimmed: select one, or start one with I"));
 }
 
 void MainWindow::putOverlayAudioOnTrack(int clipId)

@@ -65,6 +65,21 @@ void testButtons()
     checkClick(bar, "zoomFitButton", &EditToolbar::zoomToFitRequested);
     checkClick(bar, "zoomInButton", &EditToolbar::zoomInRequested);
 
+    // Clip mode: in / out start and end a clip, and say so; Split is off.
+    auto *in = find<QToolButton>(&bar, "trimInButton");
+    auto *out = find<QToolButton>(&bar, "trimOutButton");
+    auto *split = find<QToolButton>(&bar, "splitButton");
+    if (in && out && split) {
+        const QString trimIn = in->toolTip(), trimOut = out->toolTip();
+        CHECK(trimIn.contains(QLatin1String("( [ )")) && trimOut.contains(QLatin1String("( ] )")));
+        bar.setClipMode(true);
+        CHECK(in->toolTip().contains(QLatin1String("( I )")) &&
+              out->toolTip().contains(QLatin1String("( O )")));
+        CHECK(in->isEnabled() && out->isEnabled() && !split->isEnabled());
+        bar.setClipMode(false);
+        CHECK(in->toolTip() == trimIn && out->toolTip() == trimOut && split->isEnabled());
+    }
+
     // The keyframe buttons only work with keys to delete.
     auto *del = find<QToolButton>(&bar, "reframeDeleteKeyButton");
     auto *all = find<QToolButton>(&bar, "reframeDeleteAllButton");

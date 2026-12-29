@@ -32,14 +32,8 @@ EditToolbar::EditToolbar(QWidget *parent)
     m_splitButton = makeButton("splitButton", QStringLiteral("scissors"),
                                tr("Split  ( S ): cut the clip in two at the playhead. Splits the "
                                   "selected audio or overlay clip, or else the video clip."));
-    m_setInButton = makeButton("trimInButton", QStringLiteral("arrow-right-to-line"),
-                               tr("Set trim in  ( [ ): cut the start of the clip off at the "
-                                  "playhead. Trims the selected audio clip, or else the video "
-                                  "clip."));
-    m_setOutButton = makeButton("trimOutButton", QStringLiteral("arrow-left-to-line"),
-                                tr("Set trim out  ( ] ): cut the end of the clip off at the "
-                                   "playhead. Trims the selected audio clip, or else the video "
-                                   "clip."));
+    m_setInButton = makeButton("trimInButton", QStringLiteral("arrow-right-to-line"), QString());
+    m_setOutButton = makeButton("trimOutButton", QStringLiteral("arrow-left-to-line"), QString());
     m_clearTrimButton = makeButton("trimRestoreButton", QStringLiteral("rotate-ccw"),
                                    tr("Restore  ( R ): give the clip back its full length. The "
                                       "selected audio clip, or else the video clip under the "
@@ -119,6 +113,8 @@ EditToolbar::EditToolbar(QWidget *parent)
         m_progressBar->show();
     });
 
+    setClipMode(false); // the in / out buttons' tooltips
+
     // Three columns: the two sides share what's left equally, so the tools
     // stay in the middle of the window whatever the notice says.
     auto *tools = new QHBoxLayout;
@@ -170,6 +166,14 @@ void EditToolbar::setClipMode(bool on)
 {
     m_splitButton->setEnabled(!on);
     m_rangeSelectButton->setEnabled(!on);
+    m_setInButton->setToolTip(
+        on ? tr("Start a clip  ( I ): a new clip of the video, from the playhead on")
+           : tr("Set trim in  ( [ ): cut the start of the clip off at the playhead. Trims the "
+                "selected audio clip, or else the video clip."));
+    m_setOutButton->setToolTip(
+        on ? tr("End the clip  ( O ): the selected clip ends at the playhead")
+           : tr("Set trim out  ( ] ): cut the end of the clip off at the playhead. Trims the "
+                "selected audio clip, or else the video clip."));
 }
 
 void EditToolbar::setRangeSelecting(bool on)

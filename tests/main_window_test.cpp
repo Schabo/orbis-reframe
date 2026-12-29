@@ -2791,6 +2791,40 @@ void testClipMode(const Ctx &c)
     CHECK(notice->text().contains(QLatin1String("aren't split")) && untouched());
     key(c, Qt::Key_O);
     CHECK(notice->text().contains(QLatin1String("O ends the selected clip")));
+    for (const auto k : {Qt::Key_BracketLeft, Qt::Key_BracketRight, Qt::Key_R}) {
+        notice->clear();
+        key(c, k);
+        CHECK(notice->text().contains(QLatin1String("Only a clip is trimmed")) && untouched());
+    }
+
+    // The toolbar's in / out buttons do what I / O do.
+    auto *inButton = find<QToolButton>(c.w, "trimInButton");
+    auto *outButton = find<QToolButton>(c.w, "trimOutButton");
+    if (!inButton || !outButton)
+        return;
+    outButton->click();
+    CHECK(notice->text().contains(QLatin1String("O ends the selected clip")));
+    emit strip->seekRequested(1000);
+    CHECK(shows(1000, kClipMs));
+    settle(c);
+    inButton->click();
+    CHECK(pool->clips().size() == 1);
+    if (pool->clips().size() != 1)
+        return;
+    const int byButton = pool->clips()[0].id;
+    CHECK(strip->selected() == byButton && shows(0, kClipMs - 1000));
+    settle(c);
+    emit strip->seekRequested(3000);
+    CHECK(shows(2000, kClipMs - 1000));
+    outButton->click();
+    CHECK(shows(2000, 2000));
+    if (const MediaClip *m = pool->clip(byButton))
+        CHECK(m->clip.trimInMs == 1000 && m->clip.trimOutMs == 3000);
+    CHECK(untouched());
+    settle(c);
+    pool->removeClip(byButton);
+    CHECK(pool->clips().isEmpty() && strip->selected() == 0 && !strip->isHidden());
+    settle(c);
 
     // I: a clip from the playhead to the end, selected, shown from 0. No
     // keyframe, and not a trace on the timeline.
