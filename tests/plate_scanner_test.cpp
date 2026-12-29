@@ -8,6 +8,8 @@
 #include "PlateScanner.h"
 #include "PlateTracking.h"
 
+#include <orbis-core/opencv/Geometry.h>
+
 #include <opencv2/imgproc.hpp>
 
 #include <algorithm>
