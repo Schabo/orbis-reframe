@@ -353,6 +353,7 @@ add_library(render_gpu_stitch STATIC
     src/render/VulkanFisheyeStitcherImpl.h
     src/render/VulkanFisheyeStitcherSetup.cpp
     src/render/VulkanSeamFlow.cpp
+    src/render/VulkanFenceWait.h
     src/render/VulkanLut.h
     src/render/VulkanLut.cpp
     src/render/VulkanEffects.h

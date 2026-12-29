@@ -1,5 +1,7 @@
 #include "VulkanLut.h"
 
+#include "VulkanFenceWait.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -300,7 +302,7 @@ bool VulkanLutStore::upload(const color::Lut3D &lut, Entry &e, std::string &err)
     if (m_dev.unlockQueue)
         m_dev.unlockQueue();
     if (r == VK_SUCCESS)
-        r = vkWaitForFences(dev, 1, &fence, VK_TRUE, UINT64_MAX);
+        r = waitForFence(dev, fence);
     cleanup();
     if (r != VK_SUCCESS) {
         err = "the LUT upload failed, VkResult " + std::to_string(r);

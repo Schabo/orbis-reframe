@@ -6,6 +6,7 @@
 // those two include it.
 
 #include "VulkanFisheyeStitcher.h"
+#include "VulkanFenceWait.h"
 #include "VulkanLut.h"
 #include "VulkanEffects.h"
 #include "VulkanSharpen.h"
@@ -307,7 +308,7 @@ struct VulkanFisheyeStitcher::Impl {
     // device nothing runs any more, so what waited for it is let go).
     bool waitSubmitted(std::string &err)
     {
-        const VkResult r = vkWaitForFences(device, 1, &fence, VK_TRUE, kSubmitWaitNs);
+        const VkResult r = waitForFence(device, fence, kSubmitWaitNs / kFenceStepNs);
         if (r == VK_SUCCESS) {
             vkResetFences(device, 1, &fence);
             pending = false;

@@ -25,20 +25,26 @@
 #include <vulkan/vulkan.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <cmath>
 #include <cstdio>
 #include <memory>
 #include <numbers>
+#include <optional>
 #include <string>
 #include <vector>
 
 // Stand-ins for the stitcher's fence waits, resets and submits (linked
 // with --wrap): they pass straight on, but count, and a test can shorten
-// the waits or have the next one report a lost device.
+// the waits, have the next one report a lost device, or lose the device
+// during a wait.
 namespace vkfaults {
 uint64_t waitCapNs = 0; // nonzero: no wait is longer
 int loseNext = 0;       // the next this many waits report VK_ERROR_DEVICE_LOST
+// From then on the device is lost, which a wait reports as Mesa's drivers do:
+// only when it ends, by its fence or its timeout.
+std::optional<std::chrono::steady_clock::time_point> lostFrom;
 int submits = 0, fenceResets = 0, cmdResets = 0;
 } // namespace vkfaults
 
@@ -58,7 +64,10 @@ VkResult __wrap_vkWaitForFences(VkDevice dev, uint32_t n, const VkFence *f, VkBo
     }
     if (vkfaults::waitCapNs)
         timeout = std::min(timeout, vkfaults::waitCapNs);
-    return __real_vkWaitForFences(dev, n, f, all, timeout);
+    const VkResult r = __real_vkWaitForFences(dev, n, f, all, timeout);
+    if (vkfaults::lostFrom && std::chrono::steady_clock::now() >= *vkfaults::lostFrom)
+        return VK_ERROR_DEVICE_LOST;
+    return r;
 }
 VkResult __wrap_vkResetFences(VkDevice dev, uint32_t n, const VkFence *f)
 {
@@ -781,7 +790,7 @@ void testSubmitWaitGivesUp()
     render::VulkanLensOutcome r0, r1;
 
     // The pictures' decode ends at 1; it hasn't yet, so the stitch can't run.
-    vkfaults::waitCapNs = 50'000'000;
+    vkfaults::waitCapNs = 1'000'000; // each step of the wait
     err.clear();
     bool ok = gpu->stitchVk(pair.input(0, 1, VK_IMAGE_LAYOUT_UNDEFINED),
                             pair.input(1, 1, VK_IMAGE_LAYOUT_UNDEFINED), params, kEqW, kEqW / 2,
@@ -834,6 +843,47 @@ void testSubmitWaitGivesUp()
     CHECK(vkfaults::submits == submitsLost);
     vkfaults::loseNext = 0;
     gpu.reset();
+}
+
+// The device lost while a stitch waits for work that then never finishes: the
+// stitch fails soon after, not when its wait would have given up.
+void testLossDuringWait()
+{
+    OwnDevice own;
+    DecodedPair pair;
+    if (!own.create() || !pair.create(own)) {
+        std::printf("SKIP  testLossDuringWait: no device with ycbcr conversion\n");
+        return;
+    }
+    render::VulkanFisheyeStitcher gpu;
+    std::string err;
+    if (!gpu.initAdopt(own.instance, own.phys, own.device, own.family, 0, render::AdoptedQueue{},
+                       err, VK_FORMAT_G8_B8R8_2PLANE_420_UNORM, orbiscore::YcbcrCoding{})) {
+        std::printf("SKIP  testLossDuringWait: %s\n", err.c_str());
+        return;
+    }
+    orbiscore::FisheyeStitcher st;
+    CHECK(st.configure(x5Lenses(), kLens, kLens, insta360Params()));
+    std::vector<uint8_t> out;
+    render::VulkanLensOutcome r0, r1;
+    const auto start = std::chrono::steady_clock::now();
+    vkfaults::lostFrom = start + std::chrono::milliseconds(300);
+    err.clear();
+    // The pictures' decode, which ends at 1, is what the reset took.
+    const bool ok = gpu.stitchVk(pair.input(0, 1, VK_IMAGE_LAYOUT_UNDEFINED),
+                                 pair.input(1, 1, VK_IMAGE_LAYOUT_UNDEFINED), st.gpuParams(), kEqW,
+                                 kEqW / 2, out, &r0, &r1, err);
+    const double took =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    vkfaults::lostFrom.reset();
+    std::printf("device lost 0.3 s into a wait: %s, after %.2f s\n", err.c_str(), took);
+    CHECK(!ok);
+    CHECK(err.find("lost") != std::string::npos);
+    CHECK(gpu.deviceLost());
+    CHECK(took < 2.0);
+    // Nothing was really lost: the work ends before what it uses is freed.
+    pair.decoded(1);
+    vkDeviceWaitIdle(own.device);
 }
 
 // The split screen's small pane over its large one, on both GPU export
@@ -949,6 +999,7 @@ int main()
     testAdoptLocksQueue();
     testOverlappingViews();
     testSubmitWaitGivesUp();
+    testLossDuringWait();
     std::printf("%s (%d failure%s)\n", g_failures ? "FAILED" : "OK", g_failures,
                 g_failures == 1 ? "" : "s");
     return g_failures;
