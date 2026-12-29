@@ -270,6 +270,7 @@ int main(int argc, char **argv)
         privacy::PlateScanner scanner;
         privacy::ScanParams sp;
         sp.gpu = !cpu;
+        sp.fps = fps;
         if (!scanner.init(sp, err))
             die(err);
         std::printf("detector: %s\n", scanner.device().c_str());

@@ -79,7 +79,9 @@ Result run(const Request &req, const std::atomic<bool> &stop, const ProgressFn &
     const double fps = req.fps;
 
     privacy::PlateScanner scanner;
-    if (!scanner.init(privacy::ScanParams{}, res.error))
+    privacy::ScanParams params;
+    params.fps = fps;
+    if (!scanner.init(params, res.error))
         return res;
     res.device = scanner.device();
     stitch::NativeStitchSource src;

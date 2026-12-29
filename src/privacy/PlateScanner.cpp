@@ -82,6 +82,23 @@ SphereBox toSphere(const View &v, const cv::Rect2f &b, float score)
     return s;
 }
 
+// A box cut off by its tile's top or bottom edge, reaching as far past the
+// edge as the rest of the plate may: no tile lies above or below to see it.
+// How much is missing isn't known, so it is taken for a tall plate (0.6 of its
+// width: a North American one is 0.5, a European one 0.2) -- better a little
+// road blurred than the lower half of a plate left readable. Not needed at the
+// sides, where the next tile overlaps.
+cv::Rect2f pastTheEdge(cv::Rect2f b, bool top, bool bottom)
+{
+    const float missing = 0.6f * b.width - b.height;
+    if (missing <= 0 || top == bottom)
+        return b;
+    if (top)
+        b.y -= missing;
+    b.height += missing;
+    return b;
+}
+
 // Overlapping tiles see the same plate twice: keep one box -- a whole one
 // over one cut off by its tile's edge (that box sits off the plate's centre
 // and can score higher: on the cars clip a cut box won by 0.003 and the
@@ -157,6 +174,13 @@ std::string headError(const ncnn::Mat &m, int stride, int W, int H)
     return {};
 }
 
+// `n` frames at 30 fps, as many frames as last that long at `fps`; never fewer
+// than `n`.
+int framesAt(double fps, int n)
+{
+    return static_cast<int>(std::lround(n * std::max(1.0, fps / 30.0)));
+}
+
 struct Track {
     std::vector<std::pair<int, SphereBox>> obs; // frame index, box
 };
@@ -208,6 +232,10 @@ struct PlateScanner::Impl {
     std::string device;
     std::vector<View> tiles;
 
+    // ScanParams' frame counts at the clip's frame rate (framesAt).
+    int maxGap = 0, lead = 0, tail = 0, quadMax = 0, quadMaxUnverified = 0, quadHold = 0;
+    double pace = 1.0; // a frame's length against one at 30 fps, at most 1
+
     std::vector<FrameRec> frames;
     std::vector<Track> tracks;
     std::vector<QuadTracker> quads;
@@ -224,6 +252,9 @@ struct PlateScanner::Impl {
     int faultFrom = 0;
     int inferences = 0;
     bool nextInferenceFails() { return faultHead >= 0 && inferences++ >= faultFrom; }
+    // Tests: findForTest's boxes, and the frames asked for so far.
+    std::function<std::vector<TileBox>(int)> find;
+    int finds = 0;
 
     // The model on a W x H picture (RGBA8 rows `stride` pixels apart): the
     // boxes over `conf`, in its pixels, not NMS'd, into `all`. False (+ err)
@@ -277,14 +308,21 @@ struct PlateScanner::Impl {
     }
 
     // The plates on the tile mosaic `canvas`, on the sphere. False (+ err)
-    // when the detector fails (infer).
+    // when the detector fails (infer). `frame`: findForTest's.
     bool detect(const std::vector<uint8_t> &canvas, std::vector<SphereBox> &boxes, std::string &err,
-                bool faulty = false)
+                bool faulty = false, int frame = -1)
     {
         boxes.clear();
         std::vector<TileDet> all;
-        if (!infer(canvas.data(), canvasW(), canvasW(), canvasH(), p.conf, all, err, faulty))
+        if (find && frame >= 0) {
+            for (const TileBox &b : find(frame))
+                all.push_back({cv::Rect2f(b.x + float(b.tile % kCols * cell),
+                                          b.y + float(b.tile / kCols * cell), b.w, b.h),
+                               0.9f});
+        } else if (!infer(canvas.data(), canvasW(), canvasW(), canvasH(), p.conf, all, err,
+                          faulty)) {
             return false;
+        }
         // Back to the tiles: a box belongs to the tile its centre is in;
         // one that reaches past the tile is clipped to it.
         std::vector<std::vector<TileDet>> perTile(tiles.size());
@@ -306,13 +344,14 @@ struct PlateScanner::Impl {
         }
         for (size_t i = 0; i < perTile.size(); ++i)
             for (const TileDet &td : nms(std::move(perTile[i]), 0.45f)) {
-                boxes.push_back(toSphere(tiles[i], td.box, td.score));
-                // Cut off by the tile's edge: the neighbouring tile (they
-                // overlap by 10 deg) sees the whole plate.
+                // Cut off by the tile's edge: at the sides the neighbouring
+                // tile (they overlap by 10 deg) sees the whole plate.
                 const float e = 2.0f;
-                boxes.back().cut = td.box.x < e || td.box.y < e ||
-                                   td.box.x + td.box.width > px - e ||
-                                   td.box.y + td.box.height > px - e;
+                const bool top = td.box.y < e;
+                const bool bottom = td.box.y + td.box.height > px - e;
+                boxes.push_back(toSphere(tiles[i], pastTheEdge(td.box, top, bottom), td.score));
+                boxes.back().cut =
+                    top || bottom || td.box.x < e || td.box.x + td.box.width > px - e;
             }
         boxes = mergeDuplicates(std::move(boxes));
         if (p.maxBoxDeg > 0)
@@ -393,7 +432,7 @@ struct PlateScanner::Impl {
         for (int t = 0; t < static_cast<int>(tracks.size()); ++t) {
             const auto &last = tracks[t].obs.back();
             const int gap = f - last.first;
-            if (gap > p.maxGap + 1)
+            if (gap > maxGap + 1)
                 continue;
             SphereBox pred = last.second;
             const bool hasVel = tracks[t].obs.size() >= 2;
@@ -407,11 +446,11 @@ struct PlateScanner::Impl {
             for (int d = 0; d < static_cast<int>(dets.size()); ++d) {
                 const SphereBox &b = dets[d];
                 // Allowed miss: one box size, plus what the plate can move in
-                // `gap` frames -- up to ~1.5 deg/frame (a vehicle passing
-                // close) before a velocity is known, ~0.3 deg/frame of
-                // acceleration after.
+                // `gap` frames -- at 30 fps up to ~1.5 deg/frame (a vehicle
+                // passing close) before a velocity is known, ~0.3 deg/frame
+                // of acceleration after.
                 const double size = std::max({b.w, b.h, last.second.w, last.second.h});
-                const double allowed = size + gap * (hasVel ? 0.3 : 1.5) * kDegToRad;
+                const double allowed = size + gap * pace * (hasVel ? 0.3 : 1.5) * kDegToRad;
                 const double cost = angleBetween(pred, b) / allowed;
                 if (cost < 1.0)
                     cands.push_back({cost, d, t});
@@ -466,7 +505,13 @@ struct PlateScanner::Impl {
 
         for (QuadTracker &t : quads) {
             const auto v = pf.views.find(t.track);
-            if (const auto it = detOf.find(t.track); it != detOf.end()) {
+            const auto it = detOf.find(t.track);
+            // A box cut off by its tile's edge says that the plate is there,
+            // not where it ends: while the quad still matches the plate, the
+            // quad has the outline, and isn't anchored on a part of it.
+            const bool cutSeen = it != detOf.end() && it->second.cut && t.holdLeft < 0 &&
+                                 v != pf.views.end() && t.stepOk && t.stepNcc >= p.quadNcc;
+            if (it != detOf.end() && !cutSeen) {
                 // Re-anchor in this frame's view; a box outside it drops the
                 // quad (a new one starts from the next detection).
                 if (v == pf.views.end() ||
@@ -479,19 +524,19 @@ struct PlateScanner::Impl {
             // growing, from this very frame.
             if (t.holdLeft < 0) {
                 const int unverified = t.stepOk && t.stepNcc < p.quadNcc ? t.unverified + 1 : 0;
-                if (!t.stepOk || v == pf.views.end() || unverified > p.quadMaxUnverified ||
-                    t.sinceAnchor + 1 > p.quadMax) {
-                    t.holdLeft = p.quadHold;
+                if (!t.stepOk || v == pf.views.end() || unverified > quadMaxUnverified ||
+                    (!cutSeen && t.sinceAnchor + 1 > quadMax)) {
+                    t.holdLeft = quadHold;
                 } else {
                     t.q = t.stepQ;
                     t.view = v->second.first;
                     t.gray = v->second.second;
                     t.unverified = unverified;
-                    ++t.sinceAnchor;
+                    t.sinceAnchor += !cutSeen;
                     // Tight while verified; grows with time since the
                     // anchor and fast while unverified.
-                    const double grow =
-                        std::min(1.15 + 0.01 * t.sinceAnchor, 1.4) + 0.15 * t.unverified;
+                    const double grow = std::min(1.15 + 0.01 * pace * t.sinceAnchor, 1.4) +
+                                        0.15 * pace * t.unverified;
                     fr.quads.push_back(
                         {t.track, growQuad(t.q, grow),
                          t.unverified ? RegionKind::Unverified : RegionKind::Tracked});
@@ -499,8 +544,9 @@ struct PlateScanner::Impl {
                 }
             }
             if (t.holdLeft > 0) {
-                const int k = p.quadHold - t.holdLeft + 1;
-                fr.quads.push_back({t.track, growQuad(t.q, 1.4 + 0.15 * k), RegionKind::Filled});
+                const int k = quadHold - t.holdLeft + 1;
+                fr.quads.push_back(
+                    {t.track, growQuad(t.q, 1.4 + 0.15 * pace * k), RegionKind::Filled});
                 --t.holdLeft;
             }
         }
@@ -544,6 +590,12 @@ void PlateScanner::failHeadForTest(int head, int fromInference)
     d->inferences = 0;
 }
 
+void PlateScanner::findForTest(std::function<std::vector<TileBox>(int frame)> find)
+{
+    d->find = std::move(find);
+    d->finds = 0;
+}
+
 bool PlateScanner::init(const ScanParams &params, std::string &err)
 {
     d->p = params;
@@ -581,6 +633,13 @@ bool PlateScanner::init(const ScanParams &params, std::string &err)
     }
     d->device = gpu ? std::string("Vulkan: ") + ncnn::get_gpu_info(device).device_name()
                     : std::string("CPU");
+    d->maxGap = framesAt(d->p.fps, d->p.maxGap);
+    d->lead = framesAt(d->p.fps, d->p.lead);
+    d->tail = framesAt(d->p.fps, d->p.tail);
+    d->quadMax = framesAt(d->p.fps, d->p.quadMax);
+    d->quadMaxUnverified = framesAt(d->p.fps, d->p.quadMaxUnverified);
+    d->quadHold = framesAt(d->p.fps, d->p.quadHold);
+    d->pace = std::min(1.0, 30.0 / std::max(1.0, d->p.fps));
     d->px = std::max(32, d->p.tilePx);
     // Grey gaps between the tiles: without them a plate near a tile's edge
     // went undetected for a few frames on the motorcycle clip.
@@ -630,14 +689,14 @@ bool PlateScanner::run(FrameSource &src, const std::atomic<bool> *stop,
         std::string err;
     };
     auto launch = [&](const Pending &pf) {
-        return std::async(std::launch::async,
-                          [&m, tiles = pf.tiles, faulty = m.nextInferenceFails()] {
-                              const auto t0 = Clock::now();
-                              Detected r;
-                              r.ok = m.detect(*tiles, r.boxes, r.err, faulty);
-                              r.ms = msSince(t0);
-                              return r;
-                          });
+        return std::async(std::launch::async, [&m, tiles = pf.tiles,
+                                               faulty = m.nextInferenceFails(), frame = m.finds++] {
+            const auto t0 = Clock::now();
+            Detected r;
+            r.ok = m.detect(*tiles, r.boxes, r.err, faulty, frame);
+            r.ms = msSince(t0);
+            return r;
+        });
     };
 
     // Two detections in flight: frame f+1's starts as soon as its tiles are
@@ -908,31 +967,34 @@ PlateScan PlateScanner::finish(double fps)
             if (quadOf[f].count(ti))
                 lastQuad = f;
         const int first = t.obs.front().first, last = t.obs.back().first;
-        const int from = std::max(0, first - m.p.lead);
-        const int to = std::min(n - 1, std::max(last + m.p.tail, lastQuad));
+        const int from = std::max(0, first - m.lead);
+        const int to = std::min(n - 1, std::max(last + m.tail, lastQuad));
         size_t oi = 0; // the observation at or before f
         for (int f = from; f <= to; ++f) {
             while (oi + 1 < t.obs.size() && t.obs[oi + 1].first <= f)
                 ++oi;
             const auto &ob = t.obs[oi];
-            if (ob.first == f) { // detected
+            const auto quad = quadOf[f].find(ti);
+            // Detected -- but on a box cut off by its tile's edge the quad
+            // was followed instead (settle).
+            if (ob.first == f && !(ob.second.cut && quad != quadOf[f].end())) {
                 regions[f].push_back({quadFromBox(ob.second, dw, dh), RegionKind::Detected, ti});
                 continue;
             }
-            if (const auto it = quadOf[f].find(ti); it != quadOf[f].end()) {
-                regions[f].push_back({it->second.first, it->second.second, ti});
+            if (quad != quadOf[f].end()) {
+                regions[f].push_back({quad->second.first, quad->second.second, ti});
                 continue;
             }
             if (f < first) { // lead: held at the first detection
                 regions[f].push_back(
                     {quadFromBox(t.obs.front().second, dw, dh), RegionKind::Filled, ti});
             } else if (f > last) { // tail
-                if (f <= last + m.p.tail)
+                if (f <= last + m.tail)
                     regions[f].push_back(
                         {quadFromBox(t.obs.back().second, dw, dh), RegionKind::Filled, ti});
             } else { // between detections ob and the next
                 const auto &nx = t.obs[oi + 1];
-                if (nx.first - ob.first - 1 <= m.p.maxGap)
+                if (nx.first - ob.first - 1 <= m.maxGap)
                     regions[f].push_back(
                         {quadFromBox(lerpBox(ob.second, nx.second,
                                              double(f - ob.first) / (nx.first - ob.first)),

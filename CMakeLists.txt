@@ -845,6 +845,7 @@ if(FFMPEG_FOUND)
             target_link_libraries(plate_scan PRIVATE stitch privacy_scan)
 
             add_executable(plate_scanner_test tests/plate_scanner_test.cpp)
+            target_include_directories(plate_scanner_test SYSTEM PRIVATE ${OpenCV_INCLUDE_DIRS})
             target_link_libraries(plate_scanner_test PRIVATE privacy_scan)
             target_compile_definitions(plate_scanner_test PRIVATE PLATE_MODEL_PARAM=\"${CMAKE_CURRENT_SOURCE_DIR}/resources/models/plates/yolo_v9_s_608_license_plates_heads.ncnn.param\")
             add_test(NAME plate_scanner_test COMMAND plate_scanner_test)

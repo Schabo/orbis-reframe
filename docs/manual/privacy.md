@@ -152,6 +152,9 @@ followed.
 
 The scan finds most plates, not all of them. Small, far away, dirty,
 angled or fast-moving plates can be missed, especially in the short moments
-when they come into view. Before you publish, play the exported video
+when they come into view. The scan looks around the horizon, from about 10°
+above it to 30° below. A plate that moves further down, such as a car's you
+pass close by or fly over, is followed from there, but one that only shows
+up that far down isn't found. Before you publish, play the exported video
 through and look for plates that are still readable. Blur any you find by
 hand, or reframe so they're out of the picture.

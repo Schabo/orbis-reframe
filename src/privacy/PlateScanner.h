@@ -66,6 +66,9 @@ struct ScanParams {
     float conf = 0.25f;
     double maxBoxDeg = 15.0; // wider boxes are dropped (a whole car rear, never a plate)
     bool gpu = true;         // ncnn on Vulkan; false = its CPU path
+    // The clip's frame rate. The frame counts below are for 30 fps, and
+    // stretched to last as long on a faster clip.
+    double fps = 30.0;
     // Tracks / fill.
     int maxGap = 15; // interpolate across misses up to this many frames
     int lead = 3, tail = 8;
@@ -183,6 +186,13 @@ public:
     // Tests: from the `fromInference`-th detector run on (0 = init's
     // warm-up), the model's head `head` (0..2) fails as an ncnn error would.
     void failHeadForTest(int head, int fromInference);
+    // Tests: run() takes its boxes from `find` (the scanned frame's number,
+    // from 0) instead of the detector: tile pixels, on tile `tile`.
+    struct TileBox {
+        int tile = 0;
+        float x = 0, y = 0, w = 0, h = 0;
+    };
+    void findForTest(std::function<std::vector<TileBox>(int frame)> find);
 
 private:
     struct Impl;
