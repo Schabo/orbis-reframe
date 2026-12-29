@@ -5,6 +5,8 @@
 #include "../../core/InsetGeometry.h"
 #include "../../core/KeyTrack.h" // keytrack::Ease
 
+#include <optional>
+
 class QComboBox;
 class QDoubleSpinBox;
 class QFrame;
@@ -56,9 +58,10 @@ public:
         int keyCount = 0;
         bool keyAtPlayhead = false;  // a key sits at the playhead
         bool playheadInClip = false; // keys can be set here
-        // The playhead is between two keys: the move to the next one eases so.
+        // The playhead is between two keys, or keys are selected: the move
+        // to the next one eases so.
         bool easeAvailable = false;
-        keytrack::Ease ease = keytrack::Ease::Linear;
+        std::optional<keytrack::Ease> ease; // none: the selected keys differ
         // Kind Title: the clip is a gauge -- its size is its height, not a
         // text size.
         bool gauge = false;

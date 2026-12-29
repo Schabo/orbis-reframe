@@ -508,7 +508,9 @@ comes from a `--keys` file (one line per keyframe:
 `time_ms yaw pitch fov [roll] [distortion] [natural] [fisheye]`, angles
 in **radians**, the field of view corner to corner as the app's keys;
 distortion 0..2, left out = automatic; natural 0..1 and fisheye 0..2, left
-out = 0), or a
+out = 0; `--ease smooth|linear|easeOut|easeIn` is every key's easing, smooth
+left out, as a new key's in the app -- `linear` replays an export made before
+there was a smooth one), or a
 fixed `--yaw/--pitch/--fov` (degrees, corner to corner), `--distortion
 D|auto` (default auto): 0 is rectilinear, 1 stereographic (with `--pitch
 -90` and a wide `--fov`, a tiny planet), past 1 the globe, a disc on
@@ -636,7 +638,8 @@ compares against the attitude's up, so it shows what the attitude changes.
 
 Tracks a subject through the 360 sphere with the same tracker as the app's
 "Track subject" button, from a box you give it. It writes reframe keys
-(`reframe_export --keys` format), or renders a follow-cam video directly.
+(`reframe_export --keys` format), chosen for the app's Smooth easing within
+`--rdp-tol` degrees of the tracked path, or renders a follow-cam video directly.
 `--dump-equirect` writes the stabilized sphere with a yaw/pitch grid, to
 read the box off. `--tracker` compares the app's hybrid tracker with plain
 CSRT, VitTrack and NanoTrack, and `--occlude` tests how it recovers after

@@ -2,6 +2,8 @@
 
 #include "DataPaths.h"
 
+#include "../core/KeyCurve.h"
+
 #include <orbis-core/stab/GyroStabilizer.h> // orbiscore::leanWindowFromStrength
 #include <ReframeRenderer.h>                // exportpipe::RenderRectilinear
 
@@ -16,6 +18,7 @@
 #include <cstdlib>
 #include <deque>
 #include <numbers>
+#include <utility>
 
 namespace track {
 
@@ -499,32 +502,103 @@ std::vector<double> gaussSmooth(const std::vector<double> &v, double sigmaSample
     return out;
 }
 
-void rdp(const std::vector<PathKey> &p, int i0, int i1, double tol, std::vector<bool> &keep)
+// The curve between key i and the next, at tMs.
+PathKey onCurve(const std::vector<PathKey> &k, size_t i, int64_t tMs)
 {
-    if (i1 - i0 < 2)
-        return;
-    double worst = -1.0;
-    int wi = -1;
-    for (int i = i0 + 1; i < i1; ++i) {
-        const double f = double(p[size_t(i)].tMs - p[size_t(i0)].tMs) /
-                         double(std::max<int64_t>(1, p[size_t(i1)].tMs - p[size_t(i0)].tMs));
-        const double y = p[size_t(i0)].yaw + (p[size_t(i1)].yaw - p[size_t(i0)].yaw) * f;
-        const double q = p[size_t(i0)].pitch + (p[size_t(i1)].pitch - p[size_t(i0)].pitch) * f;
-        const double e = angleBetween(dirFromYawPitch(p[size_t(i)].yaw, p[size_t(i)].pitch),
-                                      dirFromYawPitch(y, q));
-        if (e > worst) {
-            worst = e;
-            wi = i;
+    const PathKey &a = k[i], &b = k[i + 1];
+    const double span = double(b.tMs - a.tMs);
+    const double u = span > 0.0 ? double(tMs - a.tMs) / span : 0.0;
+    const auto at = [&](double PathKey::*f) {
+        const double d = b.*f - a.*f;
+        const double in =
+            i > 0 ? keycurve::speedAt(a.*f - k[i - 1].*f, double(a.tMs - k[i - 1].tMs), d, span)
+                  : 0.0;
+        const double out = i + 2 < k.size() ? keycurve::speedAt(d, span, k[i + 2].*f - b.*f,
+                                                                double(k[i + 2].tMs - b.tMs))
+                                            : 0.0;
+        return a.*f + keycurve::along(u, d, span, in, out);
+    };
+    return {tMs, at(&PathKey::yaw), at(&PathKey::pitch)};
+}
+
+// The path's samples between keys i and i + 1 (`at`: the keys' indices in the
+// path) furthest off the curve: how far, and which.
+std::pair<double, size_t> worstOff(const std::vector<PathKey> &path, const std::vector<PathKey> &k,
+                                   const std::vector<size_t> &at, size_t i)
+{
+    std::pair<double, size_t> worst{0.0, at[i]};
+    for (size_t j = at[i] + 1; j < at[i + 1]; ++j) {
+        const PathKey c = onCurve(k, i, path[j].tMs);
+        const double e = angleBetween(dirFromYawPitch(path[j].yaw, path[j].pitch),
+                                      dirFromYawPitch(c.yaw, c.pitch));
+        if (e > worst.first)
+            worst = {e, j};
+    }
+    return worst;
+}
+
+// The indices of the samples to keep: where the curve is furthest off, one
+// more between two keys until it's within `tol` everywhere, then those the
+// curve does without are taken out again.
+std::vector<size_t> chooseKeys(const std::vector<PathKey> &path, double tol)
+{
+    std::vector<size_t> at{0, path.size() - 1};
+    const auto keysAt = [&path](const std::vector<size_t> &idx) {
+        std::vector<PathKey> k;
+        for (const size_t i : idx)
+            k.push_back(path[i]);
+        return k;
+    };
+    for (bool added = true; added;) {
+        added = false;
+        const std::vector<PathKey> k = keysAt(at);
+        std::vector<size_t> more;
+        for (size_t i = 0; i + 1 < at.size(); ++i) {
+            more.push_back(at[i]);
+            const auto [off, where] = worstOff(path, k, at, i);
+            if (off > tol) {
+                more.push_back(where);
+                added = true;
+            }
         }
+        more.push_back(at.back());
+        at = std::move(more);
     }
-    if (worst > tol) {
-        keep[size_t(wi)] = true;
-        rdp(p, i0, wi, tol, keep);
-        rdp(p, wi, i1, tol, keep);
+    // A key shapes the curve two moves to either side: only those are looked
+    // at again.
+    for (size_t i = 1; i + 1 < at.size();) {
+        const size_t from = i >= 3 ? i - 3 : 0, to = std::min(at.size(), i + 4);
+        std::vector<size_t> near(at.begin() + std::ptrdiff_t(from),
+                                 at.begin() + std::ptrdiff_t(to));
+        near.erase(near.begin() + std::ptrdiff_t(i - from));
+        const std::vector<PathKey> k = keysAt(near);
+        bool within = true;
+        // The outermost move has a speed from a key not in `near`; it doesn't
+        // depend on this key.
+        const size_t first = from > 0 ? 1 : 0;
+        const size_t last = near.size() - 1 - (to < at.size() ? 1 : 0);
+        for (size_t m = first; within && m < last; ++m)
+            within = worstOff(path, k, near, m).first <= tol;
+        if (within)
+            at.erase(at.begin() + std::ptrdiff_t(i));
+        else
+            ++i;
     }
+    return at;
 }
 
 } // namespace
+
+PathKey alongKeys(const std::vector<PathKey> &keys, int64_t tMs)
+{
+    if (tMs <= keys.front().tMs || keys.size() < 2)
+        return {tMs, keys.front().yaw, keys.front().pitch};
+    if (tMs >= keys.back().tMs)
+        return {tMs, keys.back().yaw, keys.back().pitch};
+    const auto next = std::upper_bound(keys.begin(), keys.end(), tMs,
+                                       [](int64_t t, const PathKey &k) { return t < k.tMs; });
+    return onCurve(keys, size_t(next - keys.begin()) - 1, tMs);
+}
 
 std::vector<PathKey> reduceToKeys(const std::vector<TrackSample> &samples, double fps,
                                   const ReduceParams &params, std::vector<PathKey> *smoothed)
@@ -553,12 +627,11 @@ std::vector<PathKey> reduceToKeys(const std::vector<TrackSample> &samples, doubl
     std::vector<PathKey> path(n);
     for (size_t i = 0; i < n; ++i)
         path[i] = {samples[i].tMs, ys[i], ps[i]};
-    std::vector<bool> keep(n, false);
-    keep.front() = keep.back() = true;
-    rdp(path, 0, static_cast<int>(n) - 1, params.tolRad, keep);
     std::vector<PathKey> keys;
-    for (size_t i = 0; i < n; ++i)
-        if (keep[i])
+    if (n == 1)
+        keys = path;
+    else
+        for (const size_t i : chooseKeys(path, params.tolRad))
             keys.push_back(path[i]);
     if (smoothed)
         *smoothed = std::move(path);

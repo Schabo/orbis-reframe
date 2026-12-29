@@ -564,8 +564,10 @@ void testEasing(SettingsSidebar &bar)
     auto *rEase = find<QComboBox>(reframe, "reframeEaseCombo");
     if (!oEase || !rEase)
         return;
-    CHECK(oEase->count() == 3 && oEase->itemText(1) == QLatin1String("Fast to slow") &&
-          oEase->itemText(2) == QLatin1String("Slow to fast"));
+    CHECK(oEase->count() == 4 && oEase->itemText(0) == QLatin1String("Smooth") &&
+          oEase->itemText(1) == QLatin1String("Linear") &&
+          oEase->itemText(2) == QLatin1String("Fast to slow") &&
+          oEase->itemText(3) == QLatin1String("Slow to fast"));
 
     QSignalSpy oSpy(overlay, &OverlayPanel::easeEdited);
     OverlayPanel::State st;
@@ -577,7 +579,7 @@ void testEasing(SettingsSidebar &bar)
     st.easeAvailable = true;
     st.ease = keytrack::Ease::Out;
     overlay->setState(st);
-    CHECK(oEase->isEnabled() && oEase->currentIndex() == 1 && oSpy.isEmpty());
+    CHECK(oEase->isEnabled() && oEase->currentIndex() == 2 && oSpy.isEmpty());
     oEase->setFocus();
     QTest::keyClick(oEase, Qt::Key_Down);
     CHECK(oSpy.count() == 1 && oSpy.at(0).at(0).value<keytrack::Ease>() == keytrack::Ease::In);
@@ -586,10 +588,16 @@ void testEasing(SettingsSidebar &bar)
 
     QSignalSpy rSpy(reframe, &ReframePanel::easeEdited);
     reframe->setEase(true, keytrack::Ease::In);
-    CHECK(rEase->isEnabled() && rEase->currentIndex() == 2 && rSpy.isEmpty());
+    CHECK(rEase->isEnabled() && rEase->currentIndex() == 3 && rSpy.isEmpty());
     rEase->setFocus();
     QTest::keyClick(rEase, Qt::Key_Up);
     CHECK(rSpy.count() == 1 && rSpy.at(0).at(0).value<keytrack::Ease>() == keytrack::Ease::Out);
+    // Selected keys with different eases: none shown, and one can be picked.
+    reframe->setEase(true, std::nullopt);
+    CHECK(rEase->isEnabled() && rEase->currentIndex() == -1);
+    CHECK(rEase->placeholderText() == QLatin1String("Mixed") && rSpy.count() == 1);
+    reframe->setEase(true, keytrack::Ease::Smooth);
+    CHECK(rEase->currentIndex() == 0);
     reframe->setTrackRunning(true);
     CHECK(!rEase->isEnabled());
     reframe->setTrackRunning(false);

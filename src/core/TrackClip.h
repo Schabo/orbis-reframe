@@ -30,11 +30,14 @@ public:
     int count() const { return static_cast<int>(m_keys.size()); }
     const QList<InsetKey> &keys() const { return m_keys; }
     // Insert a key, or overwrite the one within snapMs of timeMs (which keeps
-    // its ease; a new key is linear).
-    void upsert(qint64 timeMs, const inset::Look &look, qint64 snapMs);
+    // its ease; a new key gets `newEase`).
+    void upsert(qint64 timeMs, const inset::Look &look, qint64 snapMs,
+                keytrack::Ease newEase = keytrack::kNewKeyEase);
     // Ease of the move from the key at timeMs (within snapMs, else the last
     // one before) to the next. True if it changed.
     bool setEase(qint64 timeMs, qint64 snapMs, keytrack::Ease ease);
+    // Ease of the keys at exactly these times. True if any changed.
+    bool setEases(const QList<qint64> &timesMs, keytrack::Ease ease);
     // Remove the key nearest timeMs within snapMs. True if one was removed.
     bool removeNear(qint64 timeMs, qint64 snapMs);
     // Remove the keys at exactly these times. True if any was removed.

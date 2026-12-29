@@ -203,6 +203,8 @@ void testKeyEasing()
     r.upsert(1000, {0.0f, 0.0f, 0.0f, 1.0f}, 40);
     r.upsert(2000, {1.0f, 0.0f, 0.0f, 2.0f}, 40);
     r.upsert(3000, {2.0f, 0.0f, 0.0f, 2.0f}, 40);
+    CHECK(r.keys()[0].ease == keytrack::kNewKeyEase); // until another is picked
+    CHECK(r.setEases({1000, 2000, 3000}, Ease::Linear));
     CHECK(keytrack::segmentAt(r.keys(), 500, 150) == -1); // before the first key
     CHECK(keytrack::segmentAt(r.keys(), 1500, 150) == 0);
     CHECK(keytrack::segmentAt(r.keys(), 1900, 150) == 1);  // near the 2000 key: its segment
@@ -222,8 +224,8 @@ void testKeyEasing()
     CHECK(r.sample(1000).yaw == 0.0f && r.sample(2000).yaw == 1.0f); // keys hit exactly
     r.upsert(1010, {0.1f, 0.0f, 0.0f, 1.0f}, 40);                    // re-authored: the ease stays
     CHECK(r.count() == 3 && r.keys()[0].ease == Ease::Out);
-    r.upsert(1500, {0.5f, 0.0f, 0.0f, 1.0f}, 40); // a new key in the segment: linear
-    CHECK(r.keys()[1].timeMs == 1500 && r.keys()[1].ease == Ease::Linear);
+    r.upsert(1500, {0.5f, 0.0f, 0.0f, 1.0f}, 40); // a new key in the segment
+    CHECK(r.keys()[1].timeMs == 1500 && r.keys()[1].ease == keytrack::kNewKeyEase);
 
     InsetKeyTrack k;
     inset::Look a, b;
@@ -236,6 +238,120 @@ void testKeyEasing()
     CHECK(!(k == linear)); // the ease is part of the track's value (undo, change checks)
     // In, into the last key (soft end): 1/3 of the way at half time.
     CHECK(std::abs(k.sample(500).centerX - (0.2f + 0.4f / 3.0f)) < 1e-5f);
+}
+
+// A Smooth move's speed, per second, at `ms` of a value read by `at`.
+template <class At> double speedOf(At at, qint64 ms) { return (at(ms + 1) - at(ms - 1)) * 500.0; }
+
+// Smooth (keytrack::Ease::Smooth): one curve through the keys. It hits every
+// key, passes through at the same speed on both sides, never swings past a
+// key, and rests only where the motion starts, stops, holds or turns back.
+void testSmoothMoves()
+{
+    using keytrack::Ease;
+    CHECK(keytrack::easeFromName(keytrack::easeName(Ease::Smooth)) == Ease::Smooth);
+    const auto key = [](ReframeTrack &r, qint64 ms, float yaw, double fov = 1.0,
+                        Ease e = Ease::Smooth) { r.setKey(ms, {yaw, 0.0f, 0.0f, fov}, e, 0); };
+
+    // Two keys: from rest to rest over the whole move, symmetric.
+    ReframeTrack two;
+    key(two, 0, 0.0f);
+    key(two, 1000, 1.0f);
+    CHECK(two.sample(0).yaw == 0.0f && two.sample(1000).yaw == 1.0f);
+    CHECK(std::abs(two.sample(500).yaw - 0.5f) < 1e-6f);
+    CHECK(std::abs(two.sample(200).yaw + two.sample(800).yaw - 1.0f) < 1e-6f);
+    CHECK(two.sample(10).yaw < 0.001f); // an even pace would be at 0.01
+
+    // Uneven keys, one after another, with moves of very different speeds.
+    ReframeTrack r;
+    const QList<std::pair<qint64, float>> at{{0, 0.0f},     {400, 0.3f},  {1000, 0.5f},
+                                             {3000, 0.52f}, {3300, 1.4f}, {4000, 1.1f},
+                                             {5000, 1.1f},  {6000, 0.2f}};
+    for (const auto &[ms, yaw] : at)
+        key(r, ms, yaw, 1.0 + double(yaw));
+    const auto yaw = [&r](qint64 ms) { return double(r.sample(ms).yaw); };
+    const auto fov = [&r](qint64 ms) { return r.sample(ms).fov; };
+    for (int i = 0; i < at.size(); ++i) {
+        const auto [ms, v] = at[i];
+        CHECK(r.sample(ms).yaw == v);
+        if (i + 1 < at.size()) { // within its two keys all the way
+            const double lo = std::min(v, at[i + 1].second), hi = std::max(v, at[i + 1].second);
+            bool within = true;
+            for (qint64 t = ms; t <= at[i + 1].first; t += 5)
+                within &= yaw(t) >= lo - 1e-6 && yaw(t) <= hi + 1e-6 && fov(t) >= 1.0 + lo - 1e-6 &&
+                          fov(t) <= 1.0 + hi + 1e-6;
+            CHECK(within);
+        }
+        // No step in the speed at the key: linear ones would have steps of up
+        // to 3; these 4 ms of the steepest move gain 0.25.
+        if (i > 0 && i + 1 < at.size())
+            CHECK(std::abs(speedOf(yaw, ms - 2) - speedOf(yaw, ms + 2)) < 0.3);
+    }
+    CHECK(speedOf(yaw, 400) > 0.3);             // carries on
+    CHECK(std::abs(speedOf(yaw, 3300)) < 0.05); // turns back
+    CHECK(std::abs(speedOf(yaw, 4000)) < 0.05); // a hold ...
+    CHECK(yaw(4500) == yaw(4000));              // ... stays put
+    CHECK(speedOf(yaw, 5) < 0.1 && std::abs(speedOf(yaw, 5995)) < 0.1);
+
+    // Meeting another ease: at that move's own speed there.
+    for (const Ease other : {Ease::Linear, Ease::Out, Ease::In}) {
+        ReframeTrack m;
+        key(m, 0, 0.0f);
+        key(m, 1000, 1.0f, 1.0, other);
+        key(m, 2000, 2.0f);
+        key(m, 3000, 3.0f);
+        const auto my = [&m](qint64 ms) { return double(m.sample(ms).yaw); };
+        CHECK(std::abs(speedOf(my, 997) - speedOf(my, 1003)) < 0.05);
+        CHECK(std::abs(speedOf(my, 1997) - speedOf(my, 2003)) < 0.05);
+        // Slow to fast starts, and Fast to slow ends, at rest.
+        CHECK((speedOf(my, 1000) < 0.05) == (other == Ease::In));
+        CHECK((speedOf(my, 2000) < 0.05) == (other == Ease::Out));
+    }
+
+    // Across the seam the short way, at an even speed.
+    ReframeTrack s;
+    key(s, 0, 2.9f);
+    key(s, 1000, 3.1f);
+    key(s, 2000, -2.9831853f); // 3.3
+    key(s, 3000, -2.7831853f); // 3.5
+    CHECK(std::abs(s.sample(1500).yaw - 3.2f) < 1e-3f);
+    const auto sy = [&s](qint64 ms) { return double(s.sample(ms).yaw); };
+    CHECK(std::abs(speedOf(sy, 1500) - 0.2) < 0.01);
+
+    // Picture in picture keys and a group's offset keys move alike.
+    InsetKeyTrack k;
+    OffsetTrack o;
+    for (int i = 0; i < 3; ++i) {
+        inset::Look l;
+        l.centerX = 0.2f + 0.2f * float(i * i);
+        k.upsert(i * 1000, l, 0);
+        o.set(i * 1000, {0.1f * float(i * i), 0.0f, 0.0f, 1.0f + float(i)}, 0);
+    }
+    const auto kx = [&k](qint64 ms) { return double(k.sample(ms).centerX); };
+    const auto oy = [&o](qint64 ms) { return double(o.at(ms).yaw); };
+    CHECK(speedOf(kx, 1000) > 0.3 && std::abs(speedOf(kx, 997) - speedOf(kx, 1003)) < 0.02);
+    CHECK(speedOf(oy, 1000) > 0.15 && std::abs(speedOf(oy, 997) - speedOf(oy, 1003)) < 0.01);
+}
+
+// Several keys' eases at once, and what they have in common.
+void testEaseOfSeveral()
+{
+    using keytrack::Ease;
+    ReframeTrack r;
+    for (int i = 0; i < 4; ++i)
+        r.setKey(i * 1000, {float(i), 0.0f, 0.0f, 1.0}, Ease::Linear, 0);
+    CHECK(r.setEases({1000, 2000}, Ease::Smooth) && !r.setEases({1000, 2000}, Ease::Smooth));
+    CHECK(!r.setEases({1500}, Ease::Out)); // no key there
+    CHECK(r.keys()[0].ease == Ease::Linear && r.keys()[1].ease == Ease::Smooth &&
+          r.keys()[2].ease == Ease::Smooth && r.keys()[3].ease == Ease::Linear);
+    const keytrack::EaseOfKeys same = keytrack::easeOf(r.keys(), {1000, 2000, 3000});
+    CHECK(same.moves && same.ease == Ease::Smooth); // the last key has no move
+    const keytrack::EaseOfKeys mixed = keytrack::easeOf(r.keys(), {0, 1000});
+    CHECK(mixed.moves && !mixed.ease);
+    CHECK(!keytrack::easeOf(r.keys(), {3000}).moves);
+    CHECK(keytrack::movesSmoothly(r.keys()));
+    CHECK(r.setEases({0, 1000, 2000}, Ease::Linear) && r.setEases({3000}, Ease::Smooth));
+    CHECK(!keytrack::movesSmoothly(r.keys())); // only the last: nothing to shape
 }
 
 // The field of view and the distortion between keys: two Auto keys stay
@@ -677,6 +793,26 @@ void testGroupOffsetForView()
     }
     CHECK(!r.offsetForView(500, 0, r.sample(500), &got)); // no group
 
+    // Next to the group's edge a Smooth move leans on the key outside: the
+    // offset still comes back out, whatever it was before, and the view
+    // passes the edge without a step in its speed.
+    ReframeTrack s;
+    for (int i = 0; i < 5; ++i)
+        s.upsert(i * 1000, {0.2f * float(i), 0.05f * float(i * i), 0.0f, 1.0}, 40);
+    const int sg = s.newGroup();
+    s.setKeysGroup({1000, 2000}, sg);
+    s.setGroupOffset(sg, 1000, {0.05f, 0.02f, 0.0f, 1.0f}, 40);
+    for (qint64 ms : {qint64(1000), qint64(1200), qint64(1500), qint64(1900)}) {
+        const ReframePose view = s.sampleWithGroupOffset(ms, sg, want);
+        CHECK(s.offsetForView(ms, sg, view, &got));
+        CHECK(near(got, want));
+    }
+    const auto sYaw = [&s](qint64 ms) { return double(s.sample(ms).yaw); };
+    for (qint64 ms : {qint64(1000), qint64(2000)}) {
+        CHECK(speedOf(sYaw, ms) > 0.05);
+        CHECK(std::abs(speedOf(sYaw, ms - 2) - speedOf(sYaw, ms + 2)) < 0.02);
+    }
+
     // A one-key group covers its own key and nothing else.
     ReframeTrack b;
     b.upsert(0, {0.0f, 0.0f, 0.0f, 1.0}, 40);
@@ -700,6 +836,8 @@ int main()
     testClipItemReframe();
     testInsetKeyTrack();
     testKeyEasing();
+    testSmoothMoves();
+    testEaseOfSeveral();
     testSoftMoves();
     testWideViewKeys();
     testKeyGroups();

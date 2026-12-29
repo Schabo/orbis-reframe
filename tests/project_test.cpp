@@ -167,7 +167,7 @@ void testProjectJson()
         CHECK(a.reframe.keys()[1].pose.fov == 0.9f);  // exactly: saved as a double
         CHECK(a.reframe.keys()[1].pose.distortionIsAuto());
         CHECK(a.reframe.keys()[0].ease == keytrack::Ease::Out);
-        CHECK(a.reframe.keys()[1].ease == keytrack::Ease::Linear);
+        CHECK(a.reframe.keys()[1].ease == keytrack::kNewKeyEase); // the last key's too
         // The stream tracks round-trip: roles, order, mute, the clips' links
         // and the Audio panel's level / noise.
         const int camId = tl->streamTrackId(Track::Role::CameraMic);
@@ -395,7 +395,7 @@ void testDamagedProjectRefused()
 
     // The version as it's written, not what it would be as an int.
     for (const char *v :
-         {"7", "23.5", "28", "4294967320", "18446744073709551615", "\"26\"", "null"})
+         {"7", "23.5", "999", "4294967320", "18446744073709551615", "\"26\"", "null"})
         refused(QByteArray("\"version\":") + v + R"(,"timeline":{"clips":[]})",
                 qPrintable(QStringLiteral("version %1").arg(v)));
 
@@ -876,7 +876,8 @@ void testProjectVideoTracksJson()
         const QByteArray text = f.readAll();
         CHECK(text.contains("\"kind\":\"video\"") && text.contains("\"pip/cam.mp4\""));
         CHECK(text.contains("\"borderColor\":\"#00ff80\""));
-        CHECK(text.count("\"ease\"") == 1 && text.contains("\"ease\":\"easeIn\""));
+        CHECK(text.count("\"ease\"") == 2 && text.contains("\"ease\":\"easeIn\"") &&
+              text.contains("\"ease\":\"smooth\""));
     }
     Project q;
     QString err;
@@ -894,7 +895,7 @@ void testProjectVideoTracksJson()
     CHECK(c.insetKeys.count() == 2 && c.insetKeys.keys()[0].timeMs == 2000);
     CHECK(c.insetKeys.keys()[0].look.opacity == 0.25f);
     CHECK(c.insetKeys.keys()[0].ease == keytrack::Ease::In);
-    CHECK(c.insetKeys.keys()[1].ease == keytrack::Ease::Linear);
+    CHECK(c.insetKeys.keys()[1].ease == keytrack::kNewKeyEase);
     CHECK(tl->trackAt(0).kind == Track::Kind::Audio && tl->trackAt(0).name == "Music");
 
     // An overlay's linked sound survives save / load and undo.
@@ -4272,6 +4273,82 @@ void testSplitJson()
     }
 }
 
+// Version 28: the smooth ease, of a view key, a group's offset key and a
+// picture in picture's, written as that version only where such a key has a
+// next one to move to. A key with no ease in the file is linear, as every
+// key was that an earlier version saved.
+void testSmoothEaseJson()
+{
+    using keytrack::Ease;
+    QTemporaryDir tmp;
+    CHECK(tmp.isValid());
+    writeFile(tmp.path() + "/clip.insv");
+    writeFile(tmp.path() + "/pip.mp4");
+    const QString file = tmp.path() + "/s.orp";
+    QString err;
+    Project p;
+    Timeline *tl = p.timeline();
+    const int id = tl->appendClip(tmp.path() + "/clip.insv", 10000, 30.0, 1920, 960, 0);
+    const auto version = [&] {
+        CHECK(p.save(file, &err));
+        QFile f(file);
+        CHECK(f.open(QIODevice::ReadOnly));
+        return QJsonDocument::fromJson(f.readAll()).object().value("version").toInt();
+    };
+    tl->upsertClipReframeKey(id, 1000, {0.1f, 0.0f, 0.0f, 1.0});
+    CHECK(tl->clipById(id)->reframe.keys()[0].ease == Ease::Smooth);
+    const int plain = version(); // one key: a still view
+    CHECK(plain < Project::kSmoothFormatVersion);
+    tl->upsertClipReframeKey(id, 2000, {0.4f, 0.0f, 0.0f, 1.0});
+    tl->upsertClipReframeKey(id, 4000, {0.6f, 0.0f, 0.0f, 1.0});
+    CHECK(version() == Project::kSmoothFormatVersion);
+
+    Project q;
+    CHECK(q.load(file, &err));
+    const ReframeTrack &saved = tl->clipById(id)->reframe;
+    CHECK(q.timeline()->clipAt(0).reframe == saved);
+    CHECK(q.timeline()->clipAt(0).reframe.sample(1700) == saved.sample(1700));
+
+    // The same keys, linear: as an earlier version wrote them.
+    tl->setClipReframeEases(id, {1000, 2000, 4000}, Ease::Linear);
+    CHECK(version() == plain);
+    {
+        QFile f(file);
+        CHECK(f.open(QIODevice::ReadOnly));
+        CHECK(!f.readAll().contains("\"ease\""));
+    }
+    CHECK(q.load(file, &err));
+    for (const ReframeKey &k : q.timeline()->clipAt(0).reframe.keys())
+        CHECK(k.ease == Ease::Linear);
+
+    // A group's offset that moves, and a pane's camera.
+    const int g = tl->addClipReframeGroup(id, {1000, 2000});
+    CHECK(version() == Project::kKeyGroupsFormatVersion); // one offset key
+    tl->setClipReframeGroupOffset(id, g, 2000, {0.2f, 0.0f, 0.0f, 1.0f});
+    CHECK(version() == Project::kSmoothFormatVersion);
+    tl->ungroupClipReframeGroup(id, g);
+    CHECK(version() == plain);
+    tl->upsertClipReframeKey(id, 1000, {}, 1);
+    tl->upsertClipReframeKey(id, 2000, {1.0f, 0.0f, 0.0f, 1.0}, 1);
+    CHECK(version() == Project::kSmoothFormatVersion);
+    tl->clearClipReframe(id, 1);
+
+    // A picture in picture's keys, several at once.
+    const int track = tl->addTrack(Track::Kind::Video);
+    const int pip = tl->addVideoClip(track, tmp.path() + "/pip.mp4", 5000, 0, 1280, 720);
+    CHECK(pip > 0);
+    inset::Look look;
+    for (const qint64 ms : {1000, 2000, 3000}) {
+        look.centerX = float(ms) / 5000.0f;
+        tl->upsertTrackClipInsetKey(pip, ms, look);
+    }
+    CHECK(version() == Project::kSmoothFormatVersion);
+    CHECK(q.load(file, &err));
+    CHECK(q.timeline()->trackAt(q.timeline()->trackCount() - 1).clips.size() == 1);
+    tl->setTrackClipInsetEases(pip, {1000, 2000}, Ease::Linear);
+    CHECK(version() < Project::kSmoothFormatVersion);
+}
+
 // Version 17: keys hold the diagonal field of view and the distortion. An
 // older file's vertical angle becomes the diagonal that frames the same
 // corners at the output's aspect (or its pane's), with Auto.
@@ -4294,6 +4371,7 @@ void testKeyGroupJson()
         const int g = p.timeline()->addClipReframeGroup(id, {1000, 2000});
         CHECK(g > 0);
         CHECK(p.timeline()->addClipReframeGroup(id, {2500}) == 0); // no key there
+        p.timeline()->setClipReframeEases(id, {1000, 2000, 3000}, keytrack::Ease::Linear);
         // A group's offset keys: a slow zoom over it, with an eased move.
         GroupOffset o;
         o.yaw = 0.25f;
@@ -4339,7 +4417,7 @@ void testKeyGroupJson()
                 CHECK(std::abs(j0.value("zoom").toDouble() - 1.5) < 1e-6);
                 CHECK(j0.value("ease").toString() == "easeOut");
                 CHECK(std::abs(j1.value("zoom").toDouble() - 2.0) < 1e-6);
-                CHECK(!j1.contains("ease"));
+                CHECK(j1.value("ease").toString() == "smooth"); // moves nothing: the last
             }
         }
     }
@@ -5028,6 +5106,7 @@ int main(int argc, char **argv)
     testSplitJson();
     testWideViewJson();
     testKeyGroupJson();
+    testSmoothEaseJson();
     testGlobeJson();
     testNaturalJson();
     testFisheyeJson();

@@ -371,17 +371,29 @@ keyframe to the next:
 
 | Easing | The move |
 |---|---|
-| **Linear** | At an even pace. |
+| **Smooth** | Along one curve through all the keyframes, without stopping or changing pace suddenly at any of them. New keyframes are smooth. |
+| **Linear** | At an even pace, straight to the next keyframe. |
 | **Fast to slow** | Starts fast and slows down, coming to rest at the next keyframe. Good for settling on a subject. |
 | **Slow to fast** | Starts slowly from rest and speeds up into the next keyframe. Good for leaving a view. |
 
-Whatever the easing, a move never starts or stops abruptly. Where the
-camera starts moving, it speeds up gently from rest over the first quarter
-of the move; where it comes to a stop, it slows down gently over the last
-quarter. That's at a clip's first and last keyframe, and at a keyframe
-with the same view as the one before or after it (a hold). Where the move
-carries on through a keyframe to the next, it keeps going without slowing
-down.
+**Smooth** suits a path of many keyframes, such as the one **Track subject**
+makes: the camera glides through them. It comes to rest only where the move
+starts or stops, and each of its directions where that turns back. It never
+swings past a keyframe: the view stays between the two keyframes it moves
+between. With just two keyframes, the camera speeds up over the first half of
+the move and slows down over the second.
+
+With **Linear**, the pace can change at every keyframe, which looks jerky on a
+path of many keyframes. **Fast to slow** and **Slow to fast** stop at a
+keyframe, so they suit single moves.
+
+Whatever the easing, a move never starts or stops abruptly. With the last
+three, the camera speeds up gently from rest over the first quarter of the
+move where it starts moving, and slows down gently over the last quarter
+where it comes to a stop. That's at a clip's first and last keyframe, and at
+a keyframe with the same view as the one before or after it (a hold). Where a
+**Linear** move carries on through a keyframe to the next, it keeps going
+without slowing down.
 
 Each keyframe has its own easing, for the move from it to the next keyframe.
 Move the playhead onto a keyframe, or anywhere between it and the next one,
@@ -390,8 +402,18 @@ the move the playhead is in, and is greyed out before a clip's first
 keyframe and from its last keyframe on, where nothing moves. Choosing an
 easing doesn't need reframe authoring armed.
 
-New keyframes, and the keyframes **Track subject** sets, are linear. A
-keyframe keeps its easing when you change its view.
+To set the easing of many keyframes at once, select them on the clip's key
+lane (see [Changing and deleting
+keyframes](#changing-and-deleting-keyframes)), or click a keyframe of a group
+to select the whole group, and pick the easing: it applies to every selected
+keyframe, in one step to undo. The field shows **Mixed** while the selected
+keyframes have different easings.
+
+New keyframes, and the keyframes **Track subject** sets, are smooth. A
+keyframe keeps its easing when you change its view. Keyframes from a project
+made before **Smooth** was added keep their easing, **Linear** for most: select
+them and pick **Smooth** to change them. A project with smooth moves can't be
+opened by version 0.15.0 or older.
 
 ### Grouping keyframes
 

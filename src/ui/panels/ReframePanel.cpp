@@ -221,9 +221,7 @@ ReframePanel::ReframePanel(QWidget *parent)
 
     m_ease = easecombo::make(this);
     m_ease->setObjectName(QStringLiteral("reframeEaseCombo"));
-    m_ease->setToolTip(tr("How the view moves from the key at the playhead (or the last one "
-                          "before it) to the next key: at an even pace, starting fast and "
-                          "slowing into the next key, or starting slowly and speeding up."));
+    m_ease->setToolTip(easecombo::toolTip());
     form()->addRow(tr("Easing"), m_ease);
     connect(m_ease, &QComboBox::activated, this,
             [this] { emit easeEdited(easecombo::ease(m_ease)); });
@@ -577,7 +575,7 @@ void ReframePanel::setNoClip()
 
 void ReframePanel::updateBodyEnabled() { setBodyEnabled(m_hasClip || m_trackRunning); }
 
-void ReframePanel::setEase(bool available, keytrack::Ease ease)
+void ReframePanel::setEase(bool available, std::optional<keytrack::Ease> ease)
 {
     m_easeAvailable = available;
     easecombo::show(m_ease, available && !m_trackRunning, ease);

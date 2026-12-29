@@ -95,12 +95,14 @@ the next. This works like the reframe keyframes of the 360° view
   ([Changing and deleting keyframes](reframing.md#changing-and-deleting-keyframes)).
   If that leaves none, the PiP stays as it looks at the playhead.
 - **Easing** sets how the PiP moves from the keyframe at the playhead
-  (or the last one before it) to the next: **Linear** (an even pace),
+  (or the last one before it) to the next: **Smooth** (one curve through
+  the keyframes, without stopping at them), **Linear** (an even pace),
   **Fast to slow** (slows down into the next keyframe) or **Slow to fast**
   (starts slowly and speeds up). It works like the easing of reframe
   keyframes ([Easing](reframing.md#easing)), including the gentle start
   and stop of every move, and is greyed out where the
-  playhead isn't between two keyframes. New keyframes are linear.
+  playhead isn't between two keyframes. With several keyframes selected on
+  the PiP clip, it sets all of them. New keyframes are smooth.
 
 With keyframes, the playhead has to be inside the PiP clip to change
 the PiP: a change needs a moment to store its keyframe at.

@@ -914,7 +914,13 @@ void MainWindow::connectOverlaysAndAudio()
                 &MainWindow::deleteOverlayKeyAtPlayhead);
         connect(panel, &OverlayPanel::clearKeysRequested, this, &MainWindow::clearOverlayKeys);
         connect(panel, &OverlayPanel::easeEdited, this, [this](keytrack::Ease e) {
-            if (const TrackClip *c = selectedOverlayClip())
+            const TrackClip *c = selectedOverlayClip();
+            if (!c)
+                return;
+            const QVector<qint64> keys = m_timelineWidget->selectedKeys();
+            if (m_timelineWidget->keySelectionTrackClipId() == c->id && keys.size() > 1)
+                m_timeline->setTrackClipInsetEases(c->id, keys, e);
+            else
                 m_timeline->setTrackClipInsetEase(
                     c->id, c->sourceAtLocalMs(m_lastTimelineMs - c->startMs), e);
         });
@@ -1109,7 +1115,8 @@ void MainWindow::connectReframe()
                                                  playingPane());
     });
     // Easing needs no arming: it changes keys already there, not the path's
-    // points. With a group's offset key picked, its move.
+    // points. With a group's offset key picked, its move; with several view
+    // keys selected (a group's, say), all of theirs.
     connect(m_reframePanel, &ReframePanel::easeEdited, this, [this](keytrack::Ease e) {
         if (refuseKeysInPreview())
             return;
@@ -1118,6 +1125,11 @@ void MainWindow::connectReframe()
         if (m_timelineWidget->selectedOffsetGroup() && selectedKeyGroup(&clipId, &group, &at)) {
             const ClipItem *c = editTimeline()->clipById(clipId);
             editTimeline()->setClipReframeGroupOffsetEase(clipId, group, at, e, paneOf(*c));
+            return;
+        }
+        if (const QList<qint64> keys = severalSelectedKeys(&clipId); !keys.isEmpty()) {
+            const ClipItem *c = editTimeline()->clipById(clipId);
+            editTimeline()->setClipReframeEases(clipId, keys, e, paneOf(*c));
             return;
         }
         if (playheadClipId())
@@ -1152,8 +1164,12 @@ void MainWindow::connectReframe()
             m_reframePanel->setPose(shown);
         }
     });
-    connect(m_timelineWidget, &TimelineWidget::keySelectionChanged, this,
-            &MainWindow::syncGroupControls);
+    connect(m_timelineWidget, &TimelineWidget::keySelectionChanged, this, [this] {
+        syncReframeEase();
+        syncGroupControls();
+        if (selectedOverlayClip())
+            refreshOverlayPanel(); // its Easing field
+    });
     // G / Shift+G and the clip menu: the selection's keyframes into a group
     // or its group out again.
     connect(m_timelineWidget, &TimelineWidget::keysGroupRequested, this,
@@ -2051,9 +2067,31 @@ void MainWindow::syncReframePanel()
     m_reframePanel->setPose(m_viewport->Pose());
     const ClipItem *c = playheadClip();
     const ReframeTrack *t = c ? &c->paneTrack(paneOf(*c)) : nullptr;
-    // The Easing combo: with a group's offset key picked, its move; else the
-    // view key's move at the playhead.
-    m_reframePanel->setEase(false, keytrack::Ease::Linear);
+    syncReframeEase();
+    const bool atKey = t && keytrack::indexNear(t->keys(), playheadSourceMs(),
+                                                ClipItem::kReframeDeleteSnapMs) >= 0;
+    m_reframePanel->setKeyframeActions(atKey, m_copiedReframeKeys.size());
+    m_timelineWidget->setReframeKeysCopied(m_copiedReframeKeys.size());
+    syncGroupControls();
+}
+
+QList<qint64> MainWindow::severalSelectedKeys(int *clipId) const
+{
+    const int id = m_timelineWidget->keySelectionClipId();
+    const QList<qint64> keys = m_timelineWidget->selectedKeys();
+    if (inClipMode() || m_timelineWidget->selectedOffsetGroup() || keys.size() < 2 ||
+        !editTimeline()->clipById(id))
+        return {};
+    *clipId = id;
+    return keys;
+}
+
+void MainWindow::syncReframeEase()
+{
+    // With a group's offset key picked, its move; with several view keys
+    // selected, theirs; else the view key's move at the playhead.
+    const ClipItem *c = playheadClip();
+    const ReframeTrack *t = c ? &c->paneTrack(paneOf(*c)) : nullptr;
     int selClip = 0, selGroup = 0;
     qint64 selAt = 0;
     if (m_timelineWidget->selectedOffsetGroup() && selectedKeyGroup(&selClip, &selGroup, &selAt)) {
@@ -2063,16 +2101,17 @@ void MainWindow::syncReframePanel()
             sc ? sc->paneTrack(paneOf(*sc)).groupOffsetKeys(selGroup) : none;
         const int i = keytrack::segmentAt(keys, selAt, ClipItem::kReframeDeleteSnapMs);
         m_reframePanel->setEase(i >= 0, i >= 0 ? keys[i].ease : keytrack::Ease::Linear);
+    } else if (const QList<qint64> keys = severalSelectedKeys(&selClip); !keys.isEmpty()) {
+        const ClipItem *sc = editTimeline()->clipById(selClip);
+        const keytrack::EaseOfKeys of = keytrack::easeOf(sc->paneTrack(paneOf(*sc)).keys(), keys);
+        m_reframePanel->setEase(of.moves, of.ease);
     } else if (t) {
         const int seg =
             keytrack::segmentAt(t->keys(), playheadSourceMs(), ClipItem::kReframeDeleteSnapMs);
         m_reframePanel->setEase(seg >= 0, seg >= 0 ? t->keys()[seg].ease : keytrack::Ease::Linear);
+    } else {
+        m_reframePanel->setEase(false, std::nullopt);
     }
-    const bool atKey = t && keytrack::indexNear(t->keys(), playheadSourceMs(),
-                                                ClipItem::kReframeDeleteSnapMs) >= 0;
-    m_reframePanel->setKeyframeActions(atKey, m_copiedReframeKeys.size());
-    m_timelineWidget->setReframeKeysCopied(m_copiedReframeKeys.size());
-    syncGroupControls();
 }
 
 bool MainWindow::selectedKeyGroup(int *clipId, int *group, qint64 *sourceMs) const
@@ -2942,6 +2981,12 @@ void MainWindow::refreshOverlayPanel()
     st.easeAvailable = seg >= 0;
     if (seg >= 0)
         st.ease = c->insetKeys.keys()[seg].ease;
+    if (const QVector<qint64> keys = m_timelineWidget->selectedKeys();
+        keys.size() > 1 && m_timelineWidget->keySelectionTrackClipId() == c->id) {
+        const keytrack::EaseOfKeys of = keytrack::easeOf(c->insetKeys.keys(), keys);
+        st.easeAvailable = of.moves;
+        st.ease = of.ease;
+    }
     panel->setState(st);
 }
 

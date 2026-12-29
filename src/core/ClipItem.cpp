@@ -132,7 +132,8 @@ int ClipItem::addReframeGroup(const QList<qint64> &sourceMs, int pane)
     // group's first key: the offset the whole group gets until more are set.
     for (const ReframeKey &k : t.keys())
         if (k.group == group) {
-            t.setGroupOffsetKeys(group, {OffsetKey{k.timeMs, GroupOffset{}}});
+            t.setGroupOffsetKeys(group,
+                                 {OffsetKey{k.timeMs, GroupOffset{}, keytrack::kNewKeyEase}});
             break;
         }
     return group;

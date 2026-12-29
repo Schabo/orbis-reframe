@@ -6678,7 +6678,40 @@ void testKeyframeGroupKeys(const Ctx &c)
         CHECK(k.group == 0);
     CHECK(track.groupIds().isEmpty());
 
-    c.timeline->clearClipReframe(a);
+    // Easing with several keys selected sets all of theirs, as one step; it
+    // shows the one they share, or none where they differ.
+    using keytrack::Ease;
+    if (auto *ease = find<QComboBox>(c.w, "reframeEaseCombo")) {
+        const auto pick = [&](Ease e) {
+            const int i = ease->findData(int(e));
+            ease->setCurrentIndex(i);
+            emit ease->activated(i);
+            settle(c);
+        };
+        const auto eases = [&] {
+            QList<Ease> all;
+            for (const ReframeKey &k :
+                 c.timeline->clipAt(0).reframe.keys()) // an undo gives new ids
+                all.append(k.ease);
+            return all;
+        };
+        const Ease s = Ease::Smooth, l = Ease::Linear;
+        sweep(1000, 3000);
+        CHECK(eases() == (QList<Ease>{s, s, s, s}));
+        CHECK(ease->isEnabled() && ease->currentData().toInt() == int(s));
+        pick(l);
+        CHECK(eases() == (QList<Ease>{s, l, l, s}));
+        sweep(300, 3000);
+        CHECK(w->selectedKeys().size() == 3);
+        CHECK(ease->isEnabled() && ease->currentIndex() == -1); // Mixed
+        pick(Ease::Out);
+        CHECK(eases() == (QList<Ease>{Ease::Out, Ease::Out, Ease::Out, s}));
+        c.project->undo();
+        settle(c);
+        CHECK(eases() == (QList<Ease>{s, l, l, s}));
+    }
+
+    c.timeline->clearClipReframe(c.timeline->clipAt(0).id);
     w->clearKeySelection();
     settle(c);
 }

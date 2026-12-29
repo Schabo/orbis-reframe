@@ -91,9 +91,7 @@ OverlayPanel::OverlayPanel(Kind kind, QWidget *parent)
     form()->addRow(QString(), keyRow);
     m_ease = easecombo::make(this);
     m_ease->setObjectName(partName("EaseCombo"));
-    m_ease->setToolTip(tr("How the inset moves from the key at the playhead (or the last one "
-                          "before it) to the next key: at an even pace, starting fast and "
-                          "slowing into the next key, or starting slowly and speeding up."));
+    m_ease->setToolTip(easecombo::toolTip());
     form()->addRow(tr("Easing"), m_ease);
 
     auto *sep2 = new QFrame(this);

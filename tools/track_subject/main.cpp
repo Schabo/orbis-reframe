@@ -114,7 +114,7 @@ const char kUsage[] =
     "  --recenter-frac F     re-centre when off by this fraction (default 0.18; 0 = every frame)\n"
     "  --lost-score S        tracker score below this = lost (default 0.4)\n"
     "  --smooth F            lean-follow strength 0..1 for path smoothing (default 0.2)\n"
-    "  --rdp-tol DEG         key reduction tolerance (default 0.5)\n"
+    "  --rdp-tol DEG         how far the keys' curve may be off the path (default 0.5)\n"
     "  --out-fov DEG         FOV written into the keys, corner to corner (default 110)\n"
     "  --keys-out F          reduced keys (reframe_export --keys format)\n"
     "  --path-out F          per-frame raw track\n"
@@ -500,7 +500,7 @@ int run(int argc, char **argv)
     }
     std::printf("path        yaw %.1f..%.1f deg, pitch %.1f..%.1f deg\n", lo[0] * kRadToDeg,
                 hi[0] * kRadToDeg, lo[1] * kRadToDeg, hi[1] * kRadToDeg);
-    std::printf("keys        %zu (RDP tol %.2f deg)\n", keys.size(), a.rdpTolDeg);
+    std::printf("keys        %zu (within %.2f deg)\n", keys.size(), a.rdpTolDeg);
 
     if (!a.pathOut.empty()) {
         FILE *fp = std::fopen(a.pathOut.c_str(), "w");
@@ -534,24 +534,11 @@ int run(int argc, char **argv)
     if (a.render.empty())
         return 0;
 
-    // --- follow-cam render from the reduced keys (linear, like ReframeTrack) ----
+    // --- follow-cam render from the reduced keys (Smooth, like ReframeTrack) ----
     auto keyPose = [&](int64_t tMs, float &yaw, float &pitch) {
-        if (tMs <= keys.front().tMs) {
-            yaw = float(keys.front().yaw);
-            pitch = float(keys.front().pitch);
-            return;
-        }
-        for (size_t k = 1; k < keys.size(); ++k) {
-            if (tMs <= keys[k].tMs) {
-                const double f =
-                    double(tMs - keys[k - 1].tMs) / double(keys[k].tMs - keys[k - 1].tMs);
-                yaw = float(keys[k - 1].yaw + (keys[k].yaw - keys[k - 1].yaw) * f);
-                pitch = float(keys[k - 1].pitch + (keys[k].pitch - keys[k - 1].pitch) * f);
-                return;
-            }
-        }
-        yaw = float(keys.back().yaw);
-        pitch = float(keys.back().pitch);
+        const track::PathKey k = track::alongKeys(keys, tMs);
+        yaw = float(k.yaw);
+        pitch = float(k.pitch);
     };
 
     stitch::PreviewStitchConfig rsc;

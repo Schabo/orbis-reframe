@@ -106,14 +106,20 @@ void TrackClip::clampFades()
 
 // --- InsetKeyTrack ----------------------------------------------------------
 
-void InsetKeyTrack::upsert(qint64 timeMs, const inset::Look &look, qint64 snapMs)
+void InsetKeyTrack::upsert(qint64 timeMs, const inset::Look &look, qint64 snapMs,
+                           keytrack::Ease newEase)
 {
-    keytrack::upsert(m_keys, InsetKey{timeMs, look.clamped()}, snapMs);
+    keytrack::upsert(m_keys, InsetKey{timeMs, look.clamped(), newEase}, snapMs);
 }
 
 bool InsetKeyTrack::setEase(qint64 timeMs, qint64 snapMs, keytrack::Ease ease)
 {
     return keytrack::setEase(m_keys, timeMs, snapMs, ease);
+}
+
+bool InsetKeyTrack::setEases(const QList<qint64> &timesMs, keytrack::Ease ease)
+{
+    return keytrack::setEases(m_keys, timesMs, ease);
 }
 
 bool InsetKeyTrack::removeNear(qint64 timeMs, qint64 snapMs)
@@ -133,13 +139,18 @@ bool InsetKeyTrack::removeOutside(qint64 fromMs, qint64 toMs)
 
 inset::Look InsetKeyTrack::sample(qint64 timeMs) const
 {
-    const auto [lo, hi, t] = keytrack::bracket(
+    const auto b = keytrack::bracket(
         m_keys, timeMs, [](const InsetKey &a, const InsetKey &b) { return a.look == b.look; });
-    if (!lo)
+    if (!b.lo)
         return {};
-    if (lo == hi)
-        return lo->look;
-    return inset::lerp(lo->look, hi->look, t);
+    if (b.lo == b.hi)
+        return b.lo->look;
+    const auto value = [&](float inset::Look::*f) {
+        const float from = b.lo->look.*f, to = b.hi->look.*f;
+        return from + b.move.along(to - from, from - b.before->look.*f, b.after->look.*f - to);
+    };
+    return {value(&inset::Look::centerX), value(&inset::Look::centerY), value(&inset::Look::width),
+            value(&inset::Look::opacity)};
 }
 
 bool InsetKeyTrack::operator==(const InsetKeyTrack &o) const

@@ -43,13 +43,6 @@ struct Look {
     bool operator!=(const Look &o) const { return !(*this == o); }
 };
 
-inline Look lerp(const Look &a, const Look &b, float t)
-{
-    auto l = [t](float x, float y) { return x + (y - x) * t; };
-    return {l(a.centerX, b.centerX), l(a.centerY, b.centerY), l(a.width, b.width),
-            l(a.opacity, b.opacity)};
-}
-
 // The static frame around it (not keyframed).
 struct Frame {
     float cornerRadius = 0.0f; // fraction of the inset's shorter side, 0..0.5

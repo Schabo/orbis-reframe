@@ -296,6 +296,10 @@ private:
     // Copy the viewport's current pose into the Reframe panel's numeric fields
     // (whatever's on screen -- sampled path, free-look, or a drag result).
     void syncReframePanel();
+    void syncReframeEase(); // the Easing field alone
+    // The selected view keys of the main-track clip `clipId` gets, when
+    // there are several (a group, a sweep): what the Easing field sets then.
+    QList<qint64> severalSelectedKeys(int *clipId) const;
     // The Reframe panel's Group fields follow the timeline's key selection:
     // shown with the group's offset when the selection is one whole group.
     void syncGroupControls();

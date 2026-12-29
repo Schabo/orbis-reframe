@@ -360,6 +360,8 @@ public slots:
     // Ease of the move from the key at sourceMs (within kInsetKeyDeleteSnapMs,
     // else the last one before) to the next (keytrack::segmentAt).
     void setTrackClipInsetEase(int clipId, qint64 sourceMs, keytrack::Ease ease);
+    // Ease of the keys at exactly these source times (a selection) -- one edit.
+    void setTrackClipInsetEases(int clipId, const QList<qint64> &sourceMs, keytrack::Ease ease);
 
     // --- per-clip edits, addressed by clip id ----------------------------
     // positionMs / sourceMs are in the clip's own source time (0 .. its source
@@ -394,6 +396,10 @@ public slots:
     // Ease of the move from the key at sourceMs (within
     // ClipItem::kReframeDeleteSnapMs, else the last one before) to the next.
     void setClipReframeEase(int clipId, qint64 sourceMs, keytrack::Ease ease, int pane = 0);
+    // Ease of the keys at exactly these source times (a selection of them on
+    // the timeline) -- one edit, one undo step.
+    void setClipReframeEases(int clipId, const QList<qint64> &sourceMs, keytrack::Ease ease,
+                             int pane = 0);
     void clearClipReframe(int clipId, int pane = 0);
     // Replace the clip's keys in [fromMs, toMs] (source time) with `keys` --
     // one edit, one undo step (Track subject writes its path this way).
@@ -410,7 +416,7 @@ public slots:
     // keys keep the views they had at their own moments.
     void ungroupClipReframeGroup(int clipId, int group, int pane = 0);
     // The group's offset at sourceMs (within ClipItem::kReframeDeleteSnapMs:
-    // replaces that offset key, keeping its time and ease; else a new linear
+    // replaces that offset key, keeping its time and ease; else a new
     // one), applied on top of its keys when the track is sampled. One edit,
     // one undo step.
     void setClipReframeGroupOffset(int clipId, int group, qint64 sourceMs,

@@ -53,6 +53,7 @@ struct Args {
     int64_t trimInMs = 0;
     int64_t trimOutMs = -1; // -1 = clip end
     std::string keysPath;
+    keytrack::Ease ease = keytrack::kNewKeyEase; // every key's, of every pane
     int outW = 1920;
     int outH = 1080;
     double fps = 0.0; // 0 = source fps
@@ -118,6 +119,8 @@ const char kUsage[] =
     "                        diagonal; '#' comments allowed; times are clip-absolute;\n"
     "                        roll default 0, distortion 0..2, default automatic;\n"
     "                        natural 0..1, fisheye 0..2, default 0)\n"
+    "  --ease E               the keyframes' easing: smooth (default) | linear |\n"
+    "                        easeOut | easeIn\n"
     "  --size WxH             output resolution (default 1920x1080)\n"
     "  --fps N                output frame rate (default: source fps)\n"
     "  --codec h264|h265     output codec (default h265)\n"
@@ -198,7 +201,12 @@ Args parseArgs(int argc, char **argv)
             a.trimOutMs = std::atoll(next("--trim-out").c_str());
         else if (k == "--keys")
             a.keysPath = next("--keys");
-        else if (k == "--size") {
+        else if (k == "--ease") {
+            const std::string name = next("--ease");
+            a.ease = keytrack::easeFromName(name);
+            if (name != keytrack::easeName(a.ease))
+                die("bad --ease (want smooth, linear, easeOut or easeIn)");
+        } else if (k == "--size") {
             if (!parseWxH(next("--size"), a.outW, a.outH))
                 die("bad --size (want WxH)");
         } else if (k == "--fps")
@@ -360,7 +368,7 @@ Args parseArgs(int argc, char **argv)
     return a;
 }
 
-ReframeTrack loadKeys(const std::string &path, qint64 frameDurMs)
+ReframeTrack loadKeys(const std::string &path, qint64 frameDurMs, keytrack::Ease ease)
 {
     ReframeTrack track;
     std::ifstream in(path);
@@ -392,8 +400,9 @@ ReframeTrack loadKeys(const std::string &path, qint64 frameDurMs)
                         fisheye = std::clamp(fisheye, 0.0f, view::kMaxFisheye);
                 }
             }
-        track.upsert(static_cast<qint64>(tms),
-                     ReframePose{yaw, pitch, roll, fov, distortion, natural, fisheye}, frameDurMs);
+        track.setKey(static_cast<qint64>(tms),
+                     ReframePose{yaw, pitch, roll, fov, distortion, natural, fisheye}, ease,
+                     frameDurMs);
     }
     if (track.isEmpty())
         die("--keys file has no keyframes: " + path);
@@ -442,7 +451,7 @@ int run(int argc, char **argv)
     std::vector<view::Pose> poses;
     poses.reserve(static_cast<size_t>(frameCount));
     if (!a.keysPath.empty()) {
-        const ReframeTrack track = loadKeys(a.keysPath, frameDurMs);
+        const ReframeTrack track = loadKeys(a.keysPath, frameDurMs, a.ease);
         std::printf("keys:   %d from %s\n", track.count(), a.keysPath.c_str());
         for (int64_t i = 0; i < frameCount; ++i) {
             const qint64 tAbs = trimIn + static_cast<qint64>(std::llround(i * 1000.0 / fps));
@@ -471,7 +480,7 @@ int run(int argc, char **argv)
     for (size_t n = 1; n < rects.size(); ++n) {
         std::vector<view::Pose> &pp = panePoses[n];
         if (!a.paneKeys[n].empty()) {
-            const ReframeTrack track = loadKeys(a.paneKeys[n], frameDurMs);
+            const ReframeTrack track = loadKeys(a.paneKeys[n], frameDurMs, a.ease);
             std::printf("pane %zu: %d keys from %s\n", n + 1, track.count(), a.paneKeys[n].c_str());
             for (int64_t i = 0; i < frameCount; ++i) {
                 const qint64 tAbs = trimIn + static_cast<qint64>(std::llround(i * 1000.0 / fps));

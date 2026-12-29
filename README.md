@@ -134,7 +134,7 @@ no closed-source dependencies.
 - **View presets**: Normal, Natural (a Panini view: wide, with a bent
   horizon), Fisheye, Mirror ball, Tiny planet, Globe, Tunnel and Crystal
   ball, each in one click, and keyframed like any other view.
-- Easing per keyframe (Linear, Fast to slow, Slow to fast), and moves that
+- Easing per keyframe (Smooth, Linear, Fast to slow, Slow to fast), and moves that
   start and stop gently instead of abruptly.
 - **Track subject**: draw a box around a rider, car or anything else in the
   view, and the camera follows it through the sphere. Tracking plays back live

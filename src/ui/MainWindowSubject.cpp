@@ -180,7 +180,8 @@ void MainWindow::finishSubjectTracking(const subjecttrack::Result &r)
         ReframePose p = baseLook;
         p.yaw = over ? float(k.yaw) + kPi : float(k.yaw);
         p.pitch = over ? kPi - float(k.pitch) : float(k.pitch);
-        list.append(ReframeKey{k.tMs, p});
+        list.append(
+            ReframeKey{k.tMs, p, keytrack::Ease::Smooth}); // what reduceToKeys chose them for
     }
     const qint64 until = r.samples.back().tMs;
     editClipAnywhere(clipId, [&](Timeline &t) { // one undo step

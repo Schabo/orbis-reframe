@@ -79,19 +79,16 @@ public:
     //   sourceWidth, sourceHeight, reframe {keys: [{tMs, yaw, pitch, roll,
     //   diag, distortion, panini, ease}]} (diag: the field of view, radians
     //   corner to corner; distortion: 0..2, past 1 the globe, absent =>
-    //   automatic; panini: Natural, 0..1, absent => 0; ease: "easeOut" |
-    //   "easeIn", the move to the next key; absent => linear), color {exposureEv, contrast,
-    //   saturation, temperature; optional: lut (a .cube file, stored like source), lutStrength},
-    //   speed, stabilization {mode, windowYawSec, windowPitchSec,
-    //   windowRollSec, horizonLockAmount, horizonGain, accelLowPassHz,
-    //   pitchOffsetRad, rollOffsetRad, autoLevel (absent => true); optional:
-    //   lockDirection, directionSec},
-    //   stitch {lensGuard, depthSeam, optional: calibration -- the
-    //   camera's own lens calibration (LensCalibrationJson), absent => the
-    //   file's; method: "new" -- the new stitcher, absent => the old one,
-    //   with or without the depth seam by depthSeam; seamColourBlend and
-    //   seamFlow, the new stitcher's (absent => true; written with "new",
-    //   and with another method when either is false)} (absent =>
+    //   automatic; panini: Natural, 0..1, absent => 0; ease: "smooth" |
+    //   "easeOut" | "easeIn", the move to the next key; absent => linear), color {exposureEv,
+    //   contrast, saturation, temperature; optional: lut (a .cube file, stored like source),
+    //   lutStrength}, speed, stabilization {mode, windowYawSec, windowPitchSec, windowRollSec,
+    //   horizonLockAmount, horizonGain, accelLowPassHz, pitchOffsetRad, rollOffsetRad, autoLevel
+    //   (absent => true); optional: lockDirection, directionSec}, stitch {lensGuard, depthSeam,
+    //   optional: calibration -- the camera's own lens calibration (LensCalibrationJson), absent =>
+    //   the file's; method: "new" -- the new stitcher, absent => the old one, with or without the
+    //   depth seam by depthSeam; seamColourBlend and seamFlow, the new stitcher's (absent => true;
+    //   written with "new", and with another method when either is false)} (absent =>
     //   previewStitch's);
     //   a flat video (ClipItem::flat): flat: true, fit: "fill" (absent =>
     //   "bars"), and none of the 360 fields;
@@ -229,7 +226,11 @@ public:
     // values, which the media entry or the file's timeline clips carry;
     // optional "sound": [an audio clip per stream, as on an audio track]}],
     // written only when there are some: an older build would drop them.
-    static constexpr int kFormatVersion = 27;
+    // 28 added the "smooth" ease of a reframe, group offset or inset key; the
+    // version only when such a key has a next one to move to: an older build
+    // would play the move at an even pace.
+    static constexpr int kFormatVersion = 28;
+    static constexpr int kSmoothFormatVersion = 28;
     static constexpr int kClipsFormatVersion = 27;
     static constexpr int kInsetPaneFormatVersion = 26;
     static constexpr int kKeyGroupsFormatVersion = 25;

@@ -46,8 +46,8 @@ public:
     GroupOffset at(qint64 timeMs) const;
 
     // Put `offset` at timeMs, replacing the key within snapMs (which keeps
-    // its time and ease); a new key is linear. Offsets are clamped to their
-    // valid ranges (the zoom). True if anything changed.
+    // its time and ease); a new key gets keytrack::kNewKeyEase. Offsets are
+    // clamped to their valid ranges (the zoom). True if anything changed.
     bool set(qint64 timeMs, const GroupOffset &offset, qint64 snapMs);
     // Remove the key nearest timeMs if one is within snapMs.
     bool removeNear(qint64 timeMs, qint64 snapMs);

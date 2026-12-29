@@ -11,19 +11,17 @@ namespace {
 constexpr float kPi = std::numbers::pi_v<float>;
 constexpr float kTwoPi = 2.0f * kPi;
 
-float lerp(float a, float b, float t) { return a + (b - a) * t; }
-
-// Shortest-arc interpolation: step along the signed angular difference wrapped
-// into (-pi, pi], so a path crossing the equirect seam (or, in pitch, a pole)
-// takes the short way.
-float lerpAngle(float a, float b, float t)
+// The turn from `a` to `b` the short way: the signed difference wrapped into
+// (-pi, pi], so a path crossing the equirect seam (or, in pitch, a pole)
+// doesn't go round the other way.
+float turn(float a, float b)
 {
     float d = std::fmod(b - a, kTwoPi);
     if (d < -kPi)
         d += kTwoPi;
     else if (d > kPi)
         d -= kTwoPi;
-    return a + d * t;
+    return d;
 }
 
 } // namespace
@@ -117,22 +115,35 @@ void anglesNear(const Mat3 &r, const ReframePose &pose, ReframePose *out)
     out->roll = e[best][2];
 }
 
-// The pose between two keys: every field the view's, shortest arc for yaw,
-// pitch and roll.
-ReframePose blend(const ReframePose &from, const ReframePose &to, float t)
+// The poses a move is drawn from: its own two, and the ones around them.
+struct Poses {
+    ReframePose before, from, to, after;
+};
+
+// The pose on the way from one key to the next: every field the view's,
+// shortest arc for yaw, pitch and roll.
+ReframePose blend(const Poses &p, const keytrack::Move &move)
 {
+    const auto angle = [&](float ReframePose::*f) {
+        const float a = p.from.*f, b = p.to.*f;
+        return a + move.along(turn(a, b), turn(p.before.*f, a), turn(b, p.after.*f));
+    };
+    const auto value = [&](auto of) {
+        const auto a = of(p.from), b = of(p.to);
+        return a + move.along(b - a, a - of(p.before), of(p.after) - b);
+    };
     ReframePose out;
-    out.yaw = lerpAngle(from.yaw, to.yaw, t);
-    out.pitch = lerpAngle(from.pitch, to.pitch, t);
-    out.roll = lerpAngle(from.roll, to.roll, t);
-    out.fov = from.fov + (to.fov - from.fov) * t;
-    if (from.distortionIsAuto() && to.distortionIsAuto())
+    out.yaw = angle(&ReframePose::yaw);
+    out.pitch = angle(&ReframePose::pitch);
+    out.roll = angle(&ReframePose::roll);
+    out.fov = value([](const ReframePose &k) { return k.fov; });
+    if (p.from.distortionIsAuto() && p.to.distortionIsAuto())
         out.distortion = view::kAutoDistortion;
     else
-        out.distortion = lerp(static_cast<float>(view::distortionOf(from)),
-                              static_cast<float>(view::distortionOf(to)), t);
-    out.panini = lerp(from.panini, to.panini, t);
-    out.fisheye = lerp(from.fisheye, to.fisheye, t);
+        out.distortion =
+            value([](const ReframePose &k) { return static_cast<float>(view::distortionOf(k)); });
+    out.panini = value([](const ReframePose &k) { return k.panini; });
+    out.fisheye = value([](const ReframePose &k) { return k.fisheye; });
     return out;
 }
 
@@ -215,7 +226,8 @@ int ReframeTrack::replaceSpan(qint64 fromMs, qint64 toMs, const QList<ReframeKey
     if (fresh) {
         for (const ReframeKey &k : m_keys)
             if (k.group == group) {
-                m_groups[group].setKeys({OffsetKey{k.timeMs, GroupOffset{}}});
+                m_groups[group].setKeys(
+                    {OffsetKey{k.timeMs, GroupOffset{}, keytrack::kNewKeyEase}});
                 break;
             }
     }
@@ -264,7 +276,7 @@ void ReframeTrack::upsert(qint64 timeMs, const ReframePose &pose, qint64 snapMs)
     const int group = groupAround(m_keys, it);
     const ReframePose stored =
         group > 0 ? withoutGroupOffset(pose, groupOffsetAt(group, timeMs)) : pose;
-    m_keys.insert(it, ReframeKey{timeMs, stored, keytrack::Ease::Linear, group});
+    m_keys.insert(it, ReframeKey{timeMs, stored, keytrack::kNewKeyEase, group});
 }
 
 void ReframeTrack::setKey(qint64 timeMs, const ReframePose &pose, keytrack::Ease ease,
@@ -419,6 +431,11 @@ bool ReframeTrack::setEase(qint64 timeMs, qint64 snapMs, keytrack::Ease ease)
     return keytrack::setEase(m_keys, timeMs, snapMs, ease);
 }
 
+bool ReframeTrack::setEases(const QList<qint64> &timesMs, keytrack::Ease ease)
+{
+    return keytrack::setEases(m_keys, timesMs, ease);
+}
+
 bool ReframeTrack::removeNear(qint64 timeMs, qint64 snapMs)
 {
     const bool removed = keytrack::removeNear(m_keys, timeMs, snapMs);
@@ -451,32 +468,54 @@ ReframePose ReframeTrack::sample(qint64 timeMs) const
 ReframePose ReframeTrack::sampleWithGroupOffset(qint64 timeMs, int group,
                                                 const GroupOffset &overrideOffset) const
 {
-    const int overrideGroup = group;
-    // Group `group`'s offset at any time: the override when one is given (a
-    // preview), else from its offset keys.
-    const auto offsetOf = [&](int g, qint64 at) {
-        return overrideGroup == g && g > 0 ? overrideOffset : groupOffsetAt(g, at);
+    // Group `g`'s offset at the playhead: the override when one is given (a
+    // preview), else from its offset keys. It moves a key wherever that has a
+    // share of the view -- a hold, a move between two keys of one group, or
+    // one end of a move at an edge.
+    const auto offsetOf = [&](int g) {
+        return group == g && g > 0 ? overrideOffset : groupOffsetAt(g, timeMs);
     };
-    // A key's pose with its group's offset at the playhead: the offset moves
-    // a key wherever it has a share of the view -- a hold, a move between two
-    // keys of one group, or one end of a move at an edge.
     const auto atPlayhead = [&](const ReframeKey &k) {
-        return k.group > 0 ? withGroupOffset(k.pose, offsetOf(k.group, timeMs)) : k.pose;
+        return k.group > 0 ? withGroupOffset(k.pose, offsetOf(k.group)) : k.pose;
     };
-    const auto [lo, hi, t] =
-        keytrack::bracket(m_keys, timeMs, [&](const ReframeKey &a, const ReframeKey &b) {
-            return effectivePose(a) == effectivePose(b);
-        });
-    if (!lo)
+    const auto b = bracketAt(timeMs);
+    if (!b.lo)
         return {};
-    if (lo == hi)
-        return atPlayhead(*lo);
-    if (lo->group > 0 && lo->group == hi->group)
-        return withGroupOffset(blend(lo->pose, hi->pose, t), offsetOf(lo->group, timeMs));
+    if (b.lo == b.hi)
+        return atPlayhead(*b.lo);
+    if (b.lo->group > 0 && b.lo->group == b.hi->group) {
+        const GroupOffset offset = offsetOf(b.lo->group);
+        return withGroupOffset(insideGroup(b, timeMs, offset), offset);
+    }
     // An edge, or a move between two groups: each end shows its own group's
     // offset at the playhead, and the two blend -- the group's share fades
     // out across the edge.
-    return blend(atPlayhead(*lo), atPlayhead(*hi), t);
+    return blend(
+        {atPlayhead(*b.before), atPlayhead(*b.lo), atPlayhead(*b.hi), atPlayhead(*b.after)},
+        b.move);
+}
+
+keytrack::Bracket<ReframeKey> ReframeTrack::bracketAt(qint64 timeMs) const
+{
+    return keytrack::bracket(m_keys, timeMs, [this](const ReframeKey &a, const ReframeKey &b) {
+        return effectivePose(a) == effectivePose(b);
+    });
+}
+
+ReframePose ReframeTrack::insideGroup(const keytrack::Bracket<ReframeKey> &b, qint64 timeMs,
+                                      const GroupOffset &offset) const
+{
+    // A key around the two that isn't in their group counts as where it
+    // shows, seen under this group's offset: the speed at the group's edge
+    // is then the one the move across the edge has.
+    const int group = b.lo->group;
+    const auto under = [&](const ReframeKey &k) {
+        if (k.group == group)
+            return k.pose;
+        return withoutGroupOffset(
+            k.group > 0 ? withGroupOffset(k.pose, groupOffsetAt(k.group, timeMs)) : k.pose, offset);
+    };
+    return blend({under(*b.before), b.lo->pose, b.hi->pose, under(*b.after)}, b.move);
 }
 
 bool ReframeTrack::groupCovers(int group, qint64 timeMs) const
@@ -505,31 +544,41 @@ bool ReframeTrack::offsetForView(qint64 timeMs, int group, const ReframePose &vi
     // is a huge one -- not a keyframe to set (the caller says so).
     if (!groupCovers(group, timeMs))
         return false;
-    const auto [lo, hi, t] =
-        keytrack::bracket(m_keys, timeMs, [&](const ReframeKey &a, const ReframeKey &b) {
-            return effectivePose(a) == effectivePose(b);
-        });
-    if (!lo)
+    const auto b = bracketAt(timeMs);
+    if (!b.lo)
         return false;
-    if (lo == hi) {
-        if (lo->group != group)
+    if (b.lo == b.hi) {
+        if (b.lo->group != group)
             return false;
-        *offset = groupOffsetBetween(lo->pose, view);
+        *offset = groupOffsetBetween(b.lo->pose, view);
         return true;
     }
-    if (lo->group == group && hi->group == group) {
-        *offset = groupOffsetBetween(blend(lo->pose, hi->pose, t), view);
+    if (b.lo->group == group && b.hi->group == group) {
+        // Next to the group's edge a Smooth move leans a little on the key
+        // outside, and so on the offset looked for: a few rounds settle it.
+        const bool leans = b.before->group != group || b.after->group != group;
+        GroupOffset o = groupOffsetAt(group, timeMs);
+        for (int round = 0; round < (leans ? 40 : 1); ++round) {
+            const GroupOffset next = groupOffsetBetween(insideGroup(b, timeMs, o), view);
+            const float moved = std::max(
+                {std::abs(wrapPi(next.yaw - o.yaw)), std::abs(wrapPi(next.pitch - o.pitch)),
+                 std::abs(wrapPi(next.roll - o.roll)), std::abs(next.zoom - o.zoom)});
+            o = next;
+            if (moved < 1e-6f)
+                break;
+        }
+        *offset = o;
         return true;
     }
     // The group's last key itself, with a plain key after it: the view there
     // is that key's moved pose alone. Any other mix (a gap in an old file's
     // group) is no place to key an offset.
-    const bool loIn = lo->group == group, hiIn = hi->group == group;
+    const bool loIn = b.lo->group == group, hiIn = b.hi->group == group;
     if (loIn == hiIn)
         return false;
-    const float w = loIn ? 1.0f - t : t;
+    const float w = loIn ? 1.0f - b.move.t : b.move.t;
     if (w < 1.0f - 1e-6f)
         return false;
-    *offset = groupOffsetBetween((loIn ? *lo : *hi).pose, view);
+    *offset = groupOffsetBetween((loIn ? *b.lo : *b.hi).pose, view);
     return true;
 }

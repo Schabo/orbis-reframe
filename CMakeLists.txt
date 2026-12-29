@@ -276,6 +276,7 @@ add_library(reframe_model STATIC
     src/core/HighlightMarks.cpp
     src/core/HighlightMarks.h
     src/core/InsetGeometry.h
+    src/core/KeyCurve.h
     src/core/KeyTrack.h
     src/core/LensCalibrationJson.cpp
     src/core/LensCalibrationJson.h
@@ -955,6 +956,7 @@ if(FFMPEG_FOUND)
         # subject" and tools/track_subject isn't built.
         if(TARGET opencv_tracking AND TARGET opencv_dnn AND TARGET opencv_imgcodecs)
             add_library(subject_track STATIC
+                src/core/KeyCurve.h
                 src/track/TrackGeometry.h
                 src/track/SubjectTracker.h
                 src/track/SubjectTracker.cpp
@@ -963,6 +965,12 @@ if(FFMPEG_FOUND)
                 PRIVATE src/export ${OpenCV_INCLUDE_DIRS})
             target_link_libraries(subject_track PUBLIC orbis-core::orbiscore reframe_flatten
                 PRIVATE orbis_paths opencv_core opencv_imgproc opencv_video opencv_dnn opencv_tracking)
+
+            # The tracked path's keys: on the path, few, and what the app
+            # plays between them (ReframeTrack). No model or clip needed.
+            add_executable(subject_track_test tests/subject_track_test.cpp)
+            target_link_libraries(subject_track_test PRIVATE subject_track reframe_model)
+            add_test(NAME subject_track_test COMMAND subject_track_test)
 
             # tools/track_subject: the SubjectTracker CLI (compares trackers,
             # renders a follow-cam).

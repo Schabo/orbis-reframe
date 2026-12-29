@@ -675,6 +675,14 @@ void Timeline::setClipReframeEase(int clipId, qint64 sourceMs, keytrack::Ease ea
         emit clipReframeChanged(c->id);
 }
 
+void Timeline::setClipReframeEases(int clipId, const QList<qint64> &sourceMs, keytrack::Ease ease,
+                                   int pane)
+{
+    ClipItem *c = mutableClipById(clipId);
+    if (c && c->paneTrack(pane).setEases(sourceMs, ease))
+        emit clipReframeChanged(c->id);
+}
+
 int Timeline::replaceClipReframeSpan(int clipId, qint64 fromMs, qint64 toMs,
                                      const QList<ReframeKey> &keys, int pane, int group)
 {
@@ -1791,6 +1799,14 @@ void Timeline::setTrackClipInsetEase(int clipId, qint64 sourceMs, keytrack::Ease
 {
     TrackClip *c = mutableTrackClipById(clipId);
     if (c && c->insetKeys.setEase(sourceMs, kInsetKeyDeleteSnapMs, ease))
+        emit tracksChanged();
+}
+
+void Timeline::setTrackClipInsetEases(int clipId, const QList<qint64> &sourceMs,
+                                      keytrack::Ease ease)
+{
+    TrackClip *c = mutableTrackClipById(clipId);
+    if (c && c->insetKeys.setEases(sourceMs, ease))
         emit tracksChanged();
 }
 

@@ -6,6 +6,7 @@
 #include "../../core/ReframeTrack.h" // ReframePose
 
 #include <functional>
+#include <optional>
 
 class QCheckBox;
 class QComboBox;
@@ -78,9 +79,9 @@ public:
     void setNoClip();
 
     // Easing of the move from the key at (or before) the playhead to the next
-    // one; `available` false greys it out (the playhead isn't between two
-    // keys). Does not emit easeEdited.
-    void setEase(bool available, keytrack::Ease ease);
+    // one, or of the selected keys (none when they differ); `available` false
+    // greys it out (no move there to ease). Does not emit easeEdited.
+    void setEase(bool available, std::optional<keytrack::Ease> ease);
 
     // The Keyframe row: a key is at the playhead (Copy keyframe is live), and
     // how many keys were copied (Paste keyframe / Paste keyframes (N)). Does

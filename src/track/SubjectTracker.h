@@ -162,8 +162,9 @@ private:
 // A tracked path -> sparse reframe keys: lost samples are bridged linearly
 // (held at the ends), yaw unwrapped, both axes Gaussian-smoothed over the
 // lean-follow window for `smoothStrength` (orbiscore::leanWindowFromStrength), then
-// Ramer-Douglas-Peucker keeps the fewest samples whose linear interpolation
-// (ReframeTrack::sample's) stays within `tolRad` of the smoothed path.
+// a few samples are kept, chosen so that the smooth curve through them
+// (keycurve::, as a Smooth reframe key's) stays within `tolRad` of the
+// smoothed path.
 struct PathKey {
     int64_t tMs = 0;
     double yaw = 0.0, pitch = 0.0;
@@ -172,6 +173,9 @@ struct ReduceParams {
     float smoothStrength = 0.2f;
     double tolRad = 0.5 * std::numbers::pi / 180.0;
 };
+// The point at tMs of the smooth curve through `keys` (sorted by time, not
+// empty): at rest at the first and the last, held outside them.
+PathKey alongKeys(const std::vector<PathKey> &keys, int64_t tMs);
 std::vector<PathKey> reduceToKeys(const std::vector<TrackSample> &samples, double fps,
                                   const ReduceParams &params = {},
                                   std::vector<PathKey> *smoothed = nullptr);

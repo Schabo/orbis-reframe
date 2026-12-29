@@ -21,12 +21,13 @@
 //
 // A keyframe's pose is a view's (view::Pose). yaw and roll are unbounded
 // radians (the reprojection wraps them via cos/sin), so interpolation takes
-// the shortest angular path across the +/-pi seam. pitch and the field of
-// view are plain lerp -- both are clamped ranges with no wraparound. Between
+// the shortest angular path across the +/-pi seam, and pitch over a pole. The
+// field of view goes straight from one value to the other. Between
 // two Auto keys the distortion stays Auto, following the blended field of
 // view (a zoom out turns into the wide look by itself); otherwise the two
 // keys' distortions blend, an Auto key's being the one it shows. Natural
-// (the Panini amount) is a plain lerp.
+// (the Panini amount) goes straight too. A Smooth move's curve is each
+// field's own, and none swings past a key.
 
 using ReframePose = view::Pose;
 
@@ -68,7 +69,7 @@ public:
     // Insert a key at timeMs, or overwrite the pose of an existing key whose
     // time is within snapMs of timeMs (so re-authoring at "the same" playhead
     // frame updates rather than piles up near-duplicates). An overwritten key
-    // keeps its ease; a new one is linear.
+    // keeps its ease; a new one gets keytrack::kNewKeyEase.
     void upsert(qint64 timeMs, const ReframePose &pose, qint64 snapMs);
 
     // Put `pose` and `ease` at timeMs, replacing the key within snapMs (which
@@ -78,6 +79,8 @@ public:
     // Ease of the move from the key at timeMs (within snapMs, else the last
     // one before) to the next. True if it changed (keytrack::setEase).
     bool setEase(qint64 timeMs, qint64 snapMs, keytrack::Ease ease);
+    // Ease of the keys at exactly these times. True if any changed.
+    bool setEases(const QList<qint64> &timesMs, keytrack::Ease ease);
 
     // Remove the key nearest timeMs if one is within snapMs. Returns true if a
     // key was removed.
@@ -133,8 +136,8 @@ public:
     // The group's offset keys, sorted by time; empty when it has none.
     const QList<OffsetKey> &groupOffsetKeys(int group) const;
     // Put `offset` into the group's offset track at timeMs, replacing the key
-    // within snapMs (which keeps its time and ease); a new key is linear.
-    // True if it changed.
+    // within snapMs (which keeps its time and ease); a new key gets
+    // keytrack::kNewKeyEase. True if it changed.
     bool setGroupOffset(int group, qint64 timeMs, const GroupOffset &offset, qint64 snapMs);
     // Remove the group's offset key nearest timeMs if one is within snapMs.
     bool removeGroupOffsetKeyNear(int group, qint64 timeMs, qint64 snapMs);
@@ -172,6 +175,11 @@ public:
                        GroupOffset *offset) const;
 
 private:
+    keytrack::Bracket<ReframeKey> bracketAt(qint64 timeMs) const;
+    // The pose between two keys of one group, without the group's offset;
+    // `offset` is what the group shows at timeMs.
+    ReframePose insideGroup(const keytrack::Bracket<ReframeKey> &b, qint64 timeMs,
+                            const GroupOffset &offset) const;
     void pruneGroups(); // forget the offset keys of groups with no view keys left
 
     QList<ReframeKey> m_keys;        // sorted by timeMs, unique times

@@ -9,18 +9,16 @@ namespace {
 constexpr float kPi = std::numbers::pi_v<float>;
 constexpr float kTwoPi = 2.0f * kPi;
 
-float lerp(float a, float b, float t) { return a + (b - a) * t; }
-
-// Shortest-arc interpolation: step along the signed angular difference wrapped
-// into (-pi, pi], so a turn crossing the +/-pi seam takes the short way.
-float lerpAngle(float a, float b, float t)
+// The turn from `a` to `b` the short way: the signed difference wrapped into
+// (-pi, pi], so one crossing the +/-pi seam doesn't go round the other way.
+float turn(float a, float b)
 {
     float d = std::fmod(b - a, kTwoPi);
     if (d < -kPi)
         d += kTwoPi;
     else if (d > kPi)
         d -= kTwoPi;
-    return a + d * t;
+    return d;
 }
 
 // The zoom is a factor on the field of view; the effective field of view is
@@ -43,21 +41,27 @@ bool clamped(const GroupOffset &in, GroupOffset *out)
 
 GroupOffset OffsetTrack::at(qint64 timeMs) const
 {
-    const auto [lo, hi, t] =
-        keytrack::bracket(m_keys, timeMs, [](const OffsetKey &a, const OffsetKey &b) {
-            return a.offset == b.offset;
-        });
-    if (!lo)
+    const auto b = keytrack::bracket(m_keys, timeMs, [](const OffsetKey &a, const OffsetKey &b) {
+        return a.offset == b.offset;
+    });
+    if (!b.lo)
         return {};
-    if (lo == hi)
-        return lo->offset;
+    if (b.lo == b.hi)
+        return b.lo->offset;
     // Every angle of an offset goes round like the view's own: a pitch over
     // the top takes the short way back.
+    const auto angle = [&](float GroupOffset::*f) {
+        const float from = b.lo->offset.*f, to = b.hi->offset.*f;
+        return from + b.move.along(turn(from, to), turn(b.before->offset.*f, from),
+                                   turn(to, b.after->offset.*f));
+    };
+    const float from = b.lo->offset.zoom, to = b.hi->offset.zoom;
     GroupOffset out;
-    out.yaw = lerpAngle(lo->offset.yaw, hi->offset.yaw, t);
-    out.pitch = lerpAngle(lo->offset.pitch, hi->offset.pitch, t);
-    out.roll = lerpAngle(lo->offset.roll, hi->offset.roll, t);
-    out.zoom = lerp(lo->offset.zoom, hi->offset.zoom, t);
+    out.yaw = angle(&GroupOffset::yaw);
+    out.pitch = angle(&GroupOffset::pitch);
+    out.roll = angle(&GroupOffset::roll);
+    out.zoom =
+        from + b.move.along(to - from, from - b.before->offset.zoom, b.after->offset.zoom - to);
     return out;
 }
 
@@ -73,7 +77,8 @@ bool OffsetTrack::set(qint64 timeMs, const GroupOffset &offset, qint64 snapMs)
         m_keys[near].offset = o;
         return true;
     }
-    m_keys.insert(keytrack::lowerBound(m_keys, timeMs), OffsetKey{timeMs, o});
+    m_keys.insert(keytrack::lowerBound(m_keys, timeMs),
+                  OffsetKey{timeMs, o, keytrack::kNewKeyEase});
     return true;
 }
 

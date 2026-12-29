@@ -542,8 +542,7 @@ each is in its document in [`formats/`](formats/README.md).
   noise filters as presets. Also for the sound: music that goes down
   under speech, a look-ahead limiter, loudness to a target in the export,
   and marks on the music's beats to snap cuts to.
-- **Keyframes**: hold keys, a smooth curve through all keys (no overshoot on
-  the field of view), a default easing for new keys.
+- **Keyframes**: hold keys, choosing the easing new keys get (smooth now).
 - **Move presets**: popular camera moves dropped on a clip as ordinary
   keyframes -- spin, tiny planet out and back, planet spin, tunnel dive,
   barrel roll, planet to globe, look back, drone pull-back, crash zoom,

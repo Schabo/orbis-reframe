@@ -1068,11 +1068,8 @@ TrackClip videoClipFromJson(const json &j, const QDir *projectDir, int version)
     }
     if (j.contains("insetKeys") && j.at("insetKeys").is_array()) {
         for (const json &jk : j.at("insetKeys"))
-            c.insetKeys.upsert(jk.value("tMs", qint64(0)), lookFromJson(jk), 0);
-        // Once every key is in: a key's ease needs the next key there.
-        for (const json &jk : j.at("insetKeys"))
-            c.insetKeys.setEase(jk.value("tMs", qint64(0)), 0,
-                                keytrack::easeFromName(jk.value("ease", std::string())));
+            c.insetKeys.upsert(jk.value("tMs", qint64(0)), lookFromJson(jk), 0,
+                               keytrack::easeFromName(jk.value("ease", std::string())));
     }
     if (j.contains("motion") && j.at("motion").is_object())
         c.motion = motionFromJson(j.at("motion"));
@@ -1102,6 +1099,7 @@ struct ClipFeatures {
     bool insetPane = false;  // a split with a small pane over a large one
     bool reframeKey = false; // keys hold the diagonal field of view
     bool keyGroup = false;   // a clip has a keyframe group
+    bool smooth = false;     // a move between two keys is Smooth
     bool viewShape = false;  // a key's distortion past 1, Natural or Fisheye
     bool effect = false;     // a clip with a video effect
     bool mark = false;       // a mark of the user's, or a hidden camera one
@@ -1156,6 +1154,14 @@ json clipToJson(const ClipItem &c, const QDir *projectDir, ClipFeatures &used)
     };
     used.keyGroup = used.keyGroup || hasGroup(c.reframe) ||
                     std::any_of(c.panes.begin(), c.panes.end(), hasGroup);
+    const auto movesSmoothly = [](const ReframeTrack &t) {
+        const QList<int> groups = t.groupIds();
+        return keytrack::movesSmoothly(t.keys()) ||
+               std::any_of(groups.begin(), groups.end(),
+                           [&](int g) { return keytrack::movesSmoothly(t.groupOffsetKeys(g)); });
+    };
+    used.smooth = used.smooth || movesSmoothly(c.reframe) ||
+                  std::any_of(c.panes.begin(), c.panes.end(), movesSmoothly);
     const auto hasViewShape = [](const ReframeTrack &t) {
         return std::any_of(t.keys().begin(), t.keys().end(), [](const ReframeKey &k) {
             return k.pose.distortion > 1.0f || k.pose.panini > 0.0f || k.pose.fisheye > 0.0f;
@@ -1215,12 +1221,9 @@ void paneKeysFromJson(const json &j, const ClipContext &ctx, double aspect, Clip
     const QMap<int, QList<OffsetKey>> groups = reframeGroupsFromJson(j);
     if (c.flat)
         return;
-    for (const ReframeKey &k : keys)
-        c.upsertReframeKey(k.timeMs, k.pose, pane);
     ReframeTrack &track = c.paneTrack(pane);
-    for (const ReframeKey &k : keys) // once the next key is in
-        if (k.ease != keytrack::Ease::Linear)
-            track.setEase(k.timeMs, ClipItem::kReframeDeleteSnapMs, k.ease);
+    for (const ReframeKey &k : keys)
+        track.setKey(k.timeMs, k.pose, k.ease, c.frameDurationMs());
     // Groups after the keys are in (an offset needs its group's keys); the
     // ids are the file's, the load gives them the track's own. A group with
     // no offset keys of its own still keeps its keys together.
@@ -2209,6 +2212,7 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
                 anyTitle |= c.isTitle();
                 anyStyledTitle |= c.isTitle() && styledTitle(*c.title);
                 anyMotion |= !c.motion.isNone();
+                used.smooth |= keytrack::movesSmoothly(c.insetKeys.keys());
                 anyBrace |= c.isTitle() && c.title->text.contains(QLatin1Char('{'));
                 anyGauge |= c.isGauge();
                 anyMotionOverlay |= (c.isGauge() && (c.gauge->kind == gauge::Kind::Lean ||
@@ -2340,7 +2344,8 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
     }
     json doc = {
         {"format", kFormatTag},
-        {"version", !mediaClips.empty()                    ? kClipsFormatVersion
+        {"version", used.smooth || usedByThem.smooth       ? kSmoothFormatVersion
+                    : !mediaClips.empty()                  ? kClipsFormatVersion
                     : used.insetPane                       ? kInsetPaneFormatVersion
                     : used.keyGroup                        ? kKeyGroupsFormatVersion
                     : anyMediaSettings                     ? kMediaSettingsFormatVersion
