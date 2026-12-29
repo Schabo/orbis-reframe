@@ -3874,6 +3874,14 @@ void testX3Trailer()
         CHECK(!orbiscore::InsvHoldsBothLenses(lens, 2880, 2880));
         CHECK(!orbiscore::InsvHoldsBothLenses(lens, 1024, 512));
         CHECK(!orbiscore::InsvHoldsBothLenses(orbiscore::InsvMakerNotes{}, 0, 0));
+        // Bullet Time: both lenses, top and bottom cut off.
+        orbiscore::InsvMakerNotes cut = *notes;
+        cut.picture_h = 960;
+        CHECK(orbiscore::InsvHoldsCutLenses(cut, 3840, 960) &&
+              !orbiscore::InsvHoldsBothLenses(cut, 3840, 960));
+        CHECK(!orbiscore::InsvHoldsCutLenses(*notes, 3840, 1920) &&
+              !orbiscore::InsvHoldsCutLenses(cut, 1024, 256));
+        CHECK(!orbiscore::InsvHoldsCutLenses(orbiscore::InsvMakerNotes{}, 0, 0));
     }
     std::filesystem::remove(path);
 }

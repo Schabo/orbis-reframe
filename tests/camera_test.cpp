@@ -306,14 +306,16 @@ std::vector<uint8_t> x3Trailer(int pictureW, int pictureH, bool lens0Right = fal
 }
 
 // A stream with both lenses side by side, the left half bright.
-bool writeHalves(const std::string &path, int height, int frames)
+// `lensWidth` 0: a square a lens.
+bool writeHalves(const std::string &path, int height, int frames, int lensWidth = 0)
 {
+    const int side = lensWidth ? lensWidth : height;
     testmedia::VideoSpec spec;
-    spec.width = 2 * height;
+    spec.width = 2 * side;
     spec.height = height;
     spec.fps = kFps;
     spec.frames = frames;
-    spec.luma = [height](int, int x, int) { return x < height ? kLens0Grey : kLens1Grey; };
+    spec.luma = [side](int, int x, int) { return x < side ? kLens0Grey : kLens1Grey; };
     if (!testmedia::writeVideo(path + ".mp4", spec))
         return false;
     std::filesystem::rename(path + ".mp4", path);
@@ -408,6 +410,28 @@ void testX3(const std::filesystem::path &parent)
     CHECK(writeHalves(lone, 32, 10));
     appendTo(lone, x3Trailer(128, 64));
     CHECK(!camera::ReadClipMetadata(lone, &err));
+
+    // The 3K mode's lens correction by the lens picture's size; none at the
+    // other sizes.
+    CHECK(clip->lensCorrection == orbiscore::SeamCorrection{});
+    const std::string threeK = file("VID_20261226_145128_00_025.insv");
+    CHECK(writeHalves(threeK, 1472, 3));
+    appendTo(threeK, x3Trailer(2944, 1472));
+    const auto small = camera::ReadClipMetadata(threeK, &err);
+    CHECK(small && small->captureMode == "3K" &&
+          small->lensCorrection ==
+              orbiscore::FindInsvModel("Insta360 X3").lensCorrectionFor(false, 1472) &&
+          !(small->lensCorrection == orbiscore::SeamCorrection{}));
+
+    // Bullet Time, each lens's top and bottom cut off: refused for what it
+    // is, not for a second file it never had.
+    const std::string bullet = file("VID_20261228_153646_00_055.insv");
+    CHECK(writeHalves(bullet, 64, 10, 128));
+    appendTo(bullet, x3Trailer(256, 64));
+    err.clear();
+    CHECK(!camera::ReadClipMetadata(bullet, &err));
+    CHECK(err.find("Bullet Time") != std::string::npos &&
+          err.find("file is missing") == std::string::npos);
     std::filesystem::remove_all(dir);
 }
 

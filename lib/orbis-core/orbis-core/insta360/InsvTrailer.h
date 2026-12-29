@@ -90,6 +90,12 @@ struct InsvMakerNotes {
 // size its metadata states (field 19), a proxy's smaller than that.
 bool InsvHoldsBothLenses(const InsvMakerNotes &notes, int width, int height);
 
+// Whether it is such a recording with the top and bottom of both lens
+// pictures cut off: wider than two squares side by side, as in the X3's
+// Bullet Time (3840x960, the middle half of each lens's height). The sphere
+// it holds has gaps above and below.
+bool InsvHoldsCutLenses(const InsvMakerNotes &notes, int width, int height);
+
 // file_group_type of an Interval series of photos (telemetry-parser's
 // PhotoIntervalshooting; docs/formats/insta360-x5.md §3.6).
 constexpr uint64_t kInsvGroupIntervalPhotos = 5;

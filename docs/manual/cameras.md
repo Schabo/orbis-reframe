@@ -19,7 +19,7 @@ still open; each camera's section below links to the list.
 | [Insta360 X5](#insta360-x5) | Supported | 8K, 5.7K, 4K 120 |
 | [Insta360 X4 Air](#insta360-x4-air) | Experimental | 8K, 6K, 4K |
 | [Insta360 X4](#insta360-x4) | Experimental | 8K, 5.7K, 4K 100 |
-| [Insta360 X3](#insta360-x3) | Experimental | 5.7K, 4K, 3K 100 |
+| [Insta360 X3](#insta360-x3) | Experimental | 5.7K, 4K, 3K 100, Timelapse, TimeShift |
 | [Insta360 ONE X2](#insta360-one-x2) | Experimental | 5.7K |
 | [Insta360 ONE R](#insta360-one-r) | Experimental | 5.7K |
 | [Antigravity A1](#antigravity-a1) (drone) | Supported | 8K, 5.2K, 4K 100 |
@@ -97,25 +97,31 @@ What's left before it's supported:
 ## Insta360 X3
 
 Experimental, from one contributor's camera, in every 360° video mode
-(5.7K at 24, 25 and 30 fps, 4K at 24 to 60 fps, 3K at 100 fps, in the Vivid
-filter): its clips open, stitch, [stabilize](stabilization.md) and export. A
-5.7K clip is three files, one per lens (`VID_…_00_…` and `VID_…_10_…`) and
-the camera's preview file (`LRV_…_11_….lrv`): add any of them, or the whole
-folder, and the clip comes in once. Keep them together in one folder. A 4K
-or 3K clip is one file with both lenses, and its preview file
-(`LRV_…_01_….lrv`) if the camera wrote one: it doesn't at 4K 50, 4K 60 and
-3K 100, which always play from the full file.
+(5.7K at 24, 25 and 30 fps, 4K at 24 to 60 fps, 3K at 100 fps), and in LOG,
+Active HDR, Timelapse and TimeShift at 5.7K: its clips open, stitch,
+[stabilize](stabilization.md) and export. A 5.7K clip is three files, one per
+lens (`VID_…_00_…` and `VID_…_10_…`) and the camera's preview file
+(`LRV_…_11_….lrv`): add any of them, or the whole folder, and the clip comes
+in once. Keep them together in one folder, under the names the camera gave
+them: renamed, the two lenses' files aren't found as a pair. A 4K or 3K clip
+is one file with both lenses, and its preview file (`LRV_…_01_….lrv`). The
+camera writes no preview file at 4K 50, 4K 60 and 3K 100, or for Timelapse
+and TimeShift: those clips always play from the full file.
 
-At 3K the two lenses are about a third of a degree apart along the seam, so
-fine detail there can look slightly bent or doubled. If it shows, set
-**Stitcher** to **Depth-aware seam** or **Fixed seam**: they measure how the
-lenses line up in the clip and correct it (see
-[Stitching](stitching.md#stitcher)).
+LOG clips need the camera maker's LUT, which Insta360 has for the X3 (see
+[Colour](colour.md#luts)).
 
-Not tried yet, for want of clips: LOG (it should need the camera maker's LUT,
-see [Colour](colour.md#luts)), Active HDR, Timelapse, TimeShift, Bullet Time
-and lens guards; clips are stitched with bare lenses. The stitch hasn't been
-compared with Insta360 Studio's yet, and the X3's photos don't open.
+In some 3K clips the camera saves one lens's picture a frame (a hundredth of
+a second) later than the other's. In such a clip the seam opens a little
+while the camera turns, and stabilization is slightly less exact.
+orbis-reframe doesn't correct that yet.
+
+Bullet Time clips don't open: in that mode the camera cuts off the top and
+bottom of each lens's picture, so parts of the sphere are missing.
+
+Not tried yet, for want of clips: lens guards; clips are stitched with bare
+lenses. The stitch hasn't been compared with Insta360 Studio's yet, and the
+X3's photos don't open.
 What's left before it's supported:
 [its format notes](../formats/insta360-x3.md#before-its-supported).
 

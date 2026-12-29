@@ -74,6 +74,10 @@ struct InsvModel {
     struct CaptureMode {
         int lensWidth = 0;
         const char *name = nullptr; // "8K"
+        // lensCorrection for this mode, where its lens pictures sit another
+        // way against the file's calibration than the other modes' (the
+        // X3's 3K). Null: the model's.
+        const SeamCorrection *lensCorrection = nullptr;
     };
     CaptureMode captureModes[4] = {};
 
@@ -204,12 +208,10 @@ struct InsvModel {
     // camera's photo pipeline. Null: a photo takes lensCorrection.
     const SeamCorrection *photoLensCorrection = nullptr;
 
-    // lensCorrection for a video, or for a photo (photoLensCorrection where
-    // the model has one).
-    const SeamCorrection &lensCorrectionFor(bool photo) const
-    {
-        return photo && photoLensCorrection ? *photoLensCorrection : lensCorrection;
-    }
+    // lensCorrection for a video with lens pictures `lensWidth` wide (its
+    // capture mode's where that has one), or for a photo (photoLensCorrection
+    // where the model has one).
+    const SeamCorrection &lensCorrectionFor(bool photo, int lensWidth) const;
 };
 
 // Every row measured on a model of its own.

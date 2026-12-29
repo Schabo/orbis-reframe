@@ -101,6 +101,14 @@ const InsvModel::GuardSettingValue kX3GuardSettings[] = {
     {6, LensGuardSetting::Bare},
 };
 
+// The X3's 3K 100 (InsvModel::CaptureMode::lensCorrection), whose lenses sit
+// 0.3 deg apart at the seam with the file's calibration, the same string as
+// in the other modes, which it lines up. About the middle of the per-clip
+// seam fit (orbiscore::EstimateSeamAlignment) on the two takes there are, two
+// days apart: 0.02-0.11 deg left on both, over three stretches each. One
+// camera measured.
+constexpr SeamCorrection kX3Mode3kCorrection = {{0.0, 0.51, 0.0}, {-0.0036, 0.0}, 1.0008};
+
 const InsvModel kModels[] = {
     {
         .name = "Insta360 X5",
@@ -254,25 +262,28 @@ const InsvModel kModels[] = {
         .midExposure = false,
         .captureLagMs = -2.3,
     },
-    // Measured on nine takes from one camera, bare lenses, every 360 video
-    // mode (docs/formats/insta360-x3.md): the ONE X2's file per lens at 5.7K,
+    // Measured on fourteen takes from one camera, bare lenses, every 360 video
+    // mode, LOG, Active HDR, a timelapse and a TimeShift
+    // (docs/formats/insta360-x3.md): the ONE X2's file per lens at 5.7K,
     // one file with both lenses side by side at 4K and 3K, each kind's proxy
     // with a token of its own; lens 0 the proxy's left half on all six. IMU
     // axes: "-z,-x,y", the X5's turned 180 deg about sphere Y, from the clip
     // report's axis fit on every take (95-100 % of the picture's turns
     // explained, gyro scale 0.98-1.01); no clip turned about each axis on
     // purpose yet. Capture time: the X5's, the per-clip sync fine-tune finding
-    // 0.0 to +0.2 ms on all nine. Calibration: the 40-token string, in order
-    // (no field 80), which leaves the lenses 0.06-0.18 deg apart at the seam
-    // at 5.7K and 4K, so no lens correction; at 3K 0.3 deg, on the one take
-    // there is. Timelapses, photos, the file length: none seen yet.
+    // 0.0 to +0.9 ms, but for a 3K take whose lens 1 is a frame behind lens 0.
+    // Calibration: the 40-token string, in order (no field 80), which leaves
+    // the lenses 0.05-0.18 deg apart at the seam at 5.7K and 4K, so no lens
+    // correction there; 3K has its own (kX3Mode3kCorrection). A timelapse
+    // records the gyro, not an orientation. Photos, the file length: none
+    // seen yet.
     {
         .name = "Insta360 X3",
         .maker = "Insta360",
         .imuAxes = "-z,-x,y",
         .guardSettings = kX3GuardSettings,
         .focalRefW = 5760.0,
-        .captureModes = {{2880, "5.7K"}, {1920, "4K"}, {1472, "3K"}},
+        .captureModes = {{2880, "5.7K"}, {1920, "4K"}, {1472, "3K", &kX3Mode3kCorrection}},
         .mountDeg = {180.0, 0.0, 0.0},
         .telemetryTickUs = 1.0,
         .clipToken = "_00_",
@@ -412,6 +423,16 @@ const char *InsvModel::captureMode(int lensWidth) const
         if (m.name && m.lensWidth == lensWidth)
             return m.name;
     return "";
+}
+
+const SeamCorrection &InsvModel::lensCorrectionFor(bool photo, int lensWidth) const
+{
+    if (photo)
+        return photoLensCorrection ? *photoLensCorrection : lensCorrection;
+    for (const CaptureMode &m : captureModes)
+        if (m.name && m.lensWidth == lensWidth && m.lensCorrection)
+            return *m.lensCorrection;
+    return lensCorrection;
 }
 
 const InsvModel &FindInsvModel(std::string_view model, bool *known)

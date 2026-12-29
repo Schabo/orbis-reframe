@@ -45,7 +45,7 @@ test clips, but some of the checks a supported camera passes are still open.
 | Insta360 X5 | **Supported** | 8K, 5.7K, 4K 120 | Every capture mode tried so far, I-Log through the camera maker's LUT, lens guards, GPS from a connected GPS remote. |
 | Insta360 X4 Air | Experimental | 8K, 6K, 4K | Plays from the camera's preview file. |
 | Insta360 X4 | Experimental | 8K, 5.7K, 4K 100 | Every 360 mode, plays from the camera's preview file. Standard and premium lens guards, read from the file when set in the camera's menu. |
-| Insta360 X3 | Experimental | 5.7K, 4K, 3K 100 | Every 360 video mode, plays from the camera's preview file. LOG, Active HDR and lens guards not tried yet. The stitch isn't checked against Insta360 Studio's yet. |
+| Insta360 X3 | Experimental | 5.7K, 4K, 3K 100, Timelapse, TimeShift | Every 360 video mode, LOG and Active HDR, plays from the camera's preview file. Bullet Time doesn't open; lens guards not tried yet. The stitch isn't checked against Insta360 Studio's yet. |
 | Insta360 ONE X2 | Experimental | 5.7K | One file per lens, opened from either. The stitch isn't checked against Insta360 Studio's yet. |
 | Insta360 ONE R (Dual-Lens 360 Mod) | Experimental | 5.7K | One file per lens, as the ONE X2. The stitch isn't checked against Insta360 Studio's yet. |
 | Antigravity A1 (drone) | **Supported** | 8K, 5.2K, 4K 100 | Leveled by the drone's own flight controller; GPS for titles and gauges. Photos don't open yet. |

@@ -84,14 +84,17 @@ each is in its document in [`formats/`](formats/README.md).
   Studio's, a clip turned deliberately about each axis, the 4K and 3K
   modes, the flat mods
   ([`formats/insta360-one-r.md`](formats/insta360-one-r.md)).
-- **Insta360 X3**: built, experimental, from a contributor's nine clips
-  (every 360 video mode, one camera, Vivid): the ONE X2's file per lens at
+- **Insta360 X3**: built, experimental, from a contributor's sixteen
+  clips (every 360 video mode, LOG, Active HDR, Timelapse, TimeShift, one
+  camera): the ONE X2's file per lens at
   5.7K, and one file with both lenses side by side in one stream at 4K and
   3K, told from a proxy by the picture size its metadata states; its own row
-  in the Insta360 reader's table (IMU axes, the two proxy names). Left: the
-  seam at 3K, 0.3° off on the one take there is; the stitch checked against
-  Insta360 Studio's; a clip turned deliberately about each axis; LOG and
-  Active HDR ([`formats/insta360-x3.md`](formats/insta360-x3.md)).
+  in the Insta360 reader's table (IMU axes, the two proxy names, a lens
+  correction for 3K alone). Left: 3K takes whose second lens is a frame
+  behind the first, to be measured per clip and taken out; the stitch
+  checked against Insta360 Studio's; a clip turned deliberately about each
+  axis; Bullet Time, which records only part of the sphere and is refused
+  ([`formats/insta360-x3.md`](formats/insta360-x3.md)).
 - **Antigravity A1**: built and supported, from a contributor's 8K clips:
   the trailer's slotted layout read, its own row in the Insta360 reader's
   table (names, proxy, focal reference, how the camera holds its lenses --
@@ -492,7 +495,8 @@ each is in its document in [`formats/`](formats/README.md).
     what the file doesn't say and was measured per model: the IMU axes,
     the mount, the telemetry clock, the capture timing, file and proxy
     names, the capture-mode names, how the calibration string is read,
-    a lens correction, the lens-guard profiles where the files carry none
+    a lens correction (for one capture mode alone where only that needs
+    one), the lens-guard profiles where the files carry none
     and what the camera's guard setting means. The stitch, sync, seam, stabilizer, export, plate
     scan, thumbnails, the Media information panel and the media pool's mode
     names read clips only through it; `GyroStabilizer` no longer knows the

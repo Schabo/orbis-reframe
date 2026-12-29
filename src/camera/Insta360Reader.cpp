@@ -334,6 +334,14 @@ bool lensSourcesOf(const std::string &path, const std::vector<orbiscore::InsvStr
         lenses = halvesOf(path, lens0InLeftHalf(clip));
         return true;
     }
+    if (streams.size() == 1 &&
+        orbiscore::InsvHoldsCutLenses(notes, streams[0].width, streams[0].height)) {
+        err = "a Bullet Time clip, which doesn't open: the camera cuts off the top and "
+              "bottom of each lens's picture in this mode (" +
+              std::to_string(streams[0].width) + "x" + std::to_string(streams[0].height) +
+              " for both lenses), so parts of the sphere are missing";
+        return false;
+    }
     if (streams.size() == 1 && model.secondLensToken) {
         std::string other;
         orbiscore::InsvStreamInfo info;
@@ -741,7 +749,7 @@ CameraReader::Result readPhotoSeries(const std::vector<orbiscore::InsvStreamInfo
     out.mountYawDeg = model.mountDeg[0];
     out.mountPitchDeg = model.mountDeg[1];
     out.mountRollDeg = model.mountDeg[2];
-    out.lensCorrection = model.lensCorrectionFor(true);
+    out.lensCorrection = model.lensCorrectionFor(true, 0);
     readLensProfiles(out, notes, model);
     out.recordedLocal = LocalTimeFromDigits(std::to_string(notes.creation_time));
     if (out.recordedLocal.empty())
@@ -803,7 +811,7 @@ CameraReader::Result Insta360Reader::read(const std::vector<orbiscore::InsvStrea
     out.mountYawDeg = model.mountDeg[0];
     out.mountPitchDeg = model.mountDeg[1];
     out.mountRollDeg = model.mountDeg[2];
-    out.lensCorrection = model.lensCorrection;
+    out.lensCorrection = model.lensCorrectionFor(false, out.lensWidth);
     if (out.lensWidth == out.lensHeight)
         out.captureMode = model.captureMode(out.lensWidth);
     // A model we have measured, filmed at a lens size none of its rows is:

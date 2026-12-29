@@ -86,15 +86,29 @@ void testModels()
             CHECK(!none);
         // A model without a photo correction gives a photo its videos'.
         if (!m.photoLensCorrection)
-            CHECK(m.lensCorrectionFor(true) == m.lensCorrection);
-        CHECK(m.lensCorrectionFor(false) == m.lensCorrection);
+            CHECK(m.lensCorrectionFor(true, 0) == m.lensCorrection);
+        // A video at a mode with a correction of its own takes that one, at
+        // any other size the model's.
+        CHECK(m.lensCorrectionFor(false, 0) == m.lensCorrection);
+        for (const orbiscore::InsvModel::CaptureMode &mode : m.captureModes)
+            if (mode.name)
+                CHECK(m.lensCorrectionFor(false, mode.lensWidth) ==
+                      (mode.lensCorrection ? *mode.lensCorrection : m.lensCorrection));
     }
+    // The X3 needs one at 3K alone: lens 1 about half a degree in pitch and
+    // its centre a third of a percent across.
+    const orbiscore::InsvModel &x3 = orbiscore::FindInsvModel("Insta360 X3");
+    const orbiscore::SeamCorrection none;
+    CHECK(x3.lensCorrectionFor(false, 2880) == none && x3.lensCorrectionFor(false, 1920) == none);
+    const orbiscore::SeamCorrection &x3k = x3.lensCorrectionFor(false, 1472);
+    CHECK(x3k.lens1RotDeg[1] > 0.4 && x3k.lens1RotDeg[1] < 0.6 && x3k.lens1Centre[0] < -0.003 &&
+          x3k.lens1Centre[0] > -0.004);
     // The X5's photos need one of their own (InsvModel::photoLensCorrection):
     // lens 1 turned about half a degree in yaw and pitch, where its videos
     // need none.
     const orbiscore::InsvModel &x5 = orbiscore::FindInsvModel("Insta360 X5");
     CHECK(x5.photoLensCorrection && x5.lensCorrection == orbiscore::SeamCorrection{});
-    const orbiscore::SeamCorrection &photo = x5.lensCorrectionFor(true);
+    const orbiscore::SeamCorrection &photo = x5.lensCorrectionFor(true, 0);
     CHECK(photo.lens1RotDeg[0] > 0.3 && photo.lens1RotDeg[0] < 0.7 && photo.lens1RotDeg[1] < -0.3 &&
           photo.lens1RotDeg[1] > -0.7);
 }

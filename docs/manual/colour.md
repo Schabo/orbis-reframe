@@ -85,6 +85,9 @@ doesn't export, or a smaller grid).
 lens mod. For clips from the Dual-Lens 360 Mod filmed in LOG, pick
 *DUAL-LENS-360*: the list starts on *1-INCH*, which is for the 1-Inch mod.
 
+**Insta360 X3 LOG.** The X3's LUT is on the same page and holds one LUT. Use
+it only on clips filmed with the LOG filter.
+
 **DJI D-Log M.** DJI publishes a LUT for each camera's D-Log M on the
 camera's download page (for the Avata 360: *DJI Avata 360 D-Log M to
 Rec.709*, a `.cube` file). Load it as it is, and only on clips filmed in
@@ -101,7 +104,7 @@ HLG clips.
 
 orbis-reframe recognises a clip filmed in a log profile (the camera notes
 it in the file; **Media information** shows it as the *Colour profile*). For
-now that's Insta360's I-Log, the Insta360 ONE R's LOG and DJI's D-Log M. It also recognises an HDR clip, 360 or flat
+now that's Insta360's I-Log, the LOG of the Insta360 ONE R and X3, and DJI's D-Log M. It also recognises an HDR clip, 360 or flat
 (phones film HLG too), from the format its video says it is in (HLG or PQ). While such a clip has no LUT, the
 **LUT** field has a red frame and the section says which LUT it needs: for
 an HLG clip, **HLG to Rec.709**; for a PQ clip, a PQ to Rec.709 LUT you

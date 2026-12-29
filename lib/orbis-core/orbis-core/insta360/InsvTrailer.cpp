@@ -989,6 +989,12 @@ bool InsvHoldsBothLenses(const InsvMakerNotes &notes, int width, int height)
            height == notes.picture_h;
 }
 
+bool InsvHoldsCutLenses(const InsvMakerNotes &notes, int width, int height)
+{
+    return height > 0 && width > 2 * height && width == notes.picture_w &&
+           height == notes.picture_h;
+}
+
 std::optional<InsvTrailerInfo> ListInsvRecords(const std::string &file_path)
 {
     std::ifstream file(file_path, std::ios::binary);
