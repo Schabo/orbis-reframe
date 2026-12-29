@@ -71,6 +71,14 @@ cv::Mat renderCrop(const uint8_t *eq, int w, int h, const Crop &c, const float s
     return bgr;
 }
 
+// How far the box's centre is off the crop's, as a fraction of the crop.
+double offCentre(const cv::Rect &box, const Crop &c)
+{
+    return std::hypot(box.x + box.width * 0.5 - c.size * 0.5,
+                      box.y + box.height * 0.5 - c.size * 0.5) /
+           c.size;
+}
+
 // One OpenCV tracker behind a common init / update(score).
 struct Tracker {
     TrackerKind kind = TrackerKind::Csrt;
@@ -148,6 +156,22 @@ struct SubjectTracker::Impl {
         cv::Rect box;
     };
     std::deque<VerifyEntry> recentGood; // verified crops, oldest first
+    // Hybrid, the box's size and centre.
+    struct SizeRef {
+        VerifyEntry seen;
+        int64_t tMs;
+        // VitTrack's box on `seen` itself against seen.box: its size as a
+        // ratio, its centre's offset in box widths / heights.
+        double biasW, biasH, biasX, biasY;
+        int steps; // size measurements between the user's box and seen.box
+    };
+    std::vector<SizeRef> sizeRefs;   // oldest first, the user's box in front
+    size_t sizeRef = 0;              // the one measured against now
+    double csrtW = 0.0, csrtH = 0.0; // CSRT's own box on the last frame, radians
+    // The subject's centre off CSRT's, in widths / heights of the subject's box.
+    double offX = 0.0, offY = 0.0;
+    // The last frame; CSRT's last init; when sizeRef was last chosen.
+    int64_t lastMs = 0, initMs = 0, chosenMs = 0;
     bool keepDebug = false;
     std::vector<uint8_t> debugCrop;
     int debugBox[4] = {0, 0, 0, 0};
@@ -173,6 +197,98 @@ struct SubjectTracker::Impl {
         c.pitch = tgtPitch;
         c.fov = fovFor(std::max(tgtW, tgtH));
         return c;
+    }
+    void initTracker(const cv::Mat &img, int64_t tMs)
+    {
+        tracker.init(img, centredBox(crop));
+        csrtW = tgtW;
+        csrtH = tgtH;
+        offX = offY = 0.0;
+        initMs = tMs;
+    }
+    void addSizeRef(const cv::Mat &img, const cv::Rect &box, int64_t tMs)
+    {
+        cv::Rect self;
+        verifier.init(img, box);
+        verifier.update(img, self);
+        const int steps = sizeRefs.empty() ? 0 : sizeRefs[sizeRef].steps + 1;
+        sizeRefs.push_back({{img, box},
+                            tMs,
+                            double(std::max(1, self.width)) / box.width,
+                            double(std::max(1, self.height)) / box.height,
+                            (self.x - box.x + (self.width - box.width) * 0.5) / box.width,
+                            (self.y - box.y + (self.height - box.height) * 0.5) / box.height,
+                            steps});
+    }
+    double findRef(const SizeRef &ref, const cv::Mat &cur, const Crop &vc, cv::Rect &box)
+    {
+        verifier.init(ref.seen.img, ref.seen.box);
+        const double score = verifier.update(cur, box);
+        return offCentre(box, vc) <= p.verifyOffFrac && !box.empty() ? score : 0.0;
+    }
+    // Each size is measured from an earlier one, and the errors add up: so
+    // against the kept crop with the fewest such steps behind it that VitTrack
+    // still finds the subject by, else the one it finds it best by.
+    void chooseSizeRef(const cv::Mat &cur, const Crop &vc, int64_t tMs)
+    {
+        double best = -1.0;
+        int steps = 0;
+        for (size_t i = 0; i < sizeRefs.size(); ++i) {
+            const SizeRef &ref = sizeRefs[i];
+            if (i > 0 && double(tMs - ref.tMs) < p.sizeRefMs)
+                break;
+            const bool trusted = best >= p.sizeTrust;
+            if (trusted && ref.steps >= steps)
+                continue;
+            cv::Rect box;
+            const double score = findRef(ref, cur, vc, box);
+            if (score >= p.sizeTrust || (!trusted && score > best)) {
+                best = score;
+                steps = ref.steps;
+                sizeRef = i;
+            }
+        }
+        // Room for more: the crop with the most steps goes, of those before
+        // the last few seconds.
+        if (sizeRefs.size() > 40) {
+            size_t drop = 1;
+            for (size_t i = 1; i + 8 < sizeRefs.size(); ++i)
+                if (i != sizeRef && (drop == sizeRef || sizeRefs[i].steps > sizeRefs[drop].steps))
+                    drop = i;
+            sizeRefs.erase(sizeRefs.begin() + std::ptrdiff_t(drop));
+            sizeRef -= drop < sizeRef;
+        }
+    }
+    // Draws the target's size and centre to what VitTrack finds of the subject in `cur`
+    // (the verify crop `vc`, centred on the target).
+    void correctSize(const cv::Mat &cur, const Crop &vc, int64_t tMs)
+    {
+        const bool due = double(tMs - chosenMs) >= p.sizeRefEveryMs;
+        if (due) {
+            chooseSizeRef(cur, vc, tMs);
+            chosenMs = tMs;
+        }
+        const SizeRef &ref = sizeRefs[sizeRef];
+        cv::Rect box;
+        const bool found = findRef(ref, cur, vc, box) >= p.sizeScore;
+        if (found) {
+            const double pull = 1.0 - std::exp(-double(tMs - lastMs) / p.sizePullMs);
+            const double w = vc.pxToAngle(box.width / std::pow(ref.biasW, p.sizeUnbias));
+            const double h = vc.pxToAngle(box.height / std::pow(ref.biasH, p.sizeUnbias));
+            tgtW *= std::pow(w / tgtW, pull);
+            tgtH *= std::pow(h / tgtH, pull);
+            if (p.centrePullMs > 0.0) {
+                const double cpull = 1.0 - std::exp(-double(tMs - lastMs) / p.centrePullMs);
+                offX += cpull * ((box.x + box.width * 0.5 - vc.size * 0.5) / vc.angleToPx(tgtW) -
+                                 ref.biasX * p.sizeUnbias);
+                offY += cpull * ((box.y + box.height * 0.5 - vc.size * 0.5) / vc.angleToPx(tgtH) -
+                                 ref.biasY * p.sizeUnbias);
+            }
+        }
+        // Only what is still the subject is kept: a crop of the road, kept
+        // once, would be recognised as the road from then on.
+        if (due && found)
+            addSizeRef(cur, centredBox(vc), tMs);
     }
     void keep(const cv::Mat &img, const cv::Rect &box)
     {
@@ -207,7 +323,7 @@ double SubjectTracker::debugFovRad() const { return d->debugFov; }
 const SubjectTracker::Timing &SubjectTracker::timing() const { return d->timing; }
 
 bool SubjectTracker::start(const uint8_t *eqRgba, int w, int h, const float stab[9],
-                           const Seed &seed, int64_t /*tMs*/, std::string &err)
+                           const Seed &seed, int64_t tMs, std::string &err)
 {
     if (!modelsAvailable(d->p)) {
         err = "tracking model not found in " + modelDirOf(d->p);
@@ -223,16 +339,19 @@ bool SubjectTracker::start(const uint8_t *eqRgba, int w, int h, const float stab
     d->crop.pitch = d->tgtPitch;
     d->crop.fov = d->fovFor(std::max(d->tgtW, d->tgtH));
     d->recentGood.clear();
+    d->sizeRefs.clear();
+    d->sizeRef = 0;
+    d->lastMs = d->chosenMs = tMs;
     d->timing = Timing{};
     try {
         const cv::Mat img = renderCrop(eqRgba, w, h, d->crop, stab);
-        const cv::Rect box = d->centredBox(d->crop);
-        d->tracker.init(img, box);
-        d->keep(img, box);
+        d->initTracker(img, tMs);
+        d->keep(img, d->centredBox(d->crop));
         if (d->hybrid()) {
             const Crop vc = d->verifyCropAt();
             d->recentGood.push_back({renderCrop(eqRgba, w, h, vc, stab), d->centredBox(vc)});
             d->verifier.create(); // loads the net now, so a bad file fails here
+            d->addSizeRef(d->recentGood.back().img, d->recentGood.back().box, tMs);
         }
     } catch (const cv::Exception &e) {
         err = e.what();
@@ -258,12 +377,19 @@ TrackSample SubjectTracker::step(const uint8_t *eqRgba, int w, int h, const floa
     s.timing.trackerMs += msSince(t0);
     s.keep(img, box);
 
-    const double cx = box.x + box.width * 0.5, cy = box.y + box.height * 0.5;
+    double cx = box.x + box.width * 0.5, cy = box.y + box.height * 0.5;
     if (s.hybrid()) {
         // CSRT always moves the target; VitTrack decides whether to trust it.
+        // Its size changes as CSRT's box does, from what it was corrected to.
+        const double w1 = s.crop.pxToAngle(std::max(1, box.width));
+        const double h1 = s.crop.pxToAngle(std::max(1, box.height));
+        s.tgtW *= w1 / s.csrtW;
+        s.tgtH *= h1 / s.csrtH;
+        s.csrtW = w1;
+        s.csrtH = h1;
+        cx += s.offX * s.crop.angleToPx(s.tgtW);
+        cy += s.offY * s.crop.angleToPx(s.tgtH);
         yawPitchFromDir(s.crop.pixelToDir(cx, cy), s.tgtYaw, s.tgtPitch);
-        s.tgtW = s.crop.pxToAngle(box.width);
-        s.tgtH = s.crop.pxToAngle(box.height);
         auto v0 = Clock::now();
         const Crop vc = s.verifyCropAt();
         const cv::Mat cur = renderCrop(eqRgba, w, h, vc, stab);
@@ -273,14 +399,12 @@ TrackSample SubjectTracker::step(const uint8_t *eqRgba, int w, int h, const floa
         s.verifier.init(ref.img, ref.box);
         cv::Rect vbox;
         const double vs = s.verifier.update(cur, vbox);
-        const double off = std::hypot(vbox.x + vbox.width * 0.5 - vc.size * 0.5,
-                                      vbox.y + vbox.height * 0.5 - vc.size * 0.5) /
-                           vc.size;
-        score = off <= s.p.verifyOffFrac ? vs : 0.0;
+        score = offCentre(vbox, vc) <= s.p.verifyOffFrac ? vs : 0.0;
         if (score >= s.p.lostScore) {
             s.recentGood.push_back({cur, s.centredBox(vc)});
             while (static_cast<int>(s.recentGood.size()) > std::max(1, s.p.refLag))
                 s.recentGood.pop_front();
+            s.correctSize(cur, vc, tMs);
         }
         s.timing.verifyMs += msSince(v0);
     }
@@ -293,26 +417,34 @@ TrackSample SubjectTracker::step(const uint8_t *eqRgba, int w, int h, const floa
     }
 
     // Re-centre (same frame, re-rendered) when the subject has drifted
-    // off-centre or its size no longer suits the crop FOV. Hybrid follows CSRT
-    // even while unverified: the verifier may find it again.
+    // off-centre or its size no longer suits the crop FOV, or CSRT's box has
+    // got too far from the corrected size. Hybrid follows CSRT even while
+    // unverified: the verifier may find it again.
     if (out.good || s.hybrid()) {
         const double offC =
             std::hypot(cx - s.crop.size * 0.5, cy - s.crop.size * 0.5) / s.crop.size;
         const double want = s.fovFor(std::max(s.tgtW, s.tgtH));
         const bool sizeOff = want < s.crop.fov * 0.7 || want > s.crop.fov * 1.4;
-        if (offC > s.p.recenterFrac || sizeOff || s.p.recenterFrac <= 0.0) {
+        const auto apart = [&s](double a, double b) {
+            return std::max(a, b) > s.p.sizeOffRatio * std::min(a, b);
+        };
+        const bool csrtOff = s.hybrid() && out.good && double(tMs - s.initMs) >= s.p.sizeReinitMs &&
+                             (apart(s.tgtW, s.csrtW) || apart(s.tgtH, s.csrtH) ||
+                              std::hypot(s.offX, s.offY) > s.p.centreOff);
+        if (offC > s.p.recenterFrac || sizeOff || csrtOff || s.p.recenterFrac <= 0.0) {
             s.crop.yaw = s.tgtYaw;
             s.crop.pitch = s.tgtPitch;
             s.crop.fov = want;
             auto r0 = Clock::now();
             const cv::Mat img2 = renderCrop(eqRgba, w, h, s.crop, stab);
             s.timing.cropMs += msSince(r0);
-            s.tracker.init(img2, s.centredBox(s.crop));
+            s.initTracker(img2, tMs);
             out.reinit = true;
             ++s.timing.reinits;
         }
     }
 
+    s.lastMs = tMs;
     out.yaw = s.tgtYaw;
     out.pitch = s.tgtPitch;
     out.size = std::max(s.tgtW, s.tgtH);

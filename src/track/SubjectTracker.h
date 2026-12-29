@@ -16,6 +16,18 @@
 // target that finds it near the centre with a high score; a jump, occlusion or
 // drift doesn't, and the frame counts as lost.
 //
+// CSRT's box keeps its shape and drifts: it grows over the subject's shadow and
+// the road, or stays behind on the background when the subject swings past
+// close by, until the subject has left it and the road is what's tracked --
+// which looks the same as a few frames back, so the check above passes it.
+// VitTrack sees the subject's own outline. So the box moves and grows with
+// CSRT's from frame to frame, but is drawn to the size and centre VitTrack
+// finds from a crop of the subject kept earlier. Each kept crop's own box was
+// measured from one before it, and the errors add up over a long track: the
+// one used is the fewest such steps from the user's box among those the
+// subject still looks like. When CSRT's own box has got too far from the
+// corrected one, it is re-inited on that.
+//
 // The crop holds still (in the stabilized frame) while the box stays near its
 // middle, because the trackers keep their box in crop pixels; when the subject
 // drifts off-centre or changes size, the crop re-centres on it and the tracker
@@ -53,6 +65,30 @@ struct TrackerParams {
     int verifyCrop = 256;       // hybrid: verifier crop, square px
     double verifyOffFrac = 0.2; // hybrid: verifier box this far off centre = disagree
     int refLag = 5;             // hybrid: verify against the crop this many good frames back
+    // Hybrid, the box's size and centre (see the top): a crop is kept, and the
+    // one to measure from chosen again, every `sizeRefEveryMs`, among those at
+    // least `sizeRefMs` old (measured from frame to frame, VitTrack's small
+    // bias would add up); the box is drawn to what is found with the time
+    // constants `sizePullMs` and `centrePullMs`.
+    double sizeRefMs = 1000.0;
+    double sizeRefEveryMs = 500.0;
+    double sizePullMs = 100.0;
+    // VitTrack's score below this = nothing taken from it. Low: it still finds a
+    // subject that swings past close by, in front of a busy background, at
+    // 0.3-0.5, which is where CSRT stays behind on that background.
+    double sizeScore = 0.3;
+    // How much of VitTrack's bias (its box on the kept crop itself, against the
+    // box that crop was kept with) is taken out: with none the box shrinks onto
+    // a part of a subject that stands still, with all of it nothing pulls a box
+    // that is too large back in.
+    double sizeUnbias = 0.5;
+    // VitTrack's score from which the subject still looks like a kept crop. At
+    // 0.65 crops of it from another side passed, and long tracks were lost.
+    double sizeTrust = 0.75;
+    double centrePullMs = 100.0; // the centre likewise (0 = left to CSRT)
+    double centreOff = 0.25; // CSRT's box this far off the corrected centre (of the box) = re-init
+    double sizeOffRatio = 1.35;  // CSRT's box this much larger / smaller = re-init it ...
+    double sizeReinitMs = 200.0; // ... at most this often
 };
 
 // Where VitTrack / NanoTrack's ONNX files are: $ORBIS_TRACK_MODEL_DIR, else
