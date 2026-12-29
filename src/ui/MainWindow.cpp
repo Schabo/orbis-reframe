@@ -1018,12 +1018,9 @@ void MainWindow::connectEdits()
     // transport bar only knows timeline time). Timeline owns the clamp /
     // min-gap validation.
     connect(m_editToolbar, &EditToolbar::splitRequested, this, [this] { splitAtPlayhead(); });
-    // In clip mode the in / out buttons cut the video's clips, as I / O do;
-    // [ ] still trim the selected one.
-    connect(m_editToolbar, &EditToolbar::trimInRequested, this,
-            [this] { inClipMode() ? startMediaClip() : trimAtPlayhead(true); });
+    connect(m_editToolbar, &EditToolbar::trimInRequested, this, [this] { inOutAtPlayhead(true); });
     connect(m_editToolbar, &EditToolbar::trimOutRequested, this,
-            [this] { inClipMode() ? endMediaClip() : trimAtPlayhead(false); });
+            [this] { inOutAtPlayhead(false); });
     connect(m_editToolbar, &EditToolbar::trimCleared, this, [this] { clearTrim(); });
 
     // Any structural or trim change to the timeline -> rebuild the controller's
@@ -3538,10 +3535,10 @@ void MainWindow::setupKeyboardShortcuts()
     addKey(edit, QString(), {QKeySequence(Qt::Key_BracketRight)},
            [this] { trimAtPlayhead(false); });
     addKey(edit,
-           tr("In a 360° video previewed from the Media tab: start a clip at the playhead / "
-              "end the selected clip there"),
-           {QKeySequence(Qt::Key_I)}, [this] { startMediaClip(); });
-    addKey(edit, QString(), {QKeySequence(Qt::Key_O)}, [this] { endMediaClip(); });
+           tr("The same on the timeline; in a 360° video previewed from the Media tab: start a "
+              "clip at the playhead / end the selected clip there"),
+           {QKeySequence(Qt::Key_I)}, [this] { inOutAtPlayhead(true); });
+    addKey(edit, QString(), {QKeySequence(Qt::Key_O)}, [this] { inOutAtPlayhead(false); });
     addKey(edit,
            tr("Restore: give the selected audio / overlay clip, else the video clip, its "
               "full length"),

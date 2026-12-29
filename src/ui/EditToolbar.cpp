@@ -168,11 +168,11 @@ void EditToolbar::setClipMode(bool on)
     m_rangeSelectButton->setEnabled(!on);
     m_setInButton->setToolTip(
         on ? tr("Start a clip  ( I ): a new clip of the video, from the playhead on")
-           : tr("Set trim in  ( [ ): cut the start of the clip off at the playhead. Trims the "
+           : tr("Set trim in  ( I or [ ): cut the start of the clip off at the playhead. Trims the "
                 "selected audio clip, or else the video clip."));
     m_setOutButton->setToolTip(
         on ? tr("End the clip  ( O ): the selected clip ends at the playhead")
-           : tr("Set trim out  ( ] ): cut the end of the clip off at the playhead. Trims the "
+           : tr("Set trim out  ( O or ] ): cut the end of the clip off at the playhead. Trims the "
                 "selected audio clip, or else the video clip."));
 }
 

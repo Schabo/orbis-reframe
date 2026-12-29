@@ -71,7 +71,8 @@ void testButtons()
     auto *split = find<QToolButton>(&bar, "splitButton");
     if (in && out && split) {
         const QString trimIn = in->toolTip(), trimOut = out->toolTip();
-        CHECK(trimIn.contains(QLatin1String("( [ )")) && trimOut.contains(QLatin1String("( ] )")));
+        CHECK(trimIn.contains(QLatin1String("( I or [ )")) &&
+              trimOut.contains(QLatin1String("( O or ] )")));
         bar.setClipMode(true);
         CHECK(in->toolTip().contains(QLatin1String("( I )")) &&
               out->toolTip().contains(QLatin1String("( O )")));

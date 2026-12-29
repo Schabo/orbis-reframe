@@ -25,7 +25,7 @@ shortcuts.
 | Key | Does |
 |---|---|
 | `[` / `]` | Trim: make the clip start / end at the playhead. Works on the selected audio or overlay clip, otherwise on the video clip. |
-| `I` / `O` | In a 360° video previewed from the **Media** tab: start a clip at the playhead / end the selected clip there. See [Cutting clips from a 360° video](main-window.md#cutting-clips-from-a-360-video). |
+| `I` / `O` | On the timeline: trim, the same as `[` / `]`. In a 360° video previewed from the **Media** tab: start a clip at the playhead / end the selected clip there. See [Cutting clips from a 360° video](main-window.md#cutting-clips-from-a-360-video). |
 | `R` | Restore: give the clip back its full length. Works on the selected audio or overlay clip, otherwise on the video clip. |
 | `S` | Split at the playhead: the selected audio or overlay clip, otherwise the video clip. |
 | `Ctrl+A` | Select every clip on the timeline: video, overlay and audio clips, also on folded sound tracks. |

@@ -478,7 +478,10 @@ private:
     // playhead stays, or goes to the clip's in if it's outside it; playing
     // stops unless `playOn`.
     void selectMediaClip(int mediaClipId, bool playOn = false);
-    // I and O: a clip from the playhead to the video's end; the clip's end
+    // I / O and the toolbar's in / out buttons: in clip mode they start and
+    // end a clip of the video, on the timeline they trim (trimAtPlayhead).
+    void inOutAtPlayhead(bool in);
+    // Clip mode: a clip from the playhead to the video's end; the clip's end
     // at the playhead.
     void startMediaClip();
     void endMediaClip();
@@ -657,7 +660,7 @@ private:
     // clip's id -- the one already there if its sound is on a track -- or 0
     // if the file has no sound.
     int addOverlayAudio(int clipId);
-    // The trim buttons / [ ] keys: the selected audio clip if there is one
+    // The [ ] keys, and I / O on the timeline: the selected audio clip if there is one
     // (at the playhead's point in it), else the video clip under the playhead.
     void trimAtPlayhead(bool in);
     void clearTrim();

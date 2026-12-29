@@ -325,9 +325,9 @@ the playhead, in the middle of the window. From left to right:
 
 | Button | What it does |
 |---|---|
-| <img src="images/icons/trim-in.png" width="24" alt=""> Set trim in | Cuts the start of a clip off at the playhead (`[`). While you [cut clips from a 360° video](#cutting-clips-from-a-360-video): starts a new clip at the playhead (`I`). |
+| <img src="images/icons/trim-in.png" width="24" alt=""> Set trim in | Cuts the start of a clip off at the playhead (`I` or `[`). While you [cut clips from a 360° video](#cutting-clips-from-a-360-video): starts a new clip at the playhead (`I`). |
 | <img src="images/icons/split.png" width="24" alt=""> Split | Cuts the clip in two at the playhead (`S`): the selected audio or overlay clip, otherwise the video clip. |
-| <img src="images/icons/trim-out.png" width="24" alt=""> Set trim out | Cuts the end of a clip off at the playhead (`]`). While you cut clips from a 360° video: ends the selected clip at the playhead (`O`). |
+| <img src="images/icons/trim-out.png" width="24" alt=""> Set trim out | Cuts the end of a clip off at the playhead (`O` or `]`). While you cut clips from a 360° video: ends the selected clip at the playhead (`O`). |
 | <img src="images/icons/trim-restore.png" width="24" alt=""> Restore | Gives the clip back its full length (`R`). |
 | <img src="images/icons/reframe-arm.png" width="24" alt=""> Arm reframe authoring | While on, every drag or zoom in the viewport sets a reframe keyframe at the playhead (`A`). |
 | <img src="images/icons/reframe-delete-key.png" width="24" alt=""> Delete keyframe | Deletes the reframe keyframe at the playhead (`Shift+K`). |

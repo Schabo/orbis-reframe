@@ -2283,6 +2283,26 @@ void testVideoEdits(const Ctx &c)
     CHECK(clip(0) && clip(0)->trimInMs == 0);
     CHECK(c.timeline->totalDurationMs() == 2 * kClipMs);
 
+    // I / O trim too, and so do the toolbar's buttons.
+    auto *inButton = find<QToolButton>(c.w, "trimInButton");
+    auto *outButton = find<QToolButton>(c.w, "trimOutButton");
+    for (const bool byKey : {true, false}) {
+        if (!inButton || !outButton)
+            break;
+        settle(c);
+        CHECK(seekTo(c, 3000));
+        byKey ? key(c, Qt::Key_O) : outButton->click();
+        CHECK(clip(0) && clip(0)->trimInMs == 0 && clip(0)->trimOutMs == 3000);
+        settle(c);
+        CHECK(seekTo(c, 1000));
+        byKey ? key(c, Qt::Key_I) : inButton->click();
+        CHECK(clip(0) && clip(0)->trimInMs == 1000 && clip(0)->trimOutMs == 3000);
+        CHECK(c.timeline->count() == 2 && c.project->mediaPool()->clips().isEmpty());
+        undo->trigger();
+        undo->trigger();
+        CHECK(clip(0) && clip(0)->trimInMs == 0 && clip(0)->trimOutMs == kClipMs);
+    }
+
     // A clicked clip is the one Delete removes.
     settle(c);
     emit c.timelineWidget->clipSelected(c.timeline->clipAt(1).id);
@@ -2697,6 +2717,17 @@ void testPreviewSettings(const Ctx &c)
     CHECK(waitFor([&] { return row->isVisibleTo(c.w); }));
     emit panel->previewRequested(c.mp4); // pause
     CHECK(contrast && contrast->value() == 20 && exposure->value() == timelineEv);
+    // I / O leave the timeline's clip, which isn't the one shown, alone.
+    if (auto *notice = find<QLabel>(c.w, "editNotice")) {
+        const ClipItem unseen = c.timeline->clipAt(0);
+        for (const auto k : {Qt::Key_I, Qt::Key_O}) {
+            notice->clear();
+            key(c, k);
+            CHECK(notice->text().contains(QLatin1String("back to the timeline")));
+            CHECK(row->isVisibleTo(c.w));
+            CHECK(c.timeline->clipAt(0) == unseen);
+        }
+    }
     exposure->setValue(timelineEv + 5);
     CHECK(c.timeline->clipAt(0).color.contrast == 20.0f);
     key(c, Qt::Key_Escape);

@@ -321,13 +321,23 @@ void MainWindow::showClipModeUi(bool on)
         m_sidebar->setTabEnabled(tab, !on, why);
 }
 
+void MainWindow::inOutAtPlayhead(bool in)
+{
+    if (inClipMode())
+        in ? startMediaClip() : endMediaClip();
+    else if (previewing()) // the timeline's clip isn't the one shown
+        m_editToolbar->showNotice(
+            tr("Only a 360° video is cut into clips here: Esc goes back to the timeline"));
+    else if (m_timeline->isEmpty())
+        m_editToolbar->showNotice(
+            tr("Nothing to trim: put a clip on the timeline, or preview a 360° video from the "
+               "Media tab to cut clips from it"));
+    else
+        trimAtPlayhead(in);
+}
+
 void MainWindow::startMediaClip()
 {
-    if (!inClipMode()) {
-        m_editToolbar->showNotice(
-            tr("I starts a clip in a 360° video: preview one from the Media tab first"));
-        return;
-    }
     const qint64 at = m_sourcePositionMs;
     if (m_sourceDurationMs - at < ClipItem::kMinTrimMs) {
         m_editToolbar->showNotice(tr("Too close to the end of the video to start a clip"));
@@ -353,10 +363,7 @@ void MainWindow::startMediaClip()
 void MainWindow::endMediaClip()
 {
     if (!clipSelected()) {
-        m_editToolbar->showNotice(
-            inClipMode() ? tr("O ends the selected clip: click one, or start one with I")
-                         : tr("O ends a clip of a 360° video: preview one from the Media tab "
-                              "first"));
+        m_editToolbar->showNotice(tr("O ends the selected clip: click one, or start one with I"));
         return;
     }
     const qint64 at = m_sourcePositionMs;

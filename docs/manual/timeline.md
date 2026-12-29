@@ -173,13 +173,13 @@ the part you cut off are deleted, though, and don't come back when you
 trim the clip longer again (`Ctrl+Z` does bring them back).
 
 - Drag the left or right edge of a clip.
-- Or move the playhead to the frame you want, and press `[` to make the
-  clip start there or `]` to make it end there. The two buttons in the
-  edit toolbar do the same.
+- Or move the playhead to the frame you want, and press `I` or `[` to
+  make the clip start there, or `O` or `]` to make it end there. The two
+  buttons in the edit toolbar do the same.
 - The **Restore** button in the edit toolbar (`R`) gives the clip its full
   length back.
 
-`[`, `]` and **Restore** work on the clip under the playhead, which is the
+These keys and **Restore** work on the clip under the playhead, which is the
 selected clip when there is one.
 
 On a 360° clip, a trim always lands on a frame of the recording. Between two
@@ -395,14 +395,14 @@ them.
 | Select a clip | Click it. |
 | Move it in time | Drag it left or right. It snaps to the playhead, the cuts on the video track and the edges of other clips. |
 | Move it to another track | Drag it up or down onto another track of the same kind. *Camera mic*, *External mic* and a PiP's audio track only take that video's own sound (see [Linked audio](#linked-audio)). |
-| Trim it | Drag its left or right edge, or select it and use `[` and `]` as on the video track. |
+| Trim it | Drag its left or right edge, or select it and use `I` and `O` (or `[` and `]`) as on the video track. |
 | Split it | Select it and press `S`, or right-click it and choose **Split here**. |
 | Remove it | Select it and press `Delete`, or right-click it and choose **Remove audio clip** / **Remove overlay clip**. |
 | Change its volume or fade it in and out | Select it and use the settings sidebar's **Audio** tab. |
 | Change an overlay's size, position or look | Select it and use the settings sidebar's **Picture in picture** tab (a title: the **Overlay** tab). |
 
-`S`, `[`, `]` and `Delete` act on the selected audio or overlay clip if
-there is one, and on the video track otherwise.
+`S`, `I`, `O`, `[`, `]` and `Delete` act on the selected audio or overlay
+clip if there is one, and on the video track otherwise.
 
 ### Managing tracks
 
