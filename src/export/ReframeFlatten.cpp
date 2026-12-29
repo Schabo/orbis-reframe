@@ -447,7 +447,9 @@ bool tryEncoder(const char *encName, const FlattenConfig &p, bool tenBit, int qp
         e.ctx->pix_fmt =
             deviceType == AV_HWDEVICE_TYPE_VULKAN ? AV_PIX_FMT_VULKAN : AV_PIX_FMT_VAAPI;
         e.ctx->sw_pix_fmt = swFormat;
-        e.ctx->hw_device_ctx = av_buffer_ref(e.hwDevice);
+        // openEncoder()'s own reference to the probe's device may have failed
+        // (out of memory), and av_buffer_ref() doesn't take null.
+        e.ctx->hw_device_ctx = e.hwDevice ? av_buffer_ref(e.hwDevice) : nullptr;
         if (!e.ctx->hw_device_ctx) {
             err = "cannot reference the hardware device";
             return false;
