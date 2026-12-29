@@ -1,5 +1,6 @@
 #include "ClipSync.h"
 
+#include "../core/VulkanHwDevice.h" // core::sharedVulkanGeneration
 #include "NativeStitchSource.h"
 
 #include <orbis-core/stitch/LensModel.h>
@@ -52,6 +53,13 @@ ClipSyncResult MeasureClipSync(const std::string &clipPath, int64_t trimInMs, in
 
     // Low-res, unstabilized, no capture-time correction: the estimator models
     // the rolling shutter itself.
+    // A read that failed is the graphics card's doing, not the file's, when
+    // the Vulkan device was lost since here.
+    const uint64_t device = core::sharedVulkanGeneration();
+    const auto readFailure = [device] {
+        return core::sharedVulkanGeneration() != device ? MeasureFailure::GpuReset
+                                                        : MeasureFailure::Unreadable;
+    };
     NativeStitchSource src;
     PreviewStitchConfig cfg;
     cfg.width = 1024;
@@ -60,7 +68,7 @@ ClipSyncResult MeasureClipSync(const std::string &clipPath, int64_t trimInMs, in
     if (calibration)
         cfg.lensCalibration = *calibration;
     if (!src.Open(clipPath, cfg))
-        return fail(MeasureFailure::Unreadable, src.GetLastError());
+        return fail(readFailure(), src.GetLastError());
 
     // Up to three ~4 s windows spread over the trimmed range (one shorter
     // window for a short clip): shake and texture vary along a ride.
@@ -79,12 +87,16 @@ ClipSyncResult MeasureClipSync(const std::string &clipPath, int64_t trimInMs, in
     std::vector<uint8_t> gray;
     for (const int64_t start : starts) {
         if (!src.SeekTo(start))
-            return fail(MeasureFailure::Unreadable, src.GetLastError());
+            return fail(readFailure(), src.GetLastError());
         est.beginWindow();
         for (;;) {
             if (cancel && cancel->load())
                 return fail(MeasureFailure::Cancelled, "cancelled");
             const Frame f = src.ReadFrame();
+            // Not a result over the frames before it: measured again, whole.
+            if (f.rgba.empty() && src.GetLastFailure() == IStitchSource::ReadFailure::Error &&
+                readFailure() == MeasureFailure::GpuReset)
+                return fail(MeasureFailure::GpuReset, src.GetLastError());
             if (f.rgba.empty() || f.timestamp_ms > start + winMs)
                 break;
             gray.resize(static_cast<size_t>(f.width) * f.height);

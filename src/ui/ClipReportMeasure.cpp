@@ -44,6 +44,8 @@ const char *failureText(stitch::MeasureFailure f)
         return "no gyro data";
     case stitch::MeasureFailure::TooLittleDetail:
         return "too little detail or motion to measure";
+    case stitch::MeasureFailure::GpuReset:
+        return "the graphics card was reset";
     }
     return "";
 }

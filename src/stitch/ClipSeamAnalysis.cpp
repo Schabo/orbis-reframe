@@ -3,6 +3,7 @@
 #include "NativeStitchSource.h"
 
 #include "../core/Log.h"
+#include "../core/VulkanHwDevice.h" // core::sharedVulkanGeneration
 
 #include <algorithm>
 #include <chrono>
@@ -438,8 +439,11 @@ SeamAnalysisResult AnalyseClipSeam(const SeamAnalysisKey &key, int64_t inMs, int
     config.lensGuard = key.guard;
     config.lensCalibration = key.calibration;
     config.method = PreviewStitchConfig::Method::DepthSeam;
+    const uint64_t device = core::sharedVulkanGeneration();
+    const auto cardReset = [device] { return core::sharedVulkanGeneration() != device; };
     NativeStitchSource src;
     if (!src.Open(key.path, config)) {
+        res.gpuReset = cardReset();
         res.message = "open failed: " + src.GetLastError();
         return res;
     }
@@ -460,6 +464,7 @@ SeamAnalysisResult AnalyseClipSeam(const SeamAnalysisKey &key, int64_t inMs, int
     auto lastReport = std::chrono::steady_clock::now();
     for (const auto &[a, b] : gaps) {
         if (!src.SeekTo(std::max<int64_t>(0, a - w.lookBackMs()))) {
+            res.gpuReset = cardReset();
             res.message = "seek failed: " + src.GetLastError();
             return res;
         }
@@ -492,6 +497,7 @@ SeamAnalysisResult AnalyseClipSeam(const SeamAnalysisKey &key, int64_t inMs, int
                 }
             } else {
                 if (!src.GetLastError().empty()) {
+                    res.gpuReset = cardReset();
                     res.message = "decode failed: " + src.GetLastError();
                     if (lastSolved >= a)
                         analysis->markDone(a, lastSolved);

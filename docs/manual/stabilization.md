@@ -288,6 +288,9 @@ The reasons a measurement gives:
 - *the file has no usable gyroscope data*: the camera didn't record motion
   data, or it can't be used, or (an X5 timelapse) it recorded which way
   it pointed at each frame instead, which needs no fine-tuning.
+- *the graphics card was reset*: the card hung while the clip was measured,
+  and again each time orbis-reframe measured it anew (it tries three times).
+  It's measured again after a restart.
 - *too little detail or movement in the picture*: the measurement lines the
   picture's movement up with the gyroscope's, and found too little of either
   (a plain or dark scene, or a very short or very still clip).

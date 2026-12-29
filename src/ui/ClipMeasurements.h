@@ -12,6 +12,9 @@
 #include <string>
 
 #include <ClipSeam.h> // stitch::MeasureClipSeam
+#ifdef ORBIS_REFRAME_HAVE_CLIP_SYNC
+#include <ClipSync.h> // stitch::MeasureClipSync
+#endif
 
 class QThread;
 class QTimer;
@@ -66,6 +69,19 @@ public:
         const stitch::LensCalibration *calibration, const std::atomic<bool> *cancel)>;
     void setSeamMeasure(SeamMeasure measure) { m_measureSeam = std::move(measure); }
 
+#ifdef ORBIS_REFRAME_HAVE_CLIP_SYNC
+    // The sync measurement likewise: stitch::MeasureClipSync.
+    using SyncMeasure = std::function<stitch::ClipSyncResult(
+        const std::string &clipPath, int64_t trimInMs, int64_t trimOutMs,
+        const std::atomic<bool> *cancel, stitch::PreviewStitchConfig::LensGuard lensGuard,
+        const stitch::LensCalibration *calibration, const stitch::ImuWait &imu)>;
+    void setSyncMeasure(SyncMeasure measure) { m_measureSync = std::move(measure); }
+#endif
+    // How often a measurement that failed because the graphics card was
+    // reset is tried again, per file: not without end, in case it is what
+    // hangs the card.
+    static constexpr int kResetRetries = 2;
+
     // Where the sync measurement gets a file's IMU track: the window's one
     // background read of each file (TelemetryCache::trackWait). Unset: it
     // reads the file itself.
@@ -101,6 +117,7 @@ public:
         m_seamFailed.remove(clipPath);
         m_colourFailed.remove(clipPath);
         m_analysisFailed.remove(clipPath);
+        m_analysisResets.remove(clipPath);
     }
     // These files were replaced in place or are back after they were gone:
     // a measurement that failed on what was there may work now.
@@ -111,6 +128,8 @@ public:
             m_seamFailed.remove(p);
             m_colourFailed.remove(p);
             m_analysisFailed.remove(p);
+            m_syncResets.remove(p);
+            m_analysisResets.remove(p);
         }
     }
 
@@ -167,13 +186,21 @@ private:
     // A job's thread, started; a child of this, so one still there when
     // this goes is deleted with it (after the destructor has waited for it).
     QThread *startJob(QThread *thread);
+    // A measurement of `clipPath` failed because the graphics card was
+    // reset: whether it's to run again (the schedule() after it starts it)
+    // rather than be kept as failed. Counts in `resets`.
+    static bool againAfterReset(const QString &clipPath, QHash<QString, int> &resets);
 
+#ifdef ORBIS_REFRAME_HAVE_CLIP_SYNC
+    SyncMeasure m_measureSync = stitch::MeasureClipSync;
+#endif
     QThread *m_syncThread = nullptr;
     QString m_syncMeasuringPath;
     std::atomic<bool> m_syncCancel{false};
     // Sources that gave no result this session, with why, for the panel:
     // each its own, two clips can fail differently.
     QHash<QString, stitch::MeasureFailure> m_syncFailed;
+    QHash<QString, int> m_syncResets; // againAfterReset
 
     SeamMeasure m_measureSeam = stitch::MeasureClipSeam;
     QThread *m_seamThread = nullptr;
@@ -191,6 +218,7 @@ private:
     std::atomic<bool> m_analysisCancel{false};
     std::atomic<int> m_analysisPermille{0};   // its progress
     QHash<QString, QString> m_analysisFailed; // the technical reason, for the log
+    QHash<QString, int> m_analysisResets;     // againAfterReset
     QString m_priorityPath;
     QString m_previewPath;
     bool m_previewDue = false; // shown for kPreviewDelayMs

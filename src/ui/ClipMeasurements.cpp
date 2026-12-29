@@ -9,9 +9,6 @@
 
 #include <ClipLensColour.h>   // stitch::MeasureClipLensColour
 #include <ClipSeamAnalysis.h> // stitch::AnalyseClipSeam
-#ifdef ORBIS_REFRAME_HAVE_CLIP_SYNC
-#include <ClipSync.h> // stitch::MeasureClipSync
-#endif
 
 #include "../core/ClipItem.h"
 #include "../core/Log.h"
@@ -68,6 +65,14 @@ QThread *ClipMeasurements::startJob(QThread *thread)
     thread->setParent(this);
     thread->start(QThread::LowPriority);
     return thread;
+}
+
+bool ClipMeasurements::againAfterReset(const QString &clipPath, QHash<QString, int> &resets)
+{
+    if (++resets[clipPath] > kResetRetries)
+        return false;
+    core::log::Info("[gpu] %s: measuring again after the reset\n", qPrintable(clipPath));
+    return true;
 }
 
 std::optional<ClipItem> ClipMeasurements::measurableClip(const QString &clipPath) const
@@ -320,7 +325,8 @@ void ClipMeasurements::maybeAnalyseSeam(const QString &clipPath)
                 m_analysisPath.clear();
                 core::log::Info("[seam analysis] %s: %s\n", qPrintable(clipPath),
                                 r.message.c_str());
-                if (!r.ok && !r.cancelled && session == m_session)
+                if (!r.ok && !r.cancelled && session == m_session &&
+                    !(r.gpuReset && againAfterReset(clipPath, m_analysisResets)))
                     m_analysisFailed.insert(clipPath, QString::fromStdString(r.message));
                 emit seamAnalysed(clipPath);
                 emit statusChanged();
@@ -353,9 +359,9 @@ void ClipMeasurements::maybeMeasureSync(const QString &clipPath)
     const int session = m_session;
     stitch::ImuWait imu = m_tracks ? m_tracks(clipPath) : stitch::ImuWait();
     m_syncThread = QThread::create([this, path, in, out, clipPath, guard, cal, session,
-                                    imu = std::move(imu)] {
-        const stitch::ClipSyncResult r = stitch::MeasureClipSync(path, in, out, &m_syncCancel,
-                                                                 guard, cal ? &*cal : nullptr, imu);
+                                    imu = std::move(imu), measure = m_measureSync] {
+        const stitch::ClipSyncResult r =
+            measure(path, in, out, &m_syncCancel, guard, cal ? &*cal : nullptr, imu);
         QMetaObject::invokeMethod(
             this,
             [this, clipPath, r, session] {
@@ -369,7 +375,9 @@ void ClipMeasurements::maybeMeasureSync(const QString &clipPath)
                 const bool current = session == m_session;
                 if (current && r.ok && std::isnan(m_project->fileMeasured(clipPath).syncAdjustMs))
                     m_project->setMeasuredSync(clipPath, r.adjustMs); // -> sourceMeasured
-                else if (current && !r.ok && !m_syncCancel)
+                else if (current && !r.ok && !m_syncCancel &&
+                         !(r.failure == stitch::MeasureFailure::GpuReset &&
+                           againAfterReset(clipPath, m_syncResets)))
                     m_syncFailed.insert(clipPath, r.failure);
                 emit statusChanged();
                 schedule(); // another source may be waiting for its turn
@@ -501,6 +509,8 @@ QString ClipMeasurements::failureText(stitch::MeasureFailure why, bool seam)
     case stitch::MeasureFailure::TooLittleDetail:
         return seam ? tr("too little detail along the seam")
                     : tr("too little detail or movement in the picture");
+    case stitch::MeasureFailure::GpuReset:
+        return tr("the graphics card was reset");
     case stitch::MeasureFailure::None:
     case stitch::MeasureFailure::Cancelled: // not kept as a failure
     case stitch::MeasureFailure::Unreadable:

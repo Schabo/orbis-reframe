@@ -1556,7 +1556,8 @@ void MainWindow::connectController()
             });
     connect(m_controller, &PlaybackController::gpuReset, this, [this] {
         m_editToolbar->showNotice(tr("The graphics card stopped responding and was reset. "
-                                     "Playback goes on."));
+                                     "Playback goes on."),
+                                  true); // until another: it comes while a clip opens
     });
     // A clip with frames too busy to blur: they're left out, never shown
     // unblurred, and the export stops at the first.

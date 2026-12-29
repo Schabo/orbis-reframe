@@ -30,6 +30,7 @@ enum class MeasureFailure {
     Unsupported,     // a camera file this stitch can't set up (layout, no calibration)
     NoGyro,          // no IMU track, or none the stabilizer can use
     TooLittleDetail, // the picture gave the fit too little to go on
+    GpuReset,        // the graphics card was reset meanwhile: may work now
 };
 
 // Reads `clipPath`'s metadata and sets its stitch up as NativeStitchSource

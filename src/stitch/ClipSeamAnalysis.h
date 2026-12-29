@@ -106,7 +106,10 @@ std::shared_ptr<SeamAnalysis> SeamAnalysisFor(const SeamAnalysisKey &key);
 struct SeamAnalysisResult {
     bool ok = false;
     bool cancelled = false;
-    bool noGpu = false;  // gpuOnly, and there is no all-GPU path
+    bool noGpu = false; // gpuOnly, and there is no all-GPU path
+    // A read failed because the graphics card was reset: the rest may work
+    // now. What was done before it is kept.
+    bool gpuReset = false;
     std::string message; // what was done, or why not, for the log
 };
 

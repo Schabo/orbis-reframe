@@ -4958,6 +4958,50 @@ void testMeasurementAcrossProjects(const Ctx &c)
     }
 }
 
+#ifdef ORBIS_REFRAME_HAVE_CLIP_SYNC
+// A sync measurement the graphics card's reset cut short runs again, a few
+// times at most, and only then says why it failed. Another failure is kept
+// at once. The measurement is a stand-in.
+void testMeasuringAfterReset(const Ctx &c)
+{
+    std::printf("  measuring again after a GPU reset\n");
+    const auto run = [&](stitch::MeasureFailure why, int failures) {
+        std::atomic<int> started{0};
+        Project p;
+        p.timeline()->appendClip(c.clipA, kClipMs, kFps);
+        ClipItem shown = p.timeline()->clipAt(0); // the panel's line is for a stabilized clip
+        shown.stabilization.mode = orbiscore::StabMode::LeanFollow;
+        ClipMeasurements m(&p, true);
+        m.setSyncMeasure([&](const std::string &, int64_t, int64_t, const std::atomic<bool> *,
+                             stitch::PreviewStitchConfig::LensGuard,
+                             const stitch::LensCalibration *, const stitch::ImuWait &) {
+            stitch::ClipSyncResult r;
+            r.ok = ++started > failures;
+            r.adjustMs = 3.0;
+            r.failure = r.ok ? stitch::MeasureFailure::None : why;
+            return r;
+        });
+        m.schedule();
+        CHECK(waitFor([&] {
+            return !std::isnan(p.fileMeasured(c.clipA).syncAdjustMs) ||
+                   m.syncStatus(&shown).contains(QStringLiteral("couldn't"));
+        }));
+        m.schedule(); // nothing more to start
+        QTest::qWait(300);
+        return std::make_pair(started.load(), m.syncStatus(&shown));
+    };
+    const auto reset = stitch::MeasureFailure::GpuReset;
+    const auto once = run(reset, 1);
+    CHECK(once.first == 2 && once.second.contains(QStringLiteral("fine-tuned")));
+    const auto always = run(reset, 1000);
+    CHECK(always.first == 1 + ClipMeasurements::kResetRetries &&
+          always.second.contains(QStringLiteral("the graphics card was reset")));
+    const auto unreadable = run(stitch::MeasureFailure::Unreadable, 1000);
+    CHECK(unreadable.first == 1 &&
+          unreadable.second.contains(QStringLiteral("the file can't be read")));
+}
+#endif
+
 // A file previewed from the Media tab, not on the timeline, is measured too:
 // not before it has been shown for a moment (clicking through the Media tab
 // starts nothing), first of all files, the value kept for the file. Another
@@ -6857,6 +6901,9 @@ int main(int argc, char **argv)
             testMeasurementFailureReasons(c);
             testMeasurementAcrossProjects(c);
             testPreviewMeasuring();
+#ifdef ORBIS_REFRAME_HAVE_CLIP_SYNC
+            testMeasuringAfterReset(c);
+#endif
             testImportAcrossProjects(c);
             testUntestedCamera(c);
             testCachesAfterReplace(c);
