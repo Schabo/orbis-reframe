@@ -1,3 +1,9 @@
+## v0.16.1 (2026-12-30)
+
+### Fix
+
+- **build**: the install guide names Debian Testing's ONNX Runtime package
+
 ## v0.16.0 (2026-12-30)
 
 ### Feat
