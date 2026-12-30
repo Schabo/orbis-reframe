@@ -107,7 +107,8 @@ struct MediaItem {
 //
 // What belongs to the file isn't kept here, so it can't differ from the
 // file's: `clip`'s sourceStitch, measured, mediaMissing and sourceGaps are at
-// their defaults. Project::mediaClip() gives the clip with them.
+// their defaults, and so are its own name and mediaClipId. Project::mediaClip()
+// gives the clip with them.
 struct MediaClip {
     int id = 0; // unique in the project, and kept in its file and undo steps
     QString name;
@@ -228,7 +229,8 @@ public:
     // The clip `id` is `clip` with `sound` now; its video stays. Emits
     // clipEdited(), not changed(), when it differs.
     void setClip(int id, const ClipItem &clip, const QList<TrackClip> &sound);
-    // Refused for an empty name. Emits changed() when it changed.
+    // Refused for an empty name. Emits clipRenamed() and changed() when it
+    // changed.
     void renameClip(int id, const QString &name);
     // Add a copy, named after it. Returns the copy's id, 0 if there's no
     // such clip. Emits changed().
@@ -246,6 +248,8 @@ signals:
     // A clip's edits changed (setClip): its trim, keyframes, colour, ...
     // Separate from changed(), which rebuilds the whole Media tab.
     void clipEdited(int id);
+    // Before changed().
+    void clipRenamed(int id, const QString &name);
     // Only items' `missing` changed (setMissing).
     void missingChanged();
     // The stitch settings of the file at `path` changed (setStitch, a

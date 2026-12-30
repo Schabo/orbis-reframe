@@ -35,7 +35,7 @@ QString clipName(const Timeline &timeline, int clipId)
         return {};
     return QCoreApplication::translate("MainWindow", "clip %1 (“%2”)")
         .arg(timeline.indexOfId(clipId) + 1)
-        .arg(QFileInfo(c->sourcePath).fileName());
+        .arg(renderjobs::clipLabel(*c));
 }
 
 QString typeName(Transition::Type type)

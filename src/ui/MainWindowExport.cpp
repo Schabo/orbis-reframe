@@ -302,7 +302,7 @@ MainWindow::ExportPart MainWindow::exportPart(const Timeline &tl, qint64 fromMs,
                 const qint64 s = atMs / 1000;
                 sc.keylessClips << tr("%1 · %2 (at %3:%4)")
                                        .arg(i + 1)
-                                       .arg(QFileInfo(c.sourcePath).fileName().toHtmlEscaped())
+                                       .arg(renderjobs::clipLabel(c).toHtmlEscaped())
                                        .arg(s / 60, 2, 10, QLatin1Char('0'))
                                        .arg(s % 60, 2, 10, QLatin1Char('0'));
             }

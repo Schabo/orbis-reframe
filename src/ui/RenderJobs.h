@@ -181,6 +181,10 @@ void showMissingMedia(QWidget *parent, const QString &title, const QString &text
 // a screenshot there would destroy that file as the writing starts.
 QString projectFileAt(const QString &outPath, const MediaPool &pool, const QString &projectFile);
 
+// What a timeline clip is called: its file, after its own name if it has one
+// (ClipItem::name).
+QString clipLabel(const ClipItem &c);
+
 // Where an export of the project in `projectFile` is suggested: its
 // exports/ folder (made if need be; else the project file's own folder),
 // named after the project, with -2, -3, ... if that's taken; ~/timeline.mp4

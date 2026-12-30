@@ -1069,6 +1069,7 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
 {
     const Hit h = hitTest(e->pos());
     QMenu menu(this);
+    menu.setToolTipsVisible(true);
     const qint64 atMs = timelineMsAt(e->pos().x());
 
     // Select mode: a right click calls it off.
@@ -1163,6 +1164,22 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
         double speed = 0.0; // the one picked
         addSpeedMenu(menu, r.clip.speed, [&speed](double s) { speed = s; })->setEnabled(single);
 
+        QAction *editCut = nullptr, *updateCut = nullptr;
+        if (r.clip.cutClip) {
+            editCut = menu.addAction(tr("Edit in clip mode"));
+            editCut->setObjectName(QStringLiteral("clipEditInClipModeAction"));
+            editCut->setToolTip(tr("Show the clip this one was made from, in its video"));
+            editCut->setEnabled(single);
+            updateCut = menu.addAction(tr("Update from clip mode"));
+            updateCut->setObjectName(QStringLiteral("clipUpdateAction"));
+            updateCut->setEnabled(single && r.clip.cutClipDiffers);
+            updateCut->setToolTip(
+                r.clip.cutClipDiffers
+                    ? tr("Take over all its settings as they are in clip mode, start and end "
+                         "too. Changes made to it here are replaced.")
+                    : tr("It's the same as in clip mode"));
+        }
+
         QAction *duplicate = menu.addAction(tr("Duplicate"));
         duplicate->setObjectName(QStringLiteral("clipDuplicateAction"));
         duplicate->setToolTip(tr("A copy of the clip right after it, with all its settings"));
@@ -1249,6 +1266,10 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
         }
         if (chosen == split)
             emit clipSplitRequested(r.clip.id, splitSrc);
+        else if (editCut && chosen == editCut)
+            emit clipModeRequested(r.clip.id, playheadInClip ? playheadSrc : -1);
+        else if (updateCut && chosen == updateCut)
+            emit clipUpdateRequested(r.clip.id);
         else if (chosen == duplicate)
             emit clipDuplicateRequested(r.clip.id);
         else if (showMarks && chosen == showMarks)

@@ -15,7 +15,9 @@ overlays. For the names of the window's parts, see
    select a stretch of them and `Delete` to remove them
    ([Changing and deleting keyframes](reframing.md#changing-and-deleting-keyframes)).
    A hollow diamond (◇) before a
-   clip's name means it has none, and exports looking straight ahead.
+   clip's name means it has none, and exports looking straight ahead. A clip
+   [cut from a previewed video](main-window.md#cutting-clips-from-a-360-video)
+   has its own name before its file's.
    A box around a run of them marks a [keyframe group](reframing.md#grouping-keyframes),
    with the group's own offset keyframes as small diamonds on the box's top edge.
    A ✦ before a clip's name means it has an [effect](effects.md) on.
@@ -86,7 +88,9 @@ one clip to the next instead, with a crossfade or a dip to black: see
 Right-click a clip for its menu: split it, change its speed, duplicate
 it, insert another clip before or after it, copy or paste its colour grade
 ([Colour](colour.md)) or its stabilization
-([Stabilization](stabilization.md)), move it, or remove it.
+([Stabilization](stabilization.md)), move it, or remove it. A clip cut from a
+previewed video also has **Edit in clip mode** and **Update from clip mode**
+([below](#clips-cut-from-a-previewed-video)).
 
 ### Adding clips
 
@@ -198,8 +202,8 @@ of a recording, or give each part its own settings.
 - Or right-click the clip where you want the cut and choose **Split here**.
 
 Both halves keep everything the clip had: its stabilization, colour and
-audio settings, and its highlight marks. Each half keeps the keyframes inside it; a keyframe right on
-the cut goes to both.
+audio settings, and its highlight marks. Each half keeps the keyframes
+inside it; a keyframe right on the cut goes to both.
 
 ### Duplicating
 
@@ -211,6 +215,27 @@ the playhead goes to it, so the settings sidebar changes the copy, not the
 original. Use it to show the
 same moment twice, say once from the front and once from behind, with
 different reframe keyframes.
+
+### Clips cut from a previewed video
+
+A clip you [cut from a 360° video](main-window.md#cutting-clips-from-a-360-video)
+and put on the timeline is a copy: you can change the one without the other.
+It has the original's name before its file's, and follows it when you rename
+the original. Right-click it to go between the two:
+
+- **Edit in clip mode** previews the video with the original selected, at the
+  same frame. What you change there stays there until you update the copy.
+- **Update from clip mode** gives the copy everything the original has now:
+  start and end, keyframes, speed, stabilization, colour, effects, privacy
+  blur, marks and sound levels. Changes you made to the copy are replaced; its
+  place and its transitions stay. `Ctrl+Z` takes it back in one step. It's
+  greyed out while the two are the same.
+
+In clip mode, **Update on the timeline** in the original's menu does the same
+for all its copies.
+
+If you delete the original, its copies stay, with their name. Splitting a copy
+keeps the name on both halves, but they no longer belong to the original.
 
 ### Speed: slow motion and fast forward
 

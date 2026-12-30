@@ -1586,6 +1586,58 @@ void testSpeedMenu()
     CHECK(checked == 8.0);
 }
 
+// The menu of a clip made from one cut in clip mode: it goes to that one, at
+// the playhead's frame when that's in the clip, and updates from it while the
+// two differ. Other clips have neither entry.
+void testCutClipMenu()
+{
+    Fixture f;
+    TimelineWidget::Clip a, b;
+    a.id = 1;
+    a.trimOutMs = a.sourceDurationMs = 10000;
+    b.id = 2;
+    b.trimInMs = 2000;
+    b.trimOutMs = b.sourceDurationMs = 12000;
+    b.cutClip = true;
+    QSignalSpy go(&f.w, &TimelineWidget::clipModeRequested);
+    QSignalSpy update(&f.w, &TimelineWidget::clipUpdateRequested);
+    // The entry `name` in the clip's menu at `atMs`: 0 not there, 1 off, 2 on
+    // (and then chosen).
+    const auto choose = [&](qint64 atMs, const char *name) {
+        int state = 0;
+        QTimer::singleShot(0, [&] { // in the menu's own event loop
+            auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+            if (!menu)
+                return;
+            auto *entry = menu->findChild<QAction *>(QLatin1String(name));
+            state = !entry ? 0 : entry->isEnabled() ? 2 : 1;
+            if (state == 2) {
+                menu->setActiveAction(entry);
+                QTest::keyClick(menu, Qt::Key_Return);
+            } else {
+                QTest::keyClick(menu, Qt::Key_Escape);
+            }
+        });
+        const QPoint at(Fixture::x(atMs), mainY());
+        QContextMenuEvent e(QContextMenuEvent::Mouse, at, f.w.mapToGlobal(at));
+        QApplication::sendEvent(&f.w, &e);
+        return state;
+    };
+    f.w.setClips({a, b});
+    f.w.setPlayhead(500);
+    CHECK(choose(5000, "clipEditInClipModeAction") == 0 && choose(5000, "clipUpdateAction") == 0);
+    CHECK(choose(15000, "clipEditInClipModeAction") == 2 && go.size() == 1);
+    CHECK(go.last().at(0).toInt() == 2 && go.last().at(1).toLongLong() == -1);
+    f.w.setPlayhead(13000);
+    CHECK(choose(15000, "clipEditInClipModeAction") == 2);
+    CHECK(go.last().at(1).toLongLong() == 5000);
+    CHECK(choose(15000, "clipUpdateAction") == 1 && update.isEmpty());
+    b.cutClipDiffers = true;
+    f.w.setClips({a, b});
+    CHECK(choose(15000, "clipUpdateAction") == 2);
+    CHECK(update.size() == 1 && update.last().at(0).toInt() == 2);
+}
+
 // The main clip's menu: Duplicate asks for a copy of the clip clicked.
 void testDuplicateMenu()
 {
@@ -2262,6 +2314,7 @@ int main(int argc, char **argv)
     testFoldSound();
     testGestureAcrossModelChange();
     testSpeedMenu();
+    testCutClipMenu();
     testRubberBandSelection();
     testShiftRangeAddsToSelection();
     testSelectionOutranksPlayheadClip();

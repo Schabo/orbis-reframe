@@ -314,6 +314,8 @@ QStringList MediaPool::setMissing(const QHash<QString, bool> &missing)
 void MediaPool::strip(MediaClip &c)
 {
     c.clip.id = 0;
+    c.clip.name.clear();
+    c.clip.mediaClipId = 0;
     c.clip.sourceStitch = {};
     c.clip.measured = {};
     c.clip.mediaMissing = false;
@@ -397,6 +399,7 @@ void MediaPool::renameClip(int id, const QString &name)
     for (MediaClip &c : m_clips)
         if (c.id == id && !to.isEmpty() && c.name != to) {
             c.name = to;
+            emit clipRenamed(id, to);
             emit changed();
             return;
         }

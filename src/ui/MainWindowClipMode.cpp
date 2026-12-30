@@ -141,6 +141,20 @@ void MainWindow::connectClipMode()
     connect(m_timelineWidget, &TimelineWidget::mediaClipsDropped, this,
             &MainWindow::addMediaClipsToTimeline);
 
+    // A timeline clip made from one: to that one, at the same frame, and its
+    // settings taken again.
+    connect(m_timelineWidget, &TimelineWidget::clipModeRequested, this,
+            [this](int clipId, qint64 sourceMs) {
+                const ClipItem *c = m_timeline->clipById(clipId);
+                const int id = c ? c->mediaClipId : 0;
+                openMediaClip(id);
+                if (sourceMs >= 0 && clipSelected() && id == m_mediaClipId)
+                    seekSource(sourceMs, true);
+            });
+    connect(m_timelineWidget, &TimelineWidget::clipUpdateRequested, this,
+            [this](int clipId) { updateFromMediaClip({clipId}); });
+    connect(m_timeline, &Timeline::clipNameChanged, this, &MainWindow::refreshTimelineWidget);
+
     // The clip shown, edited: where it plays, and what shows it. (Its
     // picture and panels follow as a timeline clip's do: the handlers of
     // those take both timelines.)
@@ -168,12 +182,16 @@ void MainWindow::connectClipMode()
         if (clipSelected() && !pool->clip(m_mediaClipId))
             selectMediaClip(0);
         refreshClipStrip();
+        if (!previewing())
+            refreshTimelineWidget(); // what its clips' menus offer
     });
     connect(pool, &MediaPool::clipEdited, this, [this](int id) {
         if (!m_keepingClip && clipSelected() && id == m_mediaClipId)
             reshowClip();
         else if (!m_keepingClip)
             refreshClipStrip();
+        if (!previewing())
+            refreshTimelineWidget();
     });
 }
 
@@ -447,6 +465,28 @@ void MainWindow::showMediaClipMenu(int mediaClipId, const QPoint &globalPos, boo
     menu.addAction(tr("&Add to timeline"), this, [this, mediaClipId] {
         addMediaClipsToTimeline({mediaClipId}, m_timeline->count());
     });
+    // Its copies there that are no longer the same.
+    QList<int> made, differing;
+    for (int i = 0; i < m_timeline->count(); ++i) {
+        const ClipItem &c = m_timeline->clipAt(i);
+        if (c.mediaClipId != mediaClipId)
+            continue;
+        made << c.id;
+        if (differsFromMediaClip(c))
+            differing << c.id;
+    }
+    QAction *update = menu.addAction(differing.size() > 1
+                                         ? tr("Update on the time&line (%1)").arg(differing.size())
+                                         : tr("Update on the time&line"),
+                                     this, [this, differing] { updateFromMediaClip(differing); });
+    update->setObjectName(QStringLiteral("mediaClipUpdateAction"));
+    update->setEnabled(!differing.isEmpty());
+    update->setToolTip(made.isEmpty() ? tr("It isn't on the timeline")
+                       : differing.isEmpty()
+                           ? tr("It's the same on the timeline")
+                           : tr("Give its copies on the timeline all its settings as they are now, "
+                                "start and end too. Changes made to them there are replaced."));
+    menu.setToolTipsVisible(true);
     QAction *save = menu.addAction(theme::icon(QStringLiteral("upload")), tr("E&xport…"), this,
                                    [this, mediaClipId] { exportMediaClip(mediaClipId); });
     save->setEnabled(!m_exports->exporting());
@@ -515,6 +555,36 @@ void MainWindow::addMediaClipsToTimeline(const QList<int> &mediaClipIds, int ind
         selectVideoClip(last);
         m_timelineWidget->setFocus(Qt::OtherFocusReason);
     }
+}
+
+bool MainWindow::differsFromMediaClip(const ClipItem &c) const
+{
+    const std::optional<MediaClip> from = m_project->mediaClip(c.mediaClipId);
+    return from && m_timeline->differsFrom(c.id, from->clip, from->sound);
+}
+
+void MainWindow::updateFromMediaClip(const QList<int> &clipIds)
+{
+    m_project->commitPendingUndoPoint(); // a step of its own to undo
+    int updated = 0;
+    QString name;
+    {
+        const QScopedValueRollback<bool> stay(m_stayInSource, inClipMode());
+        for (const int id : clipIds) {
+            const ClipItem *c = m_timeline->clipById(id);
+            const std::optional<MediaClip> from =
+                c ? m_project->mediaClip(c->mediaClipId) : std::nullopt;
+            if (!from || !m_timeline->differsFrom(id, from->clip, from->sound))
+                continue;
+            m_timeline->setClipFrom(id, from->clip, from->sound);
+            name = from->name;
+            ++updated;
+        }
+    }
+    if (updated)
+        m_editToolbar->showNotice(
+            updated == 1 ? tr("Updated %1 on the timeline").arg(name)
+                         : tr("Updated %1 copies of %2 on the timeline").arg(updated).arg(name));
 }
 
 bool MainWindow::refuseInClipMode(const QString &why)

@@ -183,6 +183,11 @@ public:
         QVector<Gap> gaps;
         double speed = 1.0;   // ClipItem::speed
         bool effects = false; // an effect on (fx::Render::any): a ✦ by its name
+        // Made from a clip cut in clip mode that is still there
+        // (ClipItem::mediaClipId): its menu goes to that one, and takes its
+        // settings from it again when they differ.
+        bool cutClip = false;
+        bool cutClipDiffers = false;
         // Span on the timeline, same rounding as ClipItem::timelineDurationMs.
         qint64 timelineSpanMs() const
         {
@@ -394,6 +399,10 @@ signals:
     void clipSplitRequested(int clipId, qint64 atSourceMs);
     void clipDuplicateRequested(int clipId);
     void clipSpeedRequested(int clipId, double speed);
+    // The clip it was made from: shown in clip mode, at `sourceMs` (the
+    // playhead's in it, -1 = not in it); its settings taken again.
+    void clipModeRequested(int clipId, qint64 sourceMs);
+    void clipUpdateRequested(int clipId);
     // A mark's menu: delete the user's mark / hide the camera's, at its
     // source time; the clip menu: show its hidden marks again.
     void markDeleteRequested(int clipId, qint64 sourceMs);

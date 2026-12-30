@@ -1103,6 +1103,7 @@ struct ClipFeatures {
     bool viewShape = false;  // a key's distortion past 1, Natural or Fisheye
     bool effect = false;     // a clip with a video effect
     bool mark = false;       // a mark of the user's, or a hidden camera one
+    bool name = false;       // a name (ClipItem::name)
 };
 
 // A clip and its edits: all it has but its id and what belongs to its file
@@ -1123,6 +1124,10 @@ json clipToJson(const ClipItem &c, const QDir *projectDir, ClipFeatures &used)
         {"speed", c.speed},
     };
     used.lut = used.lut || !c.color.lut.isEmpty();
+    if (!c.name.isEmpty()) {
+        j["name"] = c.name.toStdString();
+        used.name = true;
+    }
     if (!c.effects.isEmpty()) {
         j["effects"] = effectsToJson(c.effects, projectDir);
         used.effect = true;
@@ -1248,6 +1253,7 @@ bool clipFromJson(const json &jc, const ClipContext &ctx, ClipItem &c, QString *
 {
     const QString stored = QString::fromStdString(jc.value("source", std::string()));
     c.sourcePath = ctx.projectDir ? resolvedPath(stored, *ctx.projectDir) : stored;
+    c.name = QString::fromStdString(jc.value("name", std::string()));
     c.sourceDurationMs = std::max<qint64>(0, jc.value("sourceDurationMs", qint64(0)));
     c.fps = jc.value("fps", 0.0);
     if (!(c.fps > 0.0)) {
@@ -1457,6 +1463,8 @@ Project::Project(QObject *parent)
     connect(m_timeline, &Timeline::clipPrivacyChanged, this, edited);
     connect(m_timeline, &Timeline::clipSpeedChanged, this, edited);
     connect(m_timeline, &Timeline::clipMarksChanged, this, edited);
+    connect(m_timeline, &Timeline::clipNameChanged, this, edited);
+    connect(m_mediaPool, &MediaPool::clipRenamed, m_timeline, &Timeline::renameClipsFrom);
     connect(m_timeline, &Timeline::clipStitchChanged, this, edited);
     connect(m_timeline, &Timeline::tracksChanged, this, edited);
     connect(m_timeline, &Timeline::transitionsChanged, this, edited);
@@ -1937,6 +1945,8 @@ std::optional<MediaClip> Project::mediaClip(int id) const
     const QString path = c.clip.sourcePath;
     c.clip.sourceStitch = fileStitch(path);
     c.clip.measured = fileMeasured(path);
+    c.clip.name = c.name;
+    c.clip.mediaClipId = id;
     if (const MediaItem *m = m_mediaPool->item(path)) {
         c.clip.mediaMissing = m->missing;
         c.clip.sourceGaps = m->gaps();
@@ -2169,6 +2179,8 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
         clips.push_back(clipToJson(c, projectDir, used));
         if (c.flat)
             continue;
+        if (m_mediaPool->clip(c.mediaClipId)) // else it's gone, and its id may be given again
+            clips.back()["cutFrom"] = c.mediaClipId;
         // What belongs to its file: on each of its clips, where every build
         // reads it.
         json &jc = clips.back();
@@ -2345,7 +2357,7 @@ QByteArray Project::buildDocument(const QDir *projectDir) const
     json doc = {
         {"format", kFormatTag},
         {"version", used.smooth || usedByThem.smooth       ? kSmoothFormatVersion
-                    : !mediaClips.empty()                  ? kClipsFormatVersion
+                    : !mediaClips.empty() || used.name     ? kClipsFormatVersion
                     : used.insetPane                       ? kInsetPaneFormatVersion
                     : used.keyGroup                        ? kKeyGroupsFormatVersion
                     : anyMediaSettings                     ? kMediaSettingsFormatVersion
@@ -2442,6 +2454,8 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
             ParsedClip pc;
             if (!clipFromJson(jc, ctx, pc.clip, error))
                 return false;
+            if (jc.contains("cutFrom"))
+                pc.clip.mediaClipId = placeFromJson(jc.at("cutFrom"));
             pc.audioGainDb = jc.value("audioGainDb", 0.0);
             pc.audioMuted = jc.value("audioMuted", false);
             pc.audioTrack = audioStreamFromJson(jc, "audioTrack", 0);
@@ -2610,7 +2624,10 @@ bool Project::applyDocument(const QByteArray &text, const QDir *projectDir, QStr
     setOutput(parsedOutput);
     std::vector<int> clipIds; // main-track index -> new id, for linked audio
     for (const ParsedClip &pc : parsed) {
-        const ClipItem &c = pc.clip;
+        ClipItem c = pc.clip;
+        const MediaClip *cutFrom = m_mediaPool->clip(c.mediaClipId);
+        if (!cutFrom || cutFrom->clip.sourcePath != c.sourcePath)
+            c.mediaClipId = 0;
         const int id = m_timeline->insertClipItem(m_timeline->count(), c);
         // What belongs to its file goes onto the clips of it before this one
         // too: the last one's, where they differ.
@@ -3057,7 +3074,7 @@ namespace {
 
 // Whether two snapshots differ in the media pool alone, its files or the
 // clips cut from them (and so maybe in the format version: they need a newer
-// one).
+// one, and in what their copies on the timeline are called).
 bool onlyMediaDiffers(const QByteArray &a, const QByteArray &b)
 {
     json ja = json::parse(a.begin(), a.end(), nullptr, false);
@@ -3068,6 +3085,11 @@ bool onlyMediaDiffers(const QByteArray &a, const QByteArray &b)
         j->erase("media");
         j->erase("clips");
         j->erase("version");
+        if (j->contains("timeline") && (*j)["timeline"].contains("clips"))
+            for (json &c : (*j)["timeline"]["clips"]) {
+                c.erase("name");
+                c.erase("cutFrom");
+            }
     }
     return ja == jb;
 }

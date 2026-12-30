@@ -3008,7 +3008,9 @@ void testMediaClips()
         written.remove(k);
     QJsonObject timelines = doc.value("timeline").toObject().value("clips").toArray()[0].toObject();
     CHECK(timelines.value("syncFineTuneMs").toDouble() == 12.5);
-    for (const char *k : {"stitch", "syncFineTuneMs"})
+    CHECK(timelines.value("name").toString() == "ride");
+    CHECK(timelines.value("cutFrom").toInt() == one);
+    for (const char *k : {"stitch", "syncFineTuneMs", "name", "cutFrom"})
         timelines.remove(k);
     CHECK(written == timelines);
 
@@ -3049,6 +3051,136 @@ void testMediaClips()
 
     p.newProject();
     CHECK(pool->clips().isEmpty());
+}
+
+// A timeline clip made from a clip cut from a video has its name and says
+// which it is: in the project file, through an undo, a rename and the
+// original's deletion -- and a split. Its settings taken over again are the
+// original's, but not its place, its id or its file's.
+void testClipMadeFromMediaClip()
+{
+    QTemporaryDir tmp;
+    CHECK(tmp.isValid());
+    const QString a = tmp.path() + "/a.insv";
+    writeFile(a);
+    const QString file = tmp.path() + "/made.orp";
+    const auto document = [&file] {
+        QFile f(file);
+        return f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).object()
+                                           : QJsonObject();
+    };
+    QString err;
+    Project p;
+    MediaPool *pool = p.mediaPool();
+    Timeline *t = p.timeline();
+    pool->add({a, MediaItem::Kind::Clip360, 10000, 3840, 1920, 30.0});
+    ClipItem cut = t->newClip(0, a, 10000, 30.0, 3840, 1920);
+    cut.setTrims(1000, 5000);
+    const int one = pool->addClip(cut);
+    CHECK(pool->clip(one)->clip.name.isEmpty() && pool->clip(one)->clip.mediaClipId == 0);
+    t->appendClip(a, 10000, 30.0, 3840, 1920, 1);
+    t->insertClipItem(1, p.mediaClip(one)->clip, 1, p.mediaClip(one)->sound);
+    const auto clip = [&](int i) { return t->clipAt(i); };
+    CHECK(clip(0).name.isEmpty() && clip(0).mediaClipId == 0);
+    CHECK(clip(1).name == "video 1" && clip(1).mediaClipId == one);
+    CHECK(pool->clip(one)->clip.mediaClipId == 0);
+    p.commitPendingUndoPoint();
+
+    // Renamed with the original; for an undo that's an edit in the pool.
+    pool->renameClip(one, "bridge");
+    CHECK(clip(1).name == "bridge" && clip(0).name.isEmpty());
+    p.commitPendingUndoPoint();
+    p.undo();
+    CHECK(p.lastStepOnlyMedia() && clip(1).name == "video 1" && clip(1).mediaClipId == one);
+    p.redo();
+    CHECK(clip(1).name == "bridge");
+
+    // Edited on both sides, then taken over: a transition at its cut stays.
+    const auto from = [&] { return *p.mediaClip(one); };
+    const int id = clip(1).id;
+    CHECK(!t->differsFrom(id, from().clip, from().sound));
+    t->setTransition(clip(0).id, Transition::Type::DipToBlack, 500);
+    CHECK(t->transitionAfter(clip(0).id));
+    t->upsertClipReframeKey(id, 3000, {0.5f, 0.0f, 0.0f, 1.0});
+    t->setClipSpeed(id, 2.0);
+    CHECK(t->differsFrom(id, from().clip, from().sound));
+    cut.setTrims(2000, 8000);
+    cut.upsertReframeKey(7000, {1.0f, 0.0f, 0.0f, 1.0});
+    cut.color.exposureEv = 1.0f;
+    pool->setClip(one, cut, {});
+    int trims = 0, colours = 0, keys = 0, marks = 0;
+    QObject::connect(t, &Timeline::clipTrimChanged, t, [&] { ++trims; });
+    QObject::connect(t, &Timeline::clipColorChanged, t, [&] { ++colours; });
+    QObject::connect(t, &Timeline::clipReframeChanged, t, [&] { ++keys; });
+    QObject::connect(t, &Timeline::clipMarksChanged, t, [&] { ++marks; });
+    p.commitPendingUndoPoint();
+    const ClipItem edited = clip(1);
+    t->setClipFrom(id, from().clip, from().sound);
+    CHECK(clip(1).id == id && clip(1).trimInMs == 2000 && clip(1).trimOutMs == 8000);
+    CHECK(clip(1).reframe == cut.reframe && clip(1).speed == 1.0 && clip(1).color == cut.color);
+    CHECK(trims == 1 && colours == 1 && keys == 1 && marks == 0);
+    CHECK(t->transitionAfter(clip(0).id) && !t->differsFrom(id, from().clip, from().sound));
+    const QList<TrackClip> sound = t->soundOf(id);
+    CHECK(sound.size() == 1 && sound[0].trimInMs == 2000 && sound[0].speed == 1.0);
+    p.commitPendingUndoPoint();
+    p.undo(); // one step
+    CHECK(!p.lastStepOnlyMedia() && clip(1).trimInMs == 1000 && clip(1).speed == 2.0);
+    CHECK(clip(1).reframe == edited.reframe && clip(1).mediaClipId == one);
+    p.redo();
+
+    // Its sound: the levels are the original's, one unlinked or removed here
+    // stays so.
+    std::optional<MediaClip> loud = p.mediaClip(one);
+    const auto linked = [&] {
+        QList<int> ids;
+        for (int i = 0; i < t->trackCount(); ++i)
+            for (const TrackClip &s : t->trackAt(i).clips)
+                if (s.linkedClipId == clip(1).id)
+                    ids << s.id;
+        return ids;
+    };
+    for (const int s : linked())
+        t->setAudioClipLevel(s, -6.0, false);
+    CHECK(t->differsFrom(clip(1).id, loud->clip, loud->sound));
+    t->setClipFrom(clip(1).id, loud->clip, loud->sound);
+    CHECK(t->soundOf(clip(1).id).size() == 1 && t->soundOf(clip(1).id)[0].gainDb == 0.0);
+    for (const int s : linked())
+        t->removeTrackClip(s);
+    CHECK(!t->differsFrom(clip(1).id, loud->clip, loud->sound));
+    // Not from another file's clip.
+    ClipItem other = loud->clip;
+    other.sourcePath = tmp.path() + "/b.insv";
+    other.setSpeed(4.0);
+    t->setClipFrom(clip(1).id, other, {});
+    CHECK(clip(1).speed == 1.0);
+
+    // Read back; both halves of a split keep the name alone.
+    CHECK(p.save(file, &err));
+    {
+        Project q;
+        CHECK(q.load(file, &err));
+        CHECK(q.timeline()->clipAt(1) == [&] {
+            ClipItem c = clip(1);
+            c.id = q.timeline()->clipAt(1).id;
+            return c;
+        }());
+    }
+    CHECK(t->splitClip(clip(1).id, 4000) > 0);
+    for (const int half : {1, 2})
+        CHECK(clip(half).name == "bridge" && clip(half).mediaClipId == 0);
+    p.undo();
+    CHECK(t->count() == 2 && clip(1).mediaClipId == one);
+
+    // The original deleted: the name stays, and the next clip isn't taken for
+    // it. The file is still one an older build refuses, which would lose the
+    // name.
+    pool->removeClip(one);
+    CHECK(p.save(file, &err));
+    CHECK(document().value("version").toInt() == Project::kClipsFormatVersion);
+    Project q;
+    CHECK(q.load(file, &err));
+    CHECK(q.timeline()->clipAt(1).name == "bridge" && q.timeline()->clipAt(1).mediaClipId == 0);
+    CHECK(q.mediaPool()->addClip(cut) == one);
 }
 
 // What's measured from a 360 file without timeline clips (previewed) is kept
@@ -5094,6 +5226,7 @@ int main(int argc, char **argv)
     testFileStitch();
     testFileSettings();
     testMediaClips();
+    testClipMadeFromMediaClip();
     testFileMeasured();
     testLensCalibrationJson();
     testLensCalibrationStore();

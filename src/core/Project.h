@@ -225,7 +225,9 @@ public:
     // what a main-track clip has but its file's "stitch" and measured
     // values, which the media entry or the file's timeline clips carry;
     // optional "sound": [an audio clip per stream, as on an audio track]}],
-    // written only when there are some: an older build would drop them.
+    // written only when there are some: an older build would drop them. A
+    // main-track clip made from one has its "name", and its id as "cutFrom"
+    // while it's there; a name is of this version too.
     // 28 added the "smooth" ease of a reframe, group offset or inset key; the
     // version only when such a key has a next one to move to: an older build
     // would play the move at an even pace.

@@ -84,6 +84,14 @@ struct ClipItem {
 
     int id = 0; // stable within one Timeline; assigned by Timeline on insert
     QString sourcePath;
+    // Of a clip put on the timeline from the clips cut from its video
+    // (MediaClip): that one's name, and its id. The two are separate copies;
+    // the id says which one to go back to, and to take its settings from
+    // again (Timeline::setClipFrom). The name follows it (Project), and stays
+    // when it's deleted. Both halves of a split keep the name, not the id:
+    // neither is that clip any more. Empty and 0 on any other clip.
+    QString name;
+    int mediaClipId = 0;
 
     // Source media facts, filled by the caller from stitch::ProbeClip so this
     // stays free of any FFmpeg dependency. Zero until known.

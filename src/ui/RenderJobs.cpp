@@ -848,6 +848,12 @@ QString asFileName(QString name)
 
 } // namespace
 
+QString clipLabel(const ClipItem &c)
+{
+    const QString file = QFileInfo(c.sourcePath).fileName();
+    return c.name.isEmpty() ? file : QStringLiteral("%1 · %2").arg(c.name, file);
+}
+
 QString suggestedExportPath(const QString &projectFile, const QString &clipName)
 {
     if (projectFile.isEmpty())

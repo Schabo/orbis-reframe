@@ -286,13 +286,20 @@ each is in its document in [`formats/`](formats/README.md).
     file's stitch settings and measurements (above) serve every clip of
     it. Reframe keys are in the video's own time already, so a
     clip copies onto the timeline as it is.
+  - *A clip's copy on the timeline* is a clip of its own: an edit to one
+    doesn't reach the other, so that one clip can be used twice in
+    different ways. It keeps the clip's name and which one it was made
+    from (`ClipItem::name`, `mediaClipId`), so its menu can go back to that
+    one (**Edit in clip mode**) and take all its settings again (**Update
+    from clip mode**; from the clip's own menu, **Update on the
+    timeline**, for every copy). A split clip keeps only the name.
   - *In the Media tab* a video's clips are listed under it, folded or open;
     selecting one opens it in the preview. Right-click a clip: **Edit**,
     **Rename**, **Duplicate**, **Export...**, **Delete**, **Add to
-    timeline**; dragging one onto the timeline puts a copy there.
-    Right-click a video: **Create clips...**, which opens its preview. A
-    video with clips can't be removed from the project; a missing video's
-    clips are missing with it. The grid view shows a video's clips as tiles
+    timeline**, **Update on the timeline**, **Speed**; dragging one onto
+    the timeline puts a copy there. Right-click a video: **Create
+    clips...**, which opens its preview. A video with clips can't be removed
+    from the project; a missing video's clips are missing with it. The grid view shows a video's clips as tiles
     after it, the video's tile with a fold arrow and the number of clips.
   - *The preview is clip mode* -- not a mode beside it. Previewing a video
     shows, in the timeline's place, the video on one track, its clips

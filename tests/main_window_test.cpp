@@ -3119,6 +3119,59 @@ void testClipMode(const Ctx &c)
         CHECK(kept().reframe.groupIds().isEmpty());
         CHECK(c.timeline->clipAt(last).reframe == kept().reframe);
     }
+    // Its copy is called after it, renamed too, and takes its settings from
+    // it again: from its menu here, staying in clip mode, or from its own on
+    // the timeline, which also goes to it.
+    {
+        const auto copy = [&]() -> const ClipItem & { return c.timeline->clipAt(last); };
+        const auto updateItem = [&](bool trigger) {
+            bool on = false;
+            QTimer::singleShot(0, c.w, [&, w = c.w] {
+                auto *m = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+                auto *a = m ? m->findChild<QAction *>("mediaClipUpdateAction") : nullptr;
+                CHECK(a);
+                on = a && a->isEnabled();
+                if (on && trigger)
+                    a->trigger();
+                if (m)
+                    m->close();
+            });
+            emit strip->menuRequested(id, c.w->mapToGlobal(QPoint(10, 10)));
+            settle(c);
+            return on;
+        };
+        CHECK(copy().name == "video 1" && copy().mediaClipId == id);
+        CHECK(!updateItem(false)); // the same still
+        pool->renameClip(id, "bridge");
+        CHECK(copy().name == "bridge" && !strip->isHidden() && strip->selected() == id);
+        settle(c);
+        undo->trigger();
+        CHECK(copy().name == "video 1" && !strip->isHidden() && strip->selected() == id);
+        exposure->setValue(-10);
+        CHECK(kept().color.exposureEv == -1.0f && copy().color.exposureEv == 1.0f);
+        settle(c);
+        const int copyId = copy().id;
+        CHECK(updateItem(true));
+        CHECK(copy().color.exposureEv == -1.0f && copy().id == copyId);
+        CHECK(!strip->isHidden() && strip->selected() == id && !updateItem(false));
+        CHECK(notice->text().contains(QLatin1String("Updated video 1")));
+        settle(c);
+        // Undone, the timeline shows what changed, as for any edit of it.
+        undo->trigger();
+        CHECK(strip->isHidden() && copy().color.exposureEv == 1.0f);
+        CHECK(kept().color.exposureEv == -1.0f);
+        settle(c);
+        emit c.timelineWidget->clipUpdateRequested(copy().id);
+        CHECK(copy().color.exposureEv == -1.0f && strip->isHidden());
+        settle(c);
+        undo->trigger();
+        settle(c);
+        emit c.timelineWidget->clipModeRequested(copy().id, 2000);
+        CHECK(!strip->isHidden() && strip->selected() == id && shows(1000, 2000));
+        undo->trigger(); // the exposure here
+        CHECK(kept().color.exposureEv == 1.0f && strip->selected() == id);
+        settle(c);
+    }
     // Its speed, from its menu: it plays that much shorter, the strip stays
     // in the video's time and the playhead on its frame. The copy keeps its
     // own. Of a clip not selected too.

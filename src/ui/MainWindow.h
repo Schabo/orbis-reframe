@@ -509,6 +509,11 @@ private:
     // paused, the clip stays selected.
     void startMediaClip();
     void endMediaClip();
+    // Whether the timeline clip `c`, made from a clip cut from a video, is no
+    // longer the same; and those clips given that one's settings as they are
+    // now, as one undo step.
+    bool differsFromMediaClip(const ClipItem &c) const;
+    void updateFromMediaClip(const QList<int> &clipIds);
     // `onStrip`: from clip mode's strip, with what the selected clip's keys
     // offer first; `keyMs` the one right-clicked (-1 = none).
     void showMediaClipMenu(int mediaClipId, const QPoint &globalPos, bool onStrip = false,

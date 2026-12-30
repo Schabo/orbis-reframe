@@ -2481,7 +2481,9 @@ void MainWindow::refreshTrackRows()
         for (const TrackClip &c : t.clips) {
             TimelineWidget::TrackClipView a;
             a.id = c.id;
-            a.label = overlayLabel(c);
+            const ClipItem *of = c.linkedClipId ? m_timeline->clipById(c.linkedClipId) : nullptr;
+            a.label =
+                of && of->sourcePath == c.sourcePath ? renderjobs::clipLabel(*of) : overlayLabel(c);
             if (v.video) { // an overlay: no audio to draw, nothing to link
                 a.startMs = c.startMs;
                 a.trimInMs = c.trimInMs;
@@ -4104,7 +4106,9 @@ void MainWindow::refreshTimelineWidget()
         const ClipItem &c = m_timeline->clipAt(i);
         TimelineWidget::Clip w;
         w.id = c.id;
-        w.label = QFileInfo(c.sourcePath).fileName();
+        w.label = renderjobs::clipLabel(c);
+        w.cutClip = m_project->mediaPool()->clip(c.mediaClipId);
+        w.cutClipDiffers = w.cutClip && differsFromMediaClip(c);
         w.trimInMs = c.trimInMs;
         w.trimOutMs = c.trimOutMs;
         w.sourceDurationMs = c.sourceDurationMs;

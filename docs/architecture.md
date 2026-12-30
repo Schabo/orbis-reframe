@@ -397,6 +397,9 @@ A project is one `.orp` file (JSON), written by `core/Project`.
   (`MainWindowClipMode.cpp`), which plays in the main one's place and is
   what `editTimeline()` gives the sidebar and the editing keys, so no
   section has a second path for them; every edit goes back into the pool.
+  A copy on the timeline is separate, but knows which clip it's from
+  (`ClipItem::mediaClipId`), to take its settings again
+  (`Timeline::setClipFrom`).
 - **Undo comes from it**: an undo point is a snapshot of the whole project
   document, so anything stored in the project is undoable for free, and
   anything that isn't, isn't.

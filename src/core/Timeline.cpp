@@ -361,6 +361,7 @@ int Timeline::splitClip(int clipId, qint64 atSourceMs)
         atSourceMs >= left.trimOutMs - ClipItem::kMinTrimMs)
         return 0;
 
+    left.mediaClipId = 0;
     ClipItem right = left; // same source / metadata, each half its own keys
     right.id = m_nextId++;
     right.trimInMs = atSourceMs;
@@ -1264,6 +1265,129 @@ int Timeline::addOverlaySound(int clipId)
     return insertTrackClip(audioTrack, a);
 }
 
+namespace {
+
+// The sound of `c`'s audio stream `stream`, linked to it: as `sound` has it,
+// else as recorded. Without an id and a start.
+TrackClip linkedSound(const ClipItem &c, int stream, const QList<TrackClip> &sound)
+{
+    TrackClip a;
+    a.trimInMs = c.trimInMs;
+    a.trimOutMs = c.trimOutMs;
+    const auto as = std::find_if(sound.begin(), sound.end(),
+                                 [stream](const TrackClip &s) { return s.stream == stream; });
+    if (as != sound.end())
+        a = *as;
+    a.sourcePath = c.sourcePath;
+    a.sourceDurationMs = c.sourceDurationMs;
+    a.mediaMissing = c.mediaMissing;
+    a.stream = stream;
+    a.speed = c.speed;
+    a.linkedClipId = c.id;
+    return a;
+}
+
+// `from` in `was`'s place: with its id and what belongs to its file.
+ClipItem inPlaceOf(const ClipItem &was, ClipItem from)
+{
+    from.id = was.id;
+    from.sourceStitch = was.sourceStitch;
+    from.measured = was.measured;
+    from.mediaMissing = was.mediaMissing;
+    from.sourceGaps = was.sourceGaps;
+    return from;
+}
+
+// The sound on `tracks` linked to `now` as `sound` has it. A stream unlinked
+// or removed stays so; one split into parts is one clip again. Whether
+// anything changed.
+bool takeSound(QList<Track> &tracks, const ClipItem &now, const QList<TrackClip> &sound)
+{
+    bool changed = false;
+    QSet<int> streams;
+    for (Track &t : tracks)
+        for (qsizetype i = 0; i < t.clips.size(); ++i) {
+            const TrackClip a = t.clips.at(i);
+            if (a.linkedClipId != now.id || a.sourcePath != now.sourcePath)
+                continue;
+            if (streams.contains(a.stream)) {
+                t.clips.removeAt(i--);
+                changed = true;
+                continue;
+            }
+            streams.insert(a.stream);
+            TrackClip s = linkedSound(now, a.stream, sound);
+            s.id = a.id;
+            s.startMs = a.startMs;
+            if (s != a) {
+                t.clips[i] = s;
+                changed = true;
+            }
+        }
+    return changed;
+}
+
+} // namespace
+
+bool Timeline::differsFrom(int clipId, const ClipItem &from, const QList<TrackClip> &sound) const
+{
+    const ClipItem *c = clipById(clipId);
+    if (!c || c->flat || from.flat || c->sourcePath != from.sourcePath)
+        return false;
+    const ClipItem now = inPlaceOf(*c, from);
+    QList<Track> tracks = m_tracks;
+    return now != *c || takeSound(tracks, now, sound);
+}
+
+void Timeline::setClipFrom(int clipId, const ClipItem &from, const QList<TrackClip> &sound)
+{
+    if (!differsFrom(clipId, from, sound))
+        return;
+    ClipItem *c = mutableClipById(clipId);
+    const ClipItem was = *c;
+    const ClipItem now = *c = inPlaceOf(was, from);
+    takeSound(m_tracks, now, sound);
+    relinkAudio(); // its place, and the later clips'
+
+    if (now.name != was.name)
+        emit clipNameChanged(clipId);
+    const bool trimmed = now.trimInMs != was.trimInMs || now.trimOutMs != was.trimOutMs;
+    if (trimmed)
+        emit clipTrimChanged(clipId, now.trimInMs, now.trimOutMs);
+    if (now.speed != was.speed)
+        emit clipSpeedChanged(clipId, now.speed);
+    if (now.reframe != was.reframe || now.split != was.split || now.panes != was.panes)
+        emit clipReframeChanged(clipId);
+    if (now.color != was.color)
+        emit clipColorChanged(clipId, now.color);
+    if (now.effects != was.effects)
+        emit clipEffectsChanged(clipId, now.effects);
+    if (now.stabilization != was.stabilization)
+        emit clipStabilizationChanged(clipId, now.stabilization);
+    if (now.blurPlates != was.blurPlates || now.plateScan != was.plateScan ||
+        now.blurRemovals != was.blurRemovals || now.blurAdditions != was.blurAdditions)
+        emit clipPrivacyChanged(clipId, now.blurPlates);
+    if (now.marks != was.marks || now.hiddenMarks != was.hiddenMarks)
+        emit clipMarksChanged(clipId);
+    if (trimmed || now.speed != was.speed)
+        emit durationChanged(totalDurationMs());
+    emit tracksChanged();
+}
+
+void Timeline::renameClipsFrom(int mediaClipId, const QString &name)
+{
+    if (mediaClipId <= 0)
+        return;
+    QList<int> renamed;
+    for (ClipItem &c : m_clips)
+        if (c.mediaClipId == mediaClipId && c.name != name) {
+            c.name = name;
+            renamed << c.id;
+        }
+    for (const int id : renamed)
+        emit clipNameChanged(id);
+}
+
 QList<int> Timeline::addClipSound(int clipId, int streamCount, const QList<TrackClip> &sound)
 {
     QList<int> ids(std::max(0, streamCount), 0);
@@ -1283,21 +1407,8 @@ QList<int> Timeline::addClipSound(int clipId, int streamCount, const QList<Track
         int trackId = streamTrackId(role);
         if (!trackId)
             trackId = addTrack(Track::Kind::Audio, QString(), role);
-        const ClipItem &c = m_clips.at(indexOfId(clipId));
-        TrackClip a;
-        a.trimInMs = c.trimInMs;
-        a.trimOutMs = c.trimOutMs;
-        const auto as = std::find_if(sound.begin(), sound.end(),
-                                     [stream](const TrackClip &s) { return s.stream == stream; });
-        if (as != sound.end())
-            a = *as;
-        a.sourcePath = c.sourcePath;
-        a.sourceDurationMs = c.sourceDurationMs;
-        a.mediaMissing = c.mediaMissing;
-        a.stream = stream;
+        TrackClip a = linkedSound(m_clips.at(indexOfId(clipId)), stream, sound);
         a.startMs = clipToTimeline(indexOfId(clipId), 0);
-        a.speed = c.speed;
-        a.linkedClipId = clipId;
         ids[stream] = insertTrackClip(trackId, a);
     }
     return ids;

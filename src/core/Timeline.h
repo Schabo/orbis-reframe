@@ -169,6 +169,8 @@ public:
     // A main-track clip's sound: the audio clips linked to it, in track
     // order, without what they have only on this timeline (id, link, start).
     QList<TrackClip> soundOf(int clipId) const;
+    // Whether setClipFrom would change something.
+    bool differsFrom(int clipId, const ClipItem &from, const QList<TrackClip> &sound) const;
 
 public slots:
     // --- structure ------------------------------------------------------
@@ -234,8 +236,9 @@ public slots:
     // right after. The cut lands on a frame, as a trim does (setClipTrimIn).
     // Each half keeps the reframe keys inside it (one on the cut goes to
     // both), and both have all its highlight marks (each shows those in its
-    // part). Returns the new clip's id, or 0 if the point isn't strictly
-    // inside the trim range (min gap each side).
+    // part). Neither is the clip it was made from any more
+    // (ClipItem::mediaClipId). Returns the new clip's id, or 0 if the point
+    // isn't strictly inside the trim range (min gap each side).
     int splitClip(int clipId, qint64 atSourceMs);
     // Insert a copy of a main-track clip right after it, with everything it
     // has (trim, speed, reframe keys, colour, stabilization, stitch,
@@ -456,6 +459,15 @@ public slots:
     // Playback speed (clamped to ClipItem::kMin/MaxSpeed). Changes the clip's
     // span on the timeline: emits clipSpeedChanged + durationChanged.
     void setClipSpeed(int clipId, double speed);
+    // Everything `from` has -- trims, keyframes, speed, colour, all of it --
+    // onto this clip of the same file, in place of its own: it keeps its id,
+    // its place, its transitions and what belongs to its file. Its linked
+    // sound gets `sound`'s levels, fades and the rest by stream (soundOf; as
+    // recorded for one not in it); a stream unlinked or removed here stays
+    // so. Refused on another file's clip or a flat one.
+    void setClipFrom(int clipId, const ClipItem &from, const QList<TrackClip> &sound);
+    // The clips made from the clip `mediaClipId` are called this now.
+    void renameClipsFrom(int mediaClipId, const QString &name);
     // How a flat clip fills the output frame (ClipItem::fit); the Video tab
     // edits it. No-op on a 360 clip.
     void setClipFit(int clipId, ClipItem::Fit fit);
@@ -543,6 +555,7 @@ signals:
     // One clip's highlight marks changed: one of the user's added or
     // deleted, a camera one hidden or shown again.
     void clipMarksChanged(int id);
+    void clipNameChanged(int id);
     // One flat clip's fit changed. Carries the new value.
     void clipFitChanged(int id, ClipItem::Fit fit);
     // One clip's colour grade changed. Carries the new value.
