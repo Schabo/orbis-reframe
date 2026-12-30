@@ -85,6 +85,36 @@ void testReduce(double fps)
     CHECK(before > 60.0 * kDeg && step < 20.0 * kDeg);
 }
 
+// The wobble of the tracker's box doesn't reach the camera: a subject at a
+// steady 10 deg/s, its position swinging by 0.8 deg three times in 2 s, which
+// makes the raw path's speed 2 to 18 deg/s.
+void testWobble()
+{
+    for (const double fps : {30.0, 100.0}) {
+        std::vector<track::TrackSample> samples;
+        for (int i = 0; i < int(12.0 * fps); ++i) {
+            const double s = i / fps;
+            track::TrackSample t;
+            t.tMs = std::llround(s * 1000.0);
+            t.yaw = (10.0 * s + 0.8 * std::sin(2.0 * std::numbers::pi * 1.5 * s)) * kDeg;
+            t.good = true;
+            samples.push_back(t);
+        }
+        const std::vector<track::PathKey> keys = track::reduceToKeys(samples, fps);
+        double least = 1e9, most = 0.0;
+        for (int64_t ms = 2000; ms < 10000; ms += 20) {
+            const double speed =
+                (track::alongKeys(keys, ms + 20).yaw - track::alongKeys(keys, ms).yaw) / 0.02 /
+                kDeg;
+            least = std::min(least, speed);
+            most = std::max(most, speed);
+        }
+        std::printf("  wobble at %.0f fps: %zu keys, %.1f to %.1f deg/s\n", fps, keys.size(), least,
+                    most);
+        CHECK(least > 8.0 && most < 12.0);
+    }
+}
+
 void testShortPaths()
 {
     std::vector<track::TrackSample> samples = pathAt(30.0);
@@ -108,6 +138,7 @@ int main()
 {
     for (const double fps : {25.0, 100.0})
         testReduce(fps);
+    testWobble();
     testShortPaths();
     if (g_failures == 0)
         std::printf("subject_track_test: ok\n");

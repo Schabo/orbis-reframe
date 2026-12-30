@@ -160,17 +160,19 @@ private:
 };
 
 // A tracked path -> sparse reframe keys: lost samples are bridged linearly
-// (held at the ends), yaw unwrapped, both axes Gaussian-smoothed over the
-// lean-follow window for `smoothStrength` (orbiscore::leanWindowFromStrength), then
-// a few samples are kept, chosen so that the smooth curve through them
-// (keycurve::, as a Smooth reframe key's) stays within `tolRad` of the
-// smoothed path.
+// (held at the ends), yaw unwrapped, both axes Gaussian-smoothed by
+// `smoothSec`, then a few samples are kept, chosen so that the smooth curve
+// through them (keycurve::, as a Smooth reframe key's) stays within `tolRad`
+// of the smoothed path.
 struct PathKey {
     int64_t tMs = 0;
     double yaw = 0.0, pitch = 0.0;
 };
 struct ReduceParams {
-    float smoothStrength = 0.2f;
+    // The Gaussian's standard deviation. Long enough to take out the wobble
+    // of the tracker's box, short enough to stay on a subject that passes
+    // close by: twice as long lags there by a quarter of the subject's size.
+    double smoothSec = 0.2;
     double tolRad = 0.5 * std::numbers::pi / 180.0;
 };
 // The point at tMs of the smooth curve through `keys` (sorted by time, not

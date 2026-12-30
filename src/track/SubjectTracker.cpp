@@ -4,8 +4,7 @@
 
 #include "../core/KeyCurve.h"
 
-#include <orbis-core/stab/GyroStabilizer.h> // orbiscore::leanWindowFromStrength
-#include <ReframeRenderer.h>                // exportpipe::RenderRectilinear
+#include <ReframeRenderer.h> // exportpipe::RenderRectilinear
 
 #include <opencv2/core.hpp>
 #include <opencv2/imgproc.hpp>
@@ -621,7 +620,7 @@ std::vector<PathKey> reduceToKeys(const std::vector<TrackSample> &samples, doubl
     }
     fillGaps(y, good);
     fillGaps(p, good);
-    const double sigma = orbiscore::leanWindowFromStrength(params.smoothStrength) * fps / 3.0;
+    const double sigma = params.smoothSec * fps;
     const std::vector<double> ys = gaussSmooth(y, sigma), ps = gaussSmooth(p, sigma);
 
     std::vector<PathKey> path(n);

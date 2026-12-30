@@ -67,7 +67,7 @@ struct Args {
     double verifyOffFrac = 0.2; // hybrid: verifier box this far off the crop centre = disagree
     int refLag = 5;             // hybrid: reference = the verified crop this many frames back
     int64_t occludeFromMs = -1, occludeToMs = -1; // simulated occlusion (frame greyed out)
-    float smoothStrength = 0.2f;                  // lean-follow strength -> smoothing window
+    double smoothSec = track::ReduceParams{}.smoothSec;
     double rdpTolDeg = 0.5;
     double outFovDeg = 110.0; // diagonal
     std::string keysOut;
@@ -113,7 +113,7 @@ const char kUsage[] =
     "  --max-fov DEG         widest tracking crop (default 120)\n"
     "  --recenter-frac F     re-centre when off by this fraction (default 0.18; 0 = every frame)\n"
     "  --lost-score S        tracker score below this = lost (default 0.4)\n"
-    "  --smooth F            lean-follow strength 0..1 for path smoothing (default 0.2)\n"
+    "  --smooth S            path smoothing, a Gaussian of S seconds (default 0.2)\n"
     "  --rdp-tol DEG         how far the keys' curve may be off the path (default 0.5)\n"
     "  --out-fov DEG         FOV written into the keys, corner to corner (default 110)\n"
     "  --keys-out F          reduced keys (reframe_export --keys format)\n"
@@ -200,7 +200,7 @@ Args parseArgs(int argc, char **argv)
         else if (k == "--lost-score")
             a.lostScore = std::atof(next("--lost-score").c_str());
         else if (k == "--smooth")
-            a.smoothStrength = static_cast<float>(std::atof(next("--smooth").c_str()));
+            a.smoothSec = std::atof(next("--smooth").c_str());
         else if (k == "--rdp-tol")
             a.rdpTolDeg = std::atof(next("--rdp-tol").c_str());
         else if (k == "--out-fov")
@@ -487,7 +487,7 @@ int run(int argc, char **argv)
 
     // --- smooth + reduce ---------------------------------------------------------
     track::ReduceParams rp;
-    rp.smoothStrength = a.smoothStrength;
+    rp.smoothSec = a.smoothSec;
     rp.tolRad = a.rdpTolDeg * kDegToRad;
     std::vector<track::PathKey> smooth;
     const std::vector<track::PathKey> keys = track::reduceToKeys(path, fps, rp, &smooth);
