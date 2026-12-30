@@ -11,6 +11,8 @@ class QPainter;
 class QScrollBar;
 class QTimer;
 
+#include "KeyLane.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -186,6 +188,7 @@ public:
         {
             return std::max<qint64>(0, std::llround((trimOutMs - trimInMs) / speed));
         }
+        keylane::Keys keys() const { return {keySourceMs, keyGroup, offsetKeyMs, offsetKeyGroup}; }
         // A key at this source time gets a diamond: one inside the clip, or
         // on its trim-out (trimming can leave one there; it still steers the
         // view up to the last frame).
@@ -319,7 +322,7 @@ public:
     }
     // Keys selected in a clip's lane (view state; doesn't emit): a
     // main-track clip's, or an overlay clip's.
-    bool hasKeySelection() const { return !m_keySel.keys.isEmpty(); }
+    bool hasKeySelection() const { return m_keySel.any(); }
     int keySelectionClipId() const
     {
         return hasKeySelection() && !m_keySel.overlay ? m_keySel.clipId : 0;
@@ -700,21 +703,9 @@ private:
     bool m_canPasteStab = false;
     int m_copiedKeys = 0; // in the reframe keyframe block (for Paste keyframes)
     int m_selectedAudioId = -1;
-    KeyHit m_hoverKey; // the diamond under the pointer (drawn highlighted)
-    // Keys selected in a clip's lane, by source ms; `spans` (source ms) the
-    // stretches swept to select them, tinted in the lane; `clipKeys` the
-    // clip's keys when they were selected -- any change drops the selection.
-    // `overlay`: clipId is an overlay clip's.
-    struct KeySelection {
-        int clipId = 0;
-        bool overlay = false;
-        int offsetGroup = 0; // > 0: `keys` are this group's offset key times
-        QVector<qint64> keys;
-        QVector<std::pair<qint64, qint64>> spans;
-        QVector<qint64> clipKeys;
-    };
-    KeySelection m_keySel;
-    KeySelection m_keySelBase;        // a KeySelect drag's start: kept (Ctrl) or empty
+    KeyHit m_hoverKey;                // the diamond under the pointer (drawn highlighted)
+    keylane::Selection m_keySel;      // keys selected in a clip's lane
+    keylane::Selection m_keySelBase;  // a KeySelect drag's start: kept (Ctrl) or empty
     bool m_keyFlip = false;           // a Ctrl KeySelect drag: flips the keys it sweeps
     bool m_keyPressOnDiamond = false; // the KeySelect press sought to a key
 

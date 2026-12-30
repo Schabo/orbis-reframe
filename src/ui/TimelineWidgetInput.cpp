@@ -336,43 +336,18 @@ void TimelineWidget::mousePressEvent(QMouseEvent *e)
         // pick it alone -- the Group fields and the Easing combo edit it, and
         // Delete removes it.
         if (k.row >= 0 && k.group > 0) {
-            const Clip &c = m_rows[h.row].clip;
-            m_keySel = KeySelection();
-            m_keySel.clipId = clipId;
-            m_keySel.clipKeys = c.keySourceMs;
-            m_keySel.offsetGroup = k.group;
-            m_keySel.keys = {c.offsetKeyMs.value(k.index)};
+            m_keySel = keylane::Selection::ofOffsetKey(clipId, m_rows[h.row].clip.keys(), k.index);
             m_drag = Drag::None;
             update();
             emit keySelectionChanged();
             return;
         }
-        // A click on a grouped diamond picks its whole group -- the offset
-        // then moves all of them together -- and a click on a key of the
-        // group already picked narrows to that key alone. Ctrl keeps the
-        // plain flip / sweep.
+        // A click on a grouped diamond picks its group, or in the group
+        // already picked that key alone. Ctrl keeps the plain flip / sweep.
         if (k.row >= 0 && !(e->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier))) {
-            const Clip &c = m_rows[h.row].clip;
-            const int group = c.keyGroup.value(k.index, 0);
-            if (group > 0) {
-                QVector<qint64> groupKeys;
-                for (int j = 0; j < c.keySourceMs.size(); ++j)
-                    if (c.keyGroup.value(j, 0) == group)
-                        groupKeys.push_back(c.keySourceMs[j]);
-                std::sort(groupKeys.begin(), groupKeys.end());
-                const qint64 pressedMs = c.keySourceMs[k.index];
-                const bool whole = m_keySel.clipId == clipId && !m_keySel.overlay &&
-                                   groupKeys.size() > 1 && m_keySel.keys == groupKeys;
-                m_keySel = KeySelection();
-                m_keySel.clipId = clipId;
-                m_keySel.clipKeys = c.keySourceMs;
-                if (whole) {
-                    m_keySel.keys = {pressedMs}; // just this key, on its own
-                } else {
-                    m_keySel.keys = groupKeys;
-                    if (groupKeys.size() > 1)
-                        m_keySel.spans.push_back({groupKeys.first(), groupKeys.last()});
-                }
+            const keylane::Keys keys = m_rows[h.row].clip.keys();
+            if (keys.group.value(k.index, 0) > 0) {
+                m_keySel = m_keySel.clickedInGroup(clipId, keys, k.index);
                 m_keySelBase = m_keySel;
                 m_keyPressOnDiamond = true;
                 m_keyFlip = false;
@@ -391,7 +366,7 @@ void TimelineWidget::mousePressEvent(QMouseEvent *e)
             m_keyPressOnDiamond = k.row >= 0;
             m_keyFlip = e->modifiers() & Qt::ControlModifier;
             const bool keep = m_keyFlip && keySelectionClipId() == m_rows[h.row].clip.id;
-            m_keySelBase = keep ? m_keySel : KeySelection();
+            m_keySelBase = keep ? m_keySel : keylane::Selection();
             return;
         }
         if (std::abs(e->pos().x() - rc.left()) <= kEdgeGrabPx) {
@@ -442,7 +417,7 @@ void TimelineWidget::mousePressEvent(QMouseEvent *e)
             m_keyPressOnDiamond = k.index >= 0;
             m_keyFlip = e->modifiers() & Qt::ControlModifier;
             const bool keep = m_keyFlip && keySelectionTrackClipId() == clipId;
-            m_keySelBase = keep ? m_keySel : KeySelection();
+            m_keySelBase = keep ? m_keySel : keylane::Selection();
             m_keySelBase.overlay = true;
             m_keySelBase.clipId = clipId;
             return;
@@ -871,7 +846,7 @@ void TimelineWidget::mouseReleaseEvent(QMouseEvent *e)
         // Ctrl keeps what's there).
         if (m_dragMoved ? m_keySel.keys.isEmpty()
                         : !m_keyPressOnDiamond && !(e->modifiers() & Qt::ControlModifier)) {
-            m_keySel = KeySelection();
+            m_keySel = {};
             emit keySelectionChanged();
         }
         break;
@@ -1163,75 +1138,23 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
         // A right-click on a group's offset key picks that key: its menu
         // deletes it.
         if (keyHit.index >= 0 && keyHit.row == h.row && keyHit.group > 0) {
-            m_keySel = KeySelection();
-            m_keySel.clipId = r.clip.id;
-            m_keySel.clipKeys = r.clip.keySourceMs;
-            m_keySel.offsetGroup = keyHit.group;
-            m_keySel.keys = {r.clip.offsetKeyMs.value(keyHit.index)};
+            m_keySel = keylane::Selection::ofOffsetKey(r.clip.id, r.clip.keys(), keyHit.index);
             update();
             emit keySelectionChanged();
         }
-        // The keys selected in its lane come first, unless the click is on a
-        // diamond outside the selection: then Copy keyframe leads. Then a
-        // copied block, which pastes at the playhead when it is inside this
-        // clip.
-        const bool selectionHere = keySelectionClipId() == r.clip.id;
-        const bool keysHere = selectionHere && m_keySel.offsetGroup == 0;
-        const bool diamondInSelection =
-            onDiamond && keysHere && m_keySel.keys.contains(diamondSourceMs);
+        // Its keys first. A copied block pastes at the playhead when it is
+        // inside this clip.
         const bool playheadInClip = m_playheadMs >= r.startMs && m_playheadMs < r.startMs + r.durMs;
         const qint64 playheadSrc =
             r.clip.trimInMs + std::llround((m_playheadMs - r.startMs) * r.clip.speed);
-        QAction *copyKeyframe = nullptr;
-        QAction *copyKeys = nullptr;
-        QAction *pasteKeys = nullptr;
-        QAction *deleteKeys = nullptr;
-        QAction *groupKeys = nullptr;
-        QAction *ungroupKeys = nullptr;
-        if (onDiamond && !diamondInSelection) {
-            copyKeyframe = menu.addAction(tr("Copy keyframe"));
-            copyKeyframe->setObjectName(QStringLiteral("keyframeCopyAction"));
-            copyKeyframe->setEnabled(!multi);
-        }
-        if (keysHere) {
-            copyKeys = menu.addAction(tr("Copy keyframes (%1)").arg(m_keySel.keys.size()));
-            copyKeys->setObjectName(QStringLiteral("keysCopyAction"));
-            copyKeys->setEnabled(!multi);
-        }
-        if (m_copiedKeys > 0 && playheadInClip && !r.clip.flat) {
-            pasteKeys = menu.addAction(tr("Paste keyframes (%1)").arg(m_copiedKeys));
-            pasteKeys->setObjectName(QStringLiteral("keysPasteAction"));
-            pasteKeys->setEnabled(!multi);
-        }
-        if (selectionHere && m_keySel.offsetGroup > 0) {
-            deleteKeys = menu.addAction(tr("Delete offset keyframe"));
-            deleteKeys->setObjectName(QStringLiteral("offsetKeyDeleteAction"));
-            deleteKeys->setEnabled(!multi);
-        } else if (keysHere) {
-            deleteKeys = menu.addAction(tr("Delete keyframes (%1)").arg(m_keySel.keys.size()));
-            deleteKeys->setObjectName(QStringLiteral("keysDeleteAction"));
-            deleteKeys->setEnabled(!multi);
-            const int group = selectedKeyGroup();
-            if (group > 0) {
-                ungroupKeys = menu.addAction(tr("Ungroup keyframes"));
-                ungroupKeys->setObjectName(QStringLiteral("keysUngroupAction"));
-                ungroupKeys->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_G));
-                ungroupKeys->setToolTip(tr("Leave the keys as they look: the group's "
-                                           "offset and zoom go into each of them"));
-            } else {
-                groupKeys = menu.addAction(tr("Group keyframes (%1)").arg(m_keySel.keys.size()));
-                groupKeys->setObjectName(QStringLiteral("keysGroupAction"));
-                groupKeys->setShortcut(QKeySequence(Qt::Key_G));
-                groupKeys->setToolTip(tr("Offset and zoom these keys together, as one group"));
-            }
-        }
-        if (onDiamond && diamondInSelection) {
-            copyKeyframe = menu.addAction(tr("Copy keyframe"));
-            copyKeyframe->setObjectName(QStringLiteral("keyframeCopyAction"));
-            copyKeyframe->setEnabled(!multi);
-        }
-        if (copyKeyframe || copyKeys || pasteKeys || deleteKeys)
-            menu.addSeparator();
+        keylane::MenuState keyMenu;
+        keyMenu.selection = keySelectionClipId() == r.clip.id ? &m_keySel : nullptr;
+        keyMenu.wholeGroup = keyMenu.selection ? selectedKeyGroup() : 0;
+        keyMenu.keyMs = onDiamond ? diamondSourceMs : -1;
+        keyMenu.pasteCount = playheadInClip && !r.clip.flat ? m_copiedKeys : 0;
+        keyMenu.enabled = !multi;
+        keylane::Act keyAct = keylane::Act::None;
+        keylane::addMenuActions(menu, keyMenu, &keyAct);
         QAction *split = menu.addAction(tr("Split here"));
         split->setObjectName(QStringLiteral("clipSplitAction"));
         split->setEnabled(single && splitSrc > r.clip.trimInMs + kMinTrimMs &&
@@ -1302,19 +1225,29 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
         QAction *chosen = menu.exec(e->globalPos());
         if (!chosen)
             return;
-        if (copyKeyframe && chosen == copyKeyframe)
+        switch (keyAct) {
+        case keylane::Act::None:
+            break;
+        case keylane::Act::CopyKey:
             emit reframeKeyCopyRequested(r.clip.id, diamondSourceMs);
-        else if (pasteKeys && chosen == pasteKeys)
-            emit keysPasteRequested(r.clip.id, playheadSrc);
-        else if (copyKeys && chosen == copyKeys)
+            return;
+        case keylane::Act::CopySelected:
             emit keysCopyRequested(r.clip.id, m_keySel.keys);
-        else if (deleteKeys && chosen == deleteKeys)
+            return;
+        case keylane::Act::Paste:
+            emit keysPasteRequested(r.clip.id, playheadSrc);
+            return;
+        case keylane::Act::DeleteSelected:
             deleteSelectedKeys();
-        else if (groupKeys && chosen == groupKeys)
+            return;
+        case keylane::Act::Group:
             emit keysGroupRequested(r.clip.id, m_keySel.keys);
-        else if (ungroupKeys && chosen == ungroupKeys)
+            return;
+        case keylane::Act::Ungroup:
             emit keysUngroupRequested(r.clip.id, selectedKeyGroup());
-        else if (chosen == split)
+            return;
+        }
+        if (chosen == split)
             emit clipSplitRequested(r.clip.id, splitSrc);
         else if (chosen == duplicate)
             emit clipDuplicateRequested(r.clip.id);

@@ -4,7 +4,6 @@
 #include "TimelineWidgetLayout.h"
 
 #include <QFontMetrics>
-#include <QMap>
 #include <QPainter>
 #include <QPaintEvent>
 
@@ -197,26 +196,6 @@ void TimelineWidget::paintEvent(QPaintEvent *)
                    tr("No clips — open a clip or add one to the timeline"));
     }
 
-    // A clip's key lane: its colour shaded (a gap shows through) under a
-    // thin line; with `selected`, the stretches swept to select keys tinted
-    // (`xAt` a source ms's x).
-    const auto drawLane = [&](const QRect &lane, bool selected,
-                              const std::function<int(qint64)> &xAt) {
-        if (lane.width() <= 0)
-            return;
-        p.fillRect(lane, tc.shade);
-        p.setPen(tc.shade);
-        p.drawLine(lane.left(), lane.top() - 1, lane.right(), lane.top() - 1);
-        if (selected)
-            for (const auto &[from, to] : m_keySel.spans) {
-                const int x0 = std::max(lane.left(), xAt(from));
-                const int x1 = std::min(lane.right(), xAt(to));
-                if (x1 >= x0)
-                    p.fillRect(QRect(x0, lane.top(), x1 - x0 + 1, lane.height()),
-                               withAlpha(tc.accent, 70));
-            }
-    };
-
     // Main-track clip blocks.
     p.setRenderHint(QPainter::Antialiasing, false);
     // With clips selected, only those read as selected: the clip under the
@@ -260,9 +239,11 @@ void TimelineWidget::paintEvent(QPaintEvent *)
             }
 
         // The key lane along its bottom.
-        const bool hasSel = m_keySel.clipId == r.clip.id && !m_keySel.overlay;
-        drawLane(keyLaneRect(rc, kKeyLaneH), hasSel,
-                 [&](qint64 ms) { return xForTimelineMs(r.startMs + r.clip.localMs(ms)); });
+        const keylane::Selection *keySel =
+            m_keySel.clipId == r.clip.id && !m_keySel.overlay ? &m_keySel : nullptr;
+        keylane::paintLane(p, keyLaneRect(rc, kKeyLaneH), keySel, [&](qint64 ms) {
+            return xForTimelineMs(r.startMs + r.clip.localMs(ms));
+        });
 
         // Label, above the lane.
         p.setPen(tc.text);
@@ -279,81 +260,20 @@ void TimelineWidget::paintEvent(QPaintEvent *)
         p.drawText(vis.adjusted(5, 0, -5, 0), Qt::AlignVCenter | Qt::AlignLeft,
                    fm.elidedText(label, Qt::ElideMiddle, vis.width() - 10));
 
-        // Keyframe diamonds in the lane; the hovered one reads as
-        // clickable, the selected ones are in the accent colour.
-        if (!r.clip.keySourceMs.isEmpty() && r.durMs > 0) {
-            p.setRenderHint(QPainter::Antialiasing, true);
-            p.setPen(Qt::NoPen);
+        // Its keyframes in the lane, and their groups.
+        if (r.durMs > 0) {
             const int cy = rc.bottom() - kKeyLaneH / 2;
-            for (int j = 0; j < r.clip.keySourceMs.size(); ++j) {
-                const qint64 ks = r.clip.keySourceMs[j];
-                if (!r.clip.showsKeyAt(ks))
-                    continue;
-                const bool hov = !m_hoverKey.mark && m_hoverKey.group == 0 && m_hoverKey.row == i &&
-                                 m_hoverKey.index == j;
-                const bool sel = hasSel && m_keySel.keys.contains(ks);
-                const int s = hov ? 5 : sel ? 4 : 3;
-                const int x = xForTimelineMs(r.startMs + r.clip.keyLocalMs(ks));
-                p.setBrush(hov || sel ? tc.accent : tc.text);
-                const QPointF d[4] = {{double(x), double(cy - s)},
-                                      {double(x + s), double(cy)},
-                                      {double(x), double(cy + s)},
-                                      {double(x - s), double(cy)}};
-                p.drawPolygon(d, 4);
-            }
-            p.setRenderHint(QPainter::Antialiasing, false);
-        }
-        // Keyframe groups: a box around each group's diamonds, in the accent
-        // colour when the whole group is picked (the offset then acts on it).
-        if (!r.clip.keyGroup.isEmpty() && r.durMs > 0) {
-            const int cy = rc.bottom() - kKeyLaneH / 2;
-            QMap<int, std::pair<int, int>> spans; // group -> leftmost, rightmost x
-            for (int j = 0; j < r.clip.keySourceMs.size() && j < r.clip.keyGroup.size(); ++j) {
-                const int g = r.clip.keyGroup[j];
-                const qint64 ks = r.clip.keySourceMs[j];
-                if (g <= 0 || !r.clip.showsKeyAt(ks))
-                    continue;
-                const int x = xForTimelineMs(r.startMs + r.clip.keyLocalMs(ks));
-                const auto it = spans.find(g);
-                if (it == spans.end())
-                    spans.insert(g, {x, x});
-                else {
-                    it->first = std::min(it->first, x);
-                    it->second = std::max(it->second, x);
-                }
-            }
-            const int picked = hasSel ? selectedKeyGroup() : 0;
-            p.setRenderHint(QPainter::Antialiasing, true);
-            for (auto it = spans.cbegin(); it != spans.cend(); ++it) {
-                QRect box(it->first - 6, cy - 7, it->second - it->first + 13, 15);
-                box = box.intersected(rc);
-                if (box.width() <= 0 || box.height() <= 0)
-                    continue;
-                p.setPen(QPen(it.key() == picked ? tc.accent : tc.waveform, 1));
-                p.setBrush(Qt::NoBrush);
-                p.drawRoundedRect(QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5), 3, 3);
-            }
-            // Each group's offset keys: small diamonds on its box's top edge.
-            const int oy = cy - kOffsetKeyUpPx;
-            for (int j = 0; j < r.clip.offsetKeyMs.size(); ++j) {
-                const int g = r.clip.offsetKeyGroup.value(j, 0);
-                const qint64 ks = r.clip.offsetKeyMs[j];
-                if (g <= 0 || !spans.contains(g) || !r.clip.showsKeyAt(ks))
-                    continue;
-                const int x = xForTimelineMs(r.startMs + r.clip.keyLocalMs(ks));
-                const bool sel = hasSel && m_keySel.offsetGroup == g && m_keySel.keys.contains(ks);
-                const bool hov = !m_hoverKey.mark && m_hoverKey.row == i && m_hoverKey.group == g &&
-                                 m_hoverKey.index == j;
-                const int s = hov ? 4 : sel ? 3 : 2;
-                p.setBrush(hov || sel ? tc.accent : tc.shade);
-                p.setPen(QPen(g == picked ? tc.accent : tc.waveform, 1));
-                const QPointF d[4] = {{double(x), double(oy - s)},
-                                      {double(x + s), double(oy)},
-                                      {double(x), double(oy + s)},
-                                      {double(x - s), double(oy)}};
-                p.drawPolygon(d, 4);
-            }
-            p.setRenderHint(QPainter::Antialiasing, false);
+            const keylane::Keys keys = r.clip.keys();
+            const keylane::Hit hover = !m_hoverKey.mark && m_hoverKey.row == i
+                                           ? keylane::Hit{m_hoverKey.index, m_hoverKey.group}
+                                           : keylane::Hit();
+            const auto xAt = [&](qint64 ms) {
+                return xForTimelineMs(r.startMs + r.clip.keyLocalMs(ms));
+            };
+            const auto shown = [&](qint64 ms) { return r.clip.showsKeyAt(ms); };
+            keylane::paintKeys(p, keys.ms, keySel, hover.group == 0 ? hover.index : -1, cy, xAt,
+                               shown);
+            keylane::paintGroups(p, keys, keySel, hover, cy, rc, xAt, shown);
         }
         // Highlight marks: dots on the top edge, clear of the diamonds.
         if (!r.clip.marks.isEmpty() && r.durMs > 0) {
@@ -433,9 +353,10 @@ void TimelineWidget::paintEvent(QPaintEvent *)
         p.setRenderHint(QPainter::Antialiasing, false);
         // An overlay clip's key lane, as a video clip's.
         const bool overlay = m_tracks[trackIndex].video;
-        const bool hasSel = overlay && m_keySel.overlay && m_keySel.clipId == c.id;
+        const keylane::Selection *keySel =
+            overlay && m_keySel.overlay && m_keySel.clipId == c.id ? &m_keySel : nullptr;
         if (overlay)
-            drawLane(keyLaneRect(rc, kOverlayLaneH), hasSel, [&](qint64 ms) {
+            keylane::paintLane(p, keyLaneRect(rc, kOverlayLaneH), keySel, [&](qint64 ms) {
                 return xForTimelineMs(
                     c.startMs +
                     std::clamp<qint64>(std::llround((ms - c.trimInMs) / c.speed), 0, c.spanMs()));
@@ -458,28 +379,12 @@ void TimelineWidget::paintEvent(QPaintEvent *)
         p.drawText(vis.adjusted(5, 0, -5, 0), Qt::AlignVCenter | Qt::AlignLeft,
                    fm.elidedText(label, Qt::ElideMiddle, std::max(0, vis.width() - 10)));
         // An overlay's keyframe diamonds, like the main track's reframe keys.
-        if (!c.keySourceMs.isEmpty()) {
-            p.setRenderHint(QPainter::Antialiasing, true);
-            p.setPen(Qt::NoPen);
-            const int cy = rc.bottom() - kOverlayLaneH / 2;
-            for (int j = 0; j < c.keySourceMs.size(); ++j) {
-                const qint64 ks = c.keySourceMs[j];
-                if (!c.showsKeyAt(ks))
-                    continue;
-                const bool hov = m_hoverKey.track == trackIndex && m_hoverKey.clip == clipIndex &&
-                                 m_hoverKey.index == j;
-                const bool sel = hasSel && m_keySel.keys.contains(ks);
-                const int s = hov ? 5 : sel ? 4 : 3;
-                const int x = xForTimelineMs(c.keyTimelineMs(ks));
-                p.setBrush(hov || sel ? tc.accent : tc.text);
-                const QPointF d[4] = {{double(x), double(cy - s)},
-                                      {double(x + s), double(cy)},
-                                      {double(x), double(cy + s)},
-                                      {double(x - s), double(cy)}};
-                p.drawPolygon(d, 4);
-            }
-            p.setRenderHint(QPainter::Antialiasing, false);
-        }
+        const bool hover = m_hoverKey.track == trackIndex && m_hoverKey.clip == clipIndex;
+        keylane::paintKeys(
+            p, c.keySourceMs, keySel, hover ? m_hoverKey.index : -1,
+            rc.bottom() - kOverlayLaneH / 2,
+            [&](qint64 ms) { return xForTimelineMs(c.keyTimelineMs(ms)); },
+            [&](qint64 ms) { return c.showsKeyAt(ms); });
     };
     for (int t = 0; t < m_tracks.size(); ++t)
         for (int ci = 0; ci < m_tracks[t].clips.size(); ++ci) {

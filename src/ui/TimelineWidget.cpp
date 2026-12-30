@@ -224,14 +224,8 @@ void TimelineWidget::setClips(const QVector<Clip> &clips)
     if (m_keySel.clipId && !m_keySel.overlay) {
         const auto it = std::find_if(clips.begin(), clips.end(),
                                      [&](const Clip &c) { return c.id == m_keySel.clipId; });
-        bool stale = it == clips.end() || it->keySourceMs != m_keySel.clipKeys;
-        // A picked offset key goes when its key does (a delete, an undo).
-        if (!stale && m_keySel.offsetGroup > 0) {
-            const int ai = it->offsetKeyMs.indexOf(m_keySel.keys.value(0));
-            stale = ai < 0 || it->offsetKeyGroup.value(ai, 0) != m_keySel.offsetGroup;
-        }
-        if (stale) {
-            m_keySel = KeySelection();
+        if (it == clips.end() || !m_keySel.fits(it->keys())) {
+            m_keySel = {};
             emit keySelectionChanged();
         }
     }
@@ -367,7 +361,7 @@ void TimelineWidget::setTracks(const QVector<TrackView> &tracks)
     if (m_keySel.clipId && m_keySel.overlay) {
         const TrackClipView *c = trackClipById(m_keySel.clipId);
         if (!c || c->keySourceMs != m_keySel.clipKeys)
-            m_keySel = KeySelection();
+            m_keySel = {};
     }
     layoutRows();
     followDrag(&oldTracks);
@@ -908,31 +902,15 @@ TimelineWidget::KeyHit TimelineWidget::keyAt(QPoint pos) const
                 return k;
             }
         }
-        const int cy = r.rect.bottom() - kKeyLaneH / 2; // as drawn
-        // A keyframe group's offset keys come first: the small diamonds on its
-        // box's top edge, just above the diamond row (a tighter grab).
-        const int oy = cy - kOffsetKeyUpPx;
-        for (int j = 0; j < r.clip.offsetKeyMs.size(); ++j) {
-            const qint64 ks = r.clip.offsetKeyMs[j];
-            if (!r.clip.showsKeyAt(ks))
-                continue;
-            const int x = xForTimelineMs(r.startMs + r.clip.keyLocalMs(ks));
-            if (std::abs(pos.x() - x) <= kKeyGrabPx && std::abs(pos.y() - oy) <= 5) {
-                k.row = i;
-                k.index = j;
-                k.group = r.clip.offsetKeyGroup.value(j, 0);
-                return k;
-            }
-        }
-        for (int j = 0; j < r.clip.keySourceMs.size(); ++j) {
-            const qint64 ks = r.clip.keySourceMs[j];
-            if (!r.clip.showsKeyAt(ks))
-                continue;
-            check(xForTimelineMs(r.startMs + r.clip.keyLocalMs(ks)), cy, j);
-            if (k.index >= 0) {
-                k.row = i;
-                return k;
-            }
+        const keylane::Hit hit = keylane::hitAt(
+            pos, r.clip.keys(), r.rect.bottom() - kKeyLaneH / 2, // as drawn
+            [&](qint64 ms) { return xForTimelineMs(r.startMs + r.clip.keyLocalMs(ms)); },
+            [&](qint64 ms) { return r.clip.showsKeyAt(ms); });
+        if (hit.index >= 0) {
+            k.row = i;
+            k.index = hit.index;
+            k.group = hit.group;
+            return k;
         }
     }
     for (int t = 0; t < m_tracks.size() && k.index < 0; ++t) {
@@ -996,39 +974,6 @@ const TimelineWidget::TrackClipView *TimelineWidget::trackClipById(int id, int *
     return nullptr;
 }
 
-// The stretches tinted in a key lane after a Ctrl sweep over `swept` flips
-// the keys in it: what was tinted outside the sweep, and what of the sweep
-// wasn't -- so the tint still covers exactly the selected keys.
-static QVector<std::pair<qint64, qint64>> flipSpans(QVector<std::pair<qint64, qint64>> spans,
-                                                    std::pair<qint64, qint64> swept)
-{
-    std::sort(spans.begin(), spans.end());
-    QVector<std::pair<qint64, qint64>> merged; // the tint as disjoint stretches
-    for (const auto &s : spans) {
-        if (!merged.isEmpty() && s.first <= merged.back().second)
-            merged.back().second = std::max(merged.back().second, s.second);
-        else
-            merged.push_back(s);
-    }
-    QVector<std::pair<qint64, qint64>> out;
-    const auto add = [&out](qint64 from, qint64 to) {
-        if (to > from)
-            out.push_back({from, to});
-    };
-    qint64 uncovered = swept.first; // the sweep's start not yet tinted before
-    for (const auto &[from, to] : merged) {
-        add(from, std::min(to, swept.first));
-        add(std::max(from, swept.second), to);
-        if (to >= swept.first && from <= swept.second) {
-            add(uncovered, std::min(from, swept.second));
-            uncovered = std::max(uncovered, to);
-        }
-    }
-    add(uncovered, swept.second);
-    std::sort(out.begin(), out.end());
-    return out;
-}
-
 void TimelineWidget::selectKeysTo(QPoint pos)
 {
     // The clip swept: a main-track row (m_dragRow), or an overlay clip
@@ -1071,25 +1016,12 @@ void TimelineWidget::selectKeysTo(QPoint pos)
     const qint64 b = std::clamp(timelineMsAt(pos.x()), start, end);
     const qint64 lo = std::min(a, b), hi = std::max(a, b);
     const auto source = [&](qint64 ms) { return trimIn + std::llround((ms - start) * speed); };
-    m_keySel = m_keySelBase;
-    m_keySel.clipId = id;
-    m_keySel.clipKeys = *keys;
-    // Worked out from the press's selection on every move, so a key the
-    // sweep leaves again is as it was.
-    if (m_keyFlip)
-        m_keySel.spans = flipSpans(m_keySel.spans, {source(lo), source(hi)});
-    else
-        m_keySel.spans.push_back({source(lo), source(hi)});
-    for (const qint64 ks : *keys) {
-        const qint64 t = keyAtMs(ks);
-        if (!shows(ks) || t < lo || t > hi)
-            continue;
-        if (!m_keySel.keys.contains(ks))
-            m_keySel.keys.push_back(ks);
-        else if (m_keyFlip)
-            m_keySel.keys.removeOne(ks);
-    }
-    std::sort(m_keySel.keys.begin(), m_keySel.keys.end());
+    QVector<qint64> caught;
+    for (const qint64 ks : *keys)
+        if (const qint64 t = keyAtMs(ks); shows(ks) && t >= lo && t <= hi)
+            caught.push_back(ks);
+    m_keySel = keylane::Selection::swept(m_keySelBase, id, *keys, caught, {source(lo), source(hi)},
+                                         m_keyFlip);
     update();
     emit keySelectionChanged();
 }
@@ -1098,39 +1030,23 @@ void TimelineWidget::clearKeySelection()
 {
     if (!m_keySel.clipId)
         return;
-    m_keySel = KeySelection();
+    m_keySel = {};
     update();
     emit keySelectionChanged();
 }
 
 int TimelineWidget::selectedKeyGroup() const
 {
-    if (!hasKeySelection() || m_keySel.overlay || m_keySel.offsetGroup > 0)
-        return 0;
     const auto it = std::find_if(m_clips.begin(), m_clips.end(),
                                  [this](const Clip &c) { return c.id == m_keySel.clipId; });
-    if (it == m_clips.end() || m_keySel.keys.isEmpty())
-        return 0;
-    const int at = it->keySourceMs.indexOf(m_keySel.keys.first());
-    const int group = at >= 0 ? it->keyGroup.value(at, 0) : 0;
-    if (group <= 0)
-        return 0;
-    int inGroup = 0;
-    for (int j = 0; j < it->keySourceMs.size(); ++j) {
-        if (it->keyGroup.value(j, 0) != group)
-            continue;
-        ++inGroup;
-        if (!m_keySel.keys.contains(it->keySourceMs[j]))
-            return 0;
-    }
-    return inGroup == m_keySel.keys.size() ? group : 0;
+    return it == m_clips.end() ? 0 : m_keySel.wholeGroup(it->keys());
 }
 
 void TimelineWidget::deleteSelectedKeys()
 {
     if (!hasKeySelection())
         return;
-    const KeySelection sel = m_keySel;
+    const keylane::Selection sel = m_keySel;
     clearKeySelection();
     if (sel.overlay)
         emit trackClipKeysDeleteRequested(sel.clipId, sel.keys);
