@@ -1122,7 +1122,7 @@ void MainWindow::connectReframe()
             return;
         int clipId = 0, group = 0;
         qint64 at = 0;
-        if (m_timelineWidget->selectedOffsetGroup() && selectedKeyGroup(&clipId, &group, &at)) {
+        if (selectedKeys().offsetGroup && selectedKeyGroup(&clipId, &group, &at)) {
             const ClipItem *c = editTimeline()->clipById(clipId);
             editTimeline()->setClipReframeGroupOffsetEase(clipId, group, at, e, paneOf(*c));
             return;
@@ -1170,6 +1170,10 @@ void MainWindow::connectReframe()
         if (selectedOverlayClip())
             refreshOverlayPanel(); // its Easing field
     });
+    connect(m_clipModeWidget, &ClipModeWidget::keySelectionChanged, this, [this] {
+        syncReframeEase();
+        syncGroupControls();
+    });
     // G / Shift+G and the clip menu: the selection's keyframes into a group
     // or its group out again.
     connect(m_timelineWidget, &TimelineWidget::keysGroupRequested, this,
@@ -1185,65 +1189,19 @@ void MainWindow::connectReframe()
                                                                 paneOf(*c));
             });
     // Copy / paste keyframes: the panel acts at the playhead, a diamond's
-    // menu copies its key, a clip menu copies the selection. The clipboard is
-    // session state, like a grade's.
-    const auto copyKey = [this](int clipId, qint64 sourceMs) {
-        const ClipItem *c = editTimeline()->clipById(clipId);
-        if (!c || c->flat)
-            return;
-        const ReframeTrack &track = c->paneTrack(paneOf(*c));
-        const int i = keytrack::indexNear(track.keys(), sourceMs, ClipItem::kReframeDeleteSnapMs);
-        if (i < 0)
-            return;
-        ReframeKey k = track.keys()[i];
-        k.pose = track.effectivePose(k); // the view as it shows, without its group
-        k.group = 0;
-        m_copiedReframeKeys = {k};
-        syncReframePanel(); // Paste keyframe is live now
-    };
-    const auto copyKeys = [this](int clipId, const QVector<qint64> &sourceMs) {
-        const ClipItem *c = editTimeline()->clipById(clipId);
-        if (!c || c->flat)
-            return;
-        const ReframeTrack &track = c->paneTrack(paneOf(*c));
-        const QList<qint64> times = track.keyTimes();
-        QVector<ReframeKey> copied;
-        for (const qint64 ms : sourceMs) {
-            const int i = times.indexOf(ms);
-            if (i >= 0) {
-                ReframeKey k = track.keys()[i];
-                k.pose = track.effectivePose(k);
-                k.group = 0;
-                copied.push_back(k);
-            }
-        }
-        if (copied.isEmpty())
-            return;
-        m_copiedReframeKeys = copied;
-        syncReframePanel(); // Paste keyframe is live now
-    };
-    const auto pasteKey = [this](int clipId, qint64 sourceMs) {
-        const ClipItem *c = editTimeline()->clipById(clipId);
-        if (m_copiedReframeKeys.isEmpty() || !c || c->flat)
-            return;
-        const int dropped =
-            editTimeline()->pasteClipReframeKeys(clipId, sourceMs, m_copiedReframeKeys, paneOf(*c));
-        if (dropped > 0)
-            m_editToolbar->showNotice(
-                dropped == 1
-                    ? tr("1 keyframe fell past the clip's end and wasn't pasted")
-                    : tr("%1 keyframes fell past the clip's end and weren't pasted").arg(dropped),
-                false);
-    };
+    // menu copies its key, a clip menu copies the selection.
     connect(m_reframePanel, &ReframePanel::copyKeyframeRequested, this,
-            [this, copyKey] { copyKey(playheadClipId(), playheadSourceMs()); });
-    connect(m_reframePanel, &ReframePanel::pasteKeyframeRequested, this, [this, pasteKey] {
+            [this] { copyReframeKey(playheadClipId(), playheadSourceMs()); });
+    connect(m_reframePanel, &ReframePanel::pasteKeyframeRequested, this, [this] {
         if (!refuseKeysInPreview())
-            pasteKey(playheadClipId(), playheadSourceMs());
+            pasteReframeKeys(playheadClipId(), playheadSourceMs());
     });
-    connect(m_timelineWidget, &TimelineWidget::reframeKeyCopyRequested, this, copyKey);
-    connect(m_timelineWidget, &TimelineWidget::keysCopyRequested, this, copyKeys);
-    connect(m_timelineWidget, &TimelineWidget::keysPasteRequested, this, pasteKey);
+    connect(m_timelineWidget, &TimelineWidget::reframeKeyCopyRequested, this,
+            &MainWindow::copyReframeKey);
+    connect(m_timelineWidget, &TimelineWidget::keysCopyRequested, this,
+            &MainWindow::copyReframeKeys);
+    connect(m_timelineWidget, &TimelineWidget::keysPasteRequested, this,
+            &MainWindow::pasteReframeKeys);
     // Track subject: the panel arms a box select in the viewport; a drawn box
     // starts tracking from the playhead.
     m_reframePanel->setTrackUnavailable(syscheck::trackUnavailableReason());
@@ -2075,15 +2033,29 @@ void MainWindow::syncReframePanel()
     syncGroupControls();
 }
 
+MainWindow::SelectedKeys MainWindow::selectedKeys() const
+{
+    if (clipSelected()) {
+        const keylane::Selection &s = m_clipModeWidget->keySelection();
+        if (!s.any() || s.clipId != m_mediaClipId) // another's, until the strip has this one
+            return {};
+        return {playheadClipId(), s.keys, s.offsetGroup, m_clipModeWidget->selectedKeyGroup()};
+    }
+    // The timeline's stay selected behind a preview.
+    const int id = inClipMode() ? 0 : m_timelineWidget->keySelectionClipId();
+    if (!id)
+        return {};
+    return {id, m_timelineWidget->selectedKeys(), m_timelineWidget->selectedOffsetGroup(),
+            m_timelineWidget->selectedKeyGroup()};
+}
+
 QList<qint64> MainWindow::severalSelectedKeys(int *clipId) const
 {
-    const int id = m_timelineWidget->keySelectionClipId();
-    const QList<qint64> keys = m_timelineWidget->selectedKeys();
-    if (inClipMode() || m_timelineWidget->selectedOffsetGroup() || keys.size() < 2 ||
-        !editTimeline()->clipById(id))
+    const SelectedKeys sel = selectedKeys();
+    if (sel.offsetGroup || sel.keys.size() < 2 || !editTimeline()->clipById(sel.clipId))
         return {};
-    *clipId = id;
-    return keys;
+    *clipId = sel.clipId;
+    return sel.keys;
 }
 
 void MainWindow::syncReframeEase()
@@ -2094,7 +2066,7 @@ void MainWindow::syncReframeEase()
     const ReframeTrack *t = c ? &c->paneTrack(paneOf(*c)) : nullptr;
     int selClip = 0, selGroup = 0;
     qint64 selAt = 0;
-    if (m_timelineWidget->selectedOffsetGroup() && selectedKeyGroup(&selClip, &selGroup, &selAt)) {
+    if (selectedKeys().offsetGroup && selectedKeyGroup(&selClip, &selGroup, &selAt)) {
         static const QList<OffsetKey> none;
         const ClipItem *sc = editTimeline()->clipById(selClip);
         const QList<OffsetKey> &keys =
@@ -2116,18 +2088,17 @@ void MainWindow::syncReframeEase()
 
 bool MainWindow::selectedKeyGroup(int *clipId, int *group, qint64 *sourceMs) const
 {
-    const int id = m_timelineWidget->keySelectionClipId();
-    const ClipItem *c = id ? editTimeline()->clipById(id) : nullptr;
+    const SelectedKeys sel = selectedKeys();
+    const ClipItem *c = sel.clipId ? editTimeline()->clipById(sel.clipId) : nullptr;
     if (!c)
         return false;
-    const int offsetGroup = m_timelineWidget->selectedOffsetGroup();
-    const int g = offsetGroup ? offsetGroup : m_timelineWidget->selectedKeyGroup();
+    const int g = sel.offsetGroup ? sel.offsetGroup : sel.wholeGroup;
     if (!g)
         return false;
-    *clipId = id;
+    *clipId = sel.clipId;
     *group = g;
     // The offset is edited at the playhead, like a view keyframe.
-    *sourceMs = id == playheadClipId() ? playheadSourceMs() : c->trimInMs;
+    *sourceMs = sel.clipId == playheadClipId() ? playheadSourceMs() : c->trimInMs;
     return true;
 }
 
@@ -2155,17 +2126,81 @@ void MainWindow::syncGroupControls()
     m_reframePanel->setGroupOffset(true, shown);
 }
 
+void MainWindow::copyReframeKey(int clipId, qint64 sourceMs)
+{
+    const ClipItem *c = editTimeline()->clipById(clipId);
+    if (!c || c->flat)
+        return;
+    const ReframeTrack &track = c->paneTrack(paneOf(*c));
+    const int i = keytrack::indexNear(track.keys(), sourceMs, ClipItem::kReframeDeleteSnapMs);
+    if (i < 0)
+        return;
+    ReframeKey k = track.keys()[i];
+    k.pose = track.effectivePose(k); // the view as it shows, without its group
+    k.group = 0;
+    m_copiedReframeKeys = {k};
+    syncReframePanel(); // Paste keyframe is live now
+}
+
+void MainWindow::copyReframeKeys(int clipId, const QVector<qint64> &sourceMs)
+{
+    const ClipItem *c = editTimeline()->clipById(clipId);
+    if (!c || c->flat)
+        return;
+    const ReframeTrack &track = c->paneTrack(paneOf(*c));
+    const QList<qint64> times = track.keyTimes();
+    QVector<ReframeKey> copied;
+    for (const qint64 ms : sourceMs) {
+        const int i = times.indexOf(ms);
+        if (i >= 0) {
+            ReframeKey k = track.keys()[i];
+            k.pose = track.effectivePose(k);
+            k.group = 0;
+            copied.push_back(k);
+        }
+    }
+    if (copied.isEmpty())
+        return;
+    m_copiedReframeKeys = copied;
+    syncReframePanel(); // Paste keyframe is live now
+}
+
+void MainWindow::pasteReframeKeys(int clipId, qint64 sourceMs)
+{
+    const ClipItem *c = editTimeline()->clipById(clipId);
+    if (m_copiedReframeKeys.isEmpty() || !c || c->flat)
+        return;
+    const int dropped =
+        editTimeline()->pasteClipReframeKeys(clipId, sourceMs, m_copiedReframeKeys, paneOf(*c));
+    if (dropped > 0)
+        m_editToolbar->showNotice(
+            dropped == 1
+                ? tr("1 keyframe fell past the clip's end and wasn't pasted")
+                : tr("%1 keyframes fell past the clip's end and weren't pasted").arg(dropped),
+            false);
+}
+
+void MainWindow::deleteSelectedClipKeys()
+{
+    const auto [clipId, keys, offsetGroup, wholeGroup] = selectedKeys();
+    const ClipItem *c = clipId ? editTimeline()->clipById(clipId) : nullptr;
+    if (!c)
+        return;
+    if (offsetGroup > 0)
+        editTimeline()->removeClipReframeGroupOffsetKey(clipId, offsetGroup, keys.value(0),
+                                                        paneOf(*c));
+    else
+        editTimeline()->removeClipReframeKeys(clipId, keys, paneOf(*c));
+}
+
 void MainWindow::groupSelectedKeyframes()
 {
-    if (refuseInClipMode(tr("Keyframes are grouped on the timeline")))
-        return;
     if (refuseKeysInPreview())
         return;
     // A main-track clip's view keys; an overlay clip's keys have no groups.
-    const int clipId = m_timelineWidget->keySelectionClipId();
+    const auto [clipId, keys, offsetGroup, wholeGroup] = selectedKeys();
     const ClipItem *c = clipId ? editTimeline()->clipById(clipId) : nullptr;
-    const QVector<qint64> keys = m_timelineWidget->selectedKeys();
-    if (!c || c->flat || keys.isEmpty() || m_timelineWidget->selectedOffsetGroup() > 0)
+    if (!c || c->flat || keys.isEmpty() || offsetGroup > 0)
         return;
     const ReframeTrack &track = c->paneTrack(paneOf(*c));
     // A group is one unbroken run of keyframes.
@@ -2197,22 +2232,18 @@ void MainWindow::groupSelectedKeyframes()
 
 void MainWindow::ungroupSelectedKeyframes()
 {
-    if (refuseInClipMode(tr("Keyframes are grouped on the timeline")))
-        return;
     if (refuseKeysInPreview())
         return;
-    const int clipId = m_timelineWidget->keySelectionClipId();
+    const auto [clipId, keys, offsetGroup, wholeGroup] = selectedKeys();
     const ClipItem *c = clipId ? editTimeline()->clipById(clipId) : nullptr;
-    if (!c || c->flat || m_timelineWidget->selectedOffsetGroup() > 0)
+    if (!c || c->flat || offsetGroup > 0)
         return;
-    const int group = m_timelineWidget->selectedKeyGroup();
-    if (group > 0) {
-        editTimeline()->ungroupClipReframeGroup(clipId, group, paneOf(*c));
+    if (wholeGroup > 0) {
+        editTimeline()->ungroupClipReframeGroup(clipId, wholeGroup, paneOf(*c));
         return;
     }
     // Keys of a group picked, but not the whole of it.
     const ReframeTrack &track = c->paneTrack(paneOf(*c));
-    const QVector<qint64> keys = m_timelineWidget->selectedKeys();
     for (const ReframeKey &k : track.keys())
         if (k.group > 0 && keys.contains(k.timeMs)) {
             m_editToolbar->showNotice(tr("Select the whole group to ungroup it."));
@@ -3631,6 +3662,10 @@ void MainWindow::setupKeyboardShortcuts()
                    setFullScreenView(false);
                    return;
                }
+               if (m_clipModeWidget->keySelection().any()) {
+                   m_clipModeWidget->clearKeySelection();
+                   return;
+               }
                if (clipSelected()) { // the video again
                    selectMediaClip(0);
                    return;
@@ -3908,11 +3943,14 @@ void MainWindow::selectTimelineClips(const QVector<int> &mainClipIds,
 
 void MainWindow::deleteAtPlayhead()
 {
+    // Keys selected in a clip's key lane go first: never the clip itself.
     if (inClipMode()) {
-        m_project->mediaPool()->removeClip(m_mediaClipId); // the clip selected, if one is
+        if (selectedKeys().clipId)
+            deleteSelectedClipKeys();
+        else
+            m_project->mediaPool()->removeClip(m_mediaClipId); // the clip selected, if one is
         return;
     }
-    // Keys selected in a clip's key lane go first: never the clip itself.
     if (m_timelineWidget->hasKeySelection()) {
         m_timelineWidget->deleteSelectedKeys();
         return;

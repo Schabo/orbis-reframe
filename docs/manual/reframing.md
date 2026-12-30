@@ -327,7 +327,9 @@ following the keyframes.
   selected, `Delete` deletes them and never the clip. `Esc`, a click on
   the lane between keyframes, or a click on any clip outside the lane
   clears the selection. A drag in the lane never moves the clip; the
-  clip's ends still trim it.
+  clip's ends still trim it. The lane of a clip
+  [cut from a previewed video](main-window.md#cutting-clips-from-a-360-video),
+  under the clips there, works the same way.
 - **Delete all keyframes of a clip:** move the playhead into the clip, and
   click **Delete all keyframes** in the edit toolbar (`Ctrl+Shift+K`).
 

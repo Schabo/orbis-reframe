@@ -50,6 +50,22 @@ namespace {
 constexpr int kFirstId = 1 << 30;
 constexpr int kIdsPerClip = 16; // the clip and its sound
 
+// What a clip's key lane shows of its camera's path.
+keylane::Keys keysOf(const ReframeTrack &track)
+{
+    keylane::Keys out;
+    for (const ReframeKey &k : track.keys()) {
+        out.ms.push_back(k.timeMs);
+        out.group.push_back(k.group);
+    }
+    for (const int g : track.groupIds())
+        for (const OffsetKey &k : track.groupOffsetKeys(g)) {
+            out.offsetMs.push_back(k.timeMs);
+            out.offsetGroup.push_back(g);
+        }
+    return out;
+}
+
 int mediaClipIdOf(int clipId) { return clipId >= kFirstId ? (clipId - kFirstId) / kIdsPerClip : 0; }
 
 } // namespace
@@ -108,7 +124,9 @@ void MainWindow::connectClipMode()
                     editClip()->trimOutMs == before.trimOutMs)
                     pushShownClip(ms); // nothing trimmed: the clip as it was
             });
-    connect(m_clipModeWidget, &ClipModeWidget::menuRequested, this, &MainWindow::showMediaClipMenu);
+    connect(
+        m_clipModeWidget, &ClipModeWidget::menuRequested, this,
+        [this](int id, const QPoint &at, qint64 keyMs) { showMediaClipMenu(id, at, true, keyMs); });
 
     // The Media tab's clips.
     connect(m_mediaPanel, &MediaPoolPanel::clipOpenRequested, this, &MainWindow::openMediaClip);
@@ -116,7 +134,8 @@ void MainWindow::connectClipMode()
         if (path != m_sourcePath)
             showSource(path);
     });
-    connect(m_mediaPanel, &MediaPoolPanel::clipMenuRequested, this, &MainWindow::showMediaClipMenu);
+    connect(m_mediaPanel, &MediaPoolPanel::clipMenuRequested, this,
+            [this](int id, const QPoint &at) { showMediaClipMenu(id, at); });
     connect(m_mediaPanel, &MediaPoolPanel::clipsAddRequested, this,
             [this](const QList<int> &ids) { addMediaClipsToTimeline(ids, m_timeline->count()); });
     connect(m_timelineWidget, &TimelineWidget::mediaClipsDropped, this,
@@ -302,11 +321,11 @@ void MainWindow::refreshClipStrip()
     updateExportEnabled(); // a clip selected is what Export exports
     updateScreenshotEnabled();
     const ClipItem *c = clipSelected() ? shownClip() : nullptr;
-    const QList<qint64> keys = c ? c->paneTrack(paneOf(*c)).keyTimes() : QList<qint64>();
+    const keylane::Keys keys = c ? keysOf(c->paneTrack(paneOf(*c))) : keylane::Keys();
     m_clipModeWidget->setKeys(keys);
     m_clipModeWidget->setPosition(m_sourcePositionMs);
-    m_editToolbar->setHasReframeKeys(!keys.isEmpty());
-    m_reframePanel->setClipUnkeyed(c && keys.isEmpty());
+    m_editToolbar->setHasReframeKeys(!keys.ms.isEmpty());
+    m_reframePanel->setClipUnkeyed(c && keys.ms.isEmpty());
 
     const QString file = QFileInfo(m_sourcePath).fileName();
     const MediaClip *kept = m_project->mediaPool()->clip(m_mediaClipId);
@@ -386,7 +405,8 @@ void MainWindow::endMediaClip()
     editClipAnywhere(id, [&](Timeline &t) { t.setClipTrimOut(id, at); });
 }
 
-void MainWindow::showMediaClipMenu(int mediaClipId, const QPoint &globalPos)
+void MainWindow::showMediaClipMenu(int mediaClipId, const QPoint &globalPos, bool onStrip,
+                                   qint64 keyMs)
 {
     MediaPool *pool = m_project->mediaPool();
     const MediaClip *shown = pool->clip(mediaClipId);
@@ -394,8 +414,19 @@ void MainWindow::showMediaClipMenu(int mediaClipId, const QPoint &globalPos)
         return;
     QMenu menu;
     menu.setObjectName(QStringLiteral("mediaClipMenu"));
-    if (mediaClipId != m_mediaClipId) // else it's being edited
+    // The selected clip's keyframes first, as in a timeline clip's menu.
+    keylane::Act keyAct = keylane::Act::None;
+    if (onStrip && mediaClipId == m_mediaClipId) {
+        keylane::MenuState keyMenu;
+        keyMenu.selection = &m_clipModeWidget->keySelection();
+        keyMenu.wholeGroup = m_clipModeWidget->selectedKeyGroup();
+        keyMenu.keyMs = keyMs;
+        keyMenu.pasteCount = int(m_copiedReframeKeys.size());
+        keylane::addMenuActions(menu, keyMenu, &keyAct);
+    }
+    if (mediaClipId != m_mediaClipId) { // else it's being edited
         menu.addAction(tr("&Edit"), this, [this, mediaClipId] { openMediaClip(mediaClipId); });
+    }
     menu.addAction(tr("&Rename…"), this, [this, pool, mediaClipId] {
         const MediaClip *c = pool->clip(mediaClipId);
         bool ok = false;
@@ -422,6 +453,32 @@ void MainWindow::showMediaClipMenu(int mediaClipId, const QPoint &globalPos)
     menu.addSeparator();
     menu.addAction(tr("&Delete"), this, [pool, mediaClipId] { pool->removeClip(mediaClipId); });
     menu.exec(globalPos);
+
+    if (keyAct == keylane::Act::None || mediaClipId != m_mediaClipId)
+        return;
+    const int clipId = playheadClipId();
+    switch (keyAct) {
+    case keylane::Act::None:
+        break;
+    case keylane::Act::CopyKey:
+        copyReframeKey(clipId, keyMs);
+        break;
+    case keylane::Act::CopySelected:
+        copyReframeKeys(clipId, selectedKeys().keys);
+        break;
+    case keylane::Act::Paste:
+        pasteReframeKeys(clipId, playheadSourceMs());
+        break;
+    case keylane::Act::DeleteSelected:
+        deleteSelectedClipKeys();
+        break;
+    case keylane::Act::Group:
+        groupSelectedKeyframes();
+        break;
+    case keylane::Act::Ungroup:
+        ungroupSelectedKeyframes();
+        break;
+    }
 }
 
 void MainWindow::addMediaClipsToTimeline(const QList<int> &mediaClipIds, int index)

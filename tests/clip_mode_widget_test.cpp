@@ -126,6 +126,102 @@ void testClipMode()
     CHECK(std::abs(w.xAt(50000) - before) <= 1 && w.videoRect().width() < w.width());
 }
 
+// The keyframe lane: clicking and sweeping keys, groups and their offset keys,
+// as in a timeline clip's lane.
+void testKeyLane()
+{
+    ClipModeWidget w;
+    w.resize(1010, 200);
+    w.show();
+    w.setVideo(QStringLiteral("ride.insv"), 99000, 30.0);
+    w.setClips({{1, QStringLiteral("video 1"), 10000, 60000, false},
+                {2, QStringLiteral("video 2"), 70000, 90000, false}});
+    CHECK(w.keyLaneRect().isEmpty());
+    w.setSelected(1);
+    // One key before the clip's in: not shown, never caught.
+    const keylane::Keys keys{
+        {5000, 15000, 25000, 35000, 45000, 60000}, {0, 0, 3, 3, 3, 0}, {25000, 40000}, {3, 3}};
+    w.setKeys(keys);
+    const QRect lane = w.keyLaneRect();
+    CHECK(lane.left() == w.clipRect(1).left() && lane.right() == w.clipRect(1).right());
+    QSignalSpy seek(&w, &ClipModeWidget::seekRequested);
+    QSignalSpy changed(&w, &ClipModeWidget::keySelectionChanged);
+    const auto at = [&](qint64 ms) { return QPoint(w.xAt(ms), lane.center().y()); };
+    const auto sweep = [&](qint64 from, qint64 to, Qt::KeyboardModifiers mods = {}) {
+        QTest::mousePress(&w, Qt::LeftButton, mods, at(from));
+        for (int i = 1; i <= 4; ++i) {
+            const QPointF p = at(from + (to - from) * i / 4);
+            QMouseEvent move(QEvent::MouseMove, p, w.mapToGlobal(p), Qt::NoButton, Qt::LeftButton,
+                             mods);
+            QApplication::sendEvent(&w, &move);
+        }
+        QTest::mouseRelease(&w, Qt::LeftButton, mods, at(to));
+    };
+    const auto selected = [&] { return w.keySelection().keys; };
+
+    // A click on a key goes to it and selects nothing.
+    QTest::mouseClick(&w, Qt::LeftButton, {}, at(15000));
+    CHECK(seek.size() == 1 && seek.last().at(0).toLongLong() == 15000 && selected().isEmpty());
+    // A sweep selects, also the key on the clip's out; Ctrl flips.
+    sweep(50000, 65000);
+    CHECK(selected() == (QVector<qint64>{60000}) && w.keySelection().clipId == 1);
+    sweep(3000, 30000, Qt::ControlModifier);
+    CHECK(selected() == (QVector<qint64>{15000, 25000, 60000}) && w.selectedKeyGroup() == 0);
+    sweep(12000, 18000, Qt::ControlModifier);
+    CHECK(selected() == (QVector<qint64>{25000, 60000}));
+    // A click between keys clears it, one with Ctrl doesn't.
+    QTest::mouseClick(&w, Qt::LeftButton, Qt::ControlModifier, at(20000));
+    CHECK(selected().size() == 2);
+    changed.clear();
+    QTest::mouseClick(&w, Qt::LeftButton, {}, at(20000));
+    CHECK(selected().isEmpty() && changed.size() == 1);
+
+    // A grouped key: its group, then the key alone.
+    QTest::mouseClick(&w, Qt::LeftButton, {}, at(35000));
+    CHECK(selected() == (QVector<qint64>{25000, 35000, 45000}) && w.selectedKeyGroup() == 3);
+    CHECK(seek.last().at(0).toLongLong() == 35000);
+    QTest::mouseClick(&w, Qt::LeftButton, {}, at(35000));
+    CHECK(selected() == (QVector<qint64>{35000}) && w.selectedKeyGroup() == 0);
+    // An offset key, above the row: alone. A Ctrl sweep starts anew from it.
+    const QPoint offset = at(40000) - QPoint(0, keylane::kOffsetKeyUpPx);
+    QTest::mouseClick(&w, Qt::LeftButton, {}, offset);
+    CHECK(w.keySelection().offsetGroup == 3 && selected() == (QVector<qint64>{40000}));
+    CHECK(seek.last().at(0).toLongLong() == 40000);
+    sweep(12000, 18000, Qt::ControlModifier);
+    CHECK(w.keySelection().offsetGroup == 0 && selected() == (QVector<qint64>{15000}));
+
+    // The menu names the key under the pointer, and picks an offset key.
+    QSignalSpy menu(&w, &ClipModeWidget::menuRequested);
+    const auto rightClick = [&](const QPoint &p) {
+        QContextMenuEvent e(QContextMenuEvent::Mouse, p, w.mapToGlobal(p));
+        QApplication::sendEvent(&w, &e);
+    };
+    rightClick(at(25000));
+    CHECK(menu.size() == 1 && menu.last().at(0).toInt() == 1 &&
+          menu.last().at(2).toLongLong() == 25000);
+    rightClick(offset);
+    CHECK(menu.last().at(2).toLongLong() == -1 && w.keySelection().offsetGroup == 3);
+
+    // It stays while the clip has the same keys, and goes with them, with the
+    // offset key, or with the clip selected.
+    w.setKeys(keys);
+    CHECK(w.keySelection().any());
+    keylane::Keys fewer = keys;
+    fewer.offsetMs.removeLast();
+    fewer.offsetGroup.removeLast();
+    w.setKeys(fewer);
+    CHECK(!w.keySelection().any());
+    sweep(12000, 30000);
+    CHECK(selected().size() == 2);
+    fewer.ms.removeLast();
+    fewer.group.removeLast();
+    w.setKeys(fewer);
+    CHECK(!w.keySelection().any());
+    sweep(12000, 30000);
+    w.setSelected(2);
+    CHECK(!w.keySelection().any());
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -135,6 +231,7 @@ int main(int argc, char **argv)
     QApplication app(argc, argv);
     theme::apply(app, theme::themes().first());
     testClipMode();
+    testKeyLane();
     if (g_failures == 0)
         std::printf("clip_mode_widget_test: all checks passed\n");
     return g_failures;

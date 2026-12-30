@@ -4,6 +4,8 @@
 #include <QString>
 #include <QWidget>
 
+#include "KeyLane.h"
+
 // Clip mode: what the timeline's place shows while a 360 video from the
 // Media tab is previewed. The video on one track, the clips cut from it under
 // it (stacked where they overlap), the selected clip's keyframes on a lane of
@@ -18,7 +20,10 @@
 // new edge and the viewport the frame there while it moves (edgeDragged), and
 // the trim is asked for once, on release (edgeReleased) -- a trim is one
 // edit, not one per mouse move.
-// Right-click a clip: menuRequested. The wheel scrolls, Ctrl + wheel zooms
+// In the keyframe lane a click on a key goes to it, and keys are selected as
+// in a timeline clip's lane (KeyLane.h): a sweep, Ctrl for more, a click on a
+// grouped key for its group (keySelectionChanged).
+// Right-click a clip, or the lane: menuRequested. The wheel scrolls, Ctrl + wheel zooms
 // around the pointer.
 class ClipModeWidget : public QWidget {
     Q_OBJECT
@@ -43,8 +48,13 @@ public:
     int selected() const { return m_selected; }
     void setPosition(qint64 ms);
     qint64 position() const { return m_positionMs; }
-    // The selected clip's reframe keyframes, in the video's time.
-    void setKeys(const QList<qint64> &keyMs);
+    // The selected clip's reframe keyframes, in the video's time. The ones
+    // selected stay so while it has the same keys.
+    void setKeys(const keylane::Keys &keys);
+    // The keys selected in the lane: none, or the selected clip's.
+    const keylane::Selection &keySelection() const { return m_keySel; }
+    int selectedKeyGroup() const { return m_keySel.wholeGroup(m_keys); }
+    void clearKeySelection() { setKeySelection({}); }
     // In (1) or out (-1) around the playhead, or to all of the video (0).
     void zoom(int step);
 
@@ -54,6 +64,8 @@ public:
     QRect videoRect() const;
     QRect clipRect(int clipId) const;
     QRect rulerRect() const;
+    // The key lane along the selected clip; empty without one.
+    QRect keyLaneRect() const;
 
 signals:
     void selectRequested(int clipId);
@@ -63,7 +75,9 @@ signals:
     // in, or its out). A click on an edge is let go where it was.
     void edgeDragged(int clipId, qint64 ms);
     void edgeReleased(int clipId, bool in, qint64 ms);
-    void menuRequested(int clipId, const QPoint &globalPos);
+    // `keyMs`: the key right-clicked in the lane, -1 = none.
+    void menuRequested(int clipId, const QPoint &globalPos, qint64 keyMs = -1);
+    void keySelectionChanged();
 
 protected:
     void paintEvent(QPaintEvent *) override;
@@ -73,13 +87,15 @@ protected:
     void wheelEvent(QWheelEvent *) override;
     void resizeEvent(QResizeEvent *) override;
     void contextMenuEvent(QContextMenuEvent *) override;
+    void leaveEvent(QEvent *) override;
 
 private:
     enum class Drag {
         None,
         Seek,
         TrimIn,
-        TrimOut
+        TrimOut,
+        Keys // selecting them along the lane
     };
 
     int lanesTop() const;
@@ -89,6 +105,12 @@ private:
     // whether it's the in (else the out).
     int edgeAt(const QPoint &pos, bool *in) const;
     int clipAt(const QPoint &pos) const;
+    const Clip *selectedClip() const;
+    bool inKeyLane(const QPoint &pos) const;
+    keylane::Hit keyAt(const QPoint &pos) const;
+    void pressKeyLane(const QMouseEvent &e);
+    void selectKeysTo(int x);
+    void setKeySelection(const keylane::Selection &selection);
     void layoutLanes();
     void clampView();
     void zoomAround(int x, double factor);
@@ -102,7 +124,14 @@ private:
     QList<int> m_lane; // m_clips[i]'s lane
     int m_selected = 0;
     qint64 m_positionMs = 0;
-    QList<qint64> m_keys;
+    keylane::Keys m_keys;
+    keylane::Selection m_keySel;
+    keylane::Selection m_keySelBase; // a Keys drag's start: kept (Ctrl) or empty
+    keylane::Hit m_hoverKey;
+    int m_pressX = 0;             // a Keys drag's
+    bool m_keyFlip = false;       // ... with Ctrl: flips the keys it sweeps
+    bool m_keySwept = false;      // ... that moved
+    bool m_keyPressOnKey = false; // ... from a key
     // The view: the time at the left edge and the scale.
     qint64 m_viewStartMs = 0;
     double m_msPerPx = 1.0;

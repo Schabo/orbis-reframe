@@ -88,7 +88,7 @@ keyframes (a file previewed takes none), and `Esc` goes back to the
 timeline; see
 [Previewing a file](main-window.md#previewing-a-file). With a clip cut from
 the video selected, they all work on that clip instead (`Delete` in the
-strip below the viewport deletes it). The Media tab keeps
+strip below the viewport deletes it, or the keyframes selected in its lane). The Media tab keeps
 `Delete` and `Space` while it has the focus, from a click in it until you
 click the timeline or the viewport, or put files on the timeline (then
 `Space` plays the timeline).
@@ -147,7 +147,7 @@ file, `Alt+S` saves (`Enter` does too).
 | Drag a clip | Move it: reorder on the video track; move in time or to another track on audio and overlay tracks (a linked audio clip stays put). |
 | Drag a clip's edge | Trim it. |
 | Right-click a clip | Its menu acts on every selected clip. Entries that need one clip are greyed out when several are selected. |
-| Drag along a video or overlay clip's keyframe lane (its bottom strip) | Select the keyframes in that stretch; `Ctrl`+drag flips the ones it passes over: adds those not selected, takes out those that are. `Delete` or the clip's right-click **Delete keyframes** removes them; **Copy keyframes** copies them; **Paste keyframes** writes the copy at the playhead. Right-clicking one diamond adds **Copy keyframe** to the clip's menu, which copies that keyframe alone. `Esc` or a click on the lane between keyframes clears the selection. Clicking a keyframe of a group selects the whole group; clicking it again selects that keyframe alone. `G` groups the selected keyframes and `Shift+G` ungroups them. A group's offset keyframes are the small diamonds on its box; clicking one selects it and `Delete` removes it. |
+| Drag along a video or overlay clip's keyframe lane (its bottom strip; for a clip cut from a previewed video, the lane under the clips) | Select the keyframes in that stretch; `Ctrl`+drag flips the ones it passes over: adds those not selected, takes out those that are. `Delete` or the clip's right-click **Delete keyframes** removes them; **Copy keyframes** copies them; **Paste keyframes** writes the copy at the playhead. Right-clicking one diamond adds **Copy keyframe** to the clip's menu, which copies that keyframe alone. `Esc` or a click on the lane between keyframes clears the selection. Clicking a keyframe of a group selects the whole group; clicking it again selects that keyframe alone. `G` groups the selected keyframes and `Shift+G` ungroups them. A group's offset keyframes are the small diamonds on its box; clicking one selects it and `Delete` removes it. |
 | Click a highlight mark's dot | Move the playhead to it. Right-click: delete it (yours) or hide it (set while recording). |
 | Right-click an empty spot | Add clips, audio or overlays there; add, rename, move or remove tracks; zoom. |
 | Click **M** / **H** in a track header | Mute an audio track (the camera's sound: the *Camera mic* track) / hide an overlay track. |

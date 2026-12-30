@@ -3,7 +3,6 @@
 #include <QContextMenuEvent>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QPainterPath>
 #include <QWheelEvent>
 
 #include <algorithm>
@@ -19,10 +18,11 @@ constexpr int kHeaderH = 28;
 constexpr int kRulerH = 20;
 constexpr int kVideoH = 30;
 constexpr int kLaneH = 24;
-constexpr int kKeyLaneH = 18;
+constexpr int kKeyLaneH = 20;
 constexpr int kGap = 4;
-constexpr int kSide = 10;    // left and right margin
-constexpr int kEdgeGrab = 5; // pixels either side of a clip's edge that grab it
+constexpr int kSide = 10;      // left and right margin
+constexpr int kEdgeGrab = 5;   // pixels either side of a clip's edge that grab it
+constexpr int kSweepStart = 4; // pixels a press in the key lane moves to sweep
 constexpr double kMinMsPerPx = 0.5;
 
 // A ruler step of at least `minMs`: 1, 2, 5, 10, 15, 30 s, 1, 2, 5, 10 min ...
@@ -87,6 +87,10 @@ void ClipModeWidget::setSelected(int clipId)
     if (clipId == m_selected)
         return;
     m_selected = clipId;
+    m_hoverKey = {};
+    if (m_drag == Drag::Keys)
+        m_drag = Drag::None;
+    setKeySelection({});
     update();
 }
 
@@ -100,10 +104,100 @@ void ClipModeWidget::setPosition(qint64 ms)
     update();
 }
 
-void ClipModeWidget::setKeys(const QList<qint64> &keyMs)
+void ClipModeWidget::setKeys(const keylane::Keys &keys)
 {
-    m_keys = keyMs;
+    // A sweep goes on only over the keys it started on.
+    if (m_drag == Drag::Keys && keys.ms != m_keys.ms)
+        m_drag = Drag::None;
+    m_keys = keys;
+    m_hoverKey = {};
+    if (m_keySel.clipId && !m_keySel.fits(m_keys))
+        setKeySelection({});
     update();
+}
+
+void ClipModeWidget::setKeySelection(const keylane::Selection &selection)
+{
+    const bool changed = selection.keys != m_keySel.keys ||
+                         selection.offsetGroup != m_keySel.offsetGroup ||
+                         selection.clipId != m_keySel.clipId;
+    m_keySel = selection;
+    update();
+    if (changed)
+        emit keySelectionChanged();
+}
+
+const ClipModeWidget::Clip *ClipModeWidget::selectedClip() const
+{
+    for (const Clip &c : m_clips)
+        if (c.id == m_selected)
+            return &c;
+    return nullptr;
+}
+
+QRect ClipModeWidget::keyLaneRect() const
+{
+    const QRect clip = m_selected ? clipRect(m_selected) : QRect();
+    return clip.isEmpty() ? QRect() : QRect(clip.x(), keyLaneTop(), clip.width(), kKeyLaneH);
+}
+
+bool ClipModeWidget::inKeyLane(const QPoint &pos) const
+{
+    return m_selected && pos.y() >= keyLaneTop() && pos.y() < keyLaneTop() + kKeyLaneH;
+}
+
+keylane::Hit ClipModeWidget::keyAt(const QPoint &pos) const
+{
+    const Clip *c = inKeyLane(pos) ? selectedClip() : nullptr;
+    if (!c)
+        return {};
+    return keylane::hitAt(
+        pos, m_keys, keyLaneTop() + kKeyLaneH / 2, [this](qint64 ms) { return xAt(ms); },
+        [c](qint64 ms) { return ms >= c->inMs && ms <= c->outMs; });
+}
+
+void ClipModeWidget::pressKeyLane(const QMouseEvent &e)
+{
+    // As in a timeline clip's lane (TimelineWidget::mousePressEvent).
+    const keylane::Hit k = keyAt(e.position().toPoint());
+    const bool ctrl = e.modifiers() & Qt::ControlModifier;
+    m_pressX = e.position().toPoint().x();
+    m_keySwept = false;
+    m_keyPressOnKey = k.index >= 0;
+    m_keyFlip = ctrl;
+    if (k.index >= 0 && k.group > 0) {
+        const qint64 at = m_keys.offsetMs[k.index];
+        setKeySelection(keylane::Selection::ofOffsetKey(m_selected, m_keys, k.index));
+        emit seekRequested(at);
+        return;
+    }
+    m_drag = Drag::Keys;
+    m_keySelBase = ctrl ? m_keySel : keylane::Selection();
+    if (k.index < 0)
+        return;
+    const qint64 at = m_keys.ms[k.index];
+    if (!ctrl && !(e.modifiers() & Qt::ShiftModifier) && m_keys.group.value(k.index, 0) > 0) {
+        m_keySelBase = m_keySel.clickedInGroup(m_selected, m_keys, k.index);
+        setKeySelection(m_keySelBase);
+    }
+    emit seekRequested(at);
+}
+
+void ClipModeWidget::selectKeysTo(int x)
+{
+    const Clip *c = selectedClip();
+    if (!c)
+        return;
+    // Clamped to the clip: a key on its in or out is still caught.
+    const qint64 a = std::clamp(msAt(m_pressX), c->inMs, c->outMs);
+    const qint64 b = std::clamp(msAt(x), c->inMs, c->outMs);
+    const std::pair<qint64, qint64> span{std::min(a, b), std::max(a, b)};
+    QVector<qint64> caught;
+    for (const qint64 ms : std::as_const(m_keys.ms))
+        if (ms >= span.first && ms <= span.second)
+            caught.push_back(ms);
+    setKeySelection(
+        keylane::Selection::swept(m_keySelBase, m_selected, m_keys.ms, caught, span, m_keyFlip));
 }
 
 qint64 ClipModeWidget::msAt(int x) const
@@ -281,14 +375,8 @@ void ClipModeWidget::mousePressEvent(QMouseEvent *e)
         emit seekRequested(ms);
         return;
     }
-    // The key lane: to the key under the pointer.
-    if (pos.y() >= keyLaneTop() && pos.y() < keyLaneTop() + kKeyLaneH) {
-        for (const qint64 k : std::as_const(m_keys))
-            if (std::abs(xAt(k) - pos.x()) <= 6) {
-                emit seekRequested(k);
-                return;
-            }
-    }
+    if (inKeyLane(pos))
+        pressKeyLane(*e);
 }
 
 void ClipModeWidget::mouseMoveEvent(QMouseEvent *e)
@@ -297,6 +385,11 @@ void ClipModeWidget::mouseMoveEvent(QMouseEvent *e)
     if (m_drag == Drag::None) {
         bool in = false;
         setCursor(edgeAt(pos, &in) ? Qt::SizeHorCursor : Qt::ArrowCursor);
+        const keylane::Hit k = keyAt(pos);
+        if (k.index != m_hoverKey.index || k.group != m_hoverKey.group) {
+            m_hoverKey = k;
+            update();
+        }
         return;
     }
     const qint64 ms = snapped(msAt(pos.x()));
@@ -314,6 +407,11 @@ void ClipModeWidget::mouseMoveEvent(QMouseEvent *e)
         emit edgeDragged(m_dragClip, m_dragOut);
         update();
         break;
+    case Drag::Keys:
+        m_keySwept = m_keySwept || std::abs(pos.x() - m_pressX) >= kSweepStart;
+        if (m_keySwept)
+            selectKeysTo(pos.x());
+        break;
     case Drag::None:
         break;
     }
@@ -325,6 +423,15 @@ void ClipModeWidget::mouseReleaseEvent(QMouseEvent *e)
         return;
     const Drag drag = m_drag;
     m_drag = Drag::None;
+    if (drag == Drag::Keys) {
+        if (m_keySwept)
+            selectKeysTo(e->position().toPoint().x());
+        // A sweep that caught no key leaves nothing selected; so does a
+        // click between keys (Ctrl keeps what's there).
+        if (m_keySwept ? !m_keySel.any() : !m_keyPressOnKey && !m_keyFlip)
+            setKeySelection({});
+        return;
+    }
     if (drag == Drag::Seek) {
         emit seekRequested(snapped(msAt(e->position().toPoint().x())));
         return;
@@ -334,8 +441,25 @@ void ClipModeWidget::mouseReleaseEvent(QMouseEvent *e)
     emit edgeReleased(m_dragClip, in, in ? m_dragIn : m_dragOut);
 }
 
+void ClipModeWidget::leaveEvent(QEvent *)
+{
+    if (m_hoverKey.index >= 0) {
+        m_hoverKey = {};
+        update();
+    }
+}
+
 void ClipModeWidget::contextMenuEvent(QContextMenuEvent *e)
 {
+    if (selectedClip() && inKeyLane(e->pos())) {
+        const keylane::Hit k = keyAt(e->pos());
+        if (k.index >= 0 && k.group > 0) // the menu deletes it
+            setKeySelection(keylane::Selection::ofOffsetKey(m_selected, m_keys, k.index));
+        emit menuRequested(m_selected, e->globalPos(),
+                           k.index >= 0 && k.group == 0 ? m_keys.ms[k.index] : -1);
+        e->accept();
+        return;
+    }
     if (const int id = clipAt(e->pos())) {
         emit menuRequested(id, e->globalPos());
         e->accept();
@@ -465,20 +589,19 @@ void ClipModeWidget::paintEvent(QPaintEvent *)
 
     // The selected clip's keyframes.
     const int keyTop = keyLaneTop();
-    if (m_selected != 0) {
-        p.setPen(Qt::NoPen);
-        p.setBrush(tc.waveform);
-        for (const qint64 k : std::as_const(m_keys)) {
-            const QPointF c(xAt(k), keyTop + kKeyLaneH / 2.0);
-            QPainterPath d;
-            d.moveTo(c + QPointF(0, -5));
-            d.lineTo(c + QPointF(5, 0));
-            d.lineTo(c + QPointF(0, 5));
-            d.lineTo(c + QPointF(-5, 0));
-            d.closeSubpath();
-            p.drawPath(d);
-        }
-        if (m_keys.isEmpty()) {
+    if (const Clip *c = selectedClip()) {
+        const QRect lane = keyLaneRect();
+        const int cy = keyTop + kKeyLaneH / 2;
+        const auto x = [this](qint64 ms) { return xAt(ms); };
+        const auto shown = [c](qint64 ms) { return ms >= c->inMs && ms <= c->outMs; };
+        const keylane::Selection *selection = m_keySel.any() ? &m_keySel : nullptr;
+        p.setRenderHint(QPainter::Antialiasing, false);
+        keylane::paintLane(p, lane, selection, x);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        keylane::paintKeys(p, m_keys.ms, selection, m_hoverKey.group == 0 ? m_hoverKey.index : -1,
+                           cy, x, shown);
+        keylane::paintGroups(p, m_keys, selection, m_hoverKey, cy, rect(), x, shown);
+        if (m_keys.ms.isEmpty()) {
             p.setPen(tc.textDim);
             p.drawText(QRect(kSide, keyTop, width() - 2 * kSide, kKeyLaneH), Qt::AlignVCenter,
                        tr("No keyframes: K sets one at the playhead"));

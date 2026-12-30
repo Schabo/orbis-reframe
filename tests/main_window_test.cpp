@@ -3044,6 +3044,81 @@ void testClipMode(const Ctx &c)
     const int last = c.timeline->count() - 1;
     CHECK(c.timeline->clipAt(last).reframe == kept().reframe);
     settle(c);
+    // Its keyframes swept in the strip's lane: G groups them, the Group
+    // fields come up, K keys the group's offset; copied and pasted at the
+    // playhead; Shift+G ungroups them. Delete takes the keys, not the clip.
+    // All of it one undo each, the clip's copy untouched.
+    {
+        auto *groupFields = find<QWidget>(c.w, "reframeGroupZoom");
+        const auto sweepAll = [&] {
+            const int y = strip->keyLaneRect().center().y();
+            const QPoint from(strip->xAt(1100), y), to(strip->xAt(2900), y);
+            QTest::mousePress(strip, Qt::LeftButton, {}, from);
+            for (int i = 1; i <= 4; ++i)
+                QTest::mouseMove(strip, from + (to - from) * i / 4);
+            QTest::mouseRelease(strip, Qt::LeftButton, {}, to);
+        };
+        sweepAll();
+        CHECK(strip->keySelection().keys == (QVector<qint64>{1500, 2500}));
+        key(c, Qt::Key_G);
+        const QList<int> groups = kept().reframe.groupIds();
+        CHECK(groups.size() == 1 && strip->selectedKeyGroup() == groups.value(0));
+        CHECK(groupFields && groupFields->isVisibleTo(c.w));
+        settle(c);
+        emit strip->seekRequested(2000);
+        CHECK(shows(1000, 2000));
+        key(c, Qt::Key_Escape); // the keys first, then the clip
+        CHECK(!strip->keySelection().any() && strip->selected() == id);
+        CHECK(groupFields && !groupFields->isVisibleTo(c.w));
+        sweepAll();
+        settle(c);
+        view::Pose turned = viewport->Pose();
+        turned.yaw += 0.3f;
+        viewport->SetPose(turned);
+        key(c, Qt::Key_K);
+        CHECK(kept().reframe.keyTimes() == (QList<qint64>{1500, 2500})); // no view key
+        CHECK(kept().reframe.groupOffsetKeys(groups.value(0)).size() == 2);
+        settle(c);
+        undo->trigger();
+        CHECK(kept().reframe.groupOffsetKeys(groups.value(0)).size() == 1);
+        sweepAll();
+        CHECK(strip->selectedKeyGroup() == groups.value(0));
+        key(c, Qt::Key_G, Qt::ShiftModifier);
+        CHECK(kept().reframe.groupIds().isEmpty() && kept().reframe.count() == 2);
+        settle(c);
+        sweepAll();
+        const auto pick = [&](const char *name) {
+            QTimer::singleShot(0, c.w, [name, w = c.w] {
+                auto *m = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+                auto *a = m ? m->findChild<QAction *>(QLatin1String(name)) : nullptr;
+                CHECK(a && a->isEnabled());
+                if (a)
+                    a->trigger();
+                if (m)
+                    m->close();
+            });
+            emit strip->menuRequested(id, c.w->mapToGlobal(QPoint(10, 10)));
+            settle(c);
+        };
+        pick("keysCopyAction");
+        emit strip->seekRequested(1700);
+        CHECK(shows(700, 2000));
+        pick("keysPasteAction");
+        CHECK(kept().reframe.keyTimes() == (QList<qint64>{1500, 1700, 2500, 2700}));
+        undo->trigger();
+        CHECK(kept().reframe.count() == 2);
+        sweepAll();
+        key(c, Qt::Key_Delete);
+        CHECK(kept().reframe.isEmpty() && strip->selected() == id);
+        settle(c);
+        undo->trigger();
+        CHECK(kept().reframe.keyTimes() == (QList<qint64>{1500, 2500}));
+        undo->trigger(); // the ungrouping
+        CHECK(kept().reframe.groupIds() == groups);
+        undo->trigger(); // G
+        CHECK(kept().reframe.groupIds().isEmpty());
+        CHECK(c.timeline->clipAt(last).reframe == kept().reframe);
+    }
     // Its speed, from its menu: it plays that much shorter, the strip stays
     // in the video's time and the playhead on its frame. The copy keeps its
     // own. Of a clip not selected too.

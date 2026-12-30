@@ -298,17 +298,35 @@ private:
     // (whatever's on screen -- sampled path, free-look, or a drag result).
     void syncReframePanel();
     void syncReframeEase(); // the Easing field alone
-    // The selected view keys of the main-track clip `clipId` gets, when
+    // The selected view keys of the clip `clipId` gets, when
     // there are several (a group, a sweep): what the Easing field sets then.
     QList<qint64> severalSelectedKeys(int *clipId) const;
-    // The Reframe panel's Group fields follow the timeline's key selection:
+    // The keyframes selected in the key lane shown -- a timeline clip's, or in
+    // clip mode the selected clip's: the clip on editTimeline() (0 = none
+    // selected), their source ms, and the group whose offset key it is or
+    // whose keys they all are (0 = not so).
+    struct SelectedKeys {
+        int clipId = 0;
+        QVector<qint64> keys;
+        int offsetGroup = 0;
+        int wholeGroup = 0;
+    };
+    SelectedKeys selectedKeys() const;
+    void deleteSelectedClipKeys();
+    // The keyframe clipboard: session state, like a grade's. The one at
+    // `sourceMs` of a clip, or those at exactly these times; pasted from
+    // `sourceMs` on.
+    void copyReframeKey(int clipId, qint64 sourceMs);
+    void copyReframeKeys(int clipId, const QVector<qint64> &sourceMs);
+    void pasteReframeKeys(int clipId, qint64 sourceMs);
+    // The Reframe panel's Group fields follow the key selection:
     // shown with the group's offset when the selection is one whole group.
     void syncGroupControls();
-    // The keyframe group the timeline's selection picks out -- a whole group
+    // The keyframe group the key selection picks out -- a whole group
     // (acted on at the playhead) or one of its offset keys (acted on at the
     // key's own time): false when it picks out none.
     bool selectedKeyGroup(int *clipId, int *group, qint64 *sourceMs) const;
-    // The timeline's key selection into a new keyframe group, and its group
+    // The key selection into a new keyframe group, and its group
     // ungrouped (the clip menu's entries and G / Shift+G). A selection with
     // keys already in a group is refused with a notice: it is never split.
     void groupSelectedKeyframes();
@@ -491,7 +509,10 @@ private:
     // paused, the clip stays selected.
     void startMediaClip();
     void endMediaClip();
-    void showMediaClipMenu(int mediaClipId, const QPoint &globalPos);
+    // `onStrip`: from clip mode's strip, with what the selected clip's keys
+    // offer first; `keyMs` the one right-clicked (-1 = none).
+    void showMediaClipMenu(int mediaClipId, const QPoint &globalPos, bool onStrip = false,
+                           qint64 keyMs = -1);
     // Copies of these onto the timeline, from place `index` on.
     void addMediaClipsToTimeline(const QList<int> &mediaClipIds, int index);
     // Its video previewed, with it selected.

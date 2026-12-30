@@ -209,8 +209,12 @@ exported. The player bar's time is the clip's, from 0:00; playback stops at
 its end, and `Home` / `End` go to its start and end. The settings sidebar
 edits the clip, every section as for a clip on the timeline, and so do the
 keys: `K` and the other keyframe keys, `[` and `]`, `R`, `M`, `T` and `B`.
-The selected clip's keyframes are the diamonds under the clips; click one to
-go to it.
+The selected clip's keyframes are the diamonds in the lane under the clips.
+It works as the [keyframe lane](reframing.md#changing-and-deleting-keyframes)
+of a clip on the timeline: click a keyframe to go to it, drag along the lane
+to select several, then delete, copy or
+[group](reframing.md#grouping-keyframes) them (`Delete`, `G` / `Shift+G`, or
+right-click the lane).
 
 **With the video selected** (its track has the orange frame) you see the
 whole recording, and the sidebar edits the video's own stitching,
@@ -218,10 +222,10 @@ stabilization and colour. The sections that need a clip say so.
 
 | To | Do |
 |---|---|
-| Select a clip, or the video | Click it. The playhead stays where it is, or goes to the clip's start if it was outside it. `Esc` goes from a clip back to the video. |
+| Select a clip, or the video | Click it. The playhead stays where it is, or goes to the clip's start if it was outside it. `Esc` goes from a clip back to the video (with keyframes selected, it clears those first). |
 | Move the playhead | Click what's selected once more, or drag along it. A click on the ruler does it at once. |
 | Make a clip longer or shorter | Drag its left or right edge: the viewport shows the frame at the edge. Or press `[` / `]` at the playhead; `R` gives it the whole video. |
-| Rename, duplicate or delete a clip | Right-click it. `Delete` also deletes the selected clip. |
+| Rename, duplicate or delete a clip | Right-click it. `Delete` also deletes the selected clip -- or, with keyframes selected in its lane, only those. |
 | Change a clip's speed | Right-click it and choose a **Speed**: slow motion or fast forward, [as on the timeline](timeline.md#speed-slow-motion-and-fast-forward). The clip keeps its place in the video, with the speed after its name; the player bar shows how long it plays. |
 | Save a picture of a frame | The camera button in the player bar, or `Ctrl+Shift+P`: of the selected clip as it exports, or of the video. See [Screenshots](projects-and-export.md#screenshots). |
 | Export a clip | With it selected, choose **File ▸ Export selected clip…** (`Ctrl+E`), or right-click it and choose **Export…**. See [Exporting a clip](projects-and-export.md#exporting-a-clip). |
@@ -229,8 +233,9 @@ stabilization and colour. The sections that need a clip say so.
 | Zoom | `Ctrl` + mouse wheel, or the zoom buttons and keys; the mouse wheel alone scrolls. |
 
 **In the Media tab** the clips are listed under their video, each with its
-length (as it plays, at its speed) and where it is in the video; in the grid they come after it, with
-scissors on their pictures. The arrow on the video folds them away.
+length (as it plays, at its speed) and where it is in the video; in the grid
+they come after it, with scissors on their pictures. The arrow on the video
+folds them away.
 
 | To | Do |
 |---|---|
@@ -239,10 +244,10 @@ scissors on their pictures. The arrow on the video folds them away.
 | Export, rename or duplicate it, change its speed, or delete it | Right-click it. `Delete` deletes the selected clips. |
 
 The stitch settings and what's measured belong to the video, so all its clips
-share them. Splitting, keyframe groups, transitions, overlays, picture in
-picture and extra audio tracks are only on the timeline. A video with clips
-can't be removed from the project until its clips are deleted. `Esc` with the
-video selected, or **Back to timeline**, goes back to the timeline.
+share them. Splitting, transitions, overlays, picture in picture and extra
+audio tracks are only on the timeline. A video with clips can't be removed
+from the project until its clips are deleted. `Esc` with the video selected,
+or **Back to timeline**, goes back to the timeline.
 
 ## The timeline
 
