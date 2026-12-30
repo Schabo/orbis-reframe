@@ -487,6 +487,14 @@ void LensCalibrationDialog::start()
                     if (m_passed)
                         html += tr("<p>Save it to use it for this camera's clips filmed with these "
                                    "lens guards. A new calibration replaces the last one.</p>");
+                    // Without a profile in the file, a clip can be set to these
+                    // guards only once a calibration is kept for them: before
+                    // the first one, there is none to switch to it.
+                    if (m_passed && ((guard == int(LensGuard::Standard) && !clip->standardGuard) ||
+                                     (guard == int(LensGuard::Premium) && !clip->premiumGuard)))
+                        html += tr("<p>This camera's files don't describe these lens guards. Once "
+                                   "it's saved, choose them under <b>Lens guards</b> for the clips "
+                                   "filmed with them.</p>");
                     m_result->setText(html);
                     m_useInProject->setVisible(m_passed);
                     core::log::Info("[lens calibration] %s: rms %.3f / %.3f px, transfer %.3f deg, "

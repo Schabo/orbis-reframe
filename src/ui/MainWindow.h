@@ -35,8 +35,9 @@
 #include "ExportOptionsDialog.h"     // ExportOptionsDialog::Scope
 #include "../core/ClipItem.h"        // ColorGrade (the copied grade)
 #include "../core/InsetGeometry.h"   // inset::Look (overlays)
-#include "../core/OpenRange.h"       // openrange::Asked (--in / --out)
-#include "../core/ProjectFolder.h"   // projectfolder::LutUse
+#include "../core/LensGuardChoices.h"
+#include "../core/OpenRange.h"     // openrange::Asked (--in / --out)
+#include "../core/ProjectFolder.h" // projectfolder::LutUse
 
 class QAction;
 class QTimer;
@@ -580,7 +581,8 @@ private:
     // Lens calibrations (Calibrate lenses): the one kept for `sourcePath`'s
     // camera and `guard`, if it was made against the calibration its file
     // carries; what a clip whose guard changes to `guard` gets in place of
-    // `current` (a clip on the file's stays on it).
+    // `current` (a clip on the file's stays on it where the file has a
+    // profile for the guard; without one, only a calibration knows it).
     std::optional<stitch::LensCalibration>
     storedLensCalibration(const QString &sourcePath,
                           stitch::PreviewStitchConfig::LensGuard guard) const;
@@ -588,6 +590,12 @@ private:
     lensCalibrationForGuard(const QString &sourcePath,
                             const std::optional<stitch::LensCalibration> &current,
                             stitch::PreviewStitchConfig::LensGuard guard) const;
+    // The lens guards `sourcePath` can be stitched for: its file's `profiles`,
+    // and those its camera is calibrated with -- kept in the app, or `own`,
+    // the calibration the clip already has (from another computer, say).
+    LensGuardChoices
+    lensGuardChoices(const QString &sourcePath, const stitch::LensGuardProfiles &profiles,
+                     const std::optional<stitch::LensCalibration> &own = std::nullopt) const;
     void openLensCalibration();
     // Privacy blur (Privacy panel): the panel for the clip being edited;
     // every source's blur (and "Show regions" outlines) to playback.

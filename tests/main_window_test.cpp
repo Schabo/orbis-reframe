@@ -44,11 +44,13 @@
 #include "panels/MediaInfoPanel.h"
 #include "panels/ReframePanel.h"
 #include "support/TestMedia.h"
+#include "support/TestTrailer.h"
 #include "support/TestZip.h"
 
 #include "../core/Autosave.h"
 #include "../core/DataPaths.h"
 #include "../core/MediaPool.h"
+#include "../core/LensCalibrationStore.h"
 #include "../core/LookPresets.h"
 #include "../core/Project.h"
 #include "../core/ProjectFolder.h"
@@ -87,6 +89,7 @@
 #include <QSet>
 #include <QSettings>
 #include <QSignalBlocker>
+#include <QStandardItemModel>
 #include <QStandardPaths>
 #include <QSignalSpy>
 #include <QSlider>
@@ -2510,6 +2513,134 @@ void testStitchingWithoutGuards(const Ctx &c)
     CHECK(c.timeline->count() == n);
     CHECK(c.timeline->clipAt(0).sourceStitch.lensGuard == G::Premium &&
           c.timeline->clipAt(0).sourceStitch.stitchMethod == M::New);
+}
+
+// A camera that records no lens-guard profiles, calibrated through a guard
+// (Calibrate lenses): the guard can be picked, and stitches with that
+// calibration, the only model there is for it.
+void testStitchingCalibratedGuard(const Ctx &c)
+{
+    using G = stitch::PreviewStitchConfig::LensGuard;
+    auto *guard = find<QComboBox>(c.w, "stitchLensGuard");
+    auto *calibration = find<QComboBox>(c.w, "stitchCalibration");
+    auto *note = find<QLabel>(c.w, "stitchNoGuards");
+    auto *all = find<QPushButton>(c.w, "stitchApplyToAll");
+    QAction *undo = action(c, "undoAction");
+    if (!guard || !calibration || !note || !all || !undo)
+        return;
+    settle(c);
+
+    // A ONE X2 take the camera reader can read: its calibration is what the
+    // kept one is found by.
+    const QString dir = QDir(c.dir).filePath(QStringLiteral("x2calibrated"));
+    QDir().mkpath(dir);
+    const QString lead = dir + QStringLiteral("/VID_20250818_110155_00_004.insv");
+    const QString second = dir + QStringLiteral("/VID_20250818_110155_10_004.insv");
+    testmedia::VideoSpec spec;
+    spec.width = spec.height = 64;
+    for (const QString &path : {lead, second}) {
+        const QString mp4 = path + QStringLiteral(".mp4");
+        CHECK(testmedia::writeVideo(mp4.toStdString(), spec));
+        CHECK(QFile::rename(mp4, path));
+    }
+    {
+        testtrailer::Bytes meta, crop;
+        meta.pbString(1, "IXSE0000000184").pbString(2, "Insta360 ONE X2").pbString(3, "v1.0.92");
+        meta.pbVarint(24, 4407);
+        crop.pbVarint(1, 3040).pbVarint(2, 3040).pbVarint(3, 2880).pbVarint(4, 2880);
+        meta.pbBytes(27, crop.b);
+        meta.pbString(54, "2_1.728590_2322.610_2322.410_1528.430_1521.450_0.799_-0.157_178.977_"
+                          "0_0_0_0.2279_-0.1489_-0.9684_-0.0019_0.0012_6080_3040_41_"
+                          "1.728590_2318.480_2318.720_4554.650_1542.810_-0.848_-0.368_1.421_"
+                          "0.0002_-0.0019_-0.0211_0.2436_-0.2279_-0.8443_0.0013_-0.0004_6080_3040_"
+                          "41_199680");
+        const auto bytes = testtrailer::insvTrailer({{0x101, meta.b}}, false);
+        QFile f(lead);
+        CHECK(f.open(QIODevice::Append) && f.write(reinterpret_cast<const char *>(bytes.data()),
+                                                   qint64(bytes.size())) == qint64(bytes.size()));
+    }
+    const auto meta = camera::ReadClipMetadata(lead.toStdString());
+    CHECK(meta && meta->calibrated && meta->lenses.size() == 2 && !meta->standardGuard);
+    if (!meta || meta->lenses.size() != 2)
+        return;
+
+    const int n = c.timeline->count();
+    emit c.timelineWidget->clipFilesDropped({lead}, n);
+    CHECK(waitFor([&] { return c.timeline->count() == n + 1; }));
+    if (c.timeline->count() != n + 1)
+        return;
+    const auto stitched = [&] { return c.timeline->clipAt(n).sourceStitch; };
+    // Shows the clip's settings again: another clip's, then its own.
+    const auto reshow = [&] {
+        settle(c);
+        key(c, Qt::Key_Escape);
+        CHECK(seekTo(c, 500));
+        CHECK(waitFor([&] { return guard->currentIndex() == int(G::Premium); }));
+        qint64 start = 0;
+        for (int i = 0; i < n; ++i)
+            start += c.timeline->clipAt(i).timelineDurationMs();
+        CHECK(seekTo(c, start + 500));
+        CHECK(waitFor([&] { return guard->currentIndex() != int(G::Premium); }));
+    };
+    CHECK(waitFor([&] { return guard->currentIndex() == int(G::None) && !guard->isEnabled(); }));
+
+    stitch::LensCalibration cal;
+    cal.serial = meta->serial;
+    cal.lensGuard = int(G::Standard);
+    cal.created = "2026-12-30T10:00:00Z";
+    for (int i = 0; i < 2; ++i) {
+        cal.fileLenses[i] = cal.lenses[i] = meta->lenses[i].calibration;
+        cal.lenses[i].fx += 20;
+    }
+    CHECK(lenscal::Save(cal));
+
+    // Offered now, without changing the clip; the other guard still isn't.
+    reshow();
+    CHECK(guard->isEnabled() && note->isHidden() && guard->currentIndex() == int(G::None));
+    auto *model = qobject_cast<QStandardItemModel *>(guard->model());
+    CHECK(model && model->item(int(G::Standard))->isEnabled() &&
+          !model->item(int(G::Premium))->isEnabled());
+    CHECK(!stitched().lensCalibration && stitched().lensGuard == G::None);
+    CHECK(calibration->count() == 1);
+
+    // Picked: with its calibration, and no file model to go back to.
+    guard->setCurrentIndex(int(G::Standard));
+    CHECK(stitched().lensGuard == G::Standard && stitched().lensCalibration == cal);
+    CHECK(waitFor([&] {
+        std::lock_guard<std::mutex> lock(g_openedMutex);
+        const auto it = g_openedWith.find(lead.toStdString());
+        return it != g_openedWith.end() && it->second.lensCalibration == cal;
+    }));
+    CHECK(guard->currentIndex() == int(G::Standard));
+    CHECK(calibration->count() == 1 && !calibration->isEnabled());
+
+    // Without the app's copy (the project on another computer), the clip's
+    // own keeps the choice.
+    QDir(lenscal::StoreDir()).removeRecursively();
+    reshow();
+    CHECK(guard->isEnabled() && guard->currentIndex() == int(G::Standard));
+    CHECK(lenscal::Save(cal));
+
+    // Apply to all: from an X5 clip with Standard guards onto this one, bare
+    // again, brings the calibration too.
+    settle(c);
+    guard->setCurrentIndex(int(G::None));
+    CHECK(stitched().lensGuard == G::None && !stitched().lensCalibration);
+    settle(c);
+    key(c, Qt::Key_Escape);
+    CHECK(seekTo(c, 500));
+    CHECK(waitFor([&] { return guard->currentIndex() == int(G::Premium); }));
+    guard->setCurrentIndex(int(G::Standard));
+    settle(c);
+    all->click();
+    CHECK(stitched().lensGuard == G::Standard && stitched().lensCalibration == cal);
+
+    for (int i = 0; i < 20 && c.timeline->count() > n; ++i)
+        undo->trigger();
+    CHECK(c.timeline->count() == n);
+    CHECK(c.timeline->clipAt(0).sourceStitch.lensGuard == G::Premium);
+    QDir(lenscal::StoreDir()).removeRecursively();
+    settle(c);
 }
 
 // A file previewed before its facts are read stitches with the lens guard
@@ -7211,6 +7342,7 @@ int main(int argc, char **argv)
             testColour(c);
             testStitching(c);
             testStitchingWithoutGuards(c);
+            testStitchingCalibratedGuard(c);
             testPreviewLensGuard(c);
             testPreviewStitching(c);
             testPreviewSettings(c);

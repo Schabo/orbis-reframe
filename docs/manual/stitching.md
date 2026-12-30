@@ -69,12 +69,20 @@ filmed the same way, **Apply to all clips** gives every 360° video in the
 project the settings shown, on the timeline or not.
 
 Some cameras, the X3, the ONE X2, the ONE R, the X6, the DJI Avata 360 and
-the Osmo 360 II among them, record no lens-guard models. Their clips are always stitched with bare lenses: **Lens guards**
+the Osmo 360 II among them, record no lens-guard models. Their clips are stitched with bare lenses: **Lens guards**
 shows **None**, greyed out, with a line saying why. A clip from such a
-camera always comes in with **None**, and **Apply
+camera comes in with **None**, and **Apply
 to all clips** leaves its lens guards alone; applied from one of its clips,
 it copies only **Stitcher** to the others. (A file that has only one
 of the two guard models greys out the other choice.)
+
+If you film with guards on such a camera, calibrate it with the guards
+fitted (see *Calibrating your camera* below; it doesn't work on the ONE R
+or DJI's cameras). Those guards can then be chosen under **Lens guards**,
+and the clip is stitched with your calibration for them. Its clips still
+come in with **None** when the file doesn't say whether guards were fitted,
+so choose the guards for the clips filmed with them; **Apply to all clips**
+copies that choice to the camera's other clips.
 
 ## Lens calibration
 
@@ -92,7 +100,9 @@ file.
 **Lens calibration** says which model a clip is stitched with:
 
 - **From the camera file**: the model the camera recorded. Every clip starts
-  with it unless you've calibrated its camera.
+  with it unless you've calibrated its camera. It isn't offered with lens
+  guards the file has no model for: set **Lens guards** to **None** to go
+  back to it.
 - **Calibrated** and a date: one you made with **Calibrate lenses…** for this
   camera and these lens guards. Hold the pointer over it to see how well it
   fitted.

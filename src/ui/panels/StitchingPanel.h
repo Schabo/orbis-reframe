@@ -17,8 +17,9 @@ class QPushButton;
 // (MediaItem::stitch), so every clip cut from it shares them. The
 // preview-only settings (quality, preview size) are project-wide, in the
 // View menu. Edits emit stitchEdited; MainWindow writes them onto the file. Lens
-// guards the file has no profile for can't be picked; a file with none (the
-// ONE X2, the X6) shows None, greyed out, with a line saying why. Lens
+// guards the file has no profile for can be picked only when the camera was
+// calibrated with them (LensGuardChoices); with nothing to pick (the ONE X2,
+// the X6) it shows None, greyed out, with a line saying why. Lens
 // calibration: the camera file's, or one made with Calibrate lenses (the
 // choices MainWindow offers for the clip, setCalibrations).
 class StitchingPanel : public SettingsPanel {
@@ -30,10 +31,10 @@ public:
 
     explicit StitchingPanel(QWidget *parent = nullptr);
 
-    // Show a clip's settings, `lensGuard` as the stitch applies it to a file
-    // carrying `profiles`. Does not emit.
+    // Show a clip's settings, `offered` being the guards it can be stitched
+    // for (another one shows as None). Does not emit.
     void setState(LensGuard lensGuard, Method method,
-                  stitch::LensGuardProfiles profiles = stitch::LensGuardProfiles::all());
+                  stitch::LensGuardProfiles offered = stitch::LensGuardProfiles::all());
     // No clip to show: a new clip's settings, greyed out (Calibrate lenses
     // stays: it needs no clip). Does not emit.
     void setNoClip();
@@ -45,9 +46,9 @@ public:
     // One line about the current clip's seam alignment and lens colour
     // (empty hides it); `details`, the measured figures, go in its tooltip.
     void setSeamStatus(const QString &text, const QString &details = QString());
-    // The lens calibrations the clip can be stitched with: `labels[0]` is the
-    // camera file's, the others calibrations made with Calibrate lenses
-    // (`tooltips` their figures); `current` the one it has. Does not emit.
+    // The lens calibrations the clip can be stitched with, the camera file's
+    // or made with Calibrate lenses (`tooltips` their figures); `current` the
+    // one it has. A single one is greyed out. Does not emit.
     void setCalibrations(const QStringList &labels, const QStringList &tooltips, int current);
     // Whether "Calibrate lenses…" can run; `whyNot` its tooltip when not.
     void setCalibrateAvailable(bool available, const QString &whyNot = QString());

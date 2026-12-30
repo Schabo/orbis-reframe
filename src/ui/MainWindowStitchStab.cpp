@@ -64,7 +64,11 @@ void MainWindow::connectStitchAndStabilization()
         if (index < 0 || index >= int(m_calibrationChoices.size()))
             return;
         const auto calibration = m_calibrationChoices[index];
-        editFileStitch([&](const QString &, SourceStitch &s) { s.lensCalibration = calibration; });
+        editFileStitch([&](const QString &, SourceStitch &s) {
+            s.lensCalibration = calibration;
+            if (calibration) // its guard, whatever an older project had stored
+                s.lensGuard = static_cast<StitchingPanel::LensGuard>(calibration->lensGuard);
+        });
     });
     connect(m_stitchingPanel, &StitchingPanel::calibrateRequested, this,
             &MainWindow::openLensCalibration);
@@ -80,7 +84,8 @@ void MainWindow::connectStitchAndStabilization()
     // kept for the camera if there is one (Calibrate lenses).
     m_project->setStitchDefaults([this](const QString &path) {
         SourceStitch s;
-        s.lensGuard = m_clipFacts->factsNow(path).lensGuards.forNewClip(s.lensGuard);
+        s.lensGuard =
+            lensGuardChoices(path, m_clipFacts->factsNow(path).lensGuards).forNewClip(s.lensGuard);
         s.lensCalibration = storedLensCalibration(path, s.lensGuard);
         return s;
     });
@@ -117,22 +122,23 @@ void MainWindow::connectStitchAndStabilization()
         const QString path = stitchingPath();
         if (path.isEmpty())
             return;
-        // The guard goes only where it means something: from a file with
-        // guard profiles onto a file that has this one. A ONE X2 clip's
-        // None doesn't strip an X5 clip's guards, and an X5 clip's Premium
-        // doesn't land on a file that would stitch bare anyway.
+        // The guard goes only where it means something
+        // (LensGuardChoices::takes): a ONE X2 clip's None doesn't strip an
+        // X5 clip's guards, and an X5 clip's Premium doesn't land on a file
+        // that would stitch bare anyway.
         const SourceStitch from = m_project->fileStitch(path);
-        const stitch::LensGuardProfiles fromProfiles = m_clipFacts->profiles(path);
-        const StitchingPanel::LensGuard guard = fromProfiles.usable(from.lensGuard);
+        const LensGuardChoices fromChoices =
+            lensGuardChoices(path, m_clipFacts->profiles(path), from.lensCalibration);
+        const StitchingPanel::LensGuard guard = fromChoices.stitchedFor(from);
         QStringList files; // the pool changes as each is set
         for (const MediaItem &m : m_project->mediaPool()->items())
             if (m.kind == MediaItem::Kind::Clip360)
                 files << m.path;
         for (const QString &file : std::as_const(files)) {
             SourceStitch s = m_project->fileStitch(file);
-            const stitch::LensGuardProfiles to = m_clipFacts->profiles(file);
-            const bool takesGuard = fromProfiles.any() && to.any() && to.has(guard);
-            const auto g = takesGuard ? guard : s.lensGuard;
+            const LensGuardChoices to =
+                lensGuardChoices(file, m_clipFacts->profiles(file), s.lensCalibration);
+            const auto g = to.takes(guard, fromChoices) ? guard : s.lensGuard;
             s.lensCalibration = lensCalibrationForGuard(file, s.lensCalibration, g);
             s.lensGuard = g;
             s.stitchMethod = from.stitchMethod;
@@ -537,12 +543,16 @@ void MainWindow::syncStitchingPanel()
         return;
     }
     const SourceStitch s = m_project->fileStitch(path);
-    m_stitchingPanel->setState(s.lensGuard, s.stitchMethod, m_clipFacts->profiles(path));
+    const LensGuardChoices guards =
+        lensGuardChoices(path, m_clipFacts->profiles(path), s.lensCalibration);
+    const stitch::PreviewStitchConfig::LensGuard guard = guards.stitchedFor(s);
+    m_stitchingPanel->setState(guard, s.stitchMethod, guards.offered());
     m_stitchingPanel->setSeamColourBlend(s.seamColourBlend);
     m_stitchingPanel->setSeamFlow(s.seamFlow);
 
-    // The calibrations: the camera file's, the clip's own, and the one kept
-    // for its camera and guard if that's another (a newer one).
+    // The calibrations: the camera file's (unless it has no model for these
+    // guards), the clip's own, and the one kept for its camera and guard if
+    // that's another (a newer one).
     const QLocale loc;
     auto label = [&loc](const stitch::LensCalibration &cal) {
         const QDateTime made =
@@ -556,16 +566,21 @@ void MainWindow::syncStitchingPanel()
                  loc.toString(cal.rmsPx[1], 'f', 2), loc.toString(cal.coverageDeg[0], 'f', 0),
                  loc.toString(cal.coverageDeg[1], 'f', 0));
     };
-    m_calibrationChoices = {std::nullopt};
-    QStringList labels{tr("From the camera file")}, tips{QString()};
+    m_calibrationChoices.clear();
+    QStringList labels, tips;
     int current = 0;
+    if (guards.file.has(guard)) {
+        m_calibrationChoices.push_back(std::nullopt);
+        labels << tr("From the camera file");
+        tips << QString();
+    }
     if (s.lensCalibration) {
+        current = int(m_calibrationChoices.size());
         m_calibrationChoices.push_back(s.lensCalibration);
         labels << tr("Calibrated %1").arg(label(*s.lensCalibration));
         tips << tip(*s.lensCalibration);
-        current = 1;
     }
-    const auto kept = storedLensCalibration(path, s.lensGuard);
+    const auto kept = storedLensCalibration(path, guard);
     if (kept && kept != s.lensCalibration) {
         m_calibrationChoices.push_back(kept);
         labels << (s.lensCalibration ? tr("Calibrated %1 (the camera's latest)")
@@ -594,10 +609,26 @@ MainWindow::lensCalibrationForGuard(const QString &sourcePath,
                                     const std::optional<stitch::LensCalibration> &current,
                                     stitch::PreviewStitchConfig::LensGuard guard) const
 {
-    if (!current || current->lensGuard == static_cast<int>(guard))
+    if (current ? current->lensGuard == static_cast<int>(guard)
+                : m_clipFacts->factsNow(sourcePath).lensGuards.has(guard))
         return current;
-    // Made under other guards: the camera's for these, else the file's.
+    // Made under other guards, or none and the file doesn't know these: the
+    // camera's for them, else the file's.
     return storedLensCalibration(sourcePath, guard);
+}
+
+LensGuardChoices
+MainWindow::lensGuardChoices(const QString &sourcePath, const stitch::LensGuardProfiles &profiles,
+                             const std::optional<stitch::LensCalibration> &own) const
+{
+    using LensGuard = stitch::PreviewStitchConfig::LensGuard;
+    // Looked for only where the file has no profile: elsewhere the guard is
+    // offered anyway.
+    const auto calibrated = [&](LensGuard g) {
+        return !profiles.has(g) && ((own && own->lensGuard == static_cast<int>(g)) ||
+                                    storedLensCalibration(sourcePath, g));
+    };
+    return {profiles, calibrated(LensGuard::Standard), calibrated(LensGuard::Premium)};
 }
 
 void MainWindow::openLensCalibration()
@@ -624,7 +655,9 @@ void MainWindow::openLensCalibration()
                 QList<std::pair<QString, SourceStitch>> files;
                 for (const MediaItem &m : m_project->mediaPool()->items())
                     if (m.kind == MediaItem::Kind::Clip360 && m.stitch &&
-                        static_cast<int>(m.stitch->lensGuard) == cal.lensGuard)
+                        static_cast<int>(lensGuardChoices(m.path, m_clipFacts->profiles(m.path),
+                                                          m.stitch->lensCalibration)
+                                             .stitchedFor(*m.stitch)) == cal.lensGuard)
                         files.push_back({m.path, *m.stitch});
                 for (auto &[file, s] : files) {
                     const auto meta = camera::ReadClipMetadata(file.toStdString());

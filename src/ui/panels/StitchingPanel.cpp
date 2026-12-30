@@ -166,19 +166,18 @@ void StitchingPanel::updateNewStitcherOptions()
     m_seamFlow->setEnabled(isNew);
 }
 
-void StitchingPanel::setState(LensGuard lensGuard, Method method,
-                              stitch::LensGuardProfiles profiles)
+void StitchingPanel::setState(LensGuard lensGuard, Method method, stitch::LensGuardProfiles offered)
 {
     setBodyEnabled(true);
     m_updating = true;
     auto *model = qobject_cast<QStandardItemModel *>(m_lensGuard->model());
     for (const LensGuard g : {LensGuard::Standard, LensGuard::Premium})
-        model->item(static_cast<int>(g))->setEnabled(profiles.has(g));
-    m_lensGuard->setEnabled(profiles.any());
-    m_noGuards->setVisible(!profiles.any());
+        model->item(static_cast<int>(g))->setEnabled(offered.has(g));
+    m_lensGuard->setEnabled(offered.any());
+    m_noGuards->setVisible(!offered.any());
     m_method->setEnabled(true);
     m_applyToAll->setEnabled(true);
-    m_lensGuard->setCurrentIndex(static_cast<int>(profiles.usable(lensGuard)));
+    m_lensGuard->setCurrentIndex(static_cast<int>(offered.usable(lensGuard)));
     m_method->setCurrentIndex(static_cast<int>(method));
     updateNewStitcherOptions();
     m_updating = false;

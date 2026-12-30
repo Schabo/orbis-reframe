@@ -269,6 +269,7 @@ add_library(reframe_model STATIC
     src/core/ClipItem.cpp
     src/core/ClipItem.h
     src/core/SourceGap.h
+    src/core/LensGuardChoices.h
     src/core/SourceStitch.h
     src/core/TrackClip.cpp
     src/core/TrackClip.h
@@ -1190,6 +1191,8 @@ if(Qt6Test_FOUND)
         add_executable(main_window_test tests/main_window_test.cpp resources/resources.qrc)
         set_target_properties(main_window_test PROPERTIES AUTOMOC ON AUTORCC ON)
         target_link_libraries(main_window_test PRIVATE orbis_app test_media Qt6::Test ZLIB::ZLIB)
+        # support/TestTrailer.h: a clip whose camera the readers know.
+        target_include_directories(main_window_test PRIVATE lib/orbis-core/tests)
         add_test(NAME main_window_test COMMAND main_window_test)
 
         # The export dialog's Export row: the part or the whole timeline,

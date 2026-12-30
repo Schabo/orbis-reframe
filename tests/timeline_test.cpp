@@ -5,6 +5,7 @@
 // Standalone (no event loop: same-thread signals fire inside emit); the
 // exit code is the failure count.
 
+#include "LensGuardChoices.h"
 #include "support/ModelTest.h"
 
 namespace {
@@ -875,6 +876,47 @@ void testInsertClipItem()
     CHECK(tl.clipById(id)->measured.syncAdjustMs == 6.0);
 }
 
+// The guards a clip can be stitched for: its file's profiles and those its
+// camera was calibrated with.
+void testLensGuardChoices()
+{
+    using G = stitch::PreviewStitchConfig::LensGuard;
+    using S = orbiscore::LensGuardSetting;
+    const LensGuardChoices x5{stitch::LensGuardProfiles::all()};
+    const LensGuardChoices bare{};
+    const LensGuardChoices standard{{}, true, false}; // no profiles, calibrated
+
+    CHECK(!bare.offered().any());
+    CHECK(standard.offered().has(G::Standard) && !standard.offered().has(G::Premium));
+
+    // What a clip is stitched for: the calibration's guard, else the file's
+    // profile, else bare -- a calibration it doesn't use changes nothing.
+    SourceStitch s;
+    s.lensGuard = G::Standard;
+    CHECK(x5.stitchedFor(s) == G::Standard && bare.stitchedFor(s) == G::None);
+    CHECK(standard.stitchedFor(s) == G::None);
+    s.lensCalibration.emplace();
+    s.lensCalibration->lensGuard = int(G::Standard);
+    CHECK(standard.stitchedFor(s) == G::Standard && bare.stitchedFor(s) == G::Standard);
+
+    // A new clip takes a calibrated guard only when its file says one was on.
+    const LensGuardChoices premium{{}, false, true};
+    CHECK(premium.forNewClip(G::Premium) == G::None);
+    LensGuardChoices fitted = premium;
+    fitted.file.setting = S::Fitted;
+    CHECK(fitted.forNewClip(G::Premium) == G::Premium);
+    fitted.file.setting = S::Bare;
+    CHECK(fitted.forNewClip(G::Premium) == G::None);
+    CHECK(x5.forNewClip(G::Premium) == G::Premium);
+
+    // Apply to all clips.
+    CHECK(standard.takes(G::Standard, x5) && !standard.takes(G::Premium, x5));
+    CHECK(x5.takes(G::Standard, standard) && !bare.takes(G::Standard, x5));
+    CHECK(standard.takes(G::None, standard) && standard.takes(G::None, x5));
+    CHECK(!x5.takes(G::None, standard) && !x5.takes(G::None, bare)); // keeps its guards
+    CHECK(x5.takes(G::None, x5) && !bare.takes(G::None, x5));
+}
+
 // A new 360 clip's lens guard is the nearest 360 clip's, narrowed to the
 // profiles its file carries: a camera that records none (the ONE X2) gets
 // None, as it would stitch bare anyway. Another clip of the same file keeps
@@ -1163,6 +1205,7 @@ int main()
     testSplitScreen();
     testTimelineDuplicate();
     testInsertClipItem();
+    testLensGuardChoices();
     testInsertLensGuard();
     testInsertLensGuardFromCamera();
     testNewClip();
