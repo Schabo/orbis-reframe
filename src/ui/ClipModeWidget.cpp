@@ -446,7 +446,9 @@ void ClipModeWidget::paintEvent(QPaintEvent *)
         p.setBrush(tc.clipVideoAlt);
         p.drawRoundedRect(r, 3, 3);
         p.setPen(tc.text);
-        const QString label = c.keyless ? QStringLiteral("◇ ") + c.name : c.name;
+        QString label = c.keyless ? QStringLiteral("◇ ") + c.name : c.name;
+        if (c.speed != 1.0)
+            label += QStringLiteral("  %1×").arg(c.speed);
         p.drawText(r.adjusted(6, 0, -6, 0), Qt::AlignVCenter,
                    fm.elidedText(label, Qt::ElideRight, std::max(0, r.width() - 12)));
         if (sel) { // as the timeline's selected clip

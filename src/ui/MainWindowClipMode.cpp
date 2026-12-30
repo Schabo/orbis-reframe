@@ -31,6 +31,7 @@
 #include "PlayerBar.h"
 #include "RenderJobs.h"
 #include "SettingsSidebar.h"
+#include "SpeedMenu.h"
 #include "Theme.h"
 #include "TimelineWidget.h"
 #include "panels/ReframePanel.h"
@@ -293,7 +294,8 @@ void MainWindow::refreshClipStrip()
         return;
     QList<ClipModeWidget::Clip> clips;
     for (const MediaClip &c : m_project->mediaPool()->clipsOf(m_sourcePath))
-        clips.append({c.id, c.name, c.clip.trimInMs, c.clip.trimOutMs, c.clip.reframe.isEmpty()});
+        clips.append({c.id, c.name, c.clip.trimInMs, c.clip.trimOutMs, c.clip.reframe.isEmpty(),
+                      c.clip.speed});
     m_clipModeWidget->setClips(clips);
     m_clipModeWidget->setSelected(m_mediaClipId);
     m_mediaPanel->setPreviewClip(m_mediaClipId);
@@ -387,7 +389,8 @@ void MainWindow::endMediaClip()
 void MainWindow::showMediaClipMenu(int mediaClipId, const QPoint &globalPos)
 {
     MediaPool *pool = m_project->mediaPool();
-    if (!pool->clip(mediaClipId))
+    const MediaClip *shown = pool->clip(mediaClipId);
+    if (!shown)
         return;
     QMenu menu;
     menu.setObjectName(QStringLiteral("mediaClipMenu"));
@@ -405,6 +408,10 @@ void MainWindow::showMediaClipMenu(int mediaClipId, const QPoint &globalPos)
     menu.addAction(tr("D&uplicate"), this, [this, pool, mediaClipId] {
         if (const int copy = pool->duplicateClip(mediaClipId))
             selectMediaClip(copy); // (in clip mode, if it's of the video shown)
+    });
+    addSpeedMenu(menu, shown->clip.speed, [this, mediaClipId](double speed) {
+        const int id = shownIdOf(mediaClipId);
+        editClipAnywhere(id, [id, speed](Timeline &t) { t.setClipSpeed(id, speed); });
     });
     menu.addAction(tr("&Add to timeline"), this, [this, mediaClipId] {
         addMediaClipsToTimeline({mediaClipId}, m_timeline->count());

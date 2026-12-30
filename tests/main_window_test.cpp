@@ -3043,8 +3043,40 @@ void testClipMode(const Ctx &c)
     CHECK(!strip->isHidden() && strip->selected() == id); // still cutting
     const int last = c.timeline->count() - 1;
     CHECK(c.timeline->clipAt(last).reframe == kept().reframe);
+    settle(c);
+    // Its speed, from its menu: it plays that much shorter, the strip stays
+    // in the video's time and the playhead on its frame. The copy keeps its
+    // own. Of a clip not selected too.
+    const auto pickSpeed = [&](double speed) {
+        QTimer::singleShot(0, c.w, [&] {
+            auto *m = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+            auto *speeds = m ? m->findChild<QMenu *>(QStringLiteral("clipSpeedMenu")) : nullptr;
+            CHECK(speeds);
+            for (QAction *a : speeds ? speeds->actions() : QList<QAction *>())
+                if (a->data().toDouble() == speed)
+                    a->trigger();
+            if (m)
+                m->close();
+        });
+        emit strip->menuRequested(id, c.w->mapToGlobal(QPoint(10, 10)));
+        settle(c);
+    };
+    emit strip->seekRequested(2000);
+    CHECK(shows(1000, 2000));
+    pickSpeed(2.0);
+    CHECK(kept().speed == 2.0 && c.timeline->clipAt(last).speed == 1.0);
+    CHECK(shows(500, 1000) && strip->position() == 2000);
+    CHECK(kept().trimInMs == 1000 && kept().trimOutMs == 3000);
+    undo->trigger();
+    CHECK(kept().speed == 1.0 && shows(1000, 2000));
+    emit strip->seekRequested(3000);
+    CHECK(shows(2000, 2000));
     key(c, Qt::Key_Escape);
-    CHECK(strip->selected() == 0 && !strip->isHidden() && shows(2000, kClipMs));
+    CHECK(strip->selected() == 0 && !strip->isHidden() && shows(3000, kClipMs));
+    pickSpeed(4.0);
+    CHECK(strip->selected() == 0 && kept().speed == 4.0);
+    undo->trigger();
+    CHECK(kept().speed == 1.0 && strip->selected() == 0);
     CHECK(exposure->value() == 0); // the video's own again
     CHECK(exportIt && !exportIt->text().contains(QLatin1String("selected clip")));
     key(c, Qt::Key_Escape);

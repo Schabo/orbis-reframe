@@ -1448,9 +1448,11 @@ void MediaPoolPanel::selectPaths(const QStringList &paths)
 QString MediaPoolPanel::clipDetails(const MediaClip &clip)
 {
     const ClipItem &c = clip.clip;
+    // Its length as it plays, and where it is in the video.
+    const QString length = durationText(c.timelineDurationMs());
     return tr("%1 · %2 to %3")
-               .arg(durationText(c.trimOutMs - c.trimInMs), durationText(c.trimInMs),
-                    durationText(c.trimOutMs)) +
+               .arg(c.speed == 1.0 ? length : tr("%1 at %2×").arg(length).arg(c.speed),
+                    durationText(c.trimInMs), durationText(c.trimOutMs)) +
            (c.reframe.isEmpty() ? QStringLiteral(" · \u25C7 ") + tr("no keyframes") : QString());
 }
 

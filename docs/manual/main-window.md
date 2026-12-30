@@ -222,20 +222,21 @@ stabilization and colour. The sections that need a clip say so.
 | Move the playhead | Click what's selected once more, or drag along it. A click on the ruler does it at once. |
 | Make a clip longer or shorter | Drag its left or right edge: the viewport shows the frame at the edge. Or press `[` / `]` at the playhead; `R` gives it the whole video. |
 | Rename, duplicate or delete a clip | Right-click it. `Delete` also deletes the selected clip. |
+| Change a clip's speed | Right-click it and choose a **Speed**: slow motion or fast forward, [as on the timeline](timeline.md#speed-slow-motion-and-fast-forward). The clip keeps its place in the video, with the speed after its name; the player bar shows how long it plays. |
 | Save a picture of a frame | The camera button in the player bar, or `Ctrl+Shift+P`: of the selected clip as it exports, or of the video. See [Screenshots](projects-and-export.md#screenshots). |
 | Export a clip | With it selected, choose **File ▸ Export selected clip…** (`Ctrl+E`), or right-click it and choose **Export…**. See [Exporting a clip](projects-and-export.md#exporting-a-clip). |
 | Use a clip on the timeline | Right-click it and choose **Add to timeline**: a copy goes to the timeline's end, and you stay with the video. The two are separate from then on. |
 | Zoom | `Ctrl` + mouse wheel, or the zoom buttons and keys; the mouse wheel alone scrolls. |
 
 **In the Media tab** the clips are listed under their video, each with its
-length and where it is in the video; in the grid they come after it, with
+length (as it plays, at its speed) and where it is in the video; in the grid they come after it, with
 scissors on their pictures. The arrow on the video folds them away.
 
 | To | Do |
 |---|---|
 | Open a clip | Click it: its video is previewed with the clip selected. |
 | Put it on the timeline | Drag it there, or double-click it: a copy goes on the video track. You can drag several. |
-| Export, rename, duplicate or delete it | Right-click it. `Delete` deletes the selected clips. |
+| Export, rename or duplicate it, change its speed, or delete it | Right-click it. `Delete` deletes the selected clips. |
 
 The stitch settings and what's measured belong to the video, so all its clips
 share them. Splitting, keyframe groups, transitions, overlays, picture in

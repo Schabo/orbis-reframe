@@ -1,5 +1,6 @@
 #include "TimelineWidget.h"
 
+#include "SpeedMenu.h"
 #include "Theme.h"
 #include "TimelineWidgetLayout.h"
 
@@ -1236,21 +1237,8 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
         split->setEnabled(single && splitSrc > r.clip.trimInMs + kMinTrimMs &&
                           splitSrc < r.clip.trimOutMs - kMinTrimMs);
 
-        // Playback speed. Slow motion: 4K 120 fps at 0.25x shows every
-        // source frame at a 30 fps output. Fast forward up to 16x, for the
-        // long stretches of a ride.
-        QMenu *speedMenu = menu.addMenu(tr("Speed"));
-        speedMenu->setObjectName(QStringLiteral("clipSpeedMenu"));
-        speedMenu->setEnabled(single);
-        QList<QAction *> speedActions;
-        for (double sp : {0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 4.0, 8.0, 16.0}) {
-            QAction *a =
-                speedMenu->addAction(sp == 1.0 ? tr("1× (normal)") : QStringLiteral("%1×").arg(sp));
-            a->setCheckable(true);
-            a->setChecked(std::abs(r.clip.speed - sp) < 1e-6);
-            a->setData(sp);
-            speedActions << a;
-        }
+        double speed = 0.0; // the one picked
+        addSpeedMenu(menu, r.clip.speed, [&speed](double s) { speed = s; })->setEnabled(single);
 
         QAction *duplicate = menu.addAction(tr("Duplicate"));
         duplicate->setObjectName(QStringLiteral("clipDuplicateAction"));
@@ -1362,8 +1350,8 @@ void TimelineWidget::contextMenuEvent(QContextMenuEvent *e)
                 emit stabilizationPasteRequested(id);
         } else if (chosen == pasteStabAll)
             emit stabilizationPasteAllRequested();
-        else if (speedActions.contains(chosen))
-            emit clipSpeedRequested(r.clip.id, chosen->data().toDouble());
+        else if (speed > 0.0)
+            emit clipSpeedRequested(r.clip.id, speed);
         return;
     }
 

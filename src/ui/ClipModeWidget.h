@@ -30,6 +30,7 @@ public:
         qint64 inMs = 0;
         qint64 outMs = 0;
         bool keyless = true; // no reframe keyframe yet: ◇
+        double speed = 1.0;  // shown by its name; the strip stays in the video's time
     };
 
     explicit ClipModeWidget(QWidget *parent = nullptr);

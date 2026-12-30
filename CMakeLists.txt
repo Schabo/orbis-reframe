@@ -592,6 +592,8 @@ if(FFMPEG_FOUND)
         src/ui/PlayerBar.h
         src/ui/ClipModeWidget.cpp
         src/ui/ClipModeWidget.h
+        src/ui/SpeedMenu.cpp
+        src/ui/SpeedMenu.h
         src/ui/TimelineWidget.cpp
         src/ui/TimelineWidget.h
         src/ui/TimelineWidgetInput.cpp
@@ -1139,6 +1141,7 @@ find_package(Qt6 QUIET COMPONENTS Test)
 if(Qt6Test_FOUND)
     # TimelineWidget mouse handling on the offscreen platform.
     add_executable(timeline_widget_test tests/timeline_widget_test.cpp
+        src/ui/SpeedMenu.cpp src/ui/SpeedMenu.h
         src/ui/TimelineWidget.cpp src/ui/TimelineWidget.h
         src/ui/TimelineWidgetInput.cpp src/ui/TimelineWidgetLayout.h src/ui/TimelineWidgetPaint.cpp
         src/ui/Theme.cpp src/ui/Theme.h)
