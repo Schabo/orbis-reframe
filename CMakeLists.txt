@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.24)
 if(POLICY CMP0144)
     cmake_policy(SET CMP0144 NEW)
 endif()
-project(orbis-reframe VERSION 0.15.0 LANGUAGES CXX)
+project(orbis-reframe VERSION 0.16.0 LANGUAGES CXX)
 if(WIN32)
     # The manifest every program carries (packaging/windows/manifest.rc).
     enable_language(RC)

@@ -1,3 +1,73 @@
+## v0.16.0 (2026-12-30)
+
+### Feat
+
+- **ui**: a clip's name on the timeline, and its settings taken again
+- **ui**: keyframe selection and groups in clip mode
+- **ui**: a clip's speed in clip mode
+- **ui**: screenshots of a previewed file and its clips
+- **ui**: O plays on when a clip is cut from a playing video
+- **timeline**: smooth keyframe easing, the default for new keyframes
+- **ui**: I and O trim on the timeline too
+- **insv**: line up the Insta360 X3's lenses at 3K, more of its modes checked
+- **audio**: Wind reduction takes out the rumble and gusts, not the road
+- **export**: export a clip cut from a 360 video
+- **ui**: a video's clips in the Media tab
+- **ui**: clip mode: cut clips from a previewed 360 video
+- **core**: clips cut from a 360 video, kept in the project
+- **ui**: copy all of a project's media into its folder
+- **ui**: copy media from a card into the project's folder
+- **insv**: open the Insta360 X3's clips
+- **insv**: open the DJI Osmo 360 II's .OSV clips
+- **export**: reframe_export takes the large + small split screen
+- **render**: split screen with a small pane over a large one
+
+### Fix
+
+- **stitch**: offer lens guards the camera was calibrated with
+- **track**: Track subject on a clip with nothing on the timeline
+- **track**: no twitches from the tracker's box in the camera's path
+- **ui**: the toolbar's in / out buttons cut clips in clip mode
+- **playback**: notice a graphics card reset while waiting for it
+- **export**: don't crash when the encoder's device can't be referenced
+- **playback**: measure again after a graphics card reset
+- **track**: keep the subject on long tracks and close passes
+- **privacy**: blur a plate whole where it leaves the detector's view
+- **stitch**: convert each lens by its own colour tags
+- **core**: refuse lens pictures of different sizes
+- **ui**: Locate file no longer takes another card's recording
+- **export**: keep a Cancel pressed before the export has started
+- **privacy**: find a clip's plate scan in a copy of its project
+- **core**: Save As copies everything a project names, or changes nothing
+- **core**: keep project folders and the project list whole
+- **core**: refuse a damaged project instead of opening it with parts gone
+- **playback**: wait for the pictures a seek skips on NVIDIA's VA-API
+- **playback**: go on when the GPU's decoder fails part-way
+- **playback**: don't reopen a clip the card can't decode
+- **export**: end the video-writing tools after an error
+- **ui**: open a project with hundreds of titles without freezing
+- **core**: no serial number in a report on an unknown camera's file
+- **playback**: carry on after the graphics card is reset
+- **ui**: keep the viewport working after the project library
+- **export**: a clip shows its own frames up to the cut, no more
+- **privacy**: look for plates from a frame before the clip
+- **timeline**: a 360 clip's trims and splits land on frames
+- **export**: don't write a clip's first frame twice
+- **insv**: open an X4 recording split into several files
+- **playback**: redraw a crossfade's layer when the small pane moves
+
+### Refactor
+
+- **ui**: a clip's keyframe lane out of the timeline widget
+- **ui**: the sidebar and editing keys go through an edit target
+- **core**: one reader and writer for a clip
+
+### Perf
+
+- **stitch**: keep the stitcher's compiled shaders between clips
+- **ui**: look title sizes up by hash
+- **render**: read frames back through cached memory on Intel
+
 ## v0.15.0 (2026-12-22)
 
 ### Feat
