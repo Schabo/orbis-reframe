@@ -112,9 +112,10 @@ LOG clips need the camera maker's LUT, which Insta360 has for the X3 (see
 [Colour](colour.md#luts)).
 
 In some 3K clips the camera saves one lens's picture a frame (a hundredth of
-a second) later than the other's. In such a clip the seam opens a little
-while the camera turns, and stabilization is slightly less exact.
-orbis-reframe doesn't correct that yet.
+a second) later than the other's. orbis-reframe doesn't correct that: in fast
+turns the two pictures are up to about a degree apart at the seam, which
+wasn't visible in the clip we tried, and stabilization is slightly less
+exact.
 
 Bullet Time clips don't open: in that mode the camera cuts off the top and
 bottom of each lens's picture, so parts of the sphere are missing.

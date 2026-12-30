@@ -90,10 +90,9 @@ each is in its document in [`formats/`](formats/README.md).
   5.7K, and one file with both lenses side by side in one stream at 4K and
   3K, told from a proxy by the picture size its metadata states; its own row
   in the Insta360 reader's table (IMU axes, the two proxy names, a lens
-  correction for 3K alone). Left: 3K takes whose second lens is a frame
-  behind the first, to be measured per clip and taken out; the stitch
-  checked against Insta360 Studio's; a clip turned deliberately about each
-  axis; Bullet Time, which records only part of the sphere and is refused
+  correction for 3K alone). Left: the stitch checked against Insta360
+  Studio's; a clip turned deliberately about each axis; Bullet Time, which
+  records only part of the sphere and is refused
   ([`formats/insta360-x3.md`](formats/insta360-x3.md)).
 - **Antigravity A1**: built and supported, from a contributor's 8K clips:
   the trailer's slotted layout read, its own row in the Insta360 reader's

@@ -248,8 +248,10 @@ Read (2026-12-26, the 3K correction 2026-12-29):
 
 Not read:
 - **Bullet Time** (§2), refused with a message that says why.
-- **Lens 1 a frame behind at 3K** (§2): such a clip opens, but its seam moves
-  as the camera turns, and its stabilization is about 5 ms off for each lens.
+- **Lens 1 a frame behind at 3K** (§2), left as it is: such a clip opens, the
+  lenses 0.7-1.0° apart at the seam in fast turns (88-144°/s), which the
+  maintainer couldn't see playing `_050`; its stabilization is about 5 ms off
+  for each lens.
 
 ## 8. Open questions
 
@@ -269,7 +271,7 @@ it stays experimental until all five hold.
 
 | Check | Where it stands |
 |---|---|
-| Run by the maintainer | **open**: a contributor's clips, played, stabilized and exported by the app's scripted run on NVIDIA; not yet looked at by hand |
+| Run by the maintainer | ✅ a contributor's clips, played, stabilized and exported in the app on NVIDIA |
 | Stitch measured | **open**: the seam measured in every mode, 3K corrected (§4) but for a take whose lens 1 is a frame behind (§2); a check against Insta360 Studio's stitch |
 | Motion axes | **open**: `-z,-x,y` from twelve takes with turns (§5); a clip turned deliberately about each axis wanted |
 | Modes | **open**: every 360 video mode opens, and LOG, Active HDR, Timelapse and TimeShift, one clip each; Bullet Time doesn't (*Modes and sample clips*) |
