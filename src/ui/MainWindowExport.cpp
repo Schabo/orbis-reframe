@@ -375,7 +375,8 @@ void MainWindow::updateScreenshotEnabled()
     m_playerBar->setScreenshotEnabled(on);
     // While tracking, the button is the Stop control.
     m_reframePanel->setTrackEnabled(
-        trackingRunning() || (!m_exports->exporting() && m_timeline->count() > 0 && m_fps > 0.0));
+        trackingRunning() ||
+        (!m_exports->exporting() && (clipSelected() || (m_timeline->count() > 0 && m_fps > 0.0))));
 }
 
 void MainWindow::takeScreenshot()

@@ -6646,9 +6646,27 @@ void testEmptyTimelineStops(const Ctx &c)
     play->click();
     CHECK(waitFor([&] { return c.timelineWidget->playhead() > 300; }));
     CHECK(!showsPlay());
+    const auto *trackButton = c.w->findChild<QPushButton *>(QStringLiteral("trackSubjectButton"));
+    const bool canTrack = trackButton && trackButton->isEnabled(); // its model is here
     while (c.timeline->count() > 0)
         c.timeline->removeClip(c.timeline->clipAt(0).id);
     CHECK(waitFor(showsPlay));
+    // A clip cut from a video is tracked with nothing on the timeline too.
+    auto *panel = find<MediaPoolPanel>(c.w, "mediaPoolPanel");
+    auto *track = find<QPushButton>(c.w, "trackSubjectButton");
+    if (panel && track) {
+        CHECK(!track->isEnabled());
+        emit panel->previewRequested(c.clipA);
+        emit panel->previewRequested(c.clipA); // pause
+        key(c, Qt::Key_I);
+        CHECK(c.project->mediaPool()->clips().size() == 1);
+        CHECK(track->isEnabled() == canTrack);
+        CHECK(!screenshotName(c).isEmpty());
+        for (const MediaClip &m : QList<MediaClip>(c.project->mediaPool()->clips()))
+            c.project->mediaPool()->removeClip(m.id);
+        key(c, Qt::Key_Escape);
+        settle(c);
+    }
     c.timeline->appendClip(c.clipA, kClipMs, kFps);
     QTest::qWait(600);
     CHECK(showsPlay() && c.timelineWidget->playhead() == 0);
