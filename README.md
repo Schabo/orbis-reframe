@@ -16,20 +16,17 @@ virtual camera through the sphere over time to get a normal flat video out of a
 > using [Claude Code](https://claude.com/claude-code) with Claude Opus 5.5.
 > The design, direction and testing on real footage are human.
 
-## Status: "Works on my computer"
-
-A work in progress: expect bugs (please
-[report them](https://github.com/Schabo/orbis-reframe/issues)) and missing
-features. It's tested on NVIDIA graphics; AMD and Intel are supported
-best-effort. Setups users have confirmed are under
-[Confirmed working](#confirmed-working).
+## Download
 
 [Download](https://github.com/Schabo/orbis-reframe/releases/latest) a
 `.deb` for Debian or Ubuntu, or an AppImage for other distributions
-(there's an experimental [Windows](docs/manual/windows.md) zip too). The
+(there's an experimental [Windows](docs/manual/windows.md) zip too). It's
+tested on NVIDIA graphics; AMD and Intel are supported best-effort. The
 [user manual](https://schabo.github.io/orbis-reframe/manual/) starts with
-what your computer needs and how to install. Questions? Join the
-[Discord server](https://discord.gg/zDXUDd5Te).
+what your computer needs and how to install.
+
+Found a bug? [Report it](https://github.com/Schabo/orbis-reframe/issues).
+Questions? Join the [Discord server](https://discord.gg/zDXUDd5Te).
 
 ## Supported cameras
 
@@ -58,22 +55,6 @@ What to know about each camera's files is in the user manual's
 [Supported cameras](docs/manual/cameras.md). Have another 360 camera?
 Support for it needs real footage to build on:
 [sample clips wanted](docs/formats/README.md#sample-clips-wanted).
-
-## Confirmed working
-
-Setups other people have run orbis-reframe on and told us about, until
-there are enough that a list stops being useful. Each row says what was
-confirmed, not more. 
-
-Run it somewhere else? Tell us in
-[Discussions](https://github.com/Schabo/orbis-reframe/discussions) or on
-[Discord](https://discord.gg/zDXUDd5Te) -- what
-works is as useful to know as what doesn't.
-
-| System | Graphics | orbis-reframe | Confirmed |
-|---|---|---|---|
-| Fedora 44 | NVIDIA | 0.6.1 AppImage | NVIDIA hardware acceleration, sound, stitching |
-| Manjaro | AMD Radeon 8060S (Strix Halo), Mesa RADV 26.2.4 | built from source, before 0.5.0 | Vulkan video decode, stitch, the view; export with VA-API and Vulkan video encoders; Insta360 X6 clips (8K30, 6K, 4K; firmware 1.2.36) open and stitch |
 
 ## Why
 

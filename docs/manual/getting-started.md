@@ -9,15 +9,10 @@ camera's own files directly, from Insta360, Antigravity, DJI and GoPro: you
 don't need the camera maker's software. Which cameras work, and what to
 know about each one's files, is in [Supported cameras](cameras.md).
 
-> **Early software.** orbis-reframe has been built and tested on one computer
-> so far (Debian Testing, an NVIDIA RTX 5070, the Sway desktop; the Debian 13
-> and Ubuntu 26.04 builds in containers of those systems on that computer,
-> the AppImage in containers of Debian 13, Ubuntu 26.04, Fedora 44, Arch and
-> openSUSE Tumbleweed).
-> Setups users have confirmed are listed under
-> [Confirmed working](../../README.md#confirmed-working) in the README.
-> Others that meet the requirements below should work but haven't been
-> tried.
+orbis-reframe is developed on Debian Testing with an NVIDIA graphics card, and
+each release is also tested on Debian 13 and Ubuntu 26.04, and the AppImage on
+Fedora, Arch and openSUSE Tumbleweed too. AMD and Intel graphics are supported
+best-effort.
 
 ## 1. Check your computer
 
