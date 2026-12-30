@@ -108,7 +108,7 @@ what's left sound thin or watery.
 
 **The voice modes** look 3.5 seconds ahead in the sound, so jumping to
 another part of the video takes a moment longer while one of them is on.
-They need ONNX Runtime (`libonnxruntime1.21` on Debian 13, `libonnxruntime1.23` on Testing and Ubuntu 26.04)
+They need ONNX Runtime (`libonnxruntime1.21` on Debian 13, `libonnxruntime1.32` on Testing, `libonnxruntime1.23` on Ubuntu 26.04)
 and a speech model that comes with orbis-reframe. If either is missing or
 the model's files are damaged, choosing a voice mode says so, and the clip
 keeps its previous setting.
