@@ -90,8 +90,10 @@ A release is:
 5. If the `apt` dependencies changed since the last release (a new library,
    a new major version of Qt / FFmpeg / OpenCV / ONNX Runtime), check the
    package list in `docs/manual/getting-started.md` (step 3, option B)
-   against the `.deb`'s `Depends` (step 4's dry run prints it), and fix the
-   guide first.
+   against the `.deb`'s `Depends`, and fix the guide first. `package.sh`
+   fails when the two differ, so step 4's dry run finds it before the tag:
+   Debian Testing also renames a library's package when nothing changed
+   here.
 6. If a third-party component was added, removed or updated (a library,
    a bundled one like ncnn, a model, icons), update `THIRD_PARTY.md` and
    its license text (`packaging/licenses/`, or the model's folder);

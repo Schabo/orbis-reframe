@@ -219,6 +219,7 @@ grep -q "lib/orbis-reframe/libncnn" <(ldd "$top/bin/orbis-reframe") \
 check_install_tree "$top" || fail=1
 
 dpkg-deb --field "$deb" Package Version Depends Recommends Suggests
+check_guide_packages "$TARGET" "$(dpkg-deb --field "$deb" Depends)" || fail=1
 [[ $(dpkg-deb --contents "$deb" | grep -c "/usr/bin/orbis-reframe$") -eq 1 ]] \
     || { echo "FAIL: no /usr/bin/orbis-reframe in the .deb" >&2; fail=1; }
 

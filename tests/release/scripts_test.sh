@@ -6,6 +6,7 @@
 #     a target is built in its container;
 #   - package.sh: files git doesn't have aren't packaged;
 #   - package.sh: one run per target at a time;
+#   - package_checks.sh: the install guide's packages are the .deb's;
 #   - fetch_ncnn.sh: an unpacking cut short isn't taken for a finished one;
 #   - build_ffmpeg.sh: a build kept from another folder is used where it is;
 #   - fetch_release.sh: dist/ is replaced as a whole or not at all.
@@ -129,6 +130,39 @@ check "as package.sh in the container, under the first's lock" has "$WORK/out" "
 wait
 package debian-testing
 check "after the first run has ended" has "$WORK/out" "native build"
+
+# --- package_checks.sh: the install guide's packages against the .deb's.
+cat > "$tree/docs/manual/getting-started.md" <<'MD'
+On Debian Testing, not this one:
+sudo apt install decoy
+### Option B: the tarball
+On Debian 13, use this command:
+```sh
+sudo apt install \
+    libpulse0 libva2 \
+    libonnxruntime1.21
+```
+On Debian Testing, use this command:
+```sh
+sudo apt install \
+    libpulse0 libva2 \
+    libonnxruntime1.23
+```
+MD
+guide() { # TARGET DEPENDS
+    (REPO_ROOT=$tree; . "$tree/scripts/targets.sh"; . "$tree/scripts/package_checks.sh"
+        check_guide_packages "$@") > "$WORK/out" 2>&1
+}
+guide debian-testing "libva2 (>= 2.2.0), libonnxruntime1.23, libc6 (>= 2.43), libstdc++6 (>= 14)"
+check "guide: the .deb's packages" test $? -eq 0
+guide debian-13 "libva2 (>= 2.2.0), libonnxruntime1.21, libc6 (>= 2.38)"
+check "guide: each target's own" test $? -eq 0
+guide debian-testing "libva2 (>= 2.2.0), libonnxruntime1.32, libc6 (>= 2.43)"
+check "guide: a library renamed since: fails" test $? -ne 0
+check "guide: ... names the old one" has "$WORK/out" "libonnxruntime1.23"
+check "guide: ... and the new one" has "$WORK/out" "libonnxruntime1.32"
+guide ubuntu-26.04 "libva2"
+check "guide: a target it doesn't have: fails" test $? -ne 0
 
 # --- fetch_ncnn.sh
 ncnn="$WORK/ncnn"

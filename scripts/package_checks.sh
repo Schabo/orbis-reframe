@@ -47,6 +47,34 @@ check_sources_tar() {
     return "$bad"
 }
 
+# check_guide_packages TARGET DEPENDS: the install guide's packages for
+# TARGET's tarball are those its .deb depends on (DEPENDS, the control
+# field), so that a library whose package got a new name with its version
+# doesn't leave the guide with one that's gone. Prints a FAIL line for each
+# problem; returns 1 if there was one. Needs targets.sh.
+check_guide_packages() {
+    local target=$1 bad=0 p guide depends
+    guide=$(guide_packages "$target")
+    [[ -n "$guide" ]] \
+        || { echo "FAIL: no apt line for $target in docs/manual/getting-started.md (option B)" >&2; return 1; }
+    # Without versions, and the first of alternatives.
+    depends=$(tr ',' '\n' <<< "$2" | awk 'NF {print $1}')
+    for p in $guide; do
+        # libpulse0: loaded when there's sound to play, so not a dependency.
+        [[ $p == libpulse0 ]] || grep -qxF -- "$p" <<< "$depends" \
+            || { echo "FAIL: getting-started.md has $p for $target, which the .deb doesn't depend on" >&2; bad=1; }
+    done
+    for p in $depends; do
+        case $p in
+            # On every system, or (objdetect) with libopencv-contrib410.
+            libc6|libgcc-s1|libstdc++6|zlib1g|libopencv-objdetect*) continue ;;
+        esac
+        grep -qxF -- "$p" <<< "$guide" \
+            || { echo "FAIL: getting-started.md doesn't have $p for $target, which the .deb depends on" >&2; bad=1; }
+    done
+    return "$bad"
+}
+
 # check_install_tree DIR: no build-machine paths, the models, the LUT, the
 # licence texts, the desktop entry and the file types. Prints a FAIL line
 # for each problem; returns 1 if there was one. Needs REPO_ROOT and HOME.

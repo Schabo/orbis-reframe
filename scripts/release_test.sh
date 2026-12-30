@@ -325,11 +325,8 @@ echo "== orbis-reframe $version, $target in ${BASE##*/} -> ${OUT#"$REPO_ROOT"/}"
 echo "== checksums"
 (cd "$DIST_DIR" && sha256sum -c --quiet SHA256SUMS) && check checksums 1 "" || check checksums 0 ""
 
-# The guide's apt line for the tarball (option B) on this target -- the
-# first after a line naming it ("On Debian 13 ..."), as plain package names.
-awk -v label="$(target_label "$target")" '/^### Option B/ {b=1} b && index($0, "On " label) == 1 {t=1}
-    t && /^sudo apt install/ {p=1; next} p && /^```/ {exit} p' \
-    "$REPO_ROOT/docs/manual/getting-started.md" | tr -d '\\' | xargs -n1 > "$OUT/apt-packages.txt"
+# The guide's apt line for the tarball (option B) on this target.
+guide_packages "$target" > "$OUT/apt-packages.txt"
 [[ -s "$OUT/apt-packages.txt" ]] \
     || die "no apt line for $(target_label "$target") in docs/manual/getting-started.md (option B)"
 

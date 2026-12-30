@@ -49,3 +49,12 @@ target_label() {
         *) return 1 ;;
     esac
 }
+
+# The packages docs/manual/getting-started.md (GUIDE, or REPO_ROOT's) tells a
+# target's users to install for the tarball, one a line: the apt line of
+# option B, the first after a line naming the target ("On Debian 13 ...").
+guide_packages() { # TARGET [GUIDE]
+    awk -v label="$(target_label "$1")" '/^### Option B/ {b=1} b && index($0, "On " label) == 1 {t=1}
+        t && /^sudo apt install/ {p=1; next} p && /^```/ {exit} p' \
+        "${2:-$REPO_ROOT/docs/manual/getting-started.md}" | tr -d '\\' | xargs -n1
+}
