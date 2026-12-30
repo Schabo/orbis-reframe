@@ -96,7 +96,6 @@ collect_licenses() {
         [zstd]="https://raw.githubusercontent.com/facebook/zstd/v%s/LICENSE"
         [zlib]="https://raw.githubusercontent.com/madler/zlib/v%s/LICENSE"
         [mimalloc2]="https://raw.githubusercontent.com/microsoft/mimalloc/v%s/LICENSE"
-        [musl]="https://git.musl-libc.org/cgit/musl/plain/COPYRIGHT?h=v%s"
     )
     for p in "${!urls[@]}"; do
         v=$(pkg_version "$p")
@@ -104,6 +103,12 @@ collect_licenses() {
         # shellcheck disable=SC2059
         curl -fsSL --retry 3 -o "$tmp/${p%2}-$v-LICENSE" "$(printf "${urls[$p]}" "$v")"
     done
+    # musl's from its release: its git server's web pages ask for a login.
+    v=$(pkg_version musl)
+    [[ -n "$v" ]] || { echo "no musl in $src/packages.txt" >&2; return 1; }
+    curl -fsSL --retry 3 -o "$tmp/musl.tar.gz" "https://musl.libc.org/releases/musl-$v.tar.gz"
+    tar -xzf "$tmp/musl.tar.gz" -O "musl-$v/COPYRIGHT" > "$tmp/musl-$v-LICENSE"
+    rm "$tmp/musl.tar.gz"
     rm -rf "$lic"
     mv "$tmp" "$lic"
 }
