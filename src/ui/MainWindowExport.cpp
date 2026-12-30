@@ -365,10 +365,12 @@ void MainWindow::updateExportEnabled()
 
 void MainWindow::updateScreenshotEnabled()
 {
-    // The screenshot is the timeline's frame: not while a Media tab file
-    // is shown instead.
-    const bool on = !m_exports->savingStill() && !m_exports->exporting() &&
-                    m_timeline->count() > 0 && m_fps > 0.0 && !previewing();
+    // Of what the viewport shows: the timeline, or the file previewed (an
+    // audio file has no picture) or the clip of it selected.
+    const MediaItem *file = m_project->mediaPool()->item(m_sourcePath);
+    const bool picture = previewing() ? file && file->kind != MediaItem::Kind::Audio
+                                      : m_timeline->count() > 0 && m_fps > 0.0;
+    const bool on = !m_exports->savingStill() && !m_exports->exporting() && picture;
     m_screenshotAction->setEnabled(on);
     m_playerBar->setScreenshotEnabled(on);
     // While tracking, the button is the Stop control.
@@ -380,32 +382,59 @@ void MainWindow::takeScreenshot()
 {
     if (m_exports->savingStill() || m_exports->exporting())
         return;
-    const ClipItem *c = m_timeline->clipById(m_clipId);
+    // The timeline, at its playhead; or what's previewed as the only clip of
+    // a timeline: without the overlays, named after the clip or the file.
+    const Timeline *from = m_timeline;
+    Timeline own;
+    int clipId = m_clipId;
+    qint64 sourceMs = m_lastPositionMs;
+    qint64 fromMs = std::max<qint64>(0, m_lastTimelineMs);
+    QString name;
+    if (previewing()) {
+        const MediaItem *file = m_project->mediaPool()->item(m_sourcePath);
+        if (!file || file->kind == MediaItem::Kind::Audio)
+            return;
+        from = &own;
+        name = QFileInfo(m_sourcePath).completeBaseName();
+        if (const MediaClip *kept = m_project->mediaPool()->clip(m_mediaClipId)) {
+            from = m_clipTimeline;
+            name = kept->name;
+            clipId = playheadClipId();
+        } else if (m_sourceClip) {
+            clipId = own.insertClipItem(0, *m_sourceClip);
+        } else {
+            clipId = own.appendClip(m_sourcePath, file->durationMs, file->fps, file->width,
+                                    file->height, 0, true);
+        }
+        sourceMs = m_sourcePositionMs;
+        fromMs = m_shownPositionMs;
+    }
+    const ClipItem *c = from->clipById(clipId);
     if (!c)
         return;
-    if (const QString why = m_privacy.blocker(*c, m_lastPositionMs, m_lastPositionMs);
-        !why.isEmpty()) {
+    const qint64 frameMs = c->fps > 0.0 ? std::llround(1000.0 / c->fps) : 0;
+    // At a clip's end the viewport shows its last frame.
+    sourceMs = std::max(c->trimInMs, std::min(sourceMs, c->trimOutMs - frameMs));
+    if (const QString why = m_privacy.blocker(*c, sourceMs, sourceMs); !why.isEmpty()) {
         QMessageBox::warning(this, tr("Screenshot"), why);
         return;
     }
     // In a transition, the other clip shows too: past its trim.
-    for (const renderjobs::TransitionLayer &l : renderjobs::transitionLayers(*m_timeline)) {
+    for (const renderjobs::TransitionLayer &l : renderjobs::transitionLayers(*from)) {
         if (l.clipIndex < 0)
             continue; // black
-        const ClipItem &o = m_timeline->clipAt(l.clipIndex);
+        const ClipItem &o = from->clipAt(l.clipIndex);
         const qint64 end = l.startMs + std::llround((l.trimOutMs - l.trimInMs) / o.speed);
-        if (m_lastTimelineMs < l.startMs || m_lastTimelineMs >= end)
+        if (fromMs < l.startMs || fromMs >= end)
             continue;
-        const qint64 at = l.trimInMs + std::llround((m_lastTimelineMs - l.startMs) * o.speed);
+        const qint64 at = l.trimInMs + std::llround((fromMs - l.startMs) * o.speed);
         if (const QString why = m_privacy.blocker(o, at, at); !why.isEmpty()) {
             QMessageBox::warning(this, tr("Screenshot"), why);
             return;
         }
     }
     // A frame either side: the playhead's time is not the shown frame's.
-    const qint64 frameMs = std::llround(1000.0 / c->fps);
-    if (const QString w =
-            m_privacy.staleness(*c, m_lastPositionMs - frameMs, m_lastPositionMs + frameMs, true);
+    if (const QString w = m_privacy.staleness(*c, sourceMs - frameMs, sourceMs + frameMs, true);
         !confirmStalePrivacy(tr("Screenshot"), w.isEmpty() ? QStringList() : QStringList{w}))
         return;
 
@@ -415,7 +444,7 @@ void MainWindow::takeScreenshot()
     // A split clip: every pane as the viewport shows it, the active one's
     // view being the viewport's own.
     ExportRunner::Still still;
-    still.job = exportJobFor(*c);
+    still.job = renderjobs::clipJob(*c, *from, m_privacy, tracks());
     std::array<view::Pose, pane::kMaxPanes> shown;
     m_viewport->PanePoses(shown.data());
     still.pose = shown[0];
@@ -424,24 +453,26 @@ void MainWindow::takeScreenshot()
             if (pane >= 0 && pane < pane::kMaxPanes)
                 pose = shown[size_t(pane)];
         };
-    still.sourceMs = m_lastPositionMs;
-    still.timelineMs = std::max<qint64>(0, m_lastTimelineMs);
-    still.fps = m_project->output().effectiveFps(m_timeline->clipAt(0).fps);
+    still.sourceMs = sourceMs;
+    still.timelineMs = fromMs;
+    still.fps = exportFps(*from);
     still.width = m_project->output().width;
     still.height = m_project->output().height;
 
-    const QString path = askOutputPath(
-        tr("Save screenshot"),
-        renderjobs::suggestedScreenshotPath(m_project->filePath(), c->sourcePath, still.timelineMs),
-        tr("PNG image (*.png)"), QStringLiteral("png"));
+    const QString path =
+        askOutputPath(tr("Save screenshot"),
+                      renderjobs::suggestedScreenshotPath(m_project->filePath(), c->sourcePath,
+                                                          still.timelineMs, name),
+                      tr("PNG image (*.png)"), QStringLiteral("png"));
     if (path.isEmpty() || m_exports->savingStill() || m_exports->exporting())
         return;
     still.path = path;
 
     m_editToolbar->showNotice(tr("Saving screenshot…"), true);
     // The overlays showing at the playhead, composited like the export does.
-    const renderjobs::FieldSources fields = fieldSources(true);
-    still.insets = renderjobs::insetJobs(*m_timeline, still.width, still.height, m_privacy, fields);
+    const renderjobs::FieldSources fields =
+        from == m_timeline ? fieldSources(true) : renderjobs::FieldSources();
+    still.insets = renderjobs::insetJobs(*from, still.width, still.height, m_privacy, fields);
     still.overlayReadings = fields.late; // read on its thread, as the export's
     // Room on the graphics card for the still's own stitch.
     makeGpuRoomForJob();

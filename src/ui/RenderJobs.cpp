@@ -866,7 +866,7 @@ QString suggestedExportPath(const QString &projectFile, const QString &clipName)
 }
 
 QString suggestedScreenshotPath(const QString &projectFile, const QString &clipSource,
-                                qint64 timelineMs)
+                                qint64 timelineMs, const QString &shownName)
 {
     QString dir;
     QString base;
@@ -882,6 +882,8 @@ QString suggestedScreenshotPath(const QString &projectFile, const QString &clipS
             dir = QDir::homePath();
         base = QFileInfo(clipSource).completeBaseName();
     }
+    if (!shownName.isEmpty())
+        base = asFileName(shownName);
     const qint64 t = std::max<qint64>(0, timelineMs);
     const QString stamp = QStringLiteral("%1m%2s%3")
                               .arg(t / 60000, 2, 10, QLatin1Char('0'))

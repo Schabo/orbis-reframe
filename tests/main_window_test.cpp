@@ -2753,6 +2753,24 @@ void testPreviewSettings(const Ctx &c)
     settle(c);
 }
 
+// The file name a screenshot of what's shown is suggested under, without
+// taking it; empty when there's none to take.
+QString screenshotName(const Ctx &c)
+{
+    QAction *shot = action(c, "screenshotAction");
+    if (!shot || !shot->isEnabled())
+        return {};
+    QString name;
+    whenDialog([&name](QWidget *w) {
+        if (auto *dialog = qobject_cast<QFileDialog *>(w))
+            if (auto *edit = dialog->findChild<QLineEdit *>(QStringLiteral("fileNameEdit")))
+                name = QFileInfo(edit->text()).fileName();
+        w->close();
+    });
+    shot->trigger();
+    return name;
+}
+
 // Clip mode: clips cut from a 360 video previewed (I / O), shown on the strip
 // in the timeline's place. The one selected plays by itself, from 0 to its
 // out, and is what the keys and the sidebar edit -- kept in the media pool,
@@ -2879,6 +2897,10 @@ void testClipMode(const Ctx &c)
     QAction *exportIt = action(c, "exportAction");
     CHECK(exportIt && exportIt->isEnabled() &&
           exportIt->text().contains(QLatin1String("selected clip")));
+    // A screenshot is named after the clip, with its own time.
+    emit strip->seekRequested(1500);
+    CHECK(shows(500, kClipMs - 1000));
+    CHECK(screenshotName(c) == "video 1_00m00s500.png");
 
     // O ends it at the playhead, which stays there.
     emit strip->seekRequested(3000);
@@ -4079,9 +4101,9 @@ void testMediaPreview(const Ctx &c)
     // Its camera's mark: Ctrl+Up goes to it.
     key(c, Qt::Key_Up, Qt::ControlModifier);
     CHECK(waitFor([&] { return shows(kSourceCameraMarkMs, kClipMs, kFps); }));
-    // The screenshot is the timeline's: not while a file is shown.
-    if (QAction *shot = action(c, "screenshotAction"))
-        CHECK(!shot->isEnabled());
+    // A screenshot is of the file, at its time.
+    CHECK(screenshotName(c).startsWith(QFileInfo(clipC).completeBaseName() + "_00m"));
+    CHECK(row->isVisibleTo(c.w));
     // Looking around is only looking: no key, even armed.
     const int keys = c.timeline->clipAt(0).reframe.count();
     key(c, Qt::Key_A);
@@ -4140,6 +4162,7 @@ void testMediaPreview(const Ctx &c)
         return false;
     }));
     CHECK(row->isVisibleTo(c.w) && label->text().contains(QFileInfo(c.mp4).fileName()));
+    CHECK(screenshotName(c).startsWith(QFileInfo(c.mp4).completeBaseName() + "_00m"));
     emit c.timelineWidget->seekRequested(500);
     CHECK(!row->isVisibleTo(c.w));
     CHECK(waitFor([&] { return c.timelineWidget->playhead() == 500; }));
@@ -4157,7 +4180,8 @@ void testMediaPreview(const Ctx &c)
         list->setFocus();
         key(c, Qt::Key_Space);
         CHECK(row->isVisibleTo(c.w) && label->text().contains(QFileInfo(c.wav).fileName()));
-        key(c, Qt::Key_Space); // pause
+        CHECK(screenshotName(c).isEmpty()); // no picture
+        key(c, Qt::Key_Space);              // pause
         back->click();
         CHECK(!row->isVisibleTo(c.w));
         CHECK(!list->hasFocus()); // Space plays the timeline again

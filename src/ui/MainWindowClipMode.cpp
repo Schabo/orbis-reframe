@@ -298,6 +298,7 @@ void MainWindow::refreshClipStrip()
     m_clipModeWidget->setSelected(m_mediaClipId);
     m_mediaPanel->setPreviewClip(m_mediaClipId);
     updateExportEnabled(); // a clip selected is what Export exports
+    updateScreenshotEnabled();
     const ClipItem *c = clipSelected() ? shownClip() : nullptr;
     const QList<qint64> keys = c ? c->paneTrack(paneOf(*c)).keyTimes() : QList<qint64>();
     m_clipModeWidget->setKeys(keys);

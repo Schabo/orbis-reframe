@@ -232,9 +232,10 @@ private:
     // One timeline clip as the export renders it (renderjobs::clipJob).
     ReframeExportController::ClipJob exportJobFor(const ClipItem &c) const;
     // Player bar camera button / Ctrl+Shift+P: render the frame at the
-    // playhead at the project output size, through the export path (same
-    // stitch, stabilization, grade; the viewport's current view), and save
-    // it as a PNG where a save dialog says.
+    // playhead -- the timeline's, or a previewed file's or clip's -- at the
+    // project output size, through the export path (same stitch,
+    // stabilization, grade; the viewport's current view), and save it as a
+    // PNG where a save dialog says.
     void takeScreenshot();
     void updateExportEnabled();
     void updateScreenshotEnabled();

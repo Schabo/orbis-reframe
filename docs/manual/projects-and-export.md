@@ -476,8 +476,13 @@ The camera button in the player bar under the viewport, or
 project's resolution, with the same quality as the export: the viewport's
 current view, with stabilization, colour, privacy blur and overlays.
 
-The suggested file name is the project's name and the playhead's time, in
-the project's `screenshots/` folder (in the project file's folder for a
-project from before project folders, and in your Pictures folder for an
-untitled one). As with the export, a file of the project's own can't be
+While you preview a file, the picture is of that file, and with a clip
+[cut from a 360° video](main-window.md#cutting-clips-from-a-360-video)
+selected, of that clip: as it exports, without the timeline's overlays. An
+audio file has no picture to save.
+
+The suggested file name is the project's name (or the previewed file's or
+the clip's) and the playhead's time in it, in the project's `screenshots/`
+folder (in the project file's folder for a project from before project
+folders, and in your Pictures folder for an untitled one). As with the export, a file of the project's own can't be
 chosen. The edit toolbar above the timeline says when the picture is saved.

@@ -2625,6 +2625,9 @@ void testSuggestedPaths(const QString &dir)
     CHECK(shot == QDir(projectfolder::screenshotsDir(file)).filePath("Ride_01m02s003.png"));
     CHECK(renderjobs::suggestedScreenshotPath(QString(), "/c/ride.insv", -5)
               .endsWith("/ride_00m00s000.png")); // unsaved: named after the clip
+    // Of a clip cut from a video: named after it, as a file can be.
+    CHECK(renderjobs::suggestedScreenshotPath(file, "/c/ride.insv", 1500, "a/b: c") ==
+          QDir(projectfolder::screenshotsDir(file)).filePath("a-b- c_00m01s500.png"));
 }
 
 // An export or a screenshot never goes over one of the project's own files,

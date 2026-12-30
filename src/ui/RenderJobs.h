@@ -191,8 +191,9 @@ QString suggestedExportPath(const QString &projectFile, const QString &clipName 
 // screenshots/ folder (made if need be; else the project file's own
 // folder), named after the project; Pictures (else home) while the project
 // is unsaved, named after `clipSource`. With the time ("_01m02s003") and a
-// -2, -3, ... if the name is taken.
+// -2, -3, ... if the name is taken. `shownName`: named after this instead,
+// the previewed file or clip it's of, `timelineMs` being the time in that.
 QString suggestedScreenshotPath(const QString &projectFile, const QString &clipSource,
-                                qint64 timelineMs);
+                                qint64 timelineMs, const QString &shownName = QString());
 
 } // namespace renderjobs
