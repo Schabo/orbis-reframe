@@ -191,9 +191,14 @@ clips cut from it below, above each other where they overlap.
    [edit toolbar](#the-edit-toolbar). A clip starts there, running to the
    end of the video, and is selected; if the video was playing, it plays on.
 3. Go to where it should end and press `O`, or click the toolbar's third
-   button. Playback stops there.
-4. Set its keyframes, colour and the rest as on the timeline. Press `I`
-   again further on for the next clip; clips may overlap.
+   button. If the video was playing, it plays on with no clip selected: press
+   `I` again for the next clip, and so on through the recording. Paused, the
+   clip stays selected and the playhead stays at its end.
+4. Select a clip to set its keyframes, colour and the rest as on the
+   timeline.
+
+Clips may overlap: `I` also starts one inside another. To shorten a clip while
+it plays and stay with it, press `]` instead of `O`.
 
 The clips are named *video 1*, *video 2* and so on, and saved in the project.
 A new one starts with the video's own stabilization, colour and highlight
@@ -327,7 +332,7 @@ the playhead, in the middle of the window. From left to right:
 |---|---|
 | <img src="images/icons/trim-in.png" width="24" alt=""> Set trim in | Cuts the start of a clip off at the playhead (`I` or `[`). While you [cut clips from a 360° video](#cutting-clips-from-a-360-video): starts a new clip at the playhead (`I`). |
 | <img src="images/icons/split.png" width="24" alt=""> Split | Cuts the clip in two at the playhead (`S`): the selected audio or overlay clip, otherwise the video clip. |
-| <img src="images/icons/trim-out.png" width="24" alt=""> Set trim out | Cuts the end of a clip off at the playhead (`O` or `]`). While you cut clips from a 360° video: ends the selected clip at the playhead (`O`). |
+| <img src="images/icons/trim-out.png" width="24" alt=""> Set trim out | Cuts the end of a clip off at the playhead (`O` or `]`). While you cut clips from a 360° video: ends the selected clip at the playhead (`O`), and the video plays on if it was playing. |
 | <img src="images/icons/trim-restore.png" width="24" alt=""> Restore | Gives the clip back its full length (`R`). |
 | <img src="images/icons/reframe-arm.png" width="24" alt=""> Arm reframe authoring | While on, every drag or zoom in the viewport sets a reframe keyframe at the playhead (`A`). |
 | <img src="images/icons/reframe-delete-key.png" width="24" alt=""> Delete keyframe | Deletes the reframe keyframe at the playhead (`Shift+K`). |

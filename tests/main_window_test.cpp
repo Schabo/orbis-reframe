@@ -2899,6 +2899,52 @@ void testClipMode(const Ctx &c)
     QTest::qWait(200);
     CHECK(shows(2000, 2000));
 
+    // O while playing: the clip ends there, and the video is selected again
+    // and plays on past it, with the view it had; I starts the next clip. O
+    // is one undo.
+    {
+        const auto position = [&] { return strip->position(); };
+        key(c, Qt::Key_Escape);
+        CHECK(strip->selected() == 0);
+        emit strip->seekRequested(500);
+        CHECK(shows(500, kClipMs));
+        settle(c);
+        viewport->SetPose({0.7f, 0.1f, 0.0f, 1.2f});
+        key(c, Qt::Key_Space);
+        CHECK(waitFor([&] { return position() > 600; }));
+        key(c, Qt::Key_I);
+        const int first = strip->selected();
+        CHECK(first > 0 && first != id);
+        const qint64 in = position();
+        CHECK(waitFor([&] { return position() > in + 400; }));
+        settle(c);
+        const qint64 at = position();
+        key(c, Qt::Key_O);
+        const MediaClip *cut = pool->clip(first);
+        CHECK(cut && std::abs(cut->clip.trimOutMs - at) <= 100);
+        CHECK(strip->selected() == 0 && !strip->isHidden());
+        const qint64 end = cut ? cut->clip.trimOutMs : 0;
+        CHECK(waitFor([&] { return position() > end + 300; })); // plays on
+        CHECK(std::abs(viewport->Pose().yaw - 0.7f) < 1e-4f);
+        key(c, Qt::Key_I);
+        const int second = strip->selected();
+        CHECK(second > 0 && second != first);
+        key(c, Qt::Key_Space); // pause
+        settle(c);
+        pool->removeClip(second);
+        settle(c);
+        undo->trigger();
+        undo->trigger(); // the second clip's removal and its start
+        CHECK(!pool->clip(second) && pool->clip(first) && pool->clip(first)->clip.trimOutMs == end);
+        undo->trigger(); // O
+        CHECK(pool->clip(first) && pool->clip(first)->clip.trimOutMs == kClipMs);
+        pool->removeClip(first);
+        settle(c);
+        emit panel->clipOpenRequested(id);
+        CHECK(strip->selected() == id);
+        settle(c);
+    }
+
     // K sets its keyframes, the sidebar its colour and stabilization.
     emit strip->seekRequested(1500);
     CHECK(shows(500, 2000));

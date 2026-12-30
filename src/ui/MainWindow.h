@@ -486,7 +486,8 @@ private:
     // end a clip of the video, on the timeline they trim (trimAtPlayhead).
     void inOutAtPlayhead(bool in);
     // Clip mode: a clip from the playhead to the video's end; the clip's end
-    // at the playhead.
+    // at the playhead -- playing, the video is selected again and plays on,
+    // paused, the clip stays selected.
     void startMediaClip();
     void endMediaClip();
     void showMediaClipMenu(int mediaClipId, const QPoint &globalPos);

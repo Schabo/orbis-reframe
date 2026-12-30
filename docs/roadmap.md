@@ -321,12 +321,16 @@ each is in its document in [`formats/`](formats/README.md).
       if it was outside the clip. A second click on what's selected moves
       the playhead there, and so does dragging along it. The ruler above
       the tracks moves the playhead in one click (inside the selected
-      clip). Changing the selection while playing pauses.
+      clip). Changing the selection while playing pauses, but for `I` and
+      `O` (below).
     - *Cutting*: `I` starts a clip at the playhead, running to the end of
       the video, and selects it; playback goes on. `O` ends the selected
-      clip at the playhead, where playback then stops. `[` / `]` trim it
-      as on the timeline; dragging a clip's edge makes it longer or
-      shorter, the viewport showing the frame at the edge. `K`, `M` and
+      clip at the playhead. While playing, it also selects the video again
+      and playback goes on, so clip after clip is cut in one pass; paused,
+      the clip stays selected and the playhead where it is. `[` / `]` trim
+      it as on the timeline, and it stays selected; dragging a clip's edge
+      makes it longer or shorter, the viewport showing the frame at the
+      edge. `K`, `M` and
       the other editing keys work on the selected clip as on the timeline.
       `I` sets no keyframe: the view stays where it was, and the clip shows
       as one without keyframes (◇, the **Reframe** section's warning) until

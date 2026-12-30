@@ -343,6 +343,8 @@ void MainWindow::startMediaClip()
         m_editToolbar->showNotice(tr("Too close to the end of the video to start a clip"));
         return;
     }
+    // A step of its own to undo, however soon after an O.
+    m_project->commitPendingUndoPoint();
     // From here to the video's end, with the video's own stabilization,
     // colour and marks: a copy, the clip's own from now on. No keyframe.
     ClipItem c = videoAsClip(m_sourcePath);
@@ -371,9 +373,14 @@ void MainWindow::endMediaClip()
         m_editToolbar->showNotice(tr("Too close to the start of the clip to end it"));
         return;
     }
+    m_project->commitPendingUndoPoint(); // as startMediaClip
+    const int id = playheadClipId();
+    // Playing, the video goes on, for the next clip. It's shown before the
+    // clip is cut: the playhead would be at the cut clip's end, and playback
+    // could stop there first.
     if (m_playing)
-        QMetaObject::invokeMethod(m_controller, "pause", Qt::QueuedConnection);
-    m_clipTimeline->setClipTrimOut(playheadClipId(), at);
+        selectMediaClip(0, true);
+    editClipAnywhere(id, [&](Timeline &t) { t.setClipTrimOut(id, at); });
 }
 
 void MainWindow::showMediaClipMenu(int mediaClipId, const QPoint &globalPos)

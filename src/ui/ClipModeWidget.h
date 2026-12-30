@@ -41,6 +41,7 @@ public:
     void setSelected(int clipId);
     int selected() const { return m_selected; }
     void setPosition(qint64 ms);
+    qint64 position() const { return m_positionMs; }
     // The selected clip's reframe keyframes, in the video's time.
     void setKeys(const QList<qint64> &keyMs);
     // In (1) or out (-1) around the playhead, or to all of the video (0).
