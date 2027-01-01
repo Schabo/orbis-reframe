@@ -404,9 +404,13 @@ single section, such as **Privacy**, doesn't fold. orbis-reframe remembers which
 folded. When a tab's sections don't fit in the window, the tab scrolls.
 
 Click the <img src="images/icons/section-info.png" width="24" alt="info"> at
-the right end of a section's title to read what the section is for (the media
-sidebar's **Overlays**, **Transitions** and **Effects** tabs have one too); click
-anywhere else, or press `Esc`, to close it again.
+the right end of a section's title to read what the section is for; click
+anywhere else, or press `Esc`, to close it again. It also says what there is to
+know right now: what to select when the section's fields are greyed out, why a
+section has no settings for this clip, or that the overlay you've selected is
+keyframed. Warnings, and how far a scan or a measurement has got, show in the
+section itself. The media sidebar's **Overlays**, **Transitions** and
+**Effects** tabs have an info icon too, with how to use their tiles.
 
 Like the left sidebar, the `>` button at the top-right closes the settings
 sidebar and leaves a slim strip at the window's edge, whose `<` button opens

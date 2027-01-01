@@ -22,22 +22,6 @@ StitchingPanel::StitchingPanel(QWidget *parent)
                                "don't line up at the seam."));
     form()->addRow(tr("Lens guards"), m_lensGuard);
 
-    m_noGuards = new QLabel(tr("This camera records no lens-guard profiles, so its lenses are "
-                               "stitched bare."),
-                            this);
-    m_noGuards->setObjectName(QStringLiteral("stitchNoGuards"));
-    m_noGuards->setWordWrap(true);
-    m_noGuards->hide();
-    form()->addRow(m_noGuards);
-
-    m_cameraStitched = new QLabel(tr("The camera stitched this clip itself, so there's nothing "
-                                     "to set here."),
-                                  this);
-    m_cameraStitched->setObjectName(QStringLiteral("stitchByCamera"));
-    m_cameraStitched->setWordWrap(true);
-    m_cameraStitched->hide();
-    form()->addRow(m_cameraStitched);
-
     // Order matches stitch::PreviewStitchConfig::Method.
     m_method = new QComboBox(this);
     m_method->setObjectName(QStringLiteral("stitchMethod"));
@@ -174,7 +158,8 @@ void StitchingPanel::setState(LensGuard lensGuard, Method method, stitch::LensGu
     for (const LensGuard g : {LensGuard::Standard, LensGuard::Premium})
         model->item(static_cast<int>(g))->setEnabled(offered.has(g));
     m_lensGuard->setEnabled(offered.any());
-    m_noGuards->setVisible(!offered.any());
+    m_noGuards = !offered.any();
+    showHint();
     m_method->setEnabled(true);
     m_applyToAll->setEnabled(true);
     m_lensGuard->setCurrentIndex(static_cast<int>(offered.usable(lensGuard)));
@@ -215,21 +200,30 @@ void StitchingPanel::setCalibrateAvailable(bool available, const QString &whyNot
     m_calibrateAvailable = available;
     if (!available && !whyNot.isEmpty())
         m_calibrateTip = whyNot;
-    if (m_cameraStitched->isHidden()) {
+    if (!m_cameraStitched) {
         m_calibrate->setEnabled(available);
         m_calibrate->setToolTip(m_calibrateTip);
     }
 }
 
+void StitchingPanel::showHint()
+{
+    setHint(m_cameraStitched ? tr("The camera stitched this clip itself, so there's nothing to set "
+                                  "here.")
+            : m_noGuards     ? tr("This camera records no lens-guard profiles, so its lenses are "
+                                  "stitched bare.")
+                             : QString());
+}
+
 void StitchingPanel::setCameraStitched(bool stitched)
 {
-    m_cameraStitched->setVisible(stitched);
+    m_cameraStitched = stitched;
+    showHint();
     if (!stitched) {
         m_calibrate->setEnabled(m_calibrateAvailable);
         m_calibrate->setToolTip(m_calibrateTip);
         return;
     }
-    m_noGuards->hide();
     for (QWidget *w : {static_cast<QWidget *>(m_lensGuard), static_cast<QWidget *>(m_method),
                        static_cast<QWidget *>(m_seamColourBlend),
                        static_cast<QWidget *>(m_seamFlow), static_cast<QWidget *>(m_calibration),

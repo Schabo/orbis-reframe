@@ -73,7 +73,6 @@ private:
     void enableSettings(const fx::ClipEffects &e);
 
     fx::ClipEffects m_shown;
-    QLabel *m_none = nullptr; // "No effects": how to put one on
     Group m_look;
     QWidget *m_lookRow = nullptr;
     QComboBox *m_lookChoice = nullptr;

@@ -20,6 +20,7 @@ public:
     InfoButton(QWidget *within, QWidget *parent);
 
     void setInfo(const QString &text);
+    QString info() const { return m_text; }
 
 protected:
     bool event(QEvent *e) override;

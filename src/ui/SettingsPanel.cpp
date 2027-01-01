@@ -58,17 +58,6 @@ SettingsPanel::SettingsPanel(const QString &title, QWidget *parent)
     bodyLayout->setContentsMargins(0, 0, 0, 0);
     bodyLayout->setSpacing(0);
 
-    m_hintLabel = new QLabel(m_body);
-    m_hintLabel->setObjectName(QStringLiteral("settingsPanelHint"));
-    m_hintLabel->setWordWrap(true);
-    m_hintLabel->setVisible(false);
-    bodyLayout->addWidget(m_hintLabel);
-    m_notApplicable = new QLabel(m_body);
-    m_notApplicable->setObjectName(QStringLiteral("settingsPanelHint")); // styled as the hint
-    m_notApplicable->setWordWrap(true);
-    m_notApplicable->setVisible(false);
-    bodyLayout->addWidget(m_notApplicable);
-
     auto *formWidget = new QWidget(m_body);
     m_formWidget = formWidget;
     m_form = new QFormLayout(formWidget);
@@ -120,24 +109,35 @@ void SettingsPanel::nameParts()
     m_info->setObjectName(objectName() + QStringLiteral("Info"));
 }
 
-void SettingsPanel::setInfo(const QString &text) { m_info->setInfo(text); }
+void SettingsPanel::setInfo(const QString &text)
+{
+    m_about = text;
+    updateInfo();
+}
 
 void SettingsPanel::setHint(const QString &text)
 {
-    m_hintLabel->setText(text);
-    m_hintLabel->setVisible(!text.isEmpty() && !m_notApplicable->isVisibleTo(m_body));
+    m_hint = text;
+    updateInfo();
 }
-
-void SettingsPanel::setBodyEnabled(bool enabled) { m_body->setEnabled(enabled); }
 
 void SettingsPanel::setNotApplicable(const QString &reason)
 {
-    const bool applies = reason.isEmpty();
-    m_notApplicable->setText(reason);
-    m_notApplicable->setVisible(!applies);
-    m_formWidget->setVisible(applies);
-    m_hintLabel->setVisible(applies && !m_hintLabel->text().isEmpty());
+    m_reason = reason;
+    m_formWidget->setVisible(reason.isEmpty());
+    updateInfo();
 }
+
+void SettingsPanel::updateInfo()
+{
+    QStringList parts = {m_reason.isEmpty() ? m_hint : m_reason, m_about};
+    parts.removeAll(QString());
+    m_info->setInfo(parts.join(QStringLiteral("\n\n")));
+}
+
+QString SettingsPanel::info() const { return m_info->info(); }
+
+void SettingsPanel::setBodyEnabled(bool enabled) { m_body->setEnabled(enabled); }
 
 void SettingsPanel::updateHeader()
 {

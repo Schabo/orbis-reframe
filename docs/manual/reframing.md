@@ -656,4 +656,4 @@ view and **Track subject…**:
 | **Fill the frame, edges cropped** | The video fills the frame; what sticks out at two sides is cut off. |
 
 A flat video isn't split into panes either: the **Split screen** section
-says so instead of showing its settings.
+has no settings then, and its info icon says why.

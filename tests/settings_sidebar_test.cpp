@@ -159,14 +159,11 @@ void testLayout(SettingsSidebar &bar)
 
 // What a section is for: behind the info icon in its header, opened by a click
 // (folded or not, without folding it) and closed by Esc or a click outside.
-// What to select stays in the panel.
 void testSectionInfo(SettingsSidebar &bar)
 {
-    const QStringList without = {"splitScreenPanel", "overlayAnimationPanel", "titleLookPanel",
-                                 "titleAnimationPanel", "transitionPanel"}; // no transition yet
     for (SettingsPanel *s : bar.sections()) {
         auto *icon = find<QToolButton>(&bar, (s->objectName() + QStringLiteral("Info")).toLatin1());
-        CHECK(icon && icon->isHidden() == without.contains(s->objectName()));
+        CHECK(icon && icon->isHidden() == s->info().isEmpty());
         CHECK(icon && icon->toolTip().isEmpty());
     }
     bar.setCurrentIndex(SettingsSidebar::VideoTab);
@@ -193,14 +190,16 @@ void testSectionInfo(SettingsSidebar &bar)
         CHECK(!QApplication::activePopupWidget());
     }
     stab->setExpanded(true);
-    // Not in the panel any more; what to select is.
-    const auto hint = [](SettingsPanel *s) {
-        auto *l = s->findChild<QLabel *>(QStringLiteral("settingsPanelHint"));
-        return l && !l->isHidden() ? l->text() : QString();
-    };
-    CHECK(hint(stab).isEmpty() && hint(bar.stitching()).isEmpty() && hint(bar.colour()).isEmpty());
+    // What to know right now comes first, then what the section is for; why it
+    // doesn't apply takes the place of the former.
     bar.titleText()->setNoTitle(QString());
-    CHECK(hint(bar.titleText()).startsWith(QLatin1String("Select a title")));
+    CHECK(bar.titleText()->info().startsWith(QLatin1String("Select a title")) &&
+          bar.titleText()->info().contains(QLatin1String("\n\nThe title selected")));
+    bar.splitScreen()->setNotApplicable(QStringLiteral("Not for this clip."));
+    CHECK(bar.splitScreen()->info() == QLatin1String("Not for this clip."));
+    CHECK(!find<QToolButton>(&bar, "splitScreenPanelInfo")->isHidden());
+    bar.splitScreen()->setNotApplicable(QString());
+    CHECK(bar.splitScreen()->info().isEmpty() && bar.splitScreen()->isApplicable());
 }
 
 void testSections(SettingsSidebar &bar)
@@ -322,15 +321,9 @@ void testAudioSections(SettingsSidebar &bar)
     audio->setNoClip();
     settle();
     CHECK(sectionNames(page) == QStringList({"audioPanel"}));
-    // The placeholder's hint: its label that isn't the header's scope.
     const auto hint = [&] {
         const auto *p = audio->sections().value(0);
-        if (!p)
-            return QString();
-        for (const QLabel *l : p->findChildren<QLabel *>())
-            if (l->text().size() > 20)
-                return l->text();
-        return QString();
+        return p ? p->info() : QString();
     };
     const QString selectHint = hint();
 
@@ -562,12 +555,14 @@ void testStitchingPanel(SettingsSidebar &bar)
 
     // A clip the camera stitched: everything greyed out, Calibrate lenses
     // too, with the line saying why; the next clip gets them all back.
-    auto *byCamera = stitching->findChild<QLabel *>(QStringLiteral("stitchByCamera"));
-    CHECK(byCamera && byCamera->isHidden());
+    const auto byCamera = [&] {
+        return stitching->info().startsWith(QLatin1String("The camera stitched"));
+    };
+    CHECK(!byCamera());
     method->setCurrentIndex(int(M::New));
     stitching->setCalibrations({"From the camera file", "Calibrated 2026-11-02"}, {}, 0);
     stitching->setCameraStitched(true);
-    CHECK(byCamera && !byCamera->isHidden());
+    CHECK(byCamera());
     CHECK(!guard->isEnabled() && !method->isEnabled() && !apply->isEnabled());
     CHECK(!blend->isEnabled() && (!flow || !flow->isEnabled()) && !cal->isEnabled());
     CHECK(!calButton->isEnabled());
@@ -575,7 +570,7 @@ void testStitchingPanel(SettingsSidebar &bar)
     CHECK(!calButton->isEnabled());
     stitching->setState(G::Premium, M::New);
     stitching->setCameraStitched(false);
-    CHECK(byCamera && byCamera->isHidden());
+    CHECK(!byCamera());
     CHECK(guard->isEnabled() && method->isEnabled() && apply->isEnabled() && blend->isEnabled());
     CHECK(calButton->isEnabled() && calButton->toolTip() != QString());
     stitching->setCalibrateAvailable(false, "no OpenCV");

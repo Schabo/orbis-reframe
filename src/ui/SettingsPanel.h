@@ -14,9 +14,9 @@ class QVBoxLayout;
 // One section of a settings tab in the right sidebar (SettingsSidebar): a
 // header row -- the title, and on its right what the section applies to
 // ("This clip", "Keys at the playhead") and an info icon that shows what the
-// section is for when clicked -- over a body with an optional hint line and a
-// form. Clicking the header collapses the body to the header row and
-// back. Subclasses add rows via form().
+// section is for when clicked, and what there is to know about it right now --
+// over a body with a form. Clicking the header collapses the body to the
+// header row and back. Subclasses add rows via form().
 //
 // Object names: the section's own (given by the subclass) and
 // <name>Header for the header button, <name>Info for the info icon
@@ -45,10 +45,13 @@ public:
     // setObjectName.
     void nameParts();
     // The section doesn't apply to what it shows (e.g. stabilization on a
-    // flat video): `reason` replaces its hint and controls. Empty = it
-    // applies again.
+    // flat video): its controls go, and `reason` is behind the info icon in
+    // the place of its hint. Empty = it applies again.
     void setNotApplicable(const QString &reason);
     bool isApplicable() const { return m_formWidget->isVisibleTo(m_body); }
+
+    // Everything the info icon shows.
+    QString info() const;
 
 signals:
     // The user opened or closed the section (not emitted by setExpanded).
@@ -59,11 +62,13 @@ protected:
     QFormLayout *form() const { return m_form; }
 
     // What the section is for, behind the info icon in its header (folded or
-    // not); empty: no icon. What the user has to know right now -- what to
-    // select, why something can't be used -- is a hint instead.
+    // not).
     void setInfo(const QString &text);
 
-    // A muted line under the header (e.g. "Select a title on the timeline.").
+    // What to know about it as it is now (e.g. "Select a title on the
+    // timeline."): behind the info icon too, above what it is for. A warning,
+    // or the state of something running, is a row in the form instead: it
+    // has to be seen without a click.
     void setHint(const QString &text);
 
     // Greys out the body (no clip to show); the header stays live, so the
@@ -72,14 +77,16 @@ protected:
 
 private:
     void updateHeader();
+    void updateInfo();
 
     QString m_title;
+    QString m_about;  // setInfo
+    QString m_hint;   // setHint
+    QString m_reason; // setNotApplicable
     QToolButton *m_header = nullptr;
     QLabel *m_scope = nullptr;
     InfoButton *m_info = nullptr;
     QWidget *m_body = nullptr;
-    QLabel *m_hintLabel = nullptr;
-    QLabel *m_notApplicable = nullptr;
     QWidget *m_formWidget = nullptr;
     QFormLayout *m_form = nullptr;
     bool m_collapsible = true;

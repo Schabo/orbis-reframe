@@ -2496,10 +2496,11 @@ void testStitchingWithoutGuards(const Ctx &c)
     using M = stitch::PreviewStitchConfig::Method;
     auto *guard = find<QComboBox>(c.w, "stitchLensGuard");
     auto *method = find<QComboBox>(c.w, "stitchMethod");
-    auto *note = find<QLabel>(c.w, "stitchNoGuards");
+    auto *section = find<SettingsPanel>(c.w, "stitchingPanel");
+    const auto bare = [&] { return section->info().contains(QStringLiteral("no lens-guard")); };
     auto *all = find<QPushButton>(c.w, "stitchApplyToAll");
     QAction *undo = action(c, "undoAction");
-    if (!guard || !method || !note || !all || !undo)
+    if (!guard || !method || !section || !all || !undo)
         return;
     settle(c);
     const QString dir = QDir(c.dir).filePath(QStringLiteral("x2guards"));
@@ -2528,10 +2529,10 @@ void testStitchingWithoutGuards(const Ctx &c)
     settle(c);
     CHECK(seekTo(c, start + 500));
     CHECK(waitFor([&] { return guard->currentIndex() == int(G::None) && !guard->isEnabled(); }));
-    CHECK(!note->isHidden());
+    CHECK(bare());
     CHECK(seekTo(c, 500));
     CHECK(waitFor([&] { return guard->currentIndex() == int(G::Premium) && guard->isEnabled(); }));
-    CHECK(note->isHidden());
+    CHECK(!bare());
 
     // Apply to all from the X5 clip: the take keeps None.
     all->click();
@@ -2561,10 +2562,11 @@ void testStitchingCalibratedGuard(const Ctx &c)
     using G = stitch::PreviewStitchConfig::LensGuard;
     auto *guard = find<QComboBox>(c.w, "stitchLensGuard");
     auto *calibration = find<QComboBox>(c.w, "stitchCalibration");
-    auto *note = find<QLabel>(c.w, "stitchNoGuards");
+    auto *section = find<SettingsPanel>(c.w, "stitchingPanel");
+    const auto bare = [&] { return section->info().contains(QStringLiteral("no lens-guard")); };
     auto *all = find<QPushButton>(c.w, "stitchApplyToAll");
     QAction *undo = action(c, "undoAction");
-    if (!guard || !calibration || !note || !all || !undo)
+    if (!guard || !calibration || !section || !all || !undo)
         return;
     settle(c);
 
@@ -2634,7 +2636,7 @@ void testStitchingCalibratedGuard(const Ctx &c)
 
     // Offered now, without changing the clip; the other guard still isn't.
     reshow();
-    CHECK(guard->isEnabled() && note->isHidden() && guard->currentIndex() == int(G::None));
+    CHECK(guard->isEnabled() && !bare() && guard->currentIndex() == int(G::None));
     auto *model = qobject_cast<QStandardItemModel *>(guard->model());
     CHECK(model && model->item(int(G::Standard))->isEnabled() &&
           !model->item(int(G::Premium))->isEnabled());
@@ -3700,17 +3702,18 @@ void testEffects(const Ctx &c)
     auto *amount = find<QSlider>(c.w, "vignetteAmount");
     auto *on = find<QCheckBox>(c.w, "vignetteOn");
     auto *remove = find<QToolButton>(c.w, "vignetteRemove");
-    auto *none = find<QLabel>(c.w, "effectsNone");
+    auto *section = find<SettingsPanel>(c.w, "clipEffectsPanel");
+    const auto none = [&] { return section->info().startsWith(QStringLiteral("No effects")); };
     auto *sidebar = c.w->findChild<SettingsSidebar *>();
     CHECK(find<QWidget>(c.w, "effectsPanel") && find<QWidget>(c.w, "clipEffectsPanel"));
-    if (!undo || !amount || !on || !remove || !none || !sidebar || c.timeline->count() < 2)
+    if (!undo || !amount || !on || !remove || !section || !sidebar || c.timeline->count() < 2)
         return;
     settle(c);
     CHECK(seekTo(c, 1000));
     settle(c);
     sidebar->setCurrentIndex(SettingsSidebar::ColourTab);
     const int a = c.timeline->clipAt(0).id;
-    CHECK(c.timeline->clipById(a)->effects.isEmpty() && none->isVisibleTo(c.w));
+    CHECK(c.timeline->clipById(a)->effects.isEmpty() && none());
     // The library's first tile is the sharpen's (they're in the order they
     // run); pick the vignette's.
     auto *library = find<QListWidget>(c.w, "effectList");
@@ -3728,7 +3731,7 @@ void testEffects(const Ctx &c)
     const ClipItem *clip = c.timeline->clipById(a);
     CHECK(clip->effects.vignette && *clip->effects.vignette == fx::Vignette{});
     CHECK(sidebar->currentIndex() == SettingsSidebar::ColourTab);
-    CHECK(!none->isVisibleTo(c.w) && amount->isVisibleTo(c.w) && amount->value() == -30);
+    CHECK(!none() && amount->isVisibleTo(c.w) && amount->value() == -30);
     CHECK(c.w->viewport()->CurrentColorGrade().effects == clip->effects.render());
 
     settle(c);
@@ -3750,7 +3753,7 @@ void testEffects(const Ctx &c)
     CHECK(amount->value() == -30); // the section shows b's
     settle(c);
     remove->click();
-    CHECK(c.timeline->clipById(b)->effects.isEmpty() && none->isVisibleTo(c.w));
+    CHECK(c.timeline->clipById(b)->effects.isEmpty() && none());
     CHECK(c.timeline->clipById(a)->effects.vignette.has_value());
 
     // Grain beside the vignette: its own rows, edited on their own.

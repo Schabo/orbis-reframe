@@ -359,10 +359,6 @@ QToolButton[infoButton="true"]:hover {
     font-size: 13px;
     font-weight: normal;
 }
-#settingsPanelHint {
-    color: @textDim;
-    padding: 0 14px 12px 14px;
-}
 #settingsPanelBody, #settingsPageContent {
     background-color: @panel;
 }

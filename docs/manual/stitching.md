@@ -70,7 +70,7 @@ project the settings shown, on the timeline or not.
 
 Some cameras, the X3, the ONE X2, the ONE R, the X6, the DJI Avata 360 and
 the Osmo 360 II among them, record no lens-guard models. Their clips are stitched with bare lenses: **Lens guards**
-shows **None**, greyed out, with a line saying why. A clip from such a
+shows **None**, greyed out, and the section's info icon says why. A clip from such a
 camera comes in with **None**, and **Apply
 to all clips** leaves its lens guards alone; applied from one of its clips,
 it copies only **Stitcher** to the others. (A file that has only one

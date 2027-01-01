@@ -34,13 +34,6 @@ QString lookData(const fx::Look &l)
 ClipEffectsPanel::ClipEffectsPanel(QWidget *parent)
     : SettingsPanel(tr("Effects"), parent)
 {
-    m_none = new QLabel(tr("No effects. Drag one from the Effects tab on the left onto the "
-                           "clip, or double-click it there."),
-                        this);
-    m_none->setObjectName(QStringLiteral("effectsNone"));
-    m_none->setWordWrap(true);
-    form()->addRow(m_none);
-
     // In the order they run.
     m_look = addGroup(fx::kLook, tr("Colour look"), tr("Take the colour look off this clip."),
                       QStringLiteral("look"));
@@ -217,7 +210,9 @@ void ClipEffectsPanel::setState(const fx::ClipEffects &effects)
     m_updating = true;
     setBodyEnabled(true);
     m_shown = effects;
-    form()->setRowVisible(m_none, effects.isEmpty());
+    setHint(effects.isEmpty() ? tr("No effects. Drag one from the Effects tab on the left onto the "
+                                   "clip, or double-click it there.")
+                              : QString());
     const fx::Look l = effects.look.value_or(fx::Look{});
     showGroup(m_look, effects.look.has_value(), l.on, {l.strength});
     form()->setRowVisible(m_lookRow, effects.look.has_value());

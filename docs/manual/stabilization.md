@@ -298,7 +298,8 @@ The reasons a measurement gives:
 The measurement pauses while the video plays, and continues when you pause.
 
 A flat video on the video track has no motion data, so it can't be
-stabilized: with one selected, the section says so.
+stabilized: with one selected, the section has no settings, and its info icon
+says why.
 
 ## What stabilization can't fix
 

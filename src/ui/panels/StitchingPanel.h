@@ -75,8 +75,9 @@ private:
     void updateNewStitcherOptions();
 
     QComboBox *m_lensGuard = nullptr;
-    QLabel *m_noGuards = nullptr;
-    QLabel *m_cameraStitched = nullptr;
+    bool m_noGuards = false;       // the camera records no profiles for them
+    bool m_cameraStitched = false; // nothing to set
+    void showHint();
     QComboBox *m_method = nullptr;
     QCheckBox *m_seamColourBlend = nullptr;
     QCheckBox *m_seamFlow = nullptr;
