@@ -1,14 +1,64 @@
 #include "SettingsPanel.h"
 
+#include <QEvent>
 #include <QFormLayout>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QMouseEvent>
 #include <QPixmap>
+#include <QScreen>
 #include <QScrollArea>
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 #include "Theme.h"
+
+namespace {
+
+// The info icon on a header. It has no tooltip, and keeps the pointer from
+// bringing up the header's.
+class InfoButton : public QToolButton {
+public:
+    using QToolButton::QToolButton;
+
+protected:
+    bool event(QEvent *e) override
+    {
+        if (e->type() == QEvent::ToolTip)
+            return true;
+        return QToolButton::event(e);
+    }
+};
+
+// What the icon shows: open until a click outside it, or Esc.
+class InfoPopup : public QFrame {
+public:
+    explicit InfoPopup(QWidget *icon)
+        : QFrame(icon, Qt::Popup)
+        , m_icon(icon)
+    {
+        setObjectName(QStringLiteral("settingsInfoPopup"));
+        setAttribute(Qt::WA_DeleteOnClose);
+    }
+
+protected:
+    void mousePressEvent(QMouseEvent *e) override
+    {
+        // The press that closes a popup is sent on to what is under it: on
+        // the icon it would open the popup again.
+        const QPoint at = m_icon->mapFromGlobal(e->globalPosition().toPoint());
+        setAttribute(Qt::WA_NoMouseReplay, m_icon->rect().contains(at));
+        QFrame::mousePressEvent(e);
+    }
+
+private:
+    QWidget *m_icon;
+};
+
+} // namespace
 
 SettingsPanel::SettingsPanel(const QString &title, QWidget *parent)
     : QWidget(parent)
@@ -38,9 +88,24 @@ SettingsPanel::SettingsPanel(const QString &title, QWidget *parent)
     m_scope->setAttribute(Qt::WA_TransparentForMouseEvents);
     m_scope->hide();
     auto *headerLayout = new QHBoxLayout(m_header);
-    headerLayout->setContentsMargins(0, 0, 12, 0);
+    headerLayout->setContentsMargins(0, 0, 8, 0);
+    headerLayout->setSpacing(4);
     headerLayout->addStretch(1);
     headerLayout->addWidget(m_scope, 0, Qt::AlignVCenter);
+    m_info = new InfoButton(m_header);
+    m_info->setProperty("settingsPart", "info");
+    m_info->setIcon(theme::icon(QStringLiteral("info")));
+    m_info->setIconSize(QSize(14, 14));
+    m_info->setFocusPolicy(Qt::NoFocus);
+    m_info->setCursor(Qt::PointingHandCursor);
+    m_info->setAccessibleName(tr("About %1").arg(title));
+    // Its room stays when a section has none: the scopes line up.
+    QSizePolicy keepsRoom = m_info->sizePolicy();
+    keepsRoom.setRetainSizeWhenHidden(true);
+    m_info->setSizePolicy(keepsRoom);
+    m_info->hide();
+    connect(m_info, &QToolButton::clicked, this, &SettingsPanel::showInfo);
+    headerLayout->addWidget(m_info, 0, Qt::AlignVCenter);
     outer->addWidget(m_header);
 
     m_body = new QWidget(this);
@@ -87,6 +152,7 @@ void SettingsPanel::setTitle(const QString &title)
     m_title = title;
     m_header->setText(title);
     m_header->setAccessibleName(title);
+    m_info->setAccessibleName(tr("About %1").arg(title));
 }
 
 void SettingsPanel::setCollapsible(bool collapsible)
@@ -107,6 +173,40 @@ void SettingsPanel::setExpanded(bool expanded)
 void SettingsPanel::nameParts()
 {
     m_header->setObjectName(objectName() + QStringLiteral("Header"));
+    m_info->setObjectName(objectName() + QStringLiteral("Info"));
+}
+
+void SettingsPanel::setInfo(const QString &text)
+{
+    m_infoText = text;
+    m_info->setVisible(!text.isEmpty());
+}
+
+void SettingsPanel::showInfo()
+{
+    auto *popup = new InfoPopup(m_info);
+    auto *text = new QLabel(m_infoText, popup);
+    text->setObjectName(QStringLiteral("settingsInfoText"));
+    text->setWordWrap(true);
+    auto *layout = new QVBoxLayout(popup);
+    layout->setContentsMargins(12, 10, 12, 10);
+    layout->addWidget(text);
+    // Under the icon, its right edge at the section's, no wider than the
+    // section; above the icon where the screen ends.
+    const int width = std::min(this->width() - 16, fontMetrics().height() * 20);
+    popup->setFixedWidth(width);
+    popup->ensurePolished(); // the stylesheet's font and border count
+    text->ensurePolished();
+    popup->setFixedHeight(popup->heightForWidth(width));
+    QPoint at = m_info->mapToGlobal(QPoint(m_info->width() - width, m_info->height() + 4));
+    if (const QScreen *s = screen()) {
+        const QRect room = s->availableGeometry();
+        if (at.y() + popup->height() > room.bottom())
+            at.setY(m_info->mapToGlobal(QPoint()).y() - popup->height() - 4);
+        at.setX(std::max(at.x(), room.left()));
+    }
+    popup->move(at);
+    popup->show();
 }
 
 void SettingsPanel::setHint(const QString &text)

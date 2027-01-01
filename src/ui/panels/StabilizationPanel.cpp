@@ -236,7 +236,7 @@ StabilizationPanel::StabilizationPanel(QWidget *parent)
     connect(copy, &QPushButton::clicked, this, &StabilizationPanel::copyRequested);
     connect(m_paste, &QPushButton::clicked, this, &StabilizationPanel::pasteRequested);
 
-    setHint(tr("Steadies this clip with the camera's own motion sensors, in playback and "
+    setInfo(tr("Steadies this clip with the camera's own motion sensors, in playback and "
                "export. Lean follow keeps a motorcycle's lean in corners; Horizon lock keeps "
                "the horizon level; Direction lock also keeps the view pointing one way."));
 

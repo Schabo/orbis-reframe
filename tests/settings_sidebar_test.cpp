@@ -157,6 +157,52 @@ void testLayout(SettingsSidebar &bar)
             CHECK(page->widget()->minimumSizeHint().width() <= bar.pageWidth());
 }
 
+// What a section is for: behind the info icon in its header, opened by a click
+// (folded or not, without folding it) and closed by Esc or a click outside.
+// What to select stays in the panel.
+void testSectionInfo(SettingsSidebar &bar)
+{
+    const QStringList without = {"splitScreenPanel", "overlayAnimationPanel", "titleLookPanel",
+                                 "titleAnimationPanel", "transitionPanel"}; // no transition yet
+    for (SettingsPanel *s : bar.sections()) {
+        auto *icon = find<QToolButton>(&bar, (s->objectName() + QStringLiteral("Info")).toLatin1());
+        CHECK(icon && icon->isHidden() == without.contains(s->objectName()));
+        CHECK(icon && icon->toolTip().isEmpty());
+    }
+    bar.setCurrentIndex(SettingsSidebar::VideoTab);
+    SettingsPanel *stab = bar.stabilization();
+    auto *icon = find<QToolButton>(&bar, "stabilizationPanelInfo");
+    if (!icon)
+        return;
+    for (bool expanded : {true, false}) {
+        stab->setExpanded(expanded);
+        QTest::mouseClick(icon, Qt::LeftButton);
+        QWidget *popup = QApplication::activePopupWidget();
+        CHECK(popup && popup->objectName() == QLatin1String("settingsInfoPopup"));
+        CHECK(stab->isExpanded() == expanded);
+        if (!popup)
+            return;
+        auto *text = popup->findChild<QLabel *>(QStringLiteral("settingsInfoText"));
+        CHECK(text && text->text().startsWith(QLatin1String("Steadies this clip")));
+        CHECK(text && text->height() >= text->heightForWidth(text->width())); // all of it shows
+        if (expanded)
+            QTest::keyClick(popup, Qt::Key_Escape);
+        else // on the icon: closes, and isn't sent on to open it again
+            QTest::mouseClick(popup, Qt::LeftButton, {},
+                              popup->mapFromGlobal(icon->mapToGlobal(icon->rect().center())));
+        CHECK(!QApplication::activePopupWidget());
+    }
+    stab->setExpanded(true);
+    // Not in the panel any more; what to select is.
+    const auto hint = [](SettingsPanel *s) {
+        auto *l = s->findChild<QLabel *>(QStringLiteral("settingsPanelHint"));
+        return l && !l->isHidden() ? l->text() : QString();
+    };
+    CHECK(hint(stab).isEmpty() && hint(bar.stitching()).isEmpty() && hint(bar.colour()).isEmpty());
+    bar.titleText()->setNoTitle(QString());
+    CHECK(hint(bar.titleText()).startsWith(QLatin1String("Select a title")));
+}
+
 void testSections(SettingsSidebar &bar)
 {
     SettingsPanel *colour = bar.colour();
@@ -1623,6 +1669,7 @@ int main(int argc, char **argv)
     QApplication::processEvents();
 
     testLayout(bar);
+    testSectionInfo(bar);
     testSections(bar);
     testScopes(bar);
     testAudioSections(bar);

@@ -26,6 +26,10 @@ OverlayPanel::OverlayPanel(Kind kind, QWidget *parent)
     , m_kind(kind)
 {
     const bool title = kind == Kind::Title;
+    setInfo(title ? tr("Where the title or gauge sits in the picture, and when it shows. Drag it "
+                       "in the view to move it.")
+                  : tr("The PiP clip selected on the timeline or in the view. Drag it in the view "
+                       "to move it."));
     m_trackName = new QLabel(this);
     form()->addRow(tr("Track"), m_trackName);
     m_layer = new QLabel(this);
@@ -284,18 +288,9 @@ void OverlayPanel::setState(const State &s)
     for (QWidget *w : {static_cast<QWidget *>(m_x), static_cast<QWidget *>(m_y),
                        static_cast<QWidget *>(m_size), static_cast<QWidget *>(m_opacity)})
         w->setEnabled(lookEditable);
-    // (A title's Text section above says what's selected.)
-    if (m_kind == Kind::Title)
-        setHint(s.keyCount > 0 ? tr("It is keyframed: moving it, here or in the view, sets a "
-                                    "key at the playhead.")
-                : s.gauge      ? tr("Drag the gauge in the view to move it.")
-                               : tr("Drag the title in the view to move it."));
-    else
-        setHint(s.keyCount == 0
-                    ? tr("The PiP clip selected on the timeline or in the view. Drag it in the "
-                         "view to move it.")
-                    : tr("The PiP clip selected on the timeline or in the view. It is keyframed: "
-                         "moving it, here or in the view, sets a key at the playhead."));
+    setHint(s.keyCount > 0 ? tr("It is keyframed: moving it, here or in the view, sets a key at "
+                                "the playhead.")
+                           : QString());
     m_updating = false;
 }
 

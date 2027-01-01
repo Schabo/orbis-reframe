@@ -90,6 +90,8 @@ const ViewPreset kViewPresets[] = {
 ReframePanel::ReframePanel(QWidget *parent)
     : SettingsPanel(tr("Reframe"), parent)
 {
+    setInfo(tr("Where the clip's view looks and how wide it is. With Arm reframe authoring on in "
+               "the edit toolbar, each value you enter sets a keyframe at the playhead."));
     // A split clip's pane, above the view fields: they steer the pane picked
     // here.
     m_pane = new QComboBox(this);
@@ -558,9 +560,7 @@ void ReframePanel::setClip(bool flat, bool fill)
     form()->setRowVisible(m_fit, flat);
     m_fit->setCurrentIndex(fill ? 1 : 0);
     showPaneRow();
-    setHint(flat ? tr("A flat video is shown as it is, not reframed.")
-                 : tr("With Arm reframe authoring on in the edit toolbar, each value you enter "
-                      "sets a keyframe at the playhead."));
+    setHint(flat ? tr("A flat video is shown as it is, not reframed.") : QString());
     updateKeyframeActions();
 }
 

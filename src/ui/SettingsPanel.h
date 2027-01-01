@@ -12,12 +12,14 @@ class QVBoxLayout;
 
 // One section of a settings tab in the right sidebar (SettingsSidebar): a
 // header row -- the title, and on its right what the section applies to
-// ("This clip", "Keys at the playhead") -- over a body with an optional hint line
-// and a form. Clicking the header collapses the body to the header row and
+// ("This clip", "Keys at the playhead") and an info icon that shows what the
+// section is for when clicked -- over a body with an optional hint line and a
+// form. Clicking the header collapses the body to the header row and
 // back. Subclasses add rows via form().
 //
 // Object names: the section's own (given by the subclass) and
-// <name>Header for the header button.
+// <name>Header for the header button, <name>Info for the info icon; the popup
+// it opens is settingsInfoPopup.
 class SettingsPanel : public QWidget {
     Q_OBJECT
 
@@ -55,7 +57,12 @@ protected:
     // Add controls here: form()->addRow(tr("Quality"), combo);
     QFormLayout *form() const { return m_form; }
 
-    // A muted line under the header (e.g. "Applies on the next stitch.").
+    // What the section is for, behind the info icon in its header (folded or
+    // not); empty: no icon. What the user has to know right now -- what to
+    // select, why something can't be used -- is a hint instead.
+    void setInfo(const QString &text);
+
+    // A muted line under the header (e.g. "Select a title on the timeline.").
     void setHint(const QString &text);
 
     // Greys out the body (no clip to show); the header stays live, so the
@@ -64,10 +71,13 @@ protected:
 
 private:
     void updateHeader();
+    void showInfo();
 
     QString m_title;
     QToolButton *m_header = nullptr;
     QLabel *m_scope = nullptr;
+    QToolButton *m_info = nullptr;
+    QString m_infoText;
     QWidget *m_body = nullptr;
     QLabel *m_hintLabel = nullptr;
     QLabel *m_notApplicable = nullptr;

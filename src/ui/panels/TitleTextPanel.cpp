@@ -63,6 +63,8 @@ QFont previewFont(const QString &family, const QFont &base)
 TitleTextPanel::TitleTextPanel(QWidget *parent)
     : SettingsPanel(tr("Text"), parent)
 {
+    setInfo(tr("The title selected on the timeline or in the view. The title changes as you "
+               "type."));
     m_text = new QPlainTextEdit(this);
     m_text->setObjectName(QStringLiteral("titleText"));
     m_text->setTabChangesFocus(true);
@@ -279,8 +281,7 @@ void TitleTextPanel::setTitle(const title::Style &s, const QString &clockNote)
     showHours();
     m_align[static_cast<int>(s.align)]->setChecked(true);
     setColor(s.rgb);
-    setHint(tr("The title selected on the timeline or in the view. The title changes as you "
-               "type."));
+    setHint(QString());
     m_updating = false;
 }
 

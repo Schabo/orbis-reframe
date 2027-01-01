@@ -104,6 +104,10 @@ void MediaInfoPanel::addWideValue(const QString &value, const QString &toolTip)
 
 void MediaInfoPanel::setPreviewed(bool previewed)
 {
+    SettingsPanel::setInfo(
+        previewed ? tr("The file previewed from the Media tab, not on the timeline.")
+                  : tr("The source file of the clip selected on the timeline, or of the one "
+                       "under the playhead."));
     if (previewed && m_clipScope.isEmpty())
         m_clipScope = scope();
     if (previewed) {
@@ -217,8 +221,7 @@ void MediaInfoPanel::setInfo(const camera::MediaInfo &m, bool previewed,
     clearRows();
     setBodyEnabled(true);
     setPreviewed(previewed);
-    setHint(previewed ? tr("The file previewed from the Media tab, not on the timeline.")
-                      : tr("The source file of the clip under the playhead."));
+    setHint(QString());
     const QLocale locale;
 
     const QFileInfo fi(QString::fromStdString(m.path));

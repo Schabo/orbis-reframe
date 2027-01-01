@@ -130,7 +130,7 @@ StitchingPanel::StitchingPanel(QWidget *parent)
     form()->addRow(buttonRow);
     connect(m_applyToAll, &QPushButton::clicked, this, &StitchingPanel::applyToAllRequested);
 
-    setHint(tr("How this clip's two lens pictures are joined into the 360° view, in playback, "
+    setInfo(tr("How this clip's two lens pictures are joined into the 360° view, in playback, "
                "screenshots and export. Every clip cut from the same file shares them. The "
                "preview's own size is in the View menu."));
 

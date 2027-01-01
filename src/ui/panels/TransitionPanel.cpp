@@ -68,7 +68,8 @@ void TransitionPanel::setTransition(const Transition &t, const QString &cut, con
     for (QWidget *w : {static_cast<QWidget *>(m_type), static_cast<QWidget *>(m_duration),
                        static_cast<QWidget *>(m_remove)})
         w->setEnabled(true);
-    setHint(t.usesHandles()
+    setHint(QString());
+    setInfo(t.usesHandles()
                 ? tr("The picture and the two clips' own sound blend through the cut.")
                 : tr("The picture and the two clips' own sound fade out to black and in again "
                      "at the cut."));
@@ -85,6 +86,7 @@ void TransitionPanel::setNoTransition(const QString &hint)
     m_type->setEnabled(false);
     m_duration->setEnabled(false);
     m_remove->setEnabled(false);
+    setInfo(QString()); // it depends on the type
     setHint(hint.isEmpty() ? tr("Click a transition on the timeline to set it up. The "
                                 "Transitions tab on the left has them.")
                            : hint);

@@ -403,6 +403,10 @@ open it. **Stitching** starts folded, since you rarely need it. A tab with a
 single section, such as **Privacy**, doesn't fold. orbis-reframe remembers which sections you've opened or
 folded. When a tab's sections don't fit in the window, the tab scrolls.
 
+Click the <img src="images/icons/section-info.png" width="24" alt="info"> at
+the right end of a section's title to read what the section is for; click
+anywhere else, or press `Esc`, to close it again.
+
 Like the left sidebar, the `>` button at the top-right closes the settings
 sidebar and leaves a slim strip at the window's edge, whose `<` button opens
 it again; `Ctrl+Shift+B` does both. Drag its left edge to make it wider or

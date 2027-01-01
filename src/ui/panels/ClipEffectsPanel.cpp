@@ -109,7 +109,7 @@ ClipEffectsPanel::ClipEffectsPanel(QWidget *parent)
                tr("0 % grey grain, the same in red, green and blue; 100 % each colour its "
                   "own."));
 
-    setHint(tr("Applies to this clip in playback and export, after Colour."));
+    setInfo(tr("Applies to this clip in playback and export, after Colour."));
     setState({});
 }
 

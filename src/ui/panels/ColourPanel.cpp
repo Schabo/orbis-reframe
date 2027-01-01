@@ -136,7 +136,7 @@ ColourPanel::ColourPanel(QWidget *parent)
     connect(copy, &QPushButton::clicked, this, &ColourPanel::copyRequested);
     connect(m_paste, &QPushButton::clicked, this, &ColourPanel::pasteRequested);
 
-    setHint(tr("Applies to this clip in playback and export."));
+    setInfo(tr("Applies to this clip in playback and export."));
 
     setLuts({});
     setState(ColorGrade{});

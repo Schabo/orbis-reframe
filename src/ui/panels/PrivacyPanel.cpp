@@ -10,7 +10,7 @@
 PrivacyPanel::PrivacyPanel(QWidget *parent)
     : SettingsPanel(tr("Privacy"), parent)
 {
-    setHint(tr("Blurs the number plates a scan of the clip finds, in playback and export. "
+    setInfo(tr("Blurs the number plates a scan of the clip finds, in playback and export. "
                "Right-click a blur in the viewport to remove a false hit."));
 
     m_blur = new QCheckBox(tr("Blur number plates"), this);

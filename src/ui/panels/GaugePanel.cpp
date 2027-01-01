@@ -17,6 +17,8 @@ using panelfields::sliderRow;
 GaugePanel::GaugePanel(QWidget *parent)
     : SettingsPanel(tr("Gauge"), parent)
 {
+    setInfo(tr("The gauge selected on the timeline or in the view. Its value comes from the GPS "
+               "track or the motion of the clip under it; a route shows every clip's track."));
     m_kind = new QComboBox(this);
     m_kind->setObjectName(QStringLiteral("gaugeKind"));
     m_kind->addItems(
@@ -249,7 +251,5 @@ void GaugePanel::setGauge(const gauge::Style &s, const QString &note)
     setColor(m_text, s.text);
     m_note->setText(note);
     m_note->setVisible(!note.isEmpty());
-    setHint(tr("The gauge selected on the timeline or in the view. Its value comes from the GPS "
-               "track or the motion of the clip under it; a route shows every clip's track."));
     m_updating = false;
 }
