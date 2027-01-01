@@ -2397,13 +2397,18 @@ void MainWindow::selectVideoClip(int clipId, bool showTab)
         refreshOverlayPanel();
         return;
     }
+    // One active clip at a time, also when the timeline has already put this
+    // clip in its selection, as a click does: otherwise the panels and Delete
+    // stay with the audio or overlay clip.
+    if (m_selectedTrackClipId > 0) {
+        m_selectedTrackClipId = -1;
+        m_timelineWidget->setSelectedTrackClip(-1);
+        refreshOverlayPanel();
+    }
     // Already part of the selection (a right-click, or a pick made before the
     // widgets caught up): it becomes the active clip, the set stays.
-    if (!m_timelineWidget->selectedMainClipIds().contains(clipId)) {
-        if (m_selectedTrackClipId > 0)
-            selectTrackClip(-1); // one selection at a time
+    if (!m_timelineWidget->selectedMainClipIds().contains(clipId))
         m_timelineWidget->setSelectedClips({clipId}, {});
-    }
     if (m_selectedTransition)
         selectTransition(0);
     // The playhead goes into the clip selected, to its first frame, unless

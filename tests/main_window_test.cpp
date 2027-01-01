@@ -27,6 +27,7 @@
 #include "panels/GaugePanel.h"
 #include "SettingsPanel.h"
 #include "SettingsSidebar.h"
+#include "panels/AudioPanel.h"
 #include "panels/StabilizationPanel.h"
 #include "MediaPoolPanel.h"
 #include "EffectsPanel.h"
@@ -4231,6 +4232,26 @@ void testAudioTrack(const Ctx &c)
     // Undo rebuilds the tracks, with the ids they had.
     t = track(c, id);
     CHECK(t && t->clips.size() == 1 && t->clips.first().sourcePath == c.wav);
+    if (!t || t->clips.isEmpty())
+        return;
+    // A video clip clicked after the audio clip (the widget has it selected by
+    // the time it says so): the Audio tab and Delete go to the video clip.
+    auto *sidebar = c.w->findChild<SettingsSidebar *>();
+    emit c.timelineWidget->trackClipSelected(t->clips.first().id);
+    CHECK(sidebar && sidebar->currentIndex() == SettingsSidebar::AudioTab &&
+          sidebar->audio()->scope() == QLatin1String("Selected audio clip"));
+    const int clips = c.timeline->count();
+    const int video = c.timeline->clipAt(clips - 1).id;
+    c.timelineWidget->setSelectedClips({video}, {});
+    emit c.timelineWidget->clipSelected(video);
+    CHECK(sidebar && sidebar->audio()->scope() != QLatin1String("Selected audio clip"));
+    settle(c);
+    key(c, Qt::Key_Delete);
+    t = track(c, id);
+    CHECK(c.timeline->count() == clips - 1 && !c.timeline->clipById(video));
+    CHECK(t && t->clips.size() == 1);
+    undo->trigger();
+    CHECK(c.timeline->count() == clips);
     key(c, Qt::Key_Escape);
 }
 
