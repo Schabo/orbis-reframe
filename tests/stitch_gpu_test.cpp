@@ -4,7 +4,8 @@
 // theta-polynomial ones with their tangential pair. A different projection
 // moves the pattern and shows as a large difference; the two paths differ
 // only by float rounding and the GPU's 8-bit sampling.
-// Also: the privacy blur with more regions than the stitch once held, and
+// Also: a seam flow that moves samples past a lens's edge leaves no hole,
+// the privacy blur with more regions than the stitch once held, and
 // a stitcher adopting a device another thread submits to takes the
 // queue's lock for its own setup's submits and its teardown, and a stitch
 // whose GPU work doesn't finish in time fails without reusing what that work
@@ -18,6 +19,7 @@
 
 #include <orbis-core/insta360/Calibration.h>
 #include <orbis-core/stitch/FisheyeProjection.h>
+#include <orbis-core/stitch/SeamFlow.h>
 #include <orbis-core/Image.h>
 
 #include <orbis-core/Ycbcr.h>
@@ -274,6 +276,68 @@ void testThetaPoly(render::VulkanFisheyeStitcher &gpu)
     for (size_t i = 0; i < cpuA.rgb.size(); ++i)
         diff += std::abs(static_cast<int>(cpuA.rgb[i]) - static_cast<int>(cpuB.rgb[i]));
     CHECK(diff / cpuA.rgb.size() > 10.0);
+}
+
+// The seam flow moving a lens's sample past what that lens sees, where the
+// narrow fade asks only that lens: the other lens fills in at its own share
+// of the flow, and where the flow moves both out, the template does -- no
+// black pixel, and both paths alike.
+void testFlowPastLensEdge(render::VulkanFisheyeStitcher &gpu)
+{
+    orbiscore::FisheyeStitcher st;
+    CHECK(st.configure(x5Lenses(), kLens, kLens, insta360Params()));
+    auto field = std::make_shared<orbiscore::SeamFlowField>();
+    field->grid = orbiscore::SeamFlowGridFor(st);
+    const int C = field->grid.cols, R = field->grid.rows;
+    CHECK(C > 0 && R > 1);
+    field->v.assign(static_cast<size_t>(R) * C * 4, 0.0f);
+    field->fade.assign(C, 0.0f); // the narrow fade all round
+    // Half the flow on the seam is 15 deg, past the 10 deg either lens sees.
+    const float out = static_cast<float>(30.0 * std::numbers::pi / 180.0);
+    for (int y = 0; y < R; ++y)
+        for (int x = C / 8; x < 7 * C / 8; ++x) {
+            float *f = &field->v[(static_cast<size_t>(y) * C + x) * 4];
+            if (x < 5 * C / 8)
+                f[1] = -out; // lens 0 out
+            if (x >= 3 * C / 8)
+                f[3] = out; // lens 1 out; between them, both
+        }
+    const std::vector<float> none(orbiscore::kSeamDepthBins * 3, 0.0f);
+    const orbiscore::Image l0 = Pattern(0), l1 = Pattern(1);
+    orbiscore::Image cpu;
+    cpu.alloc(kEqW, kEqW / 2);
+    st.renderEquirect(l0, l1, cpu, nullptr, nullptr, nullptr, 0, none.data(), field.get(),
+                      none.data());
+    orbiscore::StitchGpuParams p = st.gpuParams();
+    p.seamFlow = field;
+    p.seamColourActive = 1;
+    std::vector<uint8_t> got;
+    std::string err;
+    if (!gpu.stitch(l0.rgb.data(), l1.rgb.data(), p, cpu.w, cpu.h, got, err)) {
+        std::printf("FAIL  GPU stitch: %s\n", err.c_str());
+        ++g_failures;
+        return;
+    }
+    // The pattern is never darker than 28.
+    int black[2] = {0, 0};
+    double sum = 0;
+    const size_t n = static_cast<size_t>(cpu.w) * cpu.h;
+    for (size_t i = 0; i < n; ++i) {
+        int top[2] = {0, 0};
+        for (int c = 0; c < 3; ++c) {
+            const int a = cpu.rgb[i * 3 + c], b = got[i * 4 + c];
+            top[0] = std::max(top[0], a);
+            top[1] = std::max(top[1], b);
+            sum += std::abs(a - b);
+        }
+        black[0] += top[0] < 10;
+        black[1] += top[1] < 10;
+    }
+    std::printf("flow past the lens's edge: black pixels CPU %d, GPU %d; mean difference %.3f\n",
+                black[0], black[1], sum / (3.0 * n));
+    CHECK(black[0] == 0);
+    CHECK(black[1] == 0);
+    CHECK(sum / (3.0 * n) < 1.0);
 }
 
 // More privacy regions than the 64 the stitch's uniform buffer once held:
@@ -994,6 +1058,7 @@ int main()
     testMei(gpu);
     testGrowingTangential(gpu);
     testThetaPoly(gpu);
+    testFlowPastLensEdge(gpu);
     testManyBlurRegions(gpu);
     testOverlappingBlurRegions(gpu);
     testAdoptLocksQueue();

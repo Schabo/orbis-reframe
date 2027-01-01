@@ -663,6 +663,22 @@ void lensWeights(vec3 dir, out vec2 uv0, out vec2 uv1, out float w0, out float w
         if (i == 0) { uv0 = uv; w0 = wt; }
         else        { uv1 = uv; w1 = wt; }
     }
+    // The seam flow can move a sample past what its lens sees, where the
+    // narrow fade asks no other lens: either lens then, whatever the fade
+    // says, at its own share of the flow (both show the same thing there),
+    // else at the template's geometry (orbiscore::FisheyeStitcher's shade).
+    for (int k = 0; k < 2 && P.seamFlow.x != 0.0 && w0 + w1 <= 1e-6; ++k)
+        for (int i = 0; i < 2; ++i) {
+            if (!lensClear(i, dir))
+                continue;
+            vec3 pr = projectRS(i, k == 0 ? seamFlowRay(i, dir) : dir);
+            if (pr.z < 0.0 || pr.x < 0.0 || pr.y < 0.0 || pr.x > fw - 1.0 || pr.y > fh - 1.0)
+                continue;
+            float wt = circleEdgeWeight(radiusForTheta(pr.z));
+            vec2 uv = (pr.xy + 0.5) / vec2(fw, fh);
+            if (i == 0) { uv0 = uv; w0 = wt; }
+            else        { uv1 = uv; w1 = wt; }
+        }
 }
 
 #ifndef FISHEYE_STITCH_NO_BUFFERS

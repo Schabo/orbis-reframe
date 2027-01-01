@@ -757,15 +757,13 @@ void FisheyeStitcher::renderEquirect(const Image &lens0, const Image &lens1, Ima
 
     // Lens i's sample position and blend weight for world dir `dir`: the
     // seam feather `ws` (from dir itself), the circle edge from the ray
-    // actually sampled (shifted by the depth-aware seam). False = no
-    // contribution.
-    auto lensSample = [&](int i, const Vec3 &dir, double q, double ws, double &u, double &v,
-                          double &w) {
+    // actually sampled. False = no contribution.
+    auto sampleAt = [&](int i, const Vec3 &ray, double ws, double &u, double &v, double &w) {
         w = ws;
         if (w <= 0.0)
             return false;
         double theta;
-        if (!project(i, flow ? seamFlowRay(i, dir, *flow) : lensRay(i, dir, q), u, v, theta))
+        if (!project(i, ray, u, v, theta))
             return false;
         if (u < 0 || v < 0 || u > lim[i]->w - 1.0 || v > lim[i]->h - 1.0)
             return false;
@@ -804,16 +802,30 @@ void FisheyeStitcher::renderEquirect(const Image &lens0, const Image &lens1, Ima
         }
         double acc[3] = {0, 0, 0};
         double wsum = 0;
-        for (int i = 0; i < 2; ++i) {
+        auto add = [&](int i, const Vec3 &ray, double weight) {
             double u, v, w;
-            if (!lensSample(i, dir, q, ws[i], u, v, w))
-                continue;
+            if (!sampleAt(i, ray, weight, u, v, w))
+                return;
             const auto s = lim[i]->sample(u, v);
             for (int c = 0; c < 3; ++c) {
                 const double v = LensVeilRemove(s[c], veil[i][c]);
                 acc[c] += w * LensColourGain(lg[i][c], v) * v;
             }
             wsum += w;
+        };
+        // Each lens's ray, shifted by the depth-aware seam or the seam flow.
+        for (int i = 0; i < 2; ++i)
+            if (ws[i] > 0.0)
+                add(i, flow ? seamFlowRay(i, dir, *flow) : lensRay(i, dir, q), ws[i]);
+        // The seam flow can move a sample past what its lens sees, where the
+        // narrow fade asks no other lens: either lens then, whatever the fade
+        // says, at its own share of the flow (both show the same thing
+        // there), else at the template's geometry.
+        for (int k = 0; k < 2 && flow && wsum <= 1e-6; ++k) {
+            acc[0] = acc[1] = acc[2] = wsum = 0;
+            for (int i = 0; i < 2; ++i)
+                if (lensClear(i, dir))
+                    add(i, k == 0 ? seamFlowRay(i, dir, *flow) : dir, 1.0);
         }
         for (int c = 0; c < 3; ++c)
             rgb[c] = wsum > 1e-6 ? acc[c] / wsum : 0.0;
