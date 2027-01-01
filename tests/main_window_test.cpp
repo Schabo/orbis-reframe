@@ -4684,6 +4684,22 @@ void testTransition(const Ctx &c)
 void testTitle(const Ctx &c)
 {
     CHECK(find<QWidget>(c.w, "titlesPanel"));
+    // How to use each of the left sidebar's tile pages: behind its info icon.
+    for (const char *name : {"titlesPanelInfo", "transitionsPanelInfo", "effectsPanelInfo"}) {
+        auto *info = find<QToolButton>(c.w, name);
+        CHECK(info && !info->isHidden());
+        if (!info)
+            continue;
+        info->click();
+        QWidget *popup = QApplication::activePopupWidget();
+        CHECK(popup && popup->objectName() == QLatin1String("infoPopup"));
+        if (!popup)
+            continue;
+        auto *text = popup->findChild<QLabel *>(QStringLiteral("infoText"));
+        CHECK(text && text->text().startsWith(QLatin1String("Drag a")));
+        QTest::keyClick(popup, Qt::Key_Escape);
+        CHECK(!QApplication::activePopupWidget());
+    }
     CHECK(seekTo(c, 500));
     trigger(c, "titleAddToTimelineAction");
     int clipId = 0;

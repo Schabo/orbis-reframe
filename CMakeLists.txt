@@ -631,6 +631,8 @@ if(FFMPEG_FOUND)
         src/ui/MediaProbe.h
         src/ui/ThumbnailCache.cpp
         src/ui/ThumbnailCache.h
+        src/ui/InfoButton.cpp
+        src/ui/InfoButton.h
         src/ui/SettingsPanel.cpp
         src/ui/SettingsPanel.h
         src/ui/panels/StitchingPanel.cpp
@@ -1313,6 +1315,7 @@ endif()
 if(TARGET camera AND Qt6Test_FOUND)
     add_executable(settings_sidebar_test tests/settings_sidebar_test.cpp
         src/ui/SettingsSidebar.cpp src/ui/SettingsSidebar.h
+        src/ui/InfoButton.cpp src/ui/InfoButton.h
         src/ui/SettingsPanel.cpp src/ui/SettingsPanel.h
         src/ui/TabSidebar.cpp src/ui/TabSidebar.h
         src/ui/panels/StitchingPanel.cpp src/ui/panels/StitchingPanel.h

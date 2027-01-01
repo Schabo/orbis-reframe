@@ -1,6 +1,7 @@
 #include "TransitionsPanel.h"
 
 #include "../core/Transition.h"
+#include "InfoButton.h"
 
 #include <QAction>
 #include <QLabel>
@@ -132,17 +133,13 @@ TransitionsPanel::TransitionsPanel(QWidget *parent)
     m_list->addAction(addAction);
     m_list->setContextMenuPolicy(Qt::ActionsContextMenu);
 
-    auto *hint = new QLabel(tr("Drag a transition onto a cut between two clips, or double-click "
-                               "it to put it at the cut nearest the playhead. Its length is in "
-                               "the Transition tab on the right."),
-                            this);
-    hint->setObjectName(QStringLiteral("transitionsHint"));
-    hint->setWordWrap(true);
+    const QString info = tr("Drag a transition onto a cut between two clips, or double-click "
+                            "it to put it at the cut nearest the playhead. Its length is in "
+                            "the Transition tab on the right.");
 
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
-    layout->addWidget(heading);
-    layout->addWidget(hint);
+    layout->addLayout(infoHeading(heading, QStringLiteral("transitionsPanelInfo"), info, this));
     layout->addWidget(m_list, 1);
 }

@@ -5,6 +5,7 @@
 #include "../core/LookPresets.h"
 #include "../core/Sharpen.h"
 #include "LookNames.h"
+#include "InfoButton.h"
 
 #include <QAction>
 #include <QEvent>
@@ -314,12 +315,9 @@ EffectsPanel::EffectsPanel(QWidget *parent)
         l->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
     }
 
-    auto *hint = new QLabel(tr("Drag an effect onto a clip on the video track, or double-click "
-                               "it to put it on the clip at the playhead. Its settings are in "
-                               "the Colour & effects tab on the right."),
-                            this);
-    hint->setObjectName(QStringLiteral("effectsHint"));
-    hint->setWordWrap(true);
+    const QString info = tr("Drag an effect onto a clip on the video track, or double-click "
+                            "it to put it on the clip at the playhead. Its settings are in "
+                            "the Colour & effects tab on the right.");
 
     auto *page = new QWidget;
     page->setObjectName(QStringLiteral("effectsPage"));
@@ -341,8 +339,7 @@ EffectsPanel::EffectsPanel(QWidget *parent)
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
-    layout->addWidget(heading);
-    layout->addWidget(hint);
+    layout->addLayout(infoHeading(heading, QStringLiteral("effectsPanelInfo"), info, this));
     layout->addWidget(m_scroll, 1);
 }
 

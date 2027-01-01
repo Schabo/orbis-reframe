@@ -4,6 +4,7 @@
 #include <QString>
 #include <QWidget>
 
+class InfoButton;
 class QFormLayout;
 class QLabel;
 class QScrollArea;
@@ -18,8 +19,8 @@ class QVBoxLayout;
 // back. Subclasses add rows via form().
 //
 // Object names: the section's own (given by the subclass) and
-// <name>Header for the header button, <name>Info for the info icon; the popup
-// it opens is settingsInfoPopup.
+// <name>Header for the header button, <name>Info for the info icon
+// (InfoButton).
 class SettingsPanel : public QWidget {
     Q_OBJECT
 
@@ -71,13 +72,11 @@ protected:
 
 private:
     void updateHeader();
-    void showInfo();
 
     QString m_title;
     QToolButton *m_header = nullptr;
     QLabel *m_scope = nullptr;
-    QToolButton *m_info = nullptr;
-    QString m_infoText;
+    InfoButton *m_info = nullptr;
     QWidget *m_body = nullptr;
     QLabel *m_hintLabel = nullptr;
     QLabel *m_notApplicable = nullptr;

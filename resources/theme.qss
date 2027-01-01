@@ -339,20 +339,21 @@ QToolButton[settingsPart="header"][collapsible="true"]:hover {
     font-size: 11px;
     font-weight: normal;
 }
-QToolButton[settingsPart="info"] {
+/* The info icon in a title row, and what it opens. */
+QToolButton[infoButton="true"] {
     background-color: transparent;
     border: none;
     border-radius: 4px;
     padding: 3px;
 }
-QToolButton[settingsPart="info"]:hover {
+QToolButton[infoButton="true"]:hover {
     background-color: @button;
 }
-#settingsInfoPopup {
+#infoPopup {
     background-color: @button;
     border: 1px solid @border;
 }
-#settingsInfoText {
+#infoText {
     background: transparent;
     color: @text;
     font-size: 13px;
@@ -458,18 +459,10 @@ QWidget[sidebarPart="strip"] QToolButton:hover {
 #titlesPanel, #titleList, #gaugeList, #titlesScroll, #titlesPage {
     background-color: @panel;
 }
-#titlesHint {
-    color: @textDim;
-    padding: 0 12px 8px 12px;
-}
 
 /* Transitions tab. */
 #transitionsPanel, #transitionList {
     background-color: @panel;
-}
-#transitionsHint {
-    color: @textDim;
-    padding: 0 12px 8px 12px;
 }
 #transitionNote {
     color: @warning;
@@ -478,10 +471,6 @@ QWidget[sidebarPart="strip"] QToolButton:hover {
 /* Effects tab. */
 #effectsPanel, #effectList, #lookList, #effectsScroll, #effectsPage {
     background-color: @panel;
-}
-#effectsHint {
-    color: @textDim;
-    padding: 0 12px 8px 12px;
 }
 
 /* ================= Project library (start screen) ================= */

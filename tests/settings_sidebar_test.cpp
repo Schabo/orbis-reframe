@@ -178,11 +178,11 @@ void testSectionInfo(SettingsSidebar &bar)
         stab->setExpanded(expanded);
         QTest::mouseClick(icon, Qt::LeftButton);
         QWidget *popup = QApplication::activePopupWidget();
-        CHECK(popup && popup->objectName() == QLatin1String("settingsInfoPopup"));
+        CHECK(popup && popup->objectName() == QLatin1String("infoPopup"));
         CHECK(stab->isExpanded() == expanded);
         if (!popup)
             return;
-        auto *text = popup->findChild<QLabel *>(QStringLiteral("settingsInfoText"));
+        auto *text = popup->findChild<QLabel *>(QStringLiteral("infoText"));
         CHECK(text && text->text().startsWith(QLatin1String("Steadies this clip")));
         CHECK(text && text->height() >= text->heightForWidth(text->width())); // all of it shows
         if (expanded)

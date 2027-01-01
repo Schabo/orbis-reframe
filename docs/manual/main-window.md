@@ -404,7 +404,8 @@ single section, such as **Privacy**, doesn't fold. orbis-reframe remembers which
 folded. When a tab's sections don't fit in the window, the tab scrolls.
 
 Click the <img src="images/icons/section-info.png" width="24" alt="info"> at
-the right end of a section's title to read what the section is for; click
+the right end of a section's title to read what the section is for (the media
+sidebar's **Overlays**, **Transitions** and **Effects** tabs have one too); click
 anywhere else, or press `Esc`, to close it again.
 
 Like the left sidebar, the `>` button at the top-right closes the settings
