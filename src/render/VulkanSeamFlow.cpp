@@ -34,6 +34,13 @@ enum SeamFlowPass : int32_t {
     kFadeShare = 11,
     kFadeSpread = 12,
     kFadeSmooth = 13,
+    kVrWarp = 14,
+    kVrGrad = 15,
+    kVrGrad2 = 16,
+    kVrSmooth = 17,
+    kVrTerms = 18,
+    kVrSor = 19,
+    kVrEnd = 20,
 };
 
 struct SeamFlowPush {
@@ -50,8 +57,9 @@ struct SeamFlowPush {
     int32_t anchor;
     float reach;
     int32_t fadeMeans, fadeColour, fadeRaw, fadeMax, fadeN, fadeRow0;
+    int32_t vr, colour;
 };
-static_assert(sizeof(SeamFlowPush) == 116,
+static_assert(sizeof(SeamFlowPush) == 124,
               "SeamFlowPush must match seam_flow.comp's push constants");
 // seam_flow.comp's fade passes' constants.
 static_assert(orbiscore::kSeamFadeRowStep == 2 && orbiscore::kSeamFadePatchW == 11 &&
@@ -71,6 +79,11 @@ constexpr int kFinestScale = 2;
 constexpr int kPatch = 8;
 constexpr int kStride = 4;
 constexpr int kDescentIters = 8;
+// The variational refinement after each scale, as the preset has it: the
+// penalties' weights taken anew this often, and the solver's sweeps each time.
+constexpr int kRefineIters = 5;
+constexpr int kRefineSweeps = 5;
+constexpr int kVrPlanes = 17;          // seam_flow.comp's VR_PLANES
 constexpr uint32_t kSweepStretch = 20; // seam_flow.comp's SEG_LEN
 constexpr uint32_t kGroup = 64;        // seam_flow.comp's local size
 
@@ -254,6 +267,8 @@ bool VulkanFisheyeStitcher::Impl::ensureSeamFlow(const orbiscore::StitchGpuParam
         at += cols;
         sf.fadeMax = at;
         at += cols;
+        sf.vr = at;
+        at += 2 * kVrPlanes * fin.W * fin.H; // the finest scale's: the others fit in it
         // Transfer destination: each frame's fade colour goes in with
         // vkCmdUpdateBuffer.
         if (!makeBuffer(static_cast<VkDeviceSize>(at) * sizeof(float),
@@ -332,6 +347,7 @@ void VulkanFisheyeStitcher::Impl::recordSeamFlow(VkCommandBuffer c)
         p.fadeMax = sf.fadeMax;
         p.fadeN = sf.fadeN;
         p.fadeRow0 = sf.fadeRow0;
+        p.vr = sf.vr;
         return p;
     };
     auto run = [&](SeamFlowPush p, int32_t pass, uint32_t gx, uint32_t gy, uint32_t gz) {
@@ -368,6 +384,24 @@ void VulkanFisheyeStitcher::Impl::recordSeamFlow(VkCommandBuffer c)
         barrier();
         run(p, kDensify, Groups(sc.W * sc.H), 1, 2);
         barrier();
+        auto refine = [&](int32_t pass, int32_t colour = 0) {
+            SeamFlowPush q = p;
+            q.colour = colour;
+            run(q, pass, Groups(sc.W * sc.H), 1, 2);
+            barrier();
+        };
+        refine(kVrWarp);
+        refine(kVrGrad);
+        refine(kVrGrad2);
+        for (int i = 0; i < kRefineIters; ++i) {
+            refine(kVrSmooth);
+            refine(kVrTerms);
+            for (int k = 0; k < kRefineSweeps; ++k) {
+                refine(kVrSor, 0);
+                refine(kVrSor, 1);
+            }
+        }
+        refine(kVrEnd);
     }
     const SeamFlowScale &fin = sf.scales.front();
     run(push(fin, nullptr), kStore, Groups(fin.W * fin.H), 1, 1);

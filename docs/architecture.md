@@ -183,7 +183,8 @@ less and less often.
    the optical flow between them in the overlap, averaged over the frame
    and the four before it -- a texture beside the stitch's parameters on
    every GPU path, the viewport's lens frames included. On the GPU the
-   strips, the flow (DIS, `render/shaders/seam_flow.comp`) and the average
+   strips, the flow (DIS with its variational refinement,
+   `render/shaders/seam_flow.comp`) and the average
    stay there, in the frame's measuring submission; the CPU stitch
    fallback estimates it with OpenCV's DIS (`orbis-core/stitch/SeamFlowEstimator`).
    Both run on the strips anchored first: bright featureless parts get the

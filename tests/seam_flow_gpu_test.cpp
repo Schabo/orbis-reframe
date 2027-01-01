@@ -174,12 +174,15 @@ void testWholeShift(render::VulkanFisheyeStitcher &gpu, const Texture &t)
     CHECK(f.grid.cols == Grid().cols && f.grid.rows == Grid().rows);
     const double e = MedianError(f, 1.6, 0.7, 8, f.grid.rows - 8, kAll);
     std::printf("  whole shift: median error %.3f px\n", e);
-    CHECK(e < 0.1);
+    // The refinement finds shifts a little large, some 0.02 px of the finest
+    // scale it runs on (a quarter of the strip's): OpenCV's does as well,
+    // 0.10 px here against 0.09 without it.
+    CHECK(e < 0.15);
     // Across the azimuth wrap as anywhere else.
     const double w = MedianError(f, 1.6, 0.7, 8, f.grid.rows - 8,
                                  [&](int x) { return x < 20 || x >= f.grid.cols - 20; });
     std::printf("  at the wrap: median error %.3f px\n", w);
-    CHECK(w < 0.15);
+    CHECK(w < 0.2);
 }
 
 void testLocalShift(render::VulkanFisheyeStitcher &gpu, const Texture &t)
@@ -413,8 +416,8 @@ void testFade(render::VulkanFisheyeStitcher &gpu, const Texture &t)
 void testAgreesWithCpu(render::VulkanFisheyeStitcher &gpu, const Texture &t)
 {
     // A near thing crossing the seam, its shift growing towards the middle
-    // of the strip; the CPU's DIS and the GPU's within a few tenths of a
-    // pixel of each other where it is.
+    // of the strip; the CPU's DIS and the GPU's within a tenth of a pixel
+    // of each other where it is (without the refinement, twice that).
     auto shift = [](int x, int y, double &dx, double &dy) {
         const double a = std::max(0.0, 1.0 - std::abs(x - 1500) / 200.0);
         const double b = std::max(0.0, 1.0 - std::abs(y - 39) / 50.0);
@@ -440,8 +443,8 @@ void testAgreesWithCpu(render::VulkanFisheyeStitcher &gpu, const Texture &t)
     std::sort(d.begin(), d.end());
     const double med = d[d.size() / 2], p90 = d[d.size() * 9 / 10];
     std::printf("  GPU vs CPU over the near thing: median %.3f px, p90 %.3f px\n", med, p90);
-    CHECK(med < 0.15);
-    CHECK(p90 < 0.5);
+    CHECK(med < 0.08);
+    CHECK(p90 < 0.25);
 }
 #endif
 

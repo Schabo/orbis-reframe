@@ -497,6 +497,7 @@ struct VulkanFisheyeStitcher::Impl {
         VkDeviceMemory workMem = VK_NULL_HANDLE, ringMem = VK_NULL_HANDLE;
         int cols = 0, rows = 0;            // the grid the buffers are for
         float radX = 0, radY = 0;          // radians per strip pixel
+        int vr = 0;                        // the refinement's planes
         float reachRad = 0;                // the grid's (readSeamFlow)
         std::vector<SeamFlowScale> scales; // finest first
         int slot = 0;                      // the ring slot the next frame goes into

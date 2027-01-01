@@ -461,7 +461,9 @@ each is in its document in [`formats/`](formats/README.md).
     haze and rays in one lens, a near thing the flow can't line up), from
     the frame and the four before it. The flow is Dense Inverse Search (DIS)
     in a compute shader, the same on every GPU (OpenCV's DIS on the CPU
-    stitch fallback). NVIDIA's flow hardware (`VK_NV_optical_flow`) is left
+    stitch fallback), each scale's flow smoothed as far as the pictures
+    allow (variational refinement), which halves how much the warp bends the
+    picture along the seam. NVIDIA's flow hardware (`VK_NV_optical_flow`) is left
     out for now: on strips this small the shader is fast enough, and the
     hardware would make an export depend on the GPU's vendor; worth trying
     only if it measures clearly better.

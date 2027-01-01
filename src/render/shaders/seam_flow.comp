@@ -7,16 +7,17 @@
 //
 // The flow is Dense Inverse Search (Kroeger et al., "Fast Optical Flow
 // using Dense Inverse Search", ECCV 2016), with the CPU's settings (OpenCV's
-// fast preset): a box-filtered pyramid of the strips anchored (below); per scale, coarse to fine, 8 x 8
-// patches every 4 pixels, each found in the other strip by inverse-
-// compositional gradient descent on the mean-normalised difference (a
-// brightness offset between the lenses costs nothing), started from the
-// coarser scale's flow or its neighbour's, whichever fits better (spatial
-// propagation, one sweep each way along the strip); and the patches' flows
-// blended per pixel by how well each fits there (densification). No
-// variational refinement (OpenCV's fast preset has five iterations of it):
-// on the bench clips it made no difference to near things and little to
-// the A1's stillness. The strips are a ring in azimuth: x wraps, y clamps.
+// fast preset): a box-filtered pyramid of the strips anchored (below); per
+// scale, coarse to fine, 8 x 8 patches every 4 pixels, each found in the
+// other strip by inverse-compositional gradient descent on the mean-
+// normalised difference (a brightness offset between the lenses costs
+// nothing), started from the coarser scale's flow or its neighbour's,
+// whichever fits better (spatial propagation, one sweep each way along the
+// strip); the patches' flows blended per pixel by how well each fits there
+// (densification); and that flow smoothed as far as the pictures allow
+// (variational refinement, below). Without the last step the flow changes
+// abruptly along the seam, and the warp bends the picture two to three times
+// as much. The strips are a ring in azimuth: x wraps, y clamps.
 //
 // Directions: 0 = F01 (lens 0's strip the template, lens 1's searched),
 // 1 = F10. One pass per dispatch, `pc.pass`; the host orders them with
@@ -63,6 +64,8 @@ layout(push_constant) uniform PC {
     int fadeMax;     // ... spread along the seam
     int fadeN;       // patch centres (orbiscore::SeamFadeRows)
     int fadeRow0;    // the first one's strip row (orbiscore::SeamFadeRowY)
+    int vr;          // the refinement's planes (VR_*), W x H each, direction 0's then 1's
+    int colour;      // pass VR_SOR: the half of the checkerboard it updates
 } pc;
 
 #define PASS_PYRAMID 0  // (x, y) of this scale, z = lens
@@ -79,6 +82,13 @@ layout(push_constant) uniform PC {
 #define PASS_FADE_SHARE 11  // column (the fade passes: orbiscore::SeamFadeWindow)
 #define PASS_FADE_SPREAD 12 // column
 #define PASS_FADE_SMOOTH 13 // column
+#define PASS_VR_WARP 14   // (x, y) of this scale, z = direction (all VR passes)
+#define PASS_VR_GRAD 15
+#define PASS_VR_GRAD2 16
+#define PASS_VR_SMOOTH 17
+#define PASS_VR_TERMS 18
+#define PASS_VR_SOR 19
+#define PASS_VR_END 20
 
 // The fade (orbis-core/stitch/SeamFade.h).
 #define FADE_ROW_STEP 2      // orbiscore::kSeamFadeRowStep
@@ -446,9 +456,162 @@ void fadePass(int n)
     }
 }
 
+// --- Variational refinement of a scale's dense flow W, after OpenCV's
+// (modules/video/src/variational_refinement.cpp, Apache-2.0), which its DIS
+// runs on each scale (Brox et al., "High Accuracy Optical Flow Estimation
+// Based on a Theory for Warping", ECCV 2004): the change dW that makes the
+// pictures and their gradients agree best while the flow stays smooth, both
+// under a robust penalty. The pictures are linearised once about W; each
+// outer iteration takes the penalties' weights at W + dW, then solves the
+// linear system for dW by red-black SOR.
+#define VR_AVG 0 // the template and the warped other lens, averaged
+#define VR_IZ 1  // the warped other lens less the template
+#define VR_IX 2
+#define VR_IY 3
+#define VR_IXZ 4
+#define VR_IYZ 5
+#define VR_IXX 6
+#define VR_IXY 7
+#define VR_IYY 8
+#define VR_DU 9
+#define VR_DV 10
+#define VR_WS 11 // the smoothness weight of a pixel's links right and down
+#define VR_A11 12
+#define VR_A12 13
+#define VR_A22 14
+#define VR_B1 15
+#define VR_B2 16
+#define VR_PLANES 17
+// OpenCV's DIS settings.
+#define VR_ALPHA 20.0
+#define VR_DELTA 5.0
+#define VR_GAMMA 10.0
+#define VR_EPS2 1e-4  // 0.01^2
+#define VR_ZETA2 0.01 // 0.1^2
+#define VR_OMEGA 1.6
+
+int vrAt(int plane, int dir, int x, int y)
+{
+    return pc.vr + (dir * VR_PLANES + plane) * pc.W * pc.H + clamp(y, 0, pc.H - 1) * pc.W + wrapX(x, pc.W);
+}
+float vrGet(int plane, int dir, int x, int y) { return w[vrAt(plane, dir, x, y)]; }
+
+// The links between a pixel and its right and lower neighbour: none past the
+// last row, and none round the ring where its columns are odd (two pixels of
+// one colour would meet there, and the result hang on timing).
+bool vrLinkX(int x) { return wrapX(x, pc.W) < pc.W - 1 || (pc.W & 1) == 0; }
+bool vrLinkY(int y) { return y >= 0 && y < pc.H - 1; }
+
+vec2 vrFlow(int dir, int x, int y) { return denseAt(pc.dense, dir, pc.W, pc.H, x, y); }
+vec2 vrDelta(int dir, int x, int y) { return vec2(vrGet(VR_DU, dir, x, y), vrGet(VR_DV, dir, x, y)); }
+
+void refine(int n, int z)
+{
+    if (n >= pc.W * pc.H)
+        return;
+    int x = n % pc.W, y = n / pc.W;
+    if (pc.pass == PASS_VR_WARP) {
+        float i0 = pix(z, x, y), i1 = pixAt(1 - z, vec2(x, y) + vrFlow(z, x, y));
+        w[vrAt(VR_AVG, z, x, y)] = 0.5 * (i0 + i1);
+        w[vrAt(VR_IZ, z, x, y)] = i1 - i0;
+        return;
+    }
+    if (pc.pass == PASS_VR_GRAD) {
+        w[vrAt(VR_IX, z, x, y)] = vrGet(VR_AVG, z, x + 1, y) - vrGet(VR_AVG, z, x - 1, y);
+        w[vrAt(VR_IY, z, x, y)] = vrGet(VR_AVG, z, x, y + 1) - vrGet(VR_AVG, z, x, y - 1);
+        w[vrAt(VR_IXZ, z, x, y)] = vrGet(VR_IZ, z, x + 1, y) - vrGet(VR_IZ, z, x - 1, y);
+        w[vrAt(VR_IYZ, z, x, y)] = vrGet(VR_IZ, z, x, y + 1) - vrGet(VR_IZ, z, x, y - 1);
+        return;
+    }
+    if (pc.pass == PASS_VR_GRAD2) {
+        w[vrAt(VR_IXX, z, x, y)] = vrGet(VR_IX, z, x + 1, y) - vrGet(VR_IX, z, x - 1, y);
+        w[vrAt(VR_IXY, z, x, y)] = vrGet(VR_IX, z, x, y + 1) - vrGet(VR_IX, z, x, y - 1);
+        w[vrAt(VR_IYY, z, x, y)] = vrGet(VR_IY, z, x, y + 1) - vrGet(VR_IY, z, x, y - 1);
+        w[vrAt(VR_DU, z, x, y)] = 0.0;
+        w[vrAt(VR_DV, z, x, y)] = 0.0;
+        return;
+    }
+    if (pc.pass == PASS_VR_SMOOTH) {
+        vec2 c = vrFlow(z, x, y) + vrDelta(z, x, y);
+        vec2 dx = vrLinkX(x) ? vrFlow(z, x + 1, y) + vrDelta(z, x + 1, y) - c : vec2(0.0);
+        vec2 dy = vrLinkY(y) ? vrFlow(z, x, y + 1) + vrDelta(z, x, y + 1) - c : vec2(0.0);
+        w[vrAt(VR_WS, z, x, y)] = 0.5 * VR_ALPHA / sqrt(dot(dx, dx) + dot(dy, dy) + VR_EPS2);
+        return;
+    }
+    if (pc.pass == PASS_VR_TERMS) {
+        vec2 d = vrDelta(z, x, y);
+        float ix = vrGet(VR_IX, z, x, y), iy = vrGet(VR_IY, z, x, y), iz = vrGet(VR_IZ, z, x, y);
+        float ixx = vrGet(VR_IXX, z, x, y), ixy = vrGet(VR_IXY, z, x, y), iyy = vrGet(VR_IYY, z, x, y);
+        float ixz = vrGet(VR_IXZ, z, x, y), iyz = vrGet(VR_IYZ, z, x, y);
+        // The pictures agree.
+        float nrm = ix * ix + iy * iy + VR_ZETA2;
+        float r = iz + ix * d.x + iy * d.y;
+        float wt = 0.5 * VR_DELTA / sqrt(r * r / nrm + VR_EPS2) / nrm;
+        float a11 = wt * ix * ix + VR_ZETA2, a12 = wt * ix * iy, a22 = wt * iy * iy + VR_ZETA2;
+        vec2 b = -wt * iz * vec2(ix, iy);
+        // Their gradients agree.
+        float n1 = ixx * ixx + ixy * ixy + VR_ZETA2, n2 = iyy * iyy + ixy * ixy + VR_ZETA2;
+        float r1 = ixz + ixx * d.x + ixy * d.y, r2 = iyz + ixy * d.x + iyy * d.y;
+        wt = 0.5 * VR_GAMMA / sqrt(r1 * r1 / n1 + r2 * r2 / n2 + VR_EPS2);
+        a11 += wt * (ixx * ixx / n1 + ixy * ixy / n2);
+        a12 += wt * (ixx * ixy / n1 + ixy * iyy / n2);
+        a22 += wt * (ixy * ixy / n1 + iyy * iyy / n2);
+        b -= wt * vec2(ixx * ixz / n1 + ixy * iyz / n2, ixy * ixz / n1 + iyy * iyz / n2);
+        // The flow is smooth: the links' pull on W itself, dW's in the sweeps.
+        vec2 c = vrFlow(z, x, y);
+        float lw = vrLinkX(x) ? vrGet(VR_WS, z, x, y) : 0.0;
+        float sum = lw;
+        b += lw * (vrFlow(z, x + 1, y) - c);
+        lw = vrLinkX(x - 1) ? vrGet(VR_WS, z, x - 1, y) : 0.0;
+        sum += lw;
+        b += lw * (vrFlow(z, x - 1, y) - c);
+        lw = vrLinkY(y) ? vrGet(VR_WS, z, x, y) : 0.0;
+        sum += lw;
+        b += lw * (vrFlow(z, x, y + 1) - c);
+        lw = vrLinkY(y - 1) ? vrGet(VR_WS, z, x, y - 1) : 0.0;
+        sum += lw;
+        b += lw * (vrFlow(z, x, y - 1) - c);
+        w[vrAt(VR_A11, z, x, y)] = a11 + sum;
+        w[vrAt(VR_A12, z, x, y)] = a12;
+        w[vrAt(VR_A22, z, x, y)] = a22 + sum;
+        w[vrAt(VR_B1, z, x, y)] = b.x;
+        w[vrAt(VR_B2, z, x, y)] = b.y;
+        return;
+    }
+    if (pc.pass == PASS_VR_SOR) {
+        if (((x + y) & 1) != pc.colour)
+            return;
+        vec2 s = vec2(vrGet(VR_B1, z, x, y), vrGet(VR_B2, z, x, y));
+        if (vrLinkX(x))
+            s += vrGet(VR_WS, z, x, y) * vrDelta(z, x + 1, y);
+        if (vrLinkX(x - 1))
+            s += vrGet(VR_WS, z, x - 1, y) * vrDelta(z, x - 1, y);
+        if (vrLinkY(y))
+            s += vrGet(VR_WS, z, x, y) * vrDelta(z, x, y + 1);
+        if (vrLinkY(y - 1))
+            s += vrGet(VR_WS, z, x, y - 1) * vrDelta(z, x, y - 1);
+        vec2 d = vrDelta(z, x, y);
+        float a12 = vrGet(VR_A12, z, x, y);
+        d.x += VR_OMEGA * ((s.x - a12 * d.y) / vrGet(VR_A11, z, x, y) - d.x);
+        d.y += VR_OMEGA * ((s.y - a12 * d.x) / vrGet(VR_A22, z, x, y) - d.y);
+        w[vrAt(VR_DU, z, x, y)] = d.x;
+        w[vrAt(VR_DV, z, x, y)] = d.y;
+        return;
+    }
+    // PASS_VR_END
+    vec2 u = vrFlow(z, x, y) + vrDelta(z, x, y);
+    int o = pc.dense + 2 * (z * pc.W * pc.H + n);
+    w[o] = u.x;
+    w[o + 1] = u.y;
+}
+
 void main()
 {
     int n = int(gl_GlobalInvocationID.x), z = int(gl_GlobalInvocationID.z);
+    if (pc.pass >= PASS_VR_WARP) {
+        refine(n, z);
+        return;
+    }
     if (pc.pass >= PASS_FADE_MEANS) {
         fadePass(n);
         return;
