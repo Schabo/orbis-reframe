@@ -316,7 +316,7 @@ EffectsPanel::EffectsPanel(QWidget *parent)
 
     auto *hint = new QLabel(tr("Drag an effect onto a clip on the video track, or double-click "
                                "it to put it on the clip at the playhead. Its settings are in "
-                               "the Video tab on the right, under Effects."),
+                               "the Colour & effects tab on the right."),
                             this);
     hint->setObjectName(QStringLiteral("effectsHint"));
     hint->setWordWrap(true);

@@ -3690,7 +3690,7 @@ void testSplitPaneKeyCopyPaste(const Ctx &c)
 }
 
 // Effects: the Effects tab's Add puts a vignette on the clip at the
-// playhead, the Video tab's Effects section showing it and the viewport
+// playhead, the Colour & effects tab's Effects section showing it and the viewport
 // drawing it; the section edits it and turns it off; a drop onto the other
 // clip puts one there, and Remove takes it off; the grain and the sharpen
 // beside it; undo takes it all back.

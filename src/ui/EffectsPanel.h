@@ -23,7 +23,7 @@ protected:
 // The left sidebar's Effects tab: the video effects to put on a clip, and
 // below them the colour looks. Drag one onto a clip on the video track, or
 // double-click (Enter) to put it on the clip at the playhead (the selected
-// one). Its settings are in the right sidebar's Video tab, in the clip's
+// one). Its settings are in the right sidebar's Colour & effects tab, in the clip's
 // Effects section.
 class EffectsPanel : public QWidget {
     Q_OBJECT

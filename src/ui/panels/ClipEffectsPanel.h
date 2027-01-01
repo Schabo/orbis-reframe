@@ -13,7 +13,7 @@ class QSlider;
 class QToolButton;
 class QWidget;
 
-// The Video tab's Effects section: the video effects on the clip under the
+// The Colour & effects tab's Effects section: the video effects on the clip under the
 // playhead (the selected one), each with its own rows -- on / off, Remove,
 // and its settings -- in the order they run. Effects are put on from the
 // left sidebar's Effects tab. An edit hands the clip's new fx::ClipEffects

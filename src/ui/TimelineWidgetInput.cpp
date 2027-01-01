@@ -1044,9 +1044,9 @@ bool TimelineWidget::event(QEvent *e)
                                   "forward. Arm reframe authoring and set a key to frame it."),
                                this);
         else if (h.kind == Hit::MainClip && m_rows[h.row].clip.effects)
-            QToolTip::showText(he->globalPos(),
-                               tr("This clip has video effects: see Effects in the Video tab."),
-                               this);
+            QToolTip::showText(
+                he->globalPos(),
+                tr("This clip has video effects: see Effects in the Colour & effects tab."), this);
         else
             QToolTip::hideText();
         return true;
