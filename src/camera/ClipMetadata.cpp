@@ -146,6 +146,14 @@ ClipRead ReadClipFresh(const std::string &path)
     const orbiscore::InsvStreamInfo &s0 = r.streams.front(); // open() fails without a video stream
     clip->lensWidth = s0.width;
     clip->lensHeight = s0.height;
+    // DJI Osmo 360 split recording mode: both streams are 3840x1920, each
+    // lens using half the width (1920x1920). Adjust so they map to the 4K mode.
+    if (clip->lensWidth == 3840 && clip->lensHeight == 1920 && r.streams.size() == 2) {
+        // Check if the second stream has the same dimensions (split recording)
+        if (r.streams[1].width == 3840 && r.streams[1].height == 1920) {
+            clip->lensWidth = clip->lensHeight = 1920;
+        }
+    }
     clip->fps = s0.fps;
     clip->durationMs = s0.durationMs;
     for (const CameraReader *reader : readers()) {

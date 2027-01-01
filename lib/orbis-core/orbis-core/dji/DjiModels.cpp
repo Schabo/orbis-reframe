@@ -21,6 +21,11 @@ const DjiModel::Mode kAvata360Modes[] = {{3840, "8K"}, {3000, "6K"}, {1920, "4K"
 const DjiModel::Mode kOsmo360IIModes[] = {{3840, "8K"}, {3000, "6K"}};
 const int kOsmo360IIScaledSizes[] = {3000};
 
+// The Osmo 360 (2025) has the same modes as the II by lens stream size.
+// Also supports split recording at 3840x1920 (each lens 1920x1920 side-by-side).
+const DjiModel::Mode kOsmo360Modes[] = {{3840, "8K"}, {3000, "6K"}, {1920, "4K"}};
+const int kOsmo360ScaledSizes[] = {3000};
+
 // Where the Avata 360's body shows in each lens's picture (the rear duct and
 // its arms, up to ~91 deg off the axis -- inside the overlap behind the
 // drone), as LensMask::clearDeg every 2 degrees: measured from our six
@@ -99,6 +104,21 @@ const DjiModel kModels[] = {
         .imuAxes = "y,-z,-x",
         .scaledSizes = kOsmo360IIScaledSizes,
         .modes = kOsmo360IIModes,
+    },
+    // Osmo 360 (2025, dvtm_oq101.proto): same as the II except for the schema
+    // and that 4K is a real mode (not just 100 fps firmware). The file names
+    // are DJI_... instead of CAM_..., no .SRT. Hand-held, upright, master on
+    // track 1, IMU axes y,x,-z (measured against the picture; issue #116).
+    {
+        .productName = "Osmo 360",
+        .name = "DJI Osmo 360",
+        .schema = &DjiSchemaOq101,
+        .masterTrack = 1,
+        .mountDeg = {180.0, 0.0, 0.0},
+        .fovDeg = 200.0,
+        .imuAxes = "y,x,-z",
+        .scaledSizes = kOsmo360ScaledSizes,
+        .modes = kOsmo360Modes,
     },
 };
 

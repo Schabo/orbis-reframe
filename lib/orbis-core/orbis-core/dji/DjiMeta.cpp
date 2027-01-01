@@ -151,11 +151,23 @@ std::optional<DjiClipMeta> ParseDjiClipMeta(const std::vector<uint8_t> &sample,
             m.deviceName = stringOr(*dev, 4);
         if (const auto sn = ProtobufBytes(*cam, 3))
             m.deviceSerial = stringOr(*sn, 1);
-        if (const auto cm = ProtobufBytes(*cam, 4)) {
-            // proto3 leaves a 0 (COLOR_MODE_DEFAULT) out: a present record
-            // with no value is the default mode.
+    }
+    // Color mode is at different paths depending on the schema:
+    // - eagle4 (panoField=5): stream[2][4] (camera device header field 4)
+    // - oq101 (panoField=6): stream[4] directly
+    if (schema.panoField == 6) {
+        // Osmo 360 (dvtm_oq101.proto): color mode at stream[4]
+        if (const auto cm = ProtobufBytes(*stream, 4)) {
             m.hasColorMode = true;
             m.colorMode = static_cast<uint32_t>(varintOr(*cm, 1));
+        }
+    } else {
+        // Osmo 360 II and others (dvtm_eagle4_wa530.proto): color mode at stream[2][4]
+        if (const auto cam = ProtobufBytes(*stream, 2)) {
+            if (const auto cm = ProtobufBytes(*cam, 4)) {
+                m.hasColorMode = true;
+                m.colorMode = static_cast<uint32_t>(varintOr(*cm, 1));
+            }
         }
     }
     if (const auto v = ProtobufBytes(*stream, 3)) {

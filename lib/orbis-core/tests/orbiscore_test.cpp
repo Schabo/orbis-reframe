@@ -991,7 +991,19 @@ void testDjiModels()
           std::string(osmo.captureMode(3000)) == "6K" && !*osmo.captureMode(1920));
     CHECK(osmo.scaledFromFrame(3000));
 
-    const orbiscore::DjiModel &other = orbiscore::FindDjiModel("Osmo 360", &known);
+    const orbiscore::DjiModel &osmo360 = orbiscore::FindDjiModel("Osmo 360", &known);
+    CHECK(known && std::string(osmo360.name) == "DJI Osmo 360");
+    CHECK(&osmo360.schema() == &orbiscore::DjiSchemaOq101() && osmo360.masterTrack == 1);
+    CHECK(std::string(osmo360.imuAxes) == "y,x,-z" && osmo360.fovDeg == 200.0);
+    CHECK(osmo360.mountDeg[0] == 180.0 && osmo360.mountDeg[1] == 0.0 && osmo360.mountDeg[2] == 0.0);
+    CHECK(osmo360.mask[0].empty() && osmo360.mask[1].empty());
+    CHECK(std::string(osmo360.captureMode(3840)) == "8K" &&
+          std::string(osmo360.captureMode(3000)) == "6K" &&
+          std::string(osmo360.captureMode(1920)) == "4K" && !*osmo360.captureMode(2880));
+    CHECK(osmo360.scaledFromFrame(3000) && !osmo360.scaledFromFrame(3840));
+
+    // Unknown product gets the general row
+    const orbiscore::DjiModel &other = orbiscore::FindDjiModel("Osmo 360 Air", &known);
     CHECK(!known && &other != &avata && &other != &osmo && !*other.name);
     for (const orbiscore::DjiModel &row : orbiscore::DjiModels())
         CHECK(&row != &other);
