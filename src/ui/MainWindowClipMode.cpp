@@ -355,6 +355,8 @@ void MainWindow::showClipModeUi(bool on)
     m_clipModeWidget->setVisible(on);
     m_timelineWidget->setVisible(!on);
     m_editToolbar->setClipMode(on);
+    if (on) // to the clip tab last open, off the ones about to be greyed out
+        m_sidebar->showFor(SettingsSidebar::Selection::VideoClip);
     const QString why = tr("only on the timeline");
     for (const int tab :
          {SettingsSidebar::OverlayTab, SettingsSidebar::TitleTab, SettingsSidebar::TransitionTab})

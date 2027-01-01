@@ -32,6 +32,21 @@ template <typename T> T *section(const char *name, const QString &scope)
     return s;
 }
 
+// The tabs about a video clip: the one selected, or under the playhead.
+bool isClipTab(int tab)
+{
+    switch (tab) {
+    case SettingsSidebar::VideoTab:
+    case SettingsSidebar::ColourTab:
+    case SettingsSidebar::AudioTab:
+    case SettingsSidebar::PrivacyTab:
+    case SettingsSidebar::MediaInfoTab:
+        return true;
+    default:
+        return false;
+    }
+}
+
 } // namespace
 
 SettingsSidebar::SettingsSidebar(QWidget *parent)
@@ -93,6 +108,11 @@ SettingsSidebar::SettingsSidebar(QWidget *parent)
     addTab(pages[PrivacyTab], QStringLiteral("eye-off"), tr("Privacy"));
     addTab(pages[MediaInfoTab], QStringLiteral("info"), tr("Media information"));
 
+    connect(this, &TabSidebar::currentChanged, this, [this](int tab) {
+        if (!m_showingFor && isClipTab(tab))
+            m_lastClipTab = tab;
+    });
+
     // Resizable like the left sidebar, but never narrower than the widest
     // section needs (the pages don't scroll sideways). Scaled with the font.
     int needed = 0;
@@ -109,6 +129,34 @@ SettingsSidebar::SettingsSidebar(QWidget *parent)
                                        pages[TitleTab]->verticalScrollBar()->sizeHint().width()});
     setPageWidthRange(std::max(280, needed), standard, 900);
     setPageWidth(standard);
+}
+
+void SettingsSidebar::showFor(Selection selection)
+{
+    const int now = currentIndex();
+    int tab = now;
+    switch (selection) {
+    case Selection::VideoClip:
+        if (!isClipTab(now))
+            tab = m_lastClipTab;
+        break;
+    case Selection::PipClip:
+        if (now != AudioTab) // which shows its sound
+            tab = OverlayTab;
+        break;
+    case Selection::Overlay:
+        tab = TitleTab;
+        break;
+    case Selection::AudioClip:
+        tab = AudioTab;
+        break;
+    case Selection::Transition:
+        tab = TransitionTab;
+        break;
+    }
+    m_showingFor = true;
+    setCurrentIndex(tab);
+    m_showingFor = false;
 }
 
 void SettingsSidebar::showGaugeSections(bool gauge)

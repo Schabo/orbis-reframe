@@ -394,7 +394,7 @@ private:
     // Extra tracks: push them to the timeline widget; select an audio clip
     // (-1 = none); react to any change to them.
     void refreshTrackRows();
-    void selectTrackClip(int clipId);
+    void selectTrackClip(int clipId, bool showTab = true); // showTab: as selectVideoClip
     // The Media tab's preview (MainWindowSource.cpp): a file played in the
     // viewport in the timeline's place (PlaybackController::showSource),
     // without putting it on the timeline. previewMedia is the play button /
@@ -470,7 +470,8 @@ private:
     // info) and the trim buttons edit editClipId(): the selected clip, else
     // the one under the playhead. Reframe keys and the viewport stay with the
     // clip under the playhead (playheadClipId()).
-    void selectVideoClip(int clipId);
+    // `showTab`: a click on it, so the settings sidebar shows a tab about it.
+    void selectVideoClip(int clipId, bool showTab = true);
     const ClipItem *selectedVideoClip() const;
     // The timeline whose clips the sidebar's clip sections, the look in the
     // viewport and the editing keys edit: they look up and change a clip

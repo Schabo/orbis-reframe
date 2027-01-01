@@ -74,6 +74,7 @@ void MainWindow::addEffect(int clipId, const QString &name)
     if (!inClipMode()) // selected already
         selectVideoClip(clipId);
     m_sidebar->setCurrentIndex(SettingsSidebar::ColourTab);
+    m_sidebar->setOpen(true);
     m_clipEffectsPanel->setExpanded(true);
 }
 
@@ -128,5 +129,6 @@ void MainWindow::loadLook(int clipId)
     if (!inClipMode()) // selected already
         selectVideoClip(clipId);
     m_sidebar->setCurrentIndex(SettingsSidebar::ColourTab);
+    m_sidebar->setOpen(true);
     m_clipEffectsPanel->setExpanded(true);
 }

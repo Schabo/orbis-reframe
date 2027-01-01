@@ -142,7 +142,7 @@ void MainWindow::selectTransition(int leftClipId)
         if (m_selectedClipId > 0)
             selectVideoClip(0);
         if (changed)
-            m_sidebar->setCurrentIndex(SettingsSidebar::TransitionTab);
+            m_sidebar->showFor(SettingsSidebar::Selection::Transition);
     }
     refreshTransitions();
 }

@@ -388,6 +388,45 @@ void testTabKeys(SettingsSidebar &bar)
     bar.setCurrentIndex(0);
 }
 
+// Selecting something shows the tab with its settings, unless the one showing
+// has some for it too; a video clip brings back the clip tab the user had.
+void testShowFor(SettingsSidebar &bar)
+{
+    using S = SettingsSidebar;
+    using Sel = S::Selection;
+    bar.setOpen(true);
+    const auto from = [&](int tab, Sel selection) {
+        bar.setCurrentIndex(S::TransitionTab); // so that going to `tab` is a change
+        bar.setCurrentIndex(tab);
+        bar.showFor(selection);
+        return bar.currentIndex();
+    };
+    for (int tab : {S::VideoTab, S::ColourTab, S::AudioTab, S::PrivacyTab, S::MediaInfoTab}) {
+        CHECK(from(tab, Sel::VideoClip) == tab);
+        for (Sel other : {Sel::Overlay, Sel::Transition}) { // away and back
+            CHECK(from(tab, other) == (other == Sel::Overlay ? S::TitleTab : S::TransitionTab));
+            bar.showFor(Sel::VideoClip);
+            CHECK(bar.currentIndex() == tab);
+        }
+        CHECK(from(tab, Sel::PipClip) == (tab == S::AudioTab ? S::AudioTab : S::OverlayTab));
+        CHECK(from(tab, Sel::AudioClip) == S::AudioTab);
+    }
+    CHECK(from(S::TitleTab, Sel::PipClip) == S::OverlayTab);
+    CHECK(from(S::OverlayTab, Sel::Overlay) == S::TitleTab);
+    // The Audio tab an audio clip brought up isn't one the user chose.
+    bar.setCurrentIndex(S::ColourTab);
+    bar.showFor(Sel::AudioClip);
+    bar.showFor(Sel::Overlay);
+    bar.showFor(Sel::VideoClip);
+    CHECK(bar.currentIndex() == S::ColourTab);
+    // A closed sidebar stays closed.
+    bar.setOpen(false);
+    bar.showFor(Sel::Overlay);
+    CHECK(!bar.isOpen() && bar.currentIndex() == S::TitleTab);
+    bar.setOpen(true);
+    bar.setCurrentIndex(0);
+}
+
 void testStitchingPanel(SettingsSidebar &bar)
 {
     using G = StitchingPanel::LensGuard;
@@ -1589,6 +1628,7 @@ int main(int argc, char **argv)
     testAudioSections(bar);
     testVoiceModeUnavailable(bar);
     testTabKeys(bar);
+    testShowFor(bar);
     testStitchingPanel(bar);
     testOverlayLayer(bar);
     testEasing(bar);

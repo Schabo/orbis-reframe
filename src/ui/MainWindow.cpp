@@ -750,10 +750,11 @@ void MainWindow::connectTimeline()
     // Extra tracks. The widget edits them through Timeline; any change
     // comes back as tracksChanged, which redraws and re-feeds the mixer.
     connect(m_timelineWidget, &TimelineWidget::trackClipSelected, this,
-            &MainWindow::selectTrackClip);
+            [this](int id) { selectTrackClip(id); });
     // Clicking a video clip selects it for the panels and the trim buttons,
     // without moving the playhead; 0 = back to following the playhead.
-    connect(m_timelineWidget, &TimelineWidget::clipSelected, this, &MainWindow::selectVideoClip);
+    connect(m_timelineWidget, &TimelineWidget::clipSelected, this,
+            [this](int id) { selectVideoClip(id); });
     // A rectangle selection: several clips stay selected in the widget; the
     // panels follow a single one, or none.
     connect(m_timelineWidget, &TimelineWidget::clipSelectionChanged, this,
@@ -2378,10 +2379,12 @@ const ClipItem *MainWindow::playheadClip() const
     return editTimeline()->clipById(playheadClipId());
 }
 
-void MainWindow::selectVideoClip(int clipId)
+void MainWindow::selectVideoClip(int clipId, bool showTab)
 {
     if (clipId > 0 && !m_timeline->clipById(clipId))
         clipId = 0;
+    if (showTab && clipId > 0 && clipId != m_selectedClipId)
+        m_sidebar->showFor(SettingsSidebar::Selection::VideoClip);
     m_selectedClipId = clipId;
     m_selectSeekPending = false;
     if (clipId == 0) {
@@ -2556,20 +2559,19 @@ void MainWindow::fitTimelineHeight()
     m_editorPage->setSizes({total - want - m_editorPage->handleWidth(), want});
 }
 
-void MainWindow::selectTrackClip(int clipId)
+void MainWindow::selectTrackClip(int clipId, bool showTab)
 {
     if (clipId > 0 && !m_timeline->trackClipById(clipId))
         clipId = -1;
     const bool changed = clipId != m_selectedTrackClipId;
     m_selectedTrackClipId = clipId;
     m_timelineWidget->setSelectedTrackClip(clipId);
-    // Between the Picture in picture and Overlay tabs, the one for what's selected.
-    if (const TrackClip *tc = changed && clipId > 0 ? m_timeline->trackClipById(clipId) : nullptr) {
-        const int tab = m_sidebar->currentIndex();
-        if (tc->isDrawn() && tab == SettingsSidebar::OverlayTab)
-            m_sidebar->setCurrentIndex(SettingsSidebar::TitleTab);
-        else if (!tc->isDrawn() && tab == SettingsSidebar::TitleTab && selectedOverlayClip())
-            m_sidebar->setCurrentIndex(SettingsSidebar::OverlayTab);
+    if (showTab && changed && clipId > 0) {
+        using Selection = SettingsSidebar::Selection;
+        const TrackClip *overlay = selectedOverlayClip();
+        m_sidebar->showFor(!overlay             ? Selection::AudioClip
+                           : overlay->isDrawn() ? Selection::Overlay
+                                                : Selection::PipClip);
     }
     if (clipId > 0 && m_selectedTransition)
         selectTransition(0); // one selection at a time
@@ -3937,13 +3939,14 @@ void MainWindow::selectTimelineClips(const QVector<int> &mainClipIds,
                                      const QVector<int> &trackClipIds)
 {
     // One clip can be the active one for the panels; a larger selection is
-    // the widget's, and no clip in it owns the panels.
+    // the widget's, and no clip in it owns the panels. The settings tab stays:
+    // it is a set being picked, not a clip to set up.
     if (mainClipIds.size() == 1 && trackClipIds.isEmpty()) {
-        selectVideoClip(mainClipIds.first());
+        selectVideoClip(mainClipIds.first(), false);
         return;
     }
     if (trackClipIds.size() == 1 && mainClipIds.isEmpty()) {
-        selectTrackClip(trackClipIds.first());
+        selectTrackClip(trackClipIds.first(), false);
         return;
     }
     m_selectedClipId = 0;

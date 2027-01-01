@@ -63,6 +63,19 @@ public:
         MediaInfoTab
     };
 
+    // What was just selected on the timeline or in the view: shows the tab with
+    // its settings, unless the one showing has some for it too. For a video
+    // clip that is the last tab about a video clip the user had open. A closed
+    // sidebar stays closed.
+    enum class Selection {
+        VideoClip,
+        PipClip,
+        Overlay, // a title or a gauge
+        AudioClip,
+        Transition
+    };
+    void showFor(Selection selection);
+
     StitchingPanel *stitching() const { return m_stitching; }
     StabilizationPanel *stabilization() const { return m_stabilization; }
     ReframePanel *reframe() const { return m_reframe; }
@@ -90,6 +103,8 @@ public:
     QList<SettingsPanel *> sections() const { return m_sections; }
 
 private:
+    int m_lastClipTab = VideoTab; // what showFor(VideoClip) goes back to
+    bool m_showingFor = false;    // in showFor: not the user's choice of tab
     StitchingPanel *m_stitching = nullptr;
     StabilizationPanel *m_stabilization = nullptr;
     ReframePanel *m_reframe = nullptr;

@@ -3218,6 +3218,7 @@ void testClipMode(const Ctx &c)
     // All of it one undo each, the clip's copy untouched.
     {
         auto *groupFields = find<QWidget>(c.w, "reframeGroupZoom");
+        sidebar->setCurrentIndex(SettingsSidebar::VideoTab);
         const auto sweepAll = [&] {
             const int y = strip->keyLaneRect().center().y();
             const QPoint from(strip->xAt(1100), y), to(strip->xAt(2900), y);
@@ -3720,7 +3721,9 @@ void testEffects(const Ctx &c)
     library->setCurrentItem(library->item(1));
     CHECK(library->currentItem()->text() == QStringLiteral("Vignette"));
     sidebar->setCurrentIndex(SettingsSidebar::VideoTab);
+    sidebar->setOpen(false); // opened by the effect
     trigger(c, "effectAddAction");
+    CHECK(sidebar->isOpen());
     const ClipItem *clip = c.timeline->clipById(a);
     CHECK(clip->effects.vignette && *clip->effects.vignette == fx::Vignette{});
     CHECK(sidebar->currentIndex() == SettingsSidebar::ColourTab);
@@ -4594,6 +4597,8 @@ void testTransition(const Ctx &c)
         return;
     settle(c);
     CHECK(seekTo(c, kClipMs - 300));
+    if (auto *bar = c.w->findChild<SettingsSidebar *>())
+        bar->setCurrentIndex(SettingsSidebar::ColourTab); // what a clip brings back below
     trigger(c, "transitionAddAction");
     const int left = c.timeline->clipAt(0).id;
     const Transition *t = c.timeline->transitionAfter(left);
@@ -4633,9 +4638,15 @@ void testTransition(const Ctx &c)
     const int leftNow = c.timeline->clipAt(0).id; // undo gave the clips new ids
     emit c.timelineWidget->transitionSelected(leftNow);
     CHECK(duration && duration->isEnabled());
-    emit c.timelineWidget->clipSelected(c.timeline->clipAt(1).id);
+    CHECK(sidebar && sidebar->currentIndex() == SettingsSidebar::TransitionTab);
+    // (Clips picked with a rectangle or Ctrl leave the tab alone.)
+    emit c.timelineWidget->clipSelectionChanged({c.timeline->clipAt(1).id}, {});
+    CHECK(sidebar && sidebar->currentIndex() == SettingsSidebar::TransitionTab);
+    emit c.timelineWidget->clipSelected(c.timeline->clipAt(0).id);
+    CHECK(sidebar && sidebar->currentIndex() == SettingsSidebar::ColourTab);
     CHECK(duration && !duration->isEnabled());
     key(c, Qt::Key_Escape);
+    CHECK(sidebar && sidebar->currentIndex() == SettingsSidebar::ColourTab);
 
     // Back as it was: no transition, the clips untrimmed.
     settle(c);

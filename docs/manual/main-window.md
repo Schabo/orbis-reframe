@@ -380,6 +380,23 @@ key of the tab that's already showing closes the sidebar.
 | <img src="images/icons/tab-privacy.png" width="24" alt=""> **Privacy** | Blurring number plates. |
 | <img src="images/icons/tab-media-info.png" width="24" alt=""> **Media information** | Details of the clip's file, read only. See [Media information](media-information.md). |
 
+**Tabs that open by themselves.** When you select something on the timeline
+or in the view, the sidebar shows the tab with its settings, unless the tab
+that's open already has some for it:
+
+| You select | It shows |
+|---|---|
+| A video clip | The tab that's open, if it's about a video clip (**Video**, **Colour & effects**, **Audio**, **Privacy** or **Media information**); otherwise the last of these you had open. |
+| A picture in picture | **Picture in picture**, or **Audio** if that's open. |
+| A title or gauge | **Overlay**. |
+| An audio clip | **Audio**. |
+| A transition | **Transition**. |
+
+Putting an effect or a colour look on a clip shows **Colour & effects**.
+Selecting several clips, or clicking an empty part of the timeline, leaves the
+tab as it is. If you've closed the sidebar, selecting something doesn't open
+it; adding a title, a transition or an effect does.
+
 Each tab is made of **sections**, such as **Stabilization** or **Colour**.
 Click a section's title to fold it away to just its title row, and again to
 open it. **Stitching** starts folded, since you rarely need it. A tab with a
