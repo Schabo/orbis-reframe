@@ -435,14 +435,14 @@ SeamOffsets MeasureSeamOffsets(const cv::Mat &refGrey, const cv::Mat &oursGrey, 
             return e > 0 ? SeamOffsets::Control0 : SeamOffsets::Control1;
         return SeamOffsets::kParts;
     };
-    SeamOffsets out;
-    for (int x0 = 0; x0 + bw <= W; x0 += bw) {
+    // The median offsets of each part in columns x0 .. x0 + w.
+    auto medians = [&](int x0, int w, size_t least) {
         std::vector<double> vx[SeamOffsets::kParts], vy[SeamOffsets::kParts];
         for (int y = 0; y < H; ++y) {
             const int part = partOf(g.rowDeg(y));
             if (part == SeamOffsets::kParts)
                 continue;
-            for (int x = x0; x < x0 + bw; ++x)
+            for (int x = x0; x < x0 + w; ++x)
                 if (tex.at<float>(y, x) > thr) {
                     const cv::Vec2f f = flow.at<cv::Vec2f>(y, x);
                     vx[part].push_back(f[0]);
@@ -451,10 +451,17 @@ SeamOffsets MeasureSeamOffsets(const cv::Mat &refGrey, const cv::Mat &oursGrey, 
         }
         std::array<cv::Vec2d, SeamOffsets::kParts> b;
         for (int p = 0; p < SeamOffsets::kParts; ++p)
-            b[p] = vx[p].size() >= 30 ? cv::Vec2d(Median(vx[p]) / g.pxDeg, Median(vy[p]) / g.pxDeg)
-                                      : cv::Vec2d(NAN, NAN);
-        out.blocks.push_back(b);
-    }
+            b[p] = vx[p].size() >= least
+                       ? cv::Vec2d(Median(vx[p]) / g.pxDeg, Median(vy[p]) / g.pxDeg)
+                       : cv::Vec2d(NAN, NAN);
+        return b;
+    };
+    SeamOffsets out;
+    for (int x0 = 0; x0 + bw <= W; x0 += bw)
+        out.blocks.push_back(medians(x0, bw, 30));
+    const int fw = std::max(1, int(std::lround(g.pxDeg)));
+    for (int x0 = 0; x0 + fw <= W; x0 += fw)
+        out.fine.push_back(medians(x0, fw, 15));
     return out;
 }
 
@@ -475,6 +482,25 @@ AliveResult CompareSeamOffsets(const SeamOffsets &prev, const SeamOffsets &cur)
     r.bandMed = Median(band);
     r.bandP90 = Percentile(band, 0.9);
     r.controlMed = Median(ctl);
+    return r;
+}
+
+BendResult SeamBend(const SeamOffsets &o)
+{
+    std::vector<double> band, ctl;
+    const size_t n = o.fine.size();
+    for (size_t i = 0; i < n; ++i)
+        for (int p = 0; p < SeamOffsets::kParts; ++p) {
+            const cv::Vec2d a = o.fine[i][p], b = o.fine[(i + 1) % n][p];
+            if (!std::isfinite(a[0]) || !std::isfinite(b[0]))
+                continue;
+            const double d = std::hypot(b[0] - a[0], b[1] - a[1]);
+            (p == SeamOffsets::Band0 || p == SeamOffsets::Band1 ? band : ctl).push_back(d);
+        }
+    BendResult r;
+    r.parts = int(band.size());
+    r.band = Percentile(band, 0.95);
+    r.control = Percentile(ctl, 0.95);
     return r;
 }
 

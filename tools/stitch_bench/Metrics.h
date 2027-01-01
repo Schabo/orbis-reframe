@@ -136,6 +136,8 @@ struct SeamOffsets {
         kParts
     };
     std::vector<std::array<cv::Vec2d, kParts>> blocks;
+    // The same medians per degree of azimuth (SeamBend).
+    std::vector<std::array<cv::Vec2d, kParts>> fine;
 };
 SeamOffsets MeasureSeamOffsets(const cv::Mat &refGrey, const cv::Mat &oursGrey, const StripGrid &g,
                                double bandDeg);
@@ -151,6 +153,18 @@ struct AliveResult {
     int parts = 0;
 };
 AliveResult CompareSeamOffsets(const SeamOffsets &prev, const SeamOffsets &cur);
+
+// "Bend": how much the offset changes along the seam, from one degree of
+// azimuth to the next -- a warp that joins the lenses smoothly moves a whole
+// thing alike; one that changes along the seam bends straight lines. The
+// 95th percentile over the band's parts of |change| per degree, and the same
+// in the control strips (the floor: the measuring flow's own). Needs no
+// second frame. Degrees per degree.
+struct BendResult {
+    double band = NAN, control = NAN;
+    int parts = 0;
+};
+BendResult SeamBend(const SeamOffsets &o);
 
 // The colour of ours against the reference round the seam, from seam strips
 // of both (RGBA, StripGrid, halfDeg 38 at least): per 5 degree block of

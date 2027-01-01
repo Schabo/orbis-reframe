@@ -44,7 +44,8 @@
 // unwrapped, +-30 deg across it at 20 px/deg): the sharpness against the
 // reference's, and how much the offset between ours and the reference along
 // the seam changes from the frame before ("alive": a stitch whose geometry
-// holds still keeps it, whatever passes through). Every --every'th frame
+// holds still keeps it, whatever passes through) and along the seam within
+// the frame ("bend"). Every --every'th frame
 // also the whole sphere at --width: PSNR (raw and colour-matched), and the
 // geometry -- where ours puts the reference's content, by region and per
 // lens by off-axis angle, and the rotation left between them. The band and
@@ -689,6 +690,7 @@ struct Series {
         tangential[2][bench::GeometryResult::kBins];
     std::vector<double> sharpBand, sharpBeside, ownSharp;
     std::vector<double> alive, aliveP90, aliveCtl;
+    std::vector<double> bend, bendCtl;
     std::vector<double> colourSeam, colourSeamP90, colourControl, colourStep10, colourStep10P90;
 };
 
@@ -872,6 +874,9 @@ bool RunEntry(const Entry &e, const Options &opt, std::string &err)
         // frame before's (a missing reference frame breaks the chain).
         if (rf) {
             bench::SeamOffsets off = bench::MeasureSeamOffsets(rHalf, oHalf, half, frame.bandDeg);
+            const bench::BendResult bd = bench::SeamBend(off);
+            s.bend.push_back(bd.band);
+            s.bendCtl.push_back(bd.control);
             if (prevOffsets) {
                 const bench::AliveResult a = bench::CompareSeamOffsets(*prevOffsets, off);
                 s.alive.push_back(a.bandMed);
@@ -1029,6 +1034,8 @@ bool RunEntry(const Entry &e, const Options &opt, std::string &err)
         sum.emplace_back("alive_control", mean(s.aliveCtl));
         // The frames where the seam jumps: the 99th percentile over frames.
         sum.emplace_back("alive_peak", Percentile(s.aliveP90, 0.99));
+        sum.emplace_back("bend_band", mean(s.bend));
+        sum.emplace_back("bend_control", mean(s.bendCtl));
     }
 
     // The JSON: the summary one "key": number per line, so --baseline reads

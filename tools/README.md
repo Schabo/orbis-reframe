@@ -422,6 +422,14 @@ summary reports:
   frames of the band's 90th percentile: the few frames where a seam jumps,
   which the means hide. Against Studio's All-off, Studio's
   Optical flow export (`stitcher=video:`) sets the bar.
+- `bend_band`: how much that offset changes along the seam within a frame,
+  from one degree of azimuth to the next (medians per degree and half of the
+  band, the 95th percentile of the change, the mean over frames), in degrees
+  per degree: a warp that bends straight lines round the seam. It compares
+  stitchers on the same stretch and reference only: a near thing's own edge
+  counts as well, and where the reference shows both lenses at once in the
+  band, the measuring flow's noise does, so a large change in the warp shows
+  as a small one here. `bend_control` is the same 25-29.5° from the seam.
 
 Near things crossing the seam (handlebars, mirrors) show up as
 `geom_band_p95` against Studio's Optical-flow export, which follows them.

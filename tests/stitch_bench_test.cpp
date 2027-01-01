@@ -231,6 +231,36 @@ void testAlive()
     }
 }
 
+void testBend()
+{
+    // Ours shows the band off by a fixed 4 px (no bend), then by an amount
+    // that swings 3 px either way every 20 degrees along the seam: at its
+    // steepest 2 pi 3 / 200 = 0.094 degrees per degree.
+    const bench::StripGrid g{10, 30};
+    const double band = 5;
+    const cv::Mat a = Noise(g.width(), g.height(), 5);
+    const int b0 = int((g.halfDeg - band) * g.pxDeg), b1 = int((g.halfDeg + band) * g.pxDeg);
+    cv::Mat fixed = a.clone();
+    Shift(a, 4, 0).rowRange(b0, b1).copyTo(fixed.rowRange(b0, b1));
+    cv::Mat mx(a.size(), CV_32F), my(a.size(), CV_32F), swung;
+    for (int y = 0; y < a.rows; ++y)
+        for (int x = 0; x < a.cols; ++x) {
+            mx.at<float>(y, x) = float(x);
+            my.at<float>(y, x) = float(y + 3.0 * std::sin(2 * std::numbers::pi * x / 200.0));
+        }
+    cv::remap(a, swung, mx, my, cv::INTER_LINEAR, cv::BORDER_REPLICATE);
+    cv::Mat bent = a.clone();
+    swung.rowRange(b0, b1).copyTo(bent.rowRange(b0, b1));
+    const bench::BendResult f = bench::SeamBend(bench::MeasureSeamOffsets(a, fixed, g, band));
+    CHECK(f.parts > 500);
+    CHECK(f.band < 0.02);
+    CHECK(f.control < 0.02);
+    const bench::BendResult b = bench::SeamBend(bench::MeasureSeamOffsets(a, bent, g, band));
+    std::printf("bend: fixed %.4f, swinging %.4f, control %.4f\n", f.band, b.band, b.control);
+    NEAR(b.band, 0.094, 0.02);
+    CHECK(b.control < 0.02);
+}
+
 void testSharpness()
 {
     const bench::StripGrid g{20, 30};
@@ -265,6 +295,7 @@ int main()
     testStripMaps();
     testGeometryAndPsnr();
     testAlive();
+    testBend();
     testSharpness();
     if (g_failures == 0)
         std::printf("stitch_bench_test: all ok\n");
