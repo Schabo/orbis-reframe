@@ -723,6 +723,41 @@ void testGpuSetting()
     CHECK(w.findChild<QMenu *>(QStringLiteral("graphicsCardMenu")));
 }
 
+// The settings tab that was open comes back by its page's name; the number an
+// earlier version saved, in the order its tabs had, is read once. Media
+// information, saved folded when it was a section among others, is open: on a
+// tab of its own it has nothing to unfold it with.
+void testSettingsTabRemembered()
+{
+    const QString oldKey = QStringLiteral("sidebars/settingsTab");
+    const QString folded = QStringLiteral("sidebars/sections/mediaInfoPanel");
+    {
+        QSettings settings = appSettings();
+        settings.remove(QStringLiteral("sidebars/settingsPage"));
+        settings.setValue(oldKey, 1); // Audio, then the second tab
+        settings.setValue(folded, false);
+    }
+    {
+        MainWindow w(nullptr, standIns());
+        auto *sidebar = w.findChild<SettingsSidebar *>();
+        CHECK(sidebar && sidebar->currentIndex() == SettingsSidebar::AudioTab);
+        CHECK(!appSettings().contains(oldKey));
+        if (!sidebar)
+            return;
+        CHECK(sidebar->sections().last()->objectName() == QLatin1String("mediaInfoPanel") &&
+              sidebar->sections().last()->isExpanded());
+        sidebar->setCurrentIndex(SettingsSidebar::PrivacyTab);
+    }
+    {
+        MainWindow w(nullptr, standIns());
+        auto *sidebar = w.findChild<SettingsSidebar *>();
+        CHECK(sidebar && sidebar->currentIndex() == SettingsSidebar::PrivacyTab);
+    }
+    QSettings settings = appSettings();
+    settings.remove(QStringLiteral("sidebars/settingsPage"));
+    settings.remove(folded);
+}
+
 void testFirstStartSize()
 {
     clearWindowSettings();
@@ -2357,6 +2392,8 @@ void testColour(const Ctx &c)
 // folder, the file itself), listed once.
 void testHlgClip(const Ctx &c)
 {
+    if (auto *sidebar = c.w->findChild<SettingsSidebar *>())
+        sidebar->setCurrentIndex(SettingsSidebar::ColourTab); // the LUT's note is looked at
     auto *lut = find<QComboBox>(c.w, "colourLut");
     auto *wanted = find<QLabel>(c.w, "colourLutWanted");
     QAction *undo = action(c, "undoAction");
@@ -3669,6 +3706,7 @@ void testEffects(const Ctx &c)
     settle(c);
     CHECK(seekTo(c, 1000));
     settle(c);
+    sidebar->setCurrentIndex(SettingsSidebar::ColourTab);
     const int a = c.timeline->clipAt(0).id;
     CHECK(c.timeline->clipById(a)->effects.isEmpty() && none->isVisibleTo(c.w));
     // The library's first tile is the sharpen's (they're in the order they
@@ -3681,10 +3719,11 @@ void testEffects(const Ctx &c)
         return;
     library->setCurrentItem(library->item(1));
     CHECK(library->currentItem()->text() == QStringLiteral("Vignette"));
+    sidebar->setCurrentIndex(SettingsSidebar::VideoTab);
     trigger(c, "effectAddAction");
     const ClipItem *clip = c.timeline->clipById(a);
     CHECK(clip->effects.vignette && *clip->effects.vignette == fx::Vignette{});
-    CHECK(sidebar->currentIndex() == SettingsSidebar::VideoTab);
+    CHECK(sidebar->currentIndex() == SettingsSidebar::ColourTab);
     CHECK(!none->isVisibleTo(c.w) && amount->isVisibleTo(c.w) && amount->value() == -30);
     CHECK(c.w->viewport()->CurrentColorGrade().effects == clip->effects.render());
 
@@ -4271,6 +4310,8 @@ void testOverlay(const Ctx &c)
 // Reframe section offers Fit instead.
 void testFlatMainClip(const Ctx &c)
 {
+    if (auto *sidebar = c.w->findChild<SettingsSidebar *>())
+        sidebar->setCurrentIndex(SettingsSidebar::VideoTab); // Reframe's fit is looked at
     const int before = c.timeline->count();
     emit c.timelineWidget->clipFilesDropped({c.mp4}, before);
     CHECK(c.timeline->count() == before + 1);
@@ -7410,6 +7451,7 @@ int main(int argc, char **argv)
     }
     testWindowGeometry(c);
     testGpuSetting();
+    testSettingsTabRemembered();
 
     if (g_failures == 0)
         std::printf("main_window_test: all checks passed\n");

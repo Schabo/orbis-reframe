@@ -1,9 +1,9 @@
 # Media information
 
-The **Media information** section, at the bottom of the settings sidebar's
-**Video** tab, shows what's inside a clip's `.insv` file: how it was
-recorded, by which camera, and in what format. It starts folded: click its
-title to open it. It only shows information; nothing here can be changed.
+The settings sidebar's **Media information** tab
+(<img src="images/icons/tab-media-info.png" width="24" alt="">) shows what's
+inside a clip's `.insv` file: how it was recorded, by which camera, and in
+what format. It only shows information; nothing here can be changed.
 
 It shows the file of the clip you selected on the video track, or of the
 clip under the playhead if none is selected. With no clip, it's empty.
@@ -11,7 +11,7 @@ While a file from the **Media** tab is previewed
 ([Previewing a file](main-window.md#previewing-a-file)), it shows that file
 instead, and says *Previewed file* at its top right.
 
-<img src="images/media-information-panel.jpg" width="350" alt="The Media information section for an 8K clip">
+<img src="images/media-information-panel.jpg" width="350" alt="The Media information tab for an 8K clip">
 
 *An 8K clip recorded on an X5. The camera's serial number is blurred here.*
 

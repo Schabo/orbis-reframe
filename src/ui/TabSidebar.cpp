@@ -217,12 +217,25 @@ void TabSidebar::toggleTab(int index)
 
 int TabSidebar::currentIndex() const { return m_stack->currentIndex(); }
 
+void TabSidebar::setCurrentPage(const QString &name)
+{
+    for (int i = 0; i < m_stack->count(); ++i)
+        if (m_stack->widget(i)->objectName() == name)
+            setCurrentIndex(i);
+}
+
+QString TabSidebar::currentPage() const
+{
+    const QWidget *page = m_stack->currentWidget();
+    return page ? page->objectName() : QString();
+}
+
 int TabSidebar::count() const { return m_stack->count(); }
 
 void TabSidebar::setPageWidthRange(int min, int standard, int max)
 {
-    m_minWidth = min;
-    m_maxWidth = std::max(min, max);
+    m_minWidth = std::max(min, m_tabRow->minimumSizeHint().width());
+    m_maxWidth = std::max(m_minWidth, max);
     m_standardWidth = std::clamp(standard, m_minWidth, m_maxWidth);
 }
 

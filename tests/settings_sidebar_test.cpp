@@ -56,6 +56,7 @@
 #include <QToolButton>
 
 #include <cmath>
+#include <iterator>
 #include <numbers>
 
 #include <cstdio>
@@ -97,13 +98,18 @@ QStringList sectionNames(QScrollArea *page)
 void testLayout(SettingsSidebar &bar)
 {
     CHECK(bar.objectName() == QLatin1String("settingsSidebar"));
-    CHECK(bar.count() == 6);
-    const char *pages[] = {"videoSettings", "audioSettings",      "overlaySettings",
-                           "titleSettings", "transitionSettings", "privacySettings"};
-    for (const char *name : pages) {
+    CHECK(bar.count() == 8);
+    const char *pages[] = {"videoSettings",   "colourSettings",   "audioSettings",
+                           "overlaySettings", "titleSettings",    "transitionSettings",
+                           "privacySettings", "mediaInfoSettings"};
+    for (int i = 0; i < int(std::size(pages)); ++i) { // in the order of the tabs
+        const char *name = pages[i];
+        bar.setCurrentIndex(i);
+        CHECK(bar.currentPage() == QLatin1String(name));
         find<QScrollArea>(&bar, name);
         find<QToolButton>(&bar, (QByteArray(name) + "Tab").constData());
     }
+    bar.setCurrentIndex(0);
     // Icon tabs: no text, the tooltip names them.
     if (auto *tab = find<QToolButton>(&bar, "videoSettingsTab")) {
         CHECK(tab->text().isEmpty() || tab->toolButtonStyle() == Qt::ToolButtonIconOnly);
@@ -111,8 +117,11 @@ void testLayout(SettingsSidebar &bar)
     }
     if (auto *video = find<QScrollArea>(&bar, "videoSettings"))
         CHECK(sectionNames(video) == QStringList({"stitchingPanel", "stabilizationPanel",
-                                                  "reframePanel", "splitScreenPanel", "colourPanel",
-                                                  "clipEffectsPanel", "mediaInfoPanel"}));
+                                                  "reframePanel", "splitScreenPanel"}));
+    if (auto *colour = find<QScrollArea>(&bar, "colourSettings"))
+        CHECK(sectionNames(colour) == QStringList({"colourPanel", "clipEffectsPanel"}));
+    if (auto *info = find<QScrollArea>(&bar, "mediaInfoSettings"))
+        CHECK(sectionNames(info) == QStringList({"mediaInfoPanel"}));
     if (auto *overlay = find<QScrollArea>(&bar, "overlaySettings"))
         CHECK(sectionNames(overlay) == QStringList({"overlayPanel", "overlayAnimationPanel"}));
     if (auto *title = find<QScrollArea>(&bar, "titleSettings"))
@@ -134,7 +143,7 @@ void testLayout(SettingsSidebar &bar)
     // Rarely touched sections start closed; the only section on a tab can't
     // close.
     CHECK(!bar.stitching()->isExpanded());
-    CHECK(!bar.mediaInfo()->isExpanded());
+    CHECK(bar.mediaInfo()->isExpanded() && !bar.mediaInfo()->isCollapsible());
     CHECK(bar.stabilization()->isExpanded() && bar.stabilization()->isCollapsible());
     CHECK(bar.colour()->isExpanded());
     CHECK(bar.overlay()->isCollapsible() && bar.overlay()->isExpanded());
@@ -362,15 +371,20 @@ void testTabKeys(SettingsSidebar &bar)
     bar.setOpen(true);
     bar.setCurrentIndex(0);
     QSignalSpy current(&bar, &TabSidebar::currentChanged);
-    bar.toggleTab(1); // Alt+2: Audio
+    bar.toggleTab(1); // Alt+2: Colour & effects
     CHECK(bar.currentIndex() == 1 && bar.isOpen());
     CHECK(current.size() == 1 && current.first().first().toInt() == 1);
     bar.toggleTab(1); // again: closes
     CHECK(!bar.isOpen() && bar.currentIndex() == 1);
     bar.toggleTab(2); // another tab: opens on it
     CHECK(bar.isOpen() && bar.currentIndex() == 2);
-    bar.toggleTab(7); // no such tab
+    bar.toggleTab(8); // no such tab
     CHECK(bar.isOpen() && bar.currentIndex() == 2);
+    // By its page's name, as it is saved; an unknown one changes nothing.
+    bar.setCurrentPage(QStringLiteral("privacySettings"));
+    CHECK(bar.currentIndex() == SettingsSidebar::PrivacyTab);
+    bar.setCurrentPage(QStringLiteral("gone"));
+    CHECK(bar.currentPage() == QLatin1String("privacySettings"));
     bar.setCurrentIndex(0);
 }
 

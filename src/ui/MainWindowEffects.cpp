@@ -69,11 +69,11 @@ void MainWindow::addEffect(int clipId, const QString &name)
         e.add(name.toLatin1().constData());
     }
     editTimeline()->setClipEffects(clipId, e);
-    // Its settings in view: the clip selected, the Video tab's Effects
-    // section open.
+    // Its settings in view: the clip selected, the Colour & effects tab's
+    // Effects section open.
     if (!inClipMode()) // selected already
         selectVideoClip(clipId);
-    m_sidebar->setCurrentIndex(SettingsSidebar::VideoTab);
+    m_sidebar->setCurrentIndex(SettingsSidebar::ColourTab);
     m_clipEffectsPanel->setExpanded(true);
 }
 
@@ -127,6 +127,6 @@ void MainWindow::loadLook(int clipId)
     editTimeline()->setClipEffects(clipId, e);
     if (!inClipMode()) // selected already
         selectVideoClip(clipId);
-    m_sidebar->setCurrentIndex(SettingsSidebar::VideoTab);
+    m_sidebar->setCurrentIndex(SettingsSidebar::ColourTab);
     m_clipEffectsPanel->setExpanded(true);
 }

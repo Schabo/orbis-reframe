@@ -1,10 +1,10 @@
 # Colour
 
-The **Colour** section (settings sidebar, **Video** tab) corrects the brightness and colours of a clip: to
-brighten a dark clip, make colours richer, or make clips filmed at different
-times of day match. It can also apply a LUT, for example the one that turns
-footage filmed in a log mode (Insta360's I-Log) or in HDR (HLG) into normal
-colours.
+The **Colour** section (settings sidebar, **Colour & effects** tab) corrects
+the brightness and colours of a clip: to brighten a dark clip, make colours
+richer, or make clips filmed at different times of day match. It can also
+apply a LUT, for example the one that turns footage filmed in a log mode
+(Insta360's I-Log) or in HDR (HLG) into normal colours.
 
 ![The same frame without and with a colour grade](images/colour-before-after.jpg)
 
@@ -43,7 +43,7 @@ most LUT packs use.
 
 To give a clip a LUT:
 
-1. Select the clip and open **Colour** (settings sidebar, **Video** tab).
+1. Select the clip and open **Colour** (settings sidebar, **Colour & effects** tab).
 2. In **LUT**, choose **Load LUT…** and pick the `.cube` file, or choose one
    the list already offers.
 

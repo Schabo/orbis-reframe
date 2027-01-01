@@ -12,8 +12,8 @@ and draws the eye to the middle, and **Grain**, the look of film; and a
 1. A clip with a vignette: the corners darker.
 2. The media sidebar's **Effects** tab, with the effects to put on a clip,
    and under them the **Colour looks**.
-3. The **Effects** section in the settings sidebar's **Video** tab: the
-   clip's effects and their settings.
+3. The **Effects** section in the settings sidebar's **Colour & effects**
+   tab: the clip's effects and their settings.
 4. A ✦ before a clip's name on the timeline: it has an effect on.
 
 ## Putting an effect on a clip
@@ -28,8 +28,8 @@ Open the media sidebar's **Effects** tab
   clip, or else the clip under the playhead.
 
 The clip is then selected (the playhead goes into it) and the settings
-sidebar shows its **Effects** section, in the **Video** tab
-(<img src="images/icons/tab-video.png" width="24" alt="">), under
+sidebar shows its **Effects** section, in the **Colour & effects** tab
+(<img src="images/icons/tab-colour.png" width="24" alt="">), under
 **Colour**. A clip has each effect once: putting one on a clip that has it
 already leaves it as it is. A clip has one colour look too, but a new one
 replaces the one it has (see [Colour look](#colour-look)).

@@ -23,23 +23,24 @@ class TransitionPanel;
 
 // The right sidebar: the settings, in icon tabs by subject, each a column of
 // collapsible sections (SettingsPanel) that say what they apply to.
-//   Video   -- stitching, stabilization, reframe, split screen, colour,
-//              media information
-//              (in workflow order; stitching and media information start
-//              closed);
+//   Video   -- stitching, stabilization, reframe, split screen (in workflow
+//              order; stitching starts closed): the view;
+//   Colour & effects -- what changes the finished picture after the view is
+//              set, in the order it is rendered;
 //   Audio   -- the selected audio clip, else every audio clip of the
 //              video clip (AudioPanel: a section per clip);
 //   Picture in picture -- the selected PiP video: where it sits and when,
 //              how it comes and goes;
 //   Title   -- the selected title: its text, then where it sits and when;
 //   Transition -- the selected transition: its length;
-//   Privacy -- the clip's number-plate blur.
+//   Privacy -- the clip's number-plate blur;
+//   Media information -- facts about the clip's file, nothing to set.
 // Owns the sections; MainWindow wires them to the model.
 //
 // Object names: settingsSidebar (TabSidebar's parts follow from it), the
-// pages videoSettings / audioSettings / overlaySettings / titleSettings /
-// transitionSettings / privacySettings (their tab buttons <page>Tab), and
-// the sections stitchingPanel, stabilizationPanel, reframePanel,
+// pages videoSettings / colourSettings / audioSettings / overlaySettings /
+// titleSettings / transitionSettings / privacySettings / mediaInfoSettings
+// (their tab buttons <page>Tab), and the sections stitchingPanel, stabilizationPanel, reframePanel,
 // splitScreenPanel, colourPanel, clipEffectsPanel, mediaInfoPanel, overlayPanel,
 // overlayAnimationPanel, titleTextPanel, titleLookPanel, gaugePanel,
 // titleAnimationPanel, titlePlacementPanel, transitionPanel, privacyPanel (headers
@@ -53,11 +54,13 @@ public:
     // The tabs, in order.
     enum Tab {
         VideoTab,
+        ColourTab,
         AudioTab,
         OverlayTab,
         TitleTab,
         TransitionTab,
-        PrivacyTab
+        PrivacyTab,
+        MediaInfoTab
     };
 
     StitchingPanel *stitching() const { return m_stitching; }

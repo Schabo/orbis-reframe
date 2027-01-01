@@ -243,13 +243,13 @@ no closed-source dependencies.
   and caches; rename and duplicate projects there.
 - Save/load (`.orp`, JSON), undo/redo, and autosave to a recovery file.
 - A Media tab with the project's files, which notices files going missing
-  and helps find moved ones, and a Media information section with what a
+  and helps find moved ones, and a Media information tab with what a
   clip's file says: its mode, lenses, frame rate, bitrate, recording time,
   camera and more.
 - A media sidebar in tabs (Media, Overlays, Transitions), settings in tabs
-  (Video, Audio, Picture in picture, Overlay, Transition, Privacy) with
-  collapsible sections, a player bar under the video, and the timeline
-  across the full window.
+  (Video, Colour & effects, Audio, Picture in picture, Overlay, Transition,
+  Privacy, Media information) with collapsible sections, a player bar under
+  the video, and the timeline across the full window.
 - Three themes: Ember, Light and Neutral dark.
 - A **clip report** (File ▸ Clip report…, or `--clip-report` on the command
   line) describes a recording for a problem report: its files, metadata,

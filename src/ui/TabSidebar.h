@@ -33,6 +33,10 @@ public:
     void addTab(QWidget *page, const QString &iconName, const QString &title);
     void setCurrentIndex(int index);
     int currentIndex() const;
+    // The tab by its page's object name, which stays the same when tabs are
+    // added or moved: what to save. A name no page has changes nothing.
+    void setCurrentPage(const QString &name);
+    QString currentPage() const;
     // What a tab's key does (Alt+1 …): show that tab, opening the sidebar if
     // it's closed; the tab already showing closes the sidebar instead.
     void toggleTab(int index);
@@ -44,7 +48,8 @@ public:
     // The page area's width (the tab row and pages; not the strip). The
     // handle drags it between `min` and `max`, and to at most half the
     // window; a double-click on it goes back to `standard`. setPageWidth
-    // clamps to the range too.
+    // clamps to the range too. `min` is raised to what the tab row needs:
+    // call it after addTab.
     void setPageWidthRange(int min, int standard, int max);
     void setPageWidth(int width);
     int pageWidth() const;

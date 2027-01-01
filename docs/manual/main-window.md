@@ -365,23 +365,25 @@ doesn't fit to read all of it.
 ## The settings sidebar
 
 The sidebar on the right of the viewport holds the settings, sorted by
-subject into six tabs. The icons along its top pick the tab; hover over one
-to see its name. `Alt+1` to `Alt+6` pick the tabs from left to right; the
+subject into eight tabs. The icons along its top pick the tab; hover over one
+to see its name. `Alt+1` to `Alt+8` pick the tabs from left to right; the
 key of the tab that's already showing closes the sidebar.
 
 | Tab | What it sets |
 |---|---|
-| <img src="images/icons/tab-video.png" width="24" alt=""> **Video** | Everything about the picture, in the order you'd usually work: **Stitching** (how the camera's two lenses are joined into one picture), **Stabilization** (smoothing out camera shake, keeping the horizon level), **Reframe** (the view: angles, field of view and distortion, keyframes and their easing, keyframe groups with their own offset keyframes, and **Track subject**, which follows a person or vehicle automatically), **Split screen** (the clip in two or four panes, each looking its own way; see [Split screen](reframing.md#split-screen)), **Colour** (exposure, contrast, saturation and other colour corrections), **Effects** (the clip's effects, such as a vignette, and their settings; see [Effects](effects.md)) and **Media information** (details of the clip's file, read only; see [Media information](media-information.md)). |
+| <img src="images/icons/tab-video.png" width="24" alt=""> **Video** | The view, in the order you'd usually work: **Stitching** (how the camera's two lenses are joined into one picture), **Stabilization** (smoothing out camera shake, keeping the horizon level), **Reframe** (the view: angles, field of view and distortion, keyframes and their easing, keyframe groups with their own offset keyframes, and **Track subject**, which follows a person or vehicle automatically) and **Split screen** (the clip in two or four panes, each looking its own way; see [Split screen](reframing.md#split-screen)). |
+| <img src="images/icons/tab-colour.png" width="24" alt=""> **Colour & effects** | How the finished picture looks: **Colour** (exposure, contrast, saturation and other colour corrections, and a LUT; see [Colour](colour.md)) and **Effects** (the clip's effects, such as a vignette, and their settings; see [Effects](effects.md)). |
 | <img src="images/icons/tab-audio.png" width="24" alt=""> **Audio** | A section per audio clip: the selected one, or all of a video or PiP clip's sound (*Camera mic*, *External mic*). Noise and wind reduction, its volume and its track's, fades. See [Audio and noise reduction](audio.md). |
 | <img src="images/icons/tab-pip.png" width="24" alt=""> **Picture in picture** | Size, position and look of the selected PiP clip. |
 | <img src="images/icons/tab-overlay.png" width="24" alt=""> **Overlay** | The selected title's text, font, colour and alignment, its look (outline, shadow, box, spacing), how it slides, pops or types in and out, and its position, size and timing; for a gauge, its kind, units and look in the place of the text and look. See [Titles](titles.md). |
 | <img src="images/icons/tab-transition.png" width="24" alt=""> **Transition** | The selected transition's length. See [Transitions](transitions.md). |
 | <img src="images/icons/tab-privacy.png" width="24" alt=""> **Privacy** | Blurring number plates. |
+| <img src="images/icons/tab-media-info.png" width="24" alt=""> **Media information** | Details of the clip's file, read only. See [Media information](media-information.md). |
 
 Each tab is made of **sections**, such as **Stabilization** or **Colour**.
 Click a section's title to fold it away to just its title row, and again to
-open it. **Stitching** and **Media information** start folded, since you
-rarely need them. orbis-reframe remembers which sections you've opened or
+open it. **Stitching** starts folded, since you rarely need it. A tab with a
+single section, such as **Privacy**, doesn't fold. orbis-reframe remembers which sections you've opened or
 folded. When a tab's sections don't fit in the window, the tab scrolls.
 
 Like the left sidebar, the `>` button at the top-right closes the settings

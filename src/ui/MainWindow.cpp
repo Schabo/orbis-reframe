@@ -54,6 +54,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <numbers>
 
 #include <IStitchSource.h> // stitch::PreviewStitchConfig
@@ -497,9 +498,24 @@ void MainWindow::setupLayout(QWidget *viewportContainer)
             settings.value(QStringLiteral("sidebars/settingsWidth"), m_sidebar->pageWidth())
                 .toInt());
         m_sidebar->setOpen(settings.value(QStringLiteral("sidebars/settingsOpen"), true).toBool());
-        m_sidebar->setCurrentIndex(
-            settings.value(QStringLiteral("sidebars/settingsTab"), 0).toInt());
+        // Earlier versions saved the tab's number, in the order they had.
+        const QString oldTabKey = QStringLiteral("sidebars/settingsTab");
+        if (settings.contains(oldTabKey)) {
+            static constexpr const char *kOldTabs[] = {"videoSettings",      "audioSettings",
+                                                       "overlaySettings",    "titleSettings",
+                                                       "transitionSettings", "privacySettings"};
+            const int old = settings.value(oldTabKey).toInt();
+            if (old >= 0 && old < int(std::size(kOldTabs)) &&
+                !settings.contains(QStringLiteral("sidebars/settingsPage")))
+                settings.setValue(QStringLiteral("sidebars/settingsPage"),
+                                  QString::fromLatin1(kOldTabs[old]));
+            settings.remove(oldTabKey);
+        }
+        m_sidebar->setCurrentPage(
+            settings.value(QStringLiteral("sidebars/settingsPage")).toString());
         for (SettingsPanel *section : m_sidebar->sections()) {
+            if (!section->isCollapsible())
+                continue; // folded in an earlier version, it couldn't be opened again
             const QString key = QStringLiteral("sidebars/sections/") + section->objectName();
             section->setExpanded(settings.value(key, section->isExpanded()).toBool());
             connect(section, &SettingsPanel::expandedToggled, this,
@@ -514,8 +530,8 @@ void MainWindow::setupLayout(QWidget *viewportContainer)
     connect(m_sidebar, &TabSidebar::openChanged, this, [](bool open) {
         appSettings().setValue(QStringLiteral("sidebars/settingsOpen"), open);
     });
-    connect(m_sidebar, &TabSidebar::currentChanged, this, [](int index) {
-        appSettings().setValue(QStringLiteral("sidebars/settingsTab"), index);
+    connect(m_sidebar, &TabSidebar::currentChanged, this, [this] {
+        appSettings().setValue(QStringLiteral("sidebars/settingsPage"), m_sidebar->currentPage());
     });
 
     top->addWidget(m_sidebar, 0);
@@ -3776,8 +3792,8 @@ void MainWindow::setupKeyboardShortcuts()
     for (int i = 0; i < tabs; ++i)
         addKey(
             sidebars,
-            i == 0 ? tr("Show a settings tab (Video, Audio, PiP, Overlay, Transition, "
-                        "Privacy); again to close the sidebar")
+            i == 0 ? tr("Show a settings tab (Video, Colour & effects, Audio, PiP, Overlay, "
+                        "Transition, Privacy, Media information); again to close the sidebar")
                    : QString(),
             {QKeySequence(Qt::ALT | kDigits[i])}, [this, i] { m_sidebar->toggleTab(i); },
             i == 0

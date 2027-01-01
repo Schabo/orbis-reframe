@@ -62,32 +62,36 @@ SettingsSidebar::SettingsSidebar(QWidget *parent)
     m_titlePlacement->setScope(selectedTitle);
     m_transition = section<TransitionPanel>("transitionPanel", tr("Selected transition"));
     m_privacy = section<PrivacyPanel>("privacyPanel", thisClip);
-    // Rarely touched: closed until the user opens them.
+    // Rarely touched: closed until the user opens it.
     m_stitching->setExpanded(false);
-    m_mediaInfo->setExpanded(false);
 
-    const QList<SettingsPanel *> video = {m_stitching, m_stabilization, m_reframe,  m_splitScreen,
-                                          m_colour,    m_effects,       m_mediaInfo};
-    m_sections = video;
+    const QList<SettingsPanel *> video = {m_stitching, m_stabilization, m_reframe, m_splitScreen};
+    const QList<SettingsPanel *> colour = {m_colour, m_effects};
+    m_sections = video + colour;
     m_sections << m_overlay << m_overlayAnimation << m_titleText << m_titleLook << m_gauge
-               << m_titleAnimation << m_titlePlacement << m_transition << m_privacy;
+               << m_titleAnimation << m_titlePlacement << m_transition << m_privacy << m_mediaInfo;
 
+    // In the order of Tab.
     const QList<QScrollArea *> pages = {
         makeSettingsPage(QStringLiteral("videoSettings"), video),
+        makeSettingsPage(QStringLiteral("colourSettings"), colour),
         makeSettingsPage(QStringLiteral("audioSettings"), {}),
         makeSettingsPage(QStringLiteral("overlaySettings"), {m_overlay, m_overlayAnimation}),
         makeSettingsPage(QStringLiteral("titleSettings"),
                          {m_titleText, m_titleLook, m_gauge, m_titleAnimation, m_titlePlacement}),
         makeSettingsPage(QStringLiteral("transitionSettings"), {m_transition}),
         makeSettingsPage(QStringLiteral("privacySettings"), {m_privacy}),
+        makeSettingsPage(QStringLiteral("mediaInfoSettings"), {m_mediaInfo}),
     };
-    m_audio->attach(pages[1]);
-    addTab(pages[0], QStringLiteral("video"), tr("Video"));
-    addTab(pages[1], QStringLiteral("volume-2"), tr("Audio"));
-    addTab(pages[2], QStringLiteral("picture-in-picture-2"), tr("Picture in picture"));
-    addTab(pages[3], QStringLiteral("shapes"), tr("Overlay"));
-    addTab(pages[4], QStringLiteral("blend"), tr("Transition"));
-    addTab(pages[5], QStringLiteral("eye-off"), tr("Privacy"));
+    m_audio->attach(pages[AudioTab]);
+    addTab(pages[VideoTab], QStringLiteral("video"), tr("Video"));
+    addTab(pages[ColourTab], QStringLiteral("palette"), tr("Colour & effects"));
+    addTab(pages[AudioTab], QStringLiteral("volume-2"), tr("Audio"));
+    addTab(pages[OverlayTab], QStringLiteral("picture-in-picture-2"), tr("Picture in picture"));
+    addTab(pages[TitleTab], QStringLiteral("shapes"), tr("Overlay"));
+    addTab(pages[TransitionTab], QStringLiteral("blend"), tr("Transition"));
+    addTab(pages[PrivacyTab], QStringLiteral("eye-off"), tr("Privacy"));
+    addTab(pages[MediaInfoTab], QStringLiteral("info"), tr("Media information"));
 
     // Resizable like the left sidebar, but never narrower than the widest
     // section needs (the pages don't scroll sideways). Scaled with the font.
@@ -98,11 +102,11 @@ SettingsSidebar::SettingsSidebar(QWidget *parent)
     { // the Audio tab's sections come and go: measure one
         AudioClipSection probe;
         needed = std::max(needed, probe.minimumSizeHint().width() +
-                                      pages[1]->verticalScrollBar()->sizeHint().width());
+                                      pages[AudioTab]->verticalScrollBar()->sizeHint().width());
     }
-    const int standard = std::max(
-        {340, fontMetrics().height() * 20, needed,
-         m_gauge->minimumSizeHint().width() + pages[3]->verticalScrollBar()->sizeHint().width()});
+    const int standard = std::max({340, fontMetrics().height() * 20, needed,
+                                   m_gauge->minimumSizeHint().width() +
+                                       pages[TitleTab]->verticalScrollBar()->sizeHint().width()});
     setPageWidthRange(std::max(280, needed), standard, 900);
     setPageWidth(standard);
 }
